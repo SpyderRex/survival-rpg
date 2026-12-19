@@ -154,11 +154,9 @@ class Game(val seed: Int) {
         if (!started) {
             if (world.readyAround(player.x, player.z, 1)) {
                 started = true
-                // settle onto the ground
-                var y = Chunk.H - 2
-                val bx = floor(player.x).toInt(); val bz = floor(player.z).toInt()
-                while (y > 1 && !player.solidAt(world, bx, y - 1, bz)) y--
-                if (player.y < y || !player.free(world, player.x, player.y, player.z)) player.y = y.toFloat()
+                // if we start inside blocks, climb to the first open space above
+                var guard = 0
+                while (!player.free(world, player.x, player.y, player.z) && guard++ < Chunk.H) player.y = floor(player.y) + 1f
             }
             publishHud(dt); return
         }
