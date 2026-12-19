@@ -1,0 +1,92 @@
+package com.spyderrex.sigilwild.game
+
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
+
+/** Binary save: the seed plus everything that differs from a freshly generated world. */
+object Save {
+    private const val MAGIC = 0x53494757  // "SIGW"
+    private const val VERSION = 1
+
+    fun write(g: Game, file: File) {
+        val tmp = File(file.path + ".tmp")
+        DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o ->
+            o.writeInt(MAGIC); o.writeInt(VERSION); o.writeInt(g.seed)
+            o.writeFloat(g.time); o.writeInt(g.day)
+            val p = g.player
+            o.writeFloat(p.x); o.writeFloat(p.y); o.writeFloat(p.z); o.writeFloat(g.camYaw); o.writeFloat(g.camPitch)
+            o.writeFloat(g.hp); o.writeFloat(g.hunger); o.writeFloat(g.thirst); o.writeFloat(g.warmth); o.writeFloat(g.mana)
+            o.writeInt(g.level); o.writeInt(g.xp)
+            o.writeFloat(g.spawnX); o.writeFloat(g.spawnY); o.writeFloat(g.spawnZ)
+            o.writeInt(g.armor); o.writeInt(g.selected); o.writeInt(g.spell); o.writeBoolean(g.introSeen)
+            writeInv(o, g.inv)
+            o.writeInt(g.ranks.size); for (r in g.ranks) o.writeInt(r)
+            o.writeInt(g.solved.size); for (k in g.solved) o.writeLong(k)
+            o.writeInt(g.tablets.size); for (t in g.tablets) o.writeInt(t)
+            o.writeInt(g.tabletBySanctum.size); for ((k, v) in g.tabletBySanctum) { o.writeLong(k); o.writeInt(v) }
+            o.writeInt(g.riddlesRead.size); for ((k, v) in g.riddlesRead) { o.writeLong(k); o.writeUTF(v) }
+            o.writeInt(g.chests.size); for ((k, inv) in g.chests) { o.writeLong(k); writeInv(o, inv) }
+            o.writeInt(g.lights.size); for (k in g.lights) o.writeLong(k)
+            o.writeInt(g.biomesSeen.size); for (b in g.biomesSeen) o.writeInt(b)
+            val edits = g.world.edits
+            o.writeInt(edits.size)
+            for ((key, m) in edits) {
+                o.writeLong(key); o.writeInt(m.size)
+                for ((i, b) in m) { o.writeInt(i); o.writeByte(b.toInt()) }
+            }
+        }
+        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    }
+
+    private fun writeInv(o: DataOutputStream, inv: Inventory) {
+        o.writeInt(inv.size)
+        for (i in 0 until inv.size) { o.writeShort(inv.ids[i]); o.writeShort(inv.counts[i]); o.writeShort(inv.wear[i]) }
+    }
+
+    private fun readInv(i: DataInputStream, inv: Inventory) {
+        val n = i.readInt()
+        for (k in 0 until n) {
+            val id = i.readShort().toInt(); val c = i.readShort().toInt(); val w = i.readShort().toInt()
+            if (k < inv.size) { inv.ids[k] = id; inv.counts[k] = c; inv.wear[k] = w }
+        }
+    }
+
+    fun read(file: File): Game? {
+        if (!file.exists()) return null
+        return DataInputStream(BufferedInputStream(FileInputStream(file), 1 shl 16)).use { i ->
+            if (i.readInt() != MAGIC) return null
+            if (i.readInt() != VERSION) return null
+            val g = Game(i.readInt())
+            g.time = i.readFloat(); g.day = i.readInt()
+            val p = g.player
+            p.x = i.readFloat(); p.y = i.readFloat(); p.z = i.readFloat(); g.camYaw = i.readFloat(); g.camPitch = i.readFloat()
+            g.hp = i.readFloat(); g.hunger = i.readFloat(); g.thirst = i.readFloat(); g.warmth = i.readFloat(); g.mana = i.readFloat()
+            g.level = i.readInt(); g.xp = i.readInt()
+            g.spawnX = i.readFloat(); g.spawnY = i.readFloat(); g.spawnZ = i.readFloat()
+            g.armor = i.readInt(); g.selected = i.readInt().coerceIn(0, 7); g.spell = i.readInt(); g.introSeen = i.readBoolean()
+            readInv(i, g.inv)
+            val nr = i.readInt(); for (k in 0 until nr) { val r = i.readInt(); if (k < g.ranks.size) g.ranks[k] = r }
+            repeat(i.readInt()) { g.solved.add(i.readLong()) }
+            repeat(i.readInt()) { g.tablets.add(i.readInt()) }
+            repeat(i.readInt()) { val k = i.readLong(); g.tabletBySanctum[k] = i.readInt() }
+            repeat(i.readInt()) { val k = i.readLong(); g.riddlesRead[k] = i.readUTF() }
+            repeat(i.readInt()) { val k = i.readLong(); val inv = Inventory(18); readInv(i, inv); g.chests[k] = inv }
+            repeat(i.readInt()) { g.lights.add(i.readLong()) }
+            repeat(i.readInt()) { g.biomesSeen.add(i.readInt()) }
+            repeat(i.readInt()) {
+                val key = i.readLong(); val n = i.readInt()
+                val m = ConcurrentHashMap<Int, Byte>(n * 2)
+                repeat(n) { val idx = i.readInt(); m[idx] = i.readByte() }
+                g.world.edits[key] = m
+            }
+            g.say("You remember where you were.")
+            g
+        }
+    }
+}

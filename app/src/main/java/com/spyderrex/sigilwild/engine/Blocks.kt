@@ -1,0 +1,126 @@
+package com.spyderrex.sigilwild.engine
+
+/** Texture tiles in the generated atlas (16 per row). */
+object T {
+    const val GRASS_TOP = 0; const val GRASS_SIDE = 1; const val DIRT = 2; const val STONE = 3
+    const val SAND = 4; const val WATER = 5; const val LOG_TOP = 6; const val LOG_SIDE = 7
+    const val LEAVES = 8; const val PLANKS = 9; const val COBBLE = 10; const val GLASS = 11
+    const val COAL_ORE = 12; const val IRON_ORE = 13; const val AETHER_ORE = 14; const val SNOW = 15
+    const val SNOW_SIDE = 16; const val ICE = 17; const val CLAY = 18; const val BRICK = 19
+    const val TORCH = 20; const val BENCH_TOP = 21; const val BENCH_SIDE = 22; const val FURNACE_FRONT = 23
+    const val FURNACE_SIDE = 24; const val CHEST_FRONT = 25; const val CHEST_SIDE = 26; const val ANCIENT = 27
+    const val ANCIENT_FLOOR = 28; const val GLYPH_OFF = 29; const val GLYPH_ON = 30; const val RUNE0 = 31 // 31..36
+    const val RUNE_LIT = 37; const val ALTAR_TOP = 38; const val ALTAR_SIDE = 39; const val SEAL = 40
+    const val FLOWER_RED = 41; const val MOONBLOOM = 42; const val TALL_GRASS = 43; const val MUSHROOM = 44
+    const val CACTUS_SIDE = 45; const val CACTUS_TOP = 46; const val BERRY = 47; const val BEDROCK = 48
+    const val LANTERN = 49; const val MOSSY = 50; const val BED_TOP = 51; const val BED_SIDE = 52
+    const val PLATE = 53; const val PALE_LOG = 54; const val PALE_LOG_TOP = 55; const val VIOLET_LEAVES = 56
+    const val PEDESTAL = 57; const val PEDESTAL_EMPTY = 58; const val TABLET = 59; const val ALTAR_USED = 60
+    const val SANDSTONE = 61; const val MUD = 62; const val REED = 63
+    const val COUNT = 64
+}
+
+object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
+object Tool { const val NONE = 0; const val PICK = 1; const val AXE = 2; const val SHOVEL = 3 }
+
+class BlockDef(
+    val id: Int,
+    val name: String,
+    val shape: Int = Shape.CUBE,
+    val solid: Boolean = true,
+    val opaque: Boolean = true,
+    val light: Int = 0,
+    val hardness: Float = 1f,
+    val tool: Int = Tool.NONE,
+    val tier: Int = 0,          // pick tier needed for a drop
+    val top: Int = 0,
+    val side: Int = top,
+    val bottom: Int = top,
+    var drop: Int = id,
+    val breakable: Boolean = true,
+    val translucent: Boolean = false,
+    val replaceable: Boolean = false,
+    val interact: Boolean = false,
+)
+
+/** Every block. Ids are also the item ids of the block items. */
+object B {
+    const val AIR = 0; const val GRASS = 1; const val DIRT = 2; const val STONE = 3; const val SAND = 4; const val WATER = 5
+    const val LOG = 6; const val LEAVES = 7; const val PLANKS = 8; const val COBBLE = 9; const val GLASS = 10
+    const val COAL_ORE = 11; const val IRON_ORE = 12; const val AETHER_ORE = 13; const val SNOW = 14; const val ICE = 15
+    const val CLAY = 16; const val BRICK = 17; const val TORCH = 18; const val BENCH = 19; const val FURNACE = 20
+    const val CHEST = 21; const val ANCIENT = 22; const val ANCIENT_FLOOR = 23; const val GLYPH_OFF = 24; const val GLYPH_ON = 25
+    const val RUNE0 = 26   // 26..31: six runes
+    const val RUNE_LIT = 32; const val ALTAR = 33; const val SEAL = 34; const val FLOWER_RED = 35; const val MOONBLOOM = 36
+    const val TALL_GRASS = 37; const val MUSHROOM = 38; const val CACTUS = 39; const val BERRY_BUSH = 40; const val BEDROCK = 41
+    const val LANTERN = 42; const val MOSSY = 43; const val BED = 44; const val PLATE = 45; const val PALE_LOG = 46
+    const val VIOLET_LEAVES = 47; const val PEDESTAL = 48; const val PEDESTAL_EMPTY = 49; const val TABLET = 50
+    const val ALTAR_USED = 51; const val SANDSTONE = 52; const val MUD = 53; const val REED = 54; const val SNOW_GRASS = 55
+    const val COUNT = 56
+
+    val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
+    val defs = arrayOfNulls<BlockDef>(128)
+    private fun d(b: BlockDef) { defs[b.id] = b }
+
+    init {
+        d(BlockDef(AIR, "Air", solid = false, opaque = false, breakable = false, replaceable = true))
+        d(BlockDef(GRASS, "Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.GRASS_TOP, side = T.GRASS_SIDE, bottom = T.DIRT, drop = DIRT))
+        d(BlockDef(DIRT, "Dirt", hardness = 0.5f, tool = Tool.SHOVEL, top = T.DIRT))
+        d(BlockDef(STONE, "Stone", hardness = 1.6f, tool = Tool.PICK, tier = 1, top = T.STONE, drop = COBBLE))
+        d(BlockDef(SAND, "Sand", hardness = 0.5f, tool = Tool.SHOVEL, top = T.SAND))
+        d(BlockDef(WATER, "Water", shape = Shape.LIQUID, solid = false, opaque = false, breakable = false, top = T.WATER, translucent = true, replaceable = true))
+        d(BlockDef(LOG, "Log", hardness = 1.4f, tool = Tool.AXE, top = T.LOG_TOP, side = T.LOG_SIDE))
+        d(BlockDef(LEAVES, "Leaves", opaque = false, hardness = 0.25f, top = T.LEAVES, drop = -1))
+        d(BlockDef(PLANKS, "Planks", hardness = 1.0f, tool = Tool.AXE, top = T.PLANKS))
+        d(BlockDef(COBBLE, "Cobblestone", hardness = 1.8f, tool = Tool.PICK, tier = 1, top = T.COBBLE))
+        d(BlockDef(GLASS, "Glass", opaque = false, hardness = 0.4f, top = T.GLASS, drop = -1))
+        d(BlockDef(COAL_ORE, "Coal Ore", hardness = 2f, tool = Tool.PICK, tier = 1, top = T.COAL_ORE, drop = 129))
+        d(BlockDef(IRON_ORE, "Iron Ore", hardness = 2.6f, tool = Tool.PICK, tier = 2, top = T.IRON_ORE))
+        d(BlockDef(AETHER_ORE, "Aether Vein", hardness = 3.2f, tool = Tool.PICK, tier = 3, top = T.AETHER_ORE, light = 7, drop = 131))
+        d(BlockDef(SNOW, "Snow", hardness = 0.3f, tool = Tool.SHOVEL, top = T.SNOW))
+        d(BlockDef(ICE, "Ice", opaque = false, hardness = 0.6f, tool = Tool.PICK, top = T.ICE, translucent = true, drop = -1))
+        d(BlockDef(CLAY, "Clay", hardness = 0.7f, tool = Tool.SHOVEL, top = T.CLAY))
+        d(BlockDef(BRICK, "Brick", hardness = 2.2f, tool = Tool.PICK, tier = 1, top = T.BRICK))
+        d(BlockDef(TORCH, "Torch", shape = Shape.TORCH, solid = false, opaque = false, light = 14, hardness = 0.05f, top = T.TORCH))
+        d(BlockDef(BENCH, "Workbench", hardness = 1.2f, tool = Tool.AXE, top = T.BENCH_TOP, side = T.BENCH_SIDE, bottom = T.PLANKS, interact = true))
+        d(BlockDef(FURNACE, "Furnace", hardness = 2.2f, tool = Tool.PICK, tier = 1, top = T.FURNACE_SIDE, side = T.FURNACE_FRONT, light = 6, interact = true))
+        d(BlockDef(CHEST, "Chest", hardness = 1.2f, tool = Tool.AXE, top = T.CHEST_SIDE, side = T.CHEST_FRONT, interact = true))
+        d(BlockDef(ANCIENT, "Ancient Stone", hardness = 99f, top = T.ANCIENT, breakable = false))
+        d(BlockDef(ANCIENT_FLOOR, "Ancient Floor", hardness = 99f, top = T.ANCIENT_FLOOR, breakable = false))
+        d(BlockDef(GLYPH_OFF, "Dim Glyph", hardness = 99f, top = T.GLYPH_OFF, breakable = false, interact = true))
+        d(BlockDef(GLYPH_ON, "Lit Glyph", hardness = 99f, top = T.GLYPH_ON, light = 9, breakable = false, interact = true))
+        for (i in 0 until 6) d(BlockDef(RUNE0 + i, "Rune of " + RUNE_NAMES[i], hardness = 99f, top = T.ANCIENT, side = T.RUNE0 + i, breakable = false, interact = true))
+        d(BlockDef(RUNE_LIT, "Waking Rune", hardness = 99f, top = T.ANCIENT, side = T.RUNE_LIT, light = 10, breakable = false, interact = true))
+        d(BlockDef(ALTAR, "Altar", hardness = 99f, top = T.ALTAR_TOP, side = T.ALTAR_SIDE, light = 8, breakable = false, interact = true))
+        d(BlockDef(SEAL, "Seal", opaque = false, hardness = 99f, top = T.SEAL, light = 5, breakable = false, translucent = true, interact = true))
+        d(BlockDef(FLOWER_RED, "Emberleaf", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.FLOWER_RED, replaceable = true))
+        d(BlockDef(MOONBLOOM, "Moonbloom", shape = Shape.CROSS, solid = false, opaque = false, light = 6, hardness = 0.05f, top = T.MOONBLOOM, replaceable = true))
+        d(BlockDef(TALL_GRASS, "Tall Grass", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.02f, top = T.TALL_GRASS, drop = 133, replaceable = true))
+        d(BlockDef(MUSHROOM, "Glowcap", shape = Shape.CROSS, solid = false, opaque = false, light = 5, hardness = 0.05f, top = T.MUSHROOM, replaceable = true))
+        d(BlockDef(CACTUS, "Cactus", opaque = false, hardness = 0.5f, top = T.CACTUS_TOP, side = T.CACTUS_SIDE))
+        d(BlockDef(BERRY_BUSH, "Duskberry Bush", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.1f, top = T.BERRY, drop = 140, replaceable = true))
+        d(BlockDef(BEDROCK, "Bedrock", top = T.BEDROCK, breakable = false, hardness = 99f))
+        d(BlockDef(LANTERN, "Lantern", opaque = false, light = 15, hardness = 0.5f, top = T.LANTERN))
+        d(BlockDef(MOSSY, "Mossy Ancient Stone", hardness = 99f, top = T.MOSSY, breakable = false))
+        d(BlockDef(BED, "Bedroll", shape = Shape.FLAT, solid = false, opaque = false, hardness = 0.3f, top = T.BED_TOP, side = T.BED_SIDE, interact = true))
+        d(BlockDef(PLATE, "Pressure Plate", shape = Shape.FLAT, solid = false, opaque = false, hardness = 99f, top = T.PLATE, breakable = false))
+        d(BlockDef(PALE_LOG, "Paleheart Log", hardness = 1.4f, tool = Tool.AXE, top = T.PALE_LOG_TOP, side = T.PALE_LOG))
+        d(BlockDef(VIOLET_LEAVES, "Violet Leaves", opaque = false, light = 2, hardness = 0.25f, top = T.VIOLET_LEAVES, drop = -1))
+        d(BlockDef(PEDESTAL, "Echo Pedestal", hardness = 99f, top = T.PEDESTAL, side = T.ALTAR_SIDE, light = 11, breakable = false, interact = true))
+        d(BlockDef(PEDESTAL_EMPTY, "Empty Pedestal", hardness = 99f, top = T.PEDESTAL_EMPTY, side = T.ALTAR_SIDE, breakable = false))
+        d(BlockDef(TABLET, "Inscribed Tablet", hardness = 99f, top = T.ANCIENT, side = T.TABLET, light = 4, breakable = false, interact = true))
+        d(BlockDef(ALTAR_USED, "Quiet Altar", hardness = 99f, top = T.ALTAR_USED, side = T.ALTAR_SIDE, breakable = false, interact = true))
+        d(BlockDef(SANDSTONE, "Sandstone", hardness = 1.2f, tool = Tool.PICK, tier = 1, top = T.SANDSTONE))
+        d(BlockDef(MUD, "Mud", hardness = 0.5f, tool = Tool.SHOVEL, top = T.MUD))
+        d(BlockDef(REED, "Reed", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.REED, drop = 133, replaceable = true))
+        d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
+    }
+
+    fun def(id: Int): BlockDef = defs[id and 127] ?: defs[0]!!
+
+    // fast lookup tables for the mesher and physics
+    val solid = BooleanArray(128) { defs[it]?.solid ?: false }
+    val opaque = BooleanArray(128) { defs[it]?.opaque ?: false }
+    val light = IntArray(128) { defs[it]?.light ?: 0 }
+    val shape = IntArray(128) { defs[it]?.shape ?: Shape.CUBE }
+}

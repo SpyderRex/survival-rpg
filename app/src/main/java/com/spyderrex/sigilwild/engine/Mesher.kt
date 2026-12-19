@@ -1,0 +1,231 @@
+package com.spyderrex.sigilwild.engine
+
+/**
+ * Turns a chunk into GPU geometry: one quad per visible face, with corner ambient occlusion and
+ * baked light (sky + block light flooded across chunk borders).
+ *
+ * Vertex = 12 bytes: ushort x16, y16, z16, tile | ubyte normal*4+corner, ao(0..3), sky(0..15), block(0..15)
+ */
+class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int)
+
+class Mesher(private val world: World) {
+    companion object {
+        const val M = 15                      // light margin around the chunk
+        const val RW = 16 + 2 * M             // region width
+        const val VB = 12                     // bytes per vertex
+        private val DX = intArrayOf(1, -1, 0, 0, 0, 0)
+        private val DY = intArrayOf(0, 0, 1, -1, 0, 0)
+        private val DZ = intArrayOf(0, 0, 0, 0, 1, -1)
+        // corners (LB, RB, RT, LT) seen from outside, per face
+        private val CORN = arrayOf(
+            intArrayOf(1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1),
+            intArrayOf(0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0),
+            intArrayOf(0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0),
+            intArrayOf(0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1),
+            intArrayOf(0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1),
+            intArrayOf(1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0),
+        )
+    }
+
+    // reused per job (one Mesher per worker thread)
+    private val rb = ByteArray(RW * Chunk.H * RW)      // region blocks
+    private val sky = ByteArray(RW * Chunk.H * RW)
+    private val blk = ByteArray(RW * Chunk.H * RW)
+    private val queue = IntArray(RW * Chunk.H * RW)
+    private var out = ByteArray(1 shl 18); private var outN = 0; private var outQuads = 0
+    private var tout = ByteArray(1 shl 15); private var toutN = 0; private var toutQuads = 0
+
+    private fun ri(x: Int, y: Int, z: Int) = (y * RW + z) * RW + x
+
+    /** Returns null if the neighbours are not all generated yet. */
+    fun build(c: Chunk): MeshData? {
+        val version = c.version
+        // ---- gather the region (chunk + margin) from up to 9 chunks
+        val neigh = arrayOfNulls<Chunk>(9)
+        for (dz in -1..1) for (dx in -1..1) {
+            val n = world.chunk(c.cx + dx, c.cz + dz) ?: return null
+            if (!n.generated) return null
+            neigh[(dz + 1) * 3 + dx + 1] = n
+        }
+        for (z in 0 until RW) for (x in 0 until RW) {
+            val wx = x - M; val wz = z - M
+            val ncx = if (wx < 0) 0 else if (wx >= 16) 2 else 1
+            val ncz = if (wz < 0) 0 else if (wz >= 16) 2 else 1
+            val n = neigh[ncz * 3 + ncx]!!
+            val lx = wx - (ncx - 1) * 16; val lz = wz - (ncz - 1) * 16
+            val col = (lz * 16 + lx)
+            for (y in 0 until Chunk.H) rb[ri(x, y, z)] = n.blocks[(y * 16 + lz) * 16 + lx]
+            // sky: full above the column's top opaque block
+            val h = n.height[col]
+            for (y in 0 until Chunk.H) sky[ri(x, y, z)] = if (y > h) 15 else 0
+        }
+        computeLight()
+        // ---- faces
+        outN = 0; outQuads = 0; toutN = 0; toutQuads = 0
+        for (y in 0 until Chunk.H) for (z in 0 until 16) for (x in 0 until 16) {
+            val id = rb[ri(x + M, y, z + M)].toInt() and 127
+            if (id == B.AIR) continue
+            val d = B.def(id)
+            when (d.shape) {
+                Shape.CROSS, Shape.TORCH -> cross(x, y, z, d)
+                Shape.FLAT -> flat(x, y, z, d)
+                else -> cube(x, y, z, id, d)
+            }
+        }
+        return MeshData(Chunk.key(c.cx, c.cz), version, out.copyOf(outN), outQuads, tout.copyOf(toutN), toutQuads)
+    }
+
+    private fun computeLight() {
+        java.util.Arrays.fill(blk, 0)
+        var qh = 0; var qt = 0
+        // block light sources
+        for (y in 0 until Chunk.H) for (z in 0 until RW) for (x in 0 until RW) {
+            val i = ri(x, y, z)
+            val l = B.light[rb[i].toInt() and 127]
+            if (l > 0) { blk[i] = l.toByte(); queue[qt++] = i }
+        }
+        qt = flood(blk, 0, qt)
+        // sky light: spread sideways and down from lit cells into shaded open cells
+        qh = 0; qt = 0
+        for (y in 1 until Chunk.H - 1) for (z in 1 until RW - 1) for (x in 1 until RW - 1) {
+            val i = ri(x, y, z)
+            if (sky[i].toInt() != 15) continue
+            // only frontier cells next to a shaded open cell need to spread
+            if (shadedOpen(i - 1) || shadedOpen(i + 1) || shadedOpen(i - RW) || shadedOpen(i + RW) || shadedOpen(i - RW * RW)) queue[qt++] = i
+        }
+        flood(sky, qh, qt)
+    }
+
+    private fun shadedOpen(i: Int) = sky[i].toInt() < 14 && !B.opaque[rb[i].toInt() and 127]
+
+    private fun flood(arr: ByteArray, h0: Int, t0: Int): Int {
+        var qh = h0; var qt = t0
+        val n = queue.size
+        while (qh != qt) {
+            val i = queue[qh]; qh = (qh + 1) % n
+            val l = arr[i].toInt() - 1
+            if (l <= 0) continue
+            val y = i / (RW * RW); val rem = i - y * RW * RW; val z = rem / RW; val x = rem - z * RW
+            fun go(j: Int) {
+                if (arr[j] >= l) return
+                val b = rb[j].toInt() and 127
+                if (B.opaque[b]) return
+                arr[j] = l.toByte()
+                queue[qt] = j; qt = (qt + 1) % n
+            }
+            if (x > 0) go(i - 1); if (x < RW - 1) go(i + 1)
+            if (z > 0) go(i - RW); if (z < RW - 1) go(i + RW)
+            if (y > 0) go(i - RW * RW); if (y < Chunk.H - 1) go(i + RW * RW)
+        }
+        return qt
+    }
+
+    private fun idAt(x: Int, y: Int, z: Int): Int = if (y < 0) B.BEDROCK else if (y >= Chunk.H) B.AIR else rb[ri(x + M, y, z + M)].toInt() and 127
+    private fun opq(x: Int, y: Int, z: Int) = if (y < 0) true else if (y >= Chunk.H) false else B.opaque[rb[ri(x + M, y, z + M)].toInt() and 127]
+    private fun skyAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H) 15 else if (y < 0) 0 else sky[ri(x + M, y, z + M)].toInt()
+    private fun blkAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H || y < 0) 0 else blk[ri(x + M, y, z + M)].toInt()
+
+    private fun visible(id: Int, n: Int, d: BlockDef): Boolean {
+        if (n == B.AIR) return true
+        if (B.opaque[n]) return false
+        if (n == id) return false          // water-water, glass-glass, leaves-leaves
+        if (d.translucent && B.def(n).translucent) return false
+        return true
+    }
+
+    private fun cube(x: Int, y: Int, z: Int, id: Int, d: BlockDef) {
+        val liquid = d.shape == Shape.LIQUID
+        for (f in 0 until 6) {
+            val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]
+            val nid = idAt(nx, ny, nz)
+            if (!visible(id, nid, d)) continue
+            if (liquid && f == 3 && nid != B.AIR) continue
+            val tile = when (f) { 2 -> d.top; 3 -> d.bottom; else -> d.side }
+            val topDrop = liquid && idAt(x, y + 1, z) != B.WATER
+            emitFace(x, y, z, f, tile, d.translucent, if (topDrop) 14 else 16)
+        }
+    }
+
+    private fun emitFace(x: Int, y: Int, z: Int, f: Int, tile: Int, trans: Boolean, topH: Int) {
+        val c = CORN[f]
+        val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]
+        // tangent axes for AO
+        val aos = IntArray(4); val sks = IntArray(4); val bls = IntArray(4)
+        for (k in 0 until 4) {
+            val cx = c[k * 3]; val cy = c[k * 3 + 1]; val cz = c[k * 3 + 2]
+            val ux: Int; val uy: Int; val uz: Int; val vx: Int; val vy: Int; val vz: Int
+            when (f) {
+                0, 1 -> { ux = 0; uy = if (cy == 1) 1 else -1; uz = 0; vx = 0; vy = 0; vz = if (cz == 1) 1 else -1 }
+                2, 3 -> { ux = if (cx == 1) 1 else -1; uy = 0; uz = 0; vx = 0; vy = 0; vz = if (cz == 1) 1 else -1 }
+                else -> { ux = if (cx == 1) 1 else -1; uy = 0; uz = 0; vx = 0; vy = if (cy == 1) 1 else -1; vz = 0 }
+            }
+            val s1 = opq(nx + ux, ny + uy, nz + uz); val s2 = opq(nx + vx, ny + vy, nz + vz)
+            val cc = opq(nx + ux + vx, ny + uy + vy, nz + uz + vz)
+            aos[k] = if (s1 && s2) 0 else 3 - ((if (s1) 1 else 0) + (if (s2) 1 else 0) + (if (cc) 1 else 0))
+            // smooth light: average the open cells around this corner
+            var sSum = skyAt(nx, ny, nz); var bSum = blkAt(nx, ny, nz); var cnt = 1
+            if (!s1) { sSum += skyAt(nx + ux, ny + uy, nz + uz); bSum += blkAt(nx + ux, ny + uy, nz + uz); cnt++ }
+            if (!s2) { sSum += skyAt(nx + vx, ny + vy, nz + vz); bSum += blkAt(nx + vx, ny + vy, nz + vz); cnt++ }
+            if (!cc && !(s1 && s2)) { sSum += skyAt(nx + ux + vx, ny + uy + vy, nz + uz + vz); bSum += blkAt(nx + ux + vx, ny + uy + vy, nz + uz + vz); cnt++ }
+            sks[k] = sSum / cnt; bls[k] = bSum / cnt
+        }
+        // flip the diagonal so AO shading doesn't crease
+        val rot = if (aos[0] + aos[2] < aos[1] + aos[3]) 1 else 0
+        for (j in 0 until 4) {
+            val k = (j + rot) % 4
+            val px = (x + c[k * 3]) * 16
+            val py = y * 16 + (if (c[k * 3 + 1] == 1) topH else 0)
+            val pz = (z + c[k * 3 + 2]) * 16
+            put(trans, px, py, pz, tile, f * 4 + k, aos[k], sks[k], bls[k])
+        }
+        if (trans) toutQuads++ else outQuads++
+    }
+
+    private fun cross(x: Int, y: Int, z: Int, d: BlockDef) {
+        val s = skyAt(x, y, z); val b = blkAt(x, y, z)
+        val lo = 2; val hi = 14
+        val pts = arrayOf(intArrayOf(lo, lo, hi, hi), intArrayOf(lo, hi, hi, lo))
+        for (p in pts) {
+            for (side in 0..1) {
+                // corners: LB, RB, RT, LT
+                val xs = if (side == 0) intArrayOf(p[0], p[2], p[2], p[0]) else intArrayOf(p[2], p[0], p[0], p[2])
+                val zs = if (side == 0) intArrayOf(p[1], p[3], p[3], p[1]) else intArrayOf(p[3], p[1], p[1], p[3])
+                val ys = intArrayOf(0, 0, 16, 16)
+                for (k in 0 until 4) put(false, x * 16 + xs[k], y * 16 + ys[k], z * 16 + zs[k], d.top, 6 * 4 + k, 3, s, b)
+                outQuads++
+            }
+        }
+    }
+
+    private fun flat(x: Int, y: Int, z: Int, d: BlockDef) {
+        val h = if (d.id == B.BED) 8 else 1
+        val s = maxOf(skyAt(x, y, z), skyAt(x, y + 1, z)); val b = maxOf(blkAt(x, y, z), blkAt(x, y + 1, z))
+        val c = CORN[2]
+        for (k in 0 until 4) put(false, (x + c[k * 3]) * 16, y * 16 + h, (z + c[k * 3 + 2]) * 16, d.top, 2 * 4 + k, 3, s, b)
+        outQuads++
+        for (f in intArrayOf(0, 1, 4, 5)) {
+            if (opq(x + DX[f], y, z + DZ[f])) continue
+            val cf = CORN[f]
+            for (k in 0 until 4) put(false, (x + cf[k * 3]) * 16, y * 16 + (if (cf[k * 3 + 1] == 1) h else 0), (z + cf[k * 3 + 2]) * 16, d.side, f * 4 + k, 3, s, b)
+            outQuads++
+        }
+    }
+
+    private fun put(trans: Boolean, px: Int, py: Int, pz: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int) {
+        if (trans) {
+            if (toutN + VB > tout.size) tout = tout.copyOf(tout.size * 2)
+            write(tout, toutN, px, py, pz, tile, info, ao, s, b); toutN += VB
+        } else {
+            if (outN + VB > out.size) out = out.copyOf(out.size * 2)
+            write(out, outN, px, py, pz, tile, info, ao, s, b); outN += VB
+        }
+    }
+
+    private fun write(a: ByteArray, o: Int, px: Int, py: Int, pz: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int) {
+        a[o] = px.toByte(); a[o + 1] = (px shr 8).toByte()
+        a[o + 2] = py.toByte(); a[o + 3] = (py shr 8).toByte()
+        a[o + 4] = pz.toByte(); a[o + 5] = (pz shr 8).toByte()
+        a[o + 6] = tile.toByte(); a[o + 7] = 0
+        a[o + 8] = info.toByte(); a[o + 9] = ao.toByte(); a[o + 10] = s.toByte(); a[o + 11] = b.toByte()
+    }
+}

@@ -1,0 +1,265 @@
+package com.spyderrex.sigilwild.engine
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Paints every block texture in code: a 16x4 grid of 16x16 pixel tiles (256x64 ARGB).
+ * No image files are needed; the look is hand-tuned pixel art made from noise.
+ */
+object Atlas {
+    const val TILE = 16
+    const val COLS = 16
+    const val ROWS = 4
+    const val W = TILE * COLS
+    const val H = TILE * ROWS
+
+    private lateinit var px: IntArray
+    private var tx = 0; private var ty = 0
+
+    private fun argb(a: Int, r: Int, g: Int, b: Int) = (a.coerceIn(0, 255) shl 24) or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+    private fun rgb(c: Int, mul: Float = 1f, a: Int = 255): Int =
+        argb(a, (((c shr 16) and 255) * mul).toInt(), (((c shr 8) and 255) * mul).toInt(), ((c and 255) * mul).toInt())
+    private fun mix(c1: Int, c2: Int, t: Float): Int {
+        val tt = t.coerceIn(0f, 1f)
+        fun ch(s: Int) = ((((c1 shr s) and 255) * (1 - tt)) + (((c2 shr s) and 255) * tt)).toInt()
+        return argb(255, ch(16), ch(8), ch(0))
+    }
+    private fun set(x: Int, y: Int, c: Int) { if (x in 0..15 && y in 0..15) px[(ty * TILE + y) * W + tx * TILE + x] = c }
+    private fun get(x: Int, y: Int) = px[(ty * TILE + y) * W + tx * TILE + x]
+    private fun n(x: Int, y: Int, s: Int) = Noise.hash(x, y, 0, s)
+    private fun sn(x: Float, y: Float, s: Int) = Noise.perlin(x, y, s) * 0.5f + 0.5f
+
+    private fun tile(i: Int) { tx = i % COLS; ty = i / COLS }
+
+    /** Base fill: colour with per-pixel jitter and soft blotches. */
+    private fun base(c: Int, jitter: Float, blot: Float, s: Int) {
+        for (y in 0 until 16) for (x in 0 until 16) {
+            val m = 1f + (n(x, y, s) - 0.5f) * jitter + (sn(x / 5f, y / 5f, s + 9) - 0.5f) * blot
+            set(x, y, rgb(c, m))
+        }
+    }
+    private fun speck(c: Int, density: Float, s: Int, size: Int = 1) {
+        for (y in 0 until 16) for (x in 0 until 16) if (n(x, y, s) < density) {
+            for (dy in 0 until size) for (dx in 0 until size) set(x + dx, y + dy, rgb(c, 0.85f + n(x + dx, y, s + 3) * 0.3f))
+        }
+    }
+    private fun clear() { for (y in 0 until 16) for (x in 0 until 16) set(x, y, 0) }
+    private fun ore(stone: Int, ore: Int, s: Int, glow: Boolean = false) {
+        tile(stone); val copy = IntArray(256) { get(it % 16, it / 16) }
+        tile(ore); for (i in 0 until 256) set(i % 16, i / 16, copy[i])
+    }
+    private fun blobs(c: Int, hi: Int, count: Int, s: Int) {
+        for (k in 0 until count) {
+            val cx = 2 + (n(k, 1, s) * 12).toInt(); val cy = 2 + (n(k, 2, s) * 12).toInt()
+            val r = 1 + (n(k, 3, s) * 1.6f).toInt()
+            for (y in -r..r) for (x in -r..r) if (x * x + y * y <= r * r + (n(x + cx, y + cy, s) * 2).toInt()) {
+                set(cx + x, cy + y, if (x + y < 0) hi else rgb(c, 0.85f + n(x, y, s + 5) * 0.3f))
+            }
+        }
+    }
+    private fun border(c: Int) { for (i in 0 until 16) { set(i, 0, c); set(i, 15, c); set(0, i, c); set(15, i, c) } }
+
+    fun build(): IntArray {
+        px = IntArray(W * H)
+        // ---- grass
+        tile(T.GRASS_TOP); base(0x4E8A3A, 0.25f, 0.35f, 1); speck(0x6FB24A, 0.12f, 2); speck(0x3A6B2B, 0.1f, 3)
+        tile(T.DIRT); base(0x7A5233, 0.25f, 0.3f, 4); speck(0x5C3C24, 0.12f, 5); speck(0x9A7050, 0.06f, 6)
+        tile(T.GRASS_SIDE); base(0x7A5233, 0.25f, 0.3f, 4); speck(0x5C3C24, 0.12f, 5)
+        for (x in 0 until 16) { val d = 3 + (n(x, 0, 7) * 3).toInt(); for (y in 0 until d) set(x, y, rgb(0x4E8A3A, 0.85f + n(x, y, 8) * 0.35f)) }
+        // ---- stone family
+        tile(T.STONE); base(0x7B7B80, 0.18f, 0.35f, 10); speck(0x66666B, 0.1f, 11); speck(0x929297, 0.05f, 12)
+        for (k in 0 until 4) { var x = (n(k, 0, 13) * 16).toInt(); var y = (n(k, 1, 13) * 16).toInt(); for (i in 0 until 5) { set(x, y, rgb(0x5A5A5F)); x += if (n(k, i, 14) < 0.5f) 1 else 0; y++ } }
+        tile(T.COBBLE); base(0x6E6E72, 0.15f, 0.2f, 15)
+        for (y in 0 until 16) for (x in 0 until 16) {
+            val cx = (x + (y / 4) * 2) % 5; val cy = y % 4
+            if (cx == 0 || cy == 0) set(x, y, rgb(0x46464A)) else if (cx == 1 || cy == 1) set(x, y, rgb(0x8C8C91, 0.9f + n(x, y, 16) * 0.2f))
+        }
+        tile(T.BEDROCK); base(0x3A3A3E, 0.5f, 0.4f, 17); speck(0x1E1E22, 0.25f, 18, 2)
+        tile(T.SANDSTONE); base(0xD8C28A, 0.1f, 0.2f, 19); for (x in 0 until 16) { set(x, 4, rgb(0xBDA46C)); set(x, 11, rgb(0xBDA46C)) }
+        // ores: copy stone then add blobs
+        for ((t, c, hi, s) in listOf(Quad(T.COAL_ORE, 0x222225, 0x3E3E44, 20), Quad(T.IRON_ORE, 0xC9926A, 0xE8B894, 21), Quad(T.AETHER_ORE, 0x7AE0FF, 0xE6FBFF, 22))) {
+            ore(T.STONE, t, s); blobs(c, hi, 5, s)
+        }
+        // ---- sand / snow / ice / clay / mud
+        tile(T.SAND); base(0xDCCB8E, 0.14f, 0.25f, 23); speck(0xC4B077, 0.12f, 24); speck(0xEFE2AE, 0.06f, 25)
+        tile(T.SNOW); base(0xEEF3F8, 0.06f, 0.1f, 26); speck(0xD4DEEA, 0.08f, 27)
+        tile(T.SNOW_SIDE); base(0x7A5233, 0.25f, 0.3f, 4); speck(0x5C3C24, 0.12f, 5)
+        for (x in 0 until 16) { val d = 3 + (n(x, 0, 28) * 3).toInt(); for (y in 0 until d) set(x, y, rgb(0xEEF3F8, 0.92f + n(x, y, 29) * 0.08f)) }
+        tile(T.ICE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x9CC8F0, 0.9f + n(x, y, 30) * 0.15f, 205))
+        for (k in 0 until 3) for (i in 0 until 8) set((k * 5 + i) % 16, (i * 2 + k * 3) % 16, rgb(0xDDF0FF, 1f, 230))
+        tile(T.CLAY); base(0x9AA0AE, 0.1f, 0.25f, 31)
+        tile(T.MUD); base(0x4A3826, 0.25f, 0.4f, 32); speck(0x2E2216, 0.15f, 33)
+        // ---- water (semi transparent)
+        tile(T.WATER)
+        for (y in 0 until 16) for (x in 0 until 16) {
+            val w = sin((x + y * 0.5f) * 0.8f) * 0.5f + 0.5f
+            set(x, y, rgb(mix(0x2A5CA8, 0x4A86D0, w * 0.6f + n(x, y, 34) * 0.2f), 1f, 175))
+        }
+        // ---- wood
+        tile(T.LOG_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x6B4A2B, 0.8f + sn(x * 0.9f, y * 0.12f, 35) * 0.4f))
+        tile(T.LOG_TOP); for (y in 0 until 16) for (x in 0 until 16) {
+            val d = sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)))
+            set(x, y, if (d > 7) rgb(0x5A3E24) else rgb(0xB08A5A, 0.85f + 0.15f * sin(d * 1.9f)))
+        }
+        tile(T.PALE_LOG); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xD8D2E6, 0.78f + sn(x * 0.9f, y * 0.12f, 36) * 0.35f))
+        for (k in 0 until 5) set((n(k, 0, 37) * 16).toInt(), (n(k, 1, 37) * 16).toInt(), rgb(0x2A2238))
+        tile(T.PALE_LOG_TOP); for (y in 0 until 16) for (x in 0 until 16) {
+            val d = sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)))
+            set(x, y, if (d > 7) rgb(0xBDB6CF) else rgb(0x9B7FD0, 0.85f + 0.2f * sin(d * 1.9f)))
+        }
+        tile(T.PLANKS); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4
+            val c = rgb(0xA07A48, 0.82f + sn(x * 0.4f + row * 7, y * 0.2f, 38) * 0.3f)
+            set(x, y, if (y % 4 == 3) rgb(0x6A4E2C) else if ((x + row * 5) % 16 == 0) rgb(0x7A5A34) else c)
+        }
+        // ---- leaves (cutout)
+        tile(T.LEAVES); for (y in 0 until 16) for (x in 0 until 16) {
+            val v = n(x, y, 39)
+            set(x, y, if (v < 0.16f) 0 else rgb(0x3E7A30, 0.7f + n(x, y, 40) * 0.5f))
+        }
+        tile(T.VIOLET_LEAVES); for (y in 0 until 16) for (x in 0 until 16) {
+            val v = n(x, y, 41)
+            set(x, y, if (v < 0.18f) 0 else if (v > 0.95f) rgb(0xF4D2FF) else rgb(0x7A4AB0, 0.7f + n(x, y, 42) * 0.5f))
+        }
+        // ---- glass
+        tile(T.GLASS); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xCFE8F2, 1f, 50))
+        border(rgb(0xE8F6FF, 1f, 230)); set(3, 3, rgb(0xFFFFFF, 1f, 200)); set(4, 3, rgb(0xFFFFFF, 1f, 160)); set(3, 4, rgb(0xFFFFFF, 1f, 160))
+        // ---- brick
+        tile(T.BRICK); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = if (row % 2 == 0) 0 else 4
+            val mortar = y % 4 == 3 || (x + off) % 8 == 7
+            set(x, y, if (mortar) rgb(0xBDB2A4) else rgb(0x9A4A36, 0.85f + n(x / 2, y, 43) * 0.3f))
+        }
+        // ---- torch & lantern (cutout)
+        tile(T.TORCH); clear()
+        for (y in 6 until 16) { set(7, y, rgb(0x6B4A2B)); set(8, y, rgb(0x5A3E24)) }
+        for ((x, y) in listOf(7 to 5, 8 to 5, 7 to 4, 8 to 4, 6 to 5, 9 to 5)) set(x, y, rgb(0xFFB040))
+        for ((x, y) in listOf(7 to 3, 8 to 3, 7 to 2)) set(x, y, rgb(0xFFF0A0))
+        tile(T.LANTERN); for (y in 0 until 16) for (x in 0 until 16) {
+            val frame = x == 0 || x == 15 || y == 0 || y == 15 || x == 7 || x == 8 || y == 7 || y == 8
+            set(x, y, if (frame) rgb(0x2A2A30) else rgb(0xFFD070, 0.85f + n(x, y, 44) * 0.25f))
+        }
+        // ---- crafting blocks
+        tile(T.BENCH_TOP); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xA07A48, 0.85f + n(x / 3, y, 45) * 0.2f))
+        border(rgb(0x5A3E24)); for (i in 3 until 13) { set(i, 8, rgb(0x5A3E24)); set(8, i, rgb(0x5A3E24)) }
+        for (i in 4..6) { set(i, 3, rgb(0x9A9AA0)); set(11, i + 6, rgb(0x9A9AA0)) }
+        tile(T.BENCH_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (y < 3) rgb(0x8A6438) else rgb(0x6E4E2C, 0.85f + n(x, y, 46) * 0.2f))
+        for (y in 5 until 16) { set(2, y, rgb(0x4A3420)); set(13, y, rgb(0x4A3420)) }
+        for (x in 5..10) set(x, 6, rgb(0x9A9AA0)); set(7, 7, rgb(0x9A9AA0)); set(8, 8, rgb(0x9A9AA0))
+        tile(T.FURNACE_SIDE); base(0x6E6E72, 0.15f, 0.2f, 47); border(rgb(0x46464A))
+        tile(T.FURNACE_FRONT); base(0x6E6E72, 0.15f, 0.2f, 47); border(rgb(0x46464A))
+        for (y in 8 until 14) for (x in 4 until 12) set(x, y, if (y > 10) rgb(0xFF8A30, 0.8f + n(x, y, 48) * 0.4f) else rgb(0x1A1A1E))
+        tile(T.CHEST_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x9A6A34, 0.85f + n(x / 4, y, 49) * 0.2f))
+        border(rgb(0x4A3218)); for (x in 0 until 16) set(x, 6, rgb(0x4A3218))
+        tile(T.CHEST_FRONT); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x9A6A34, 0.85f + n(x / 4, y, 49) * 0.2f))
+        border(rgb(0x4A3218)); for (x in 0 until 16) set(x, 6, rgb(0x4A3218)); for (y in 5..8) for (x in 7..8) set(x, y, rgb(0xD8C060))
+        tile(T.BED_TOP); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (y < 5) rgb(0xE8E0D0) else rgb(0x8A2E3A, 0.85f + n(x, y / 2, 50) * 0.2f))
+        tile(T.BED_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x6A2230))
+        // ---- ancient sanctum stone
+        tile(T.ANCIENT); base(0x3C4250, 0.12f, 0.25f, 51)
+        for (y in 0 until 16) for (x in 0 until 16) if (y % 8 == 0 || (x + (y / 8) * 8) % 16 == 0) set(x, y, rgb(0x262A34))
+        for (k in 0 until 6) set((n(k, 0, 52) * 16).toInt(), (n(k, 1, 52) * 16).toInt(), rgb(0x5A6A8A))
+        tile(T.MOSSY); base(0x3C4250, 0.12f, 0.25f, 51)
+        for (y in 0 until 16) for (x in 0 until 16) {
+            if (y % 8 == 0 || (x + (y / 8) * 8) % 16 == 0) set(x, y, rgb(0x262A34))
+            if (sn(x / 4f, y / 4f, 53) > 0.6f) set(x, y, rgb(0x3E6A3A, 0.8f + n(x, y, 54) * 0.4f))
+        }
+        tile(T.ANCIENT_FLOOR); base(0x343A46, 0.1f, 0.2f, 55)
+        for (y in 0 until 16) for (x in 0 until 16) if (x % 8 == 0 || y % 8 == 0) set(x, y, rgb(0x22262E))
+        // glyph tiles: a circle sigil, dim and lit
+        for ((t, line, fill) in listOf(Triple(T.GLYPH_OFF, 0x4A5878, 0x2C3240), Triple(T.GLYPH_ON, 0x9FF4FF, 0x2E5A70))) {
+            tile(t)
+            for (y in 0 until 16) for (x in 0 until 16) {
+                val dx = x - 7.5f; val dy = y - 7.5f; val d = sqrt(dx * dx + dy * dy)
+                val ring = abs(d - 5.5f) < 0.8f
+                val cross = (abs(dx) < 0.8f || abs(dy) < 0.8f) && d < 5f
+                val diag = abs(abs(dx) - abs(dy)) < 0.8f && d < 3.2f
+                set(x, y, if (ring || cross || diag) rgb(line) else rgb(fill, 0.9f + n(x, y, 56) * 0.2f))
+            }
+            border(rgb(0x1A1E26))
+        }
+        // runes: six distinct marks carved into ancient stone
+        val marks = listOf(
+            listOf(7 to 2, 7 to 3, 7 to 4, 7 to 5, 7 to 6, 7 to 7, 7 to 8, 7 to 9, 7 to 10, 7 to 11, 7 to 12, 4 to 5, 5 to 4, 6 to 3, 8 to 3, 9 to 4, 10 to 5),   // ash: arrow up
+            listOf(3 to 6, 4 to 5, 5 to 5, 6 to 6, 7 to 7, 8 to 7, 9 to 6, 10 to 5, 11 to 5, 12 to 6, 3 to 10, 4 to 9, 5 to 9, 6 to 10, 7 to 11, 8 to 11, 9 to 10, 10 to 9, 11 to 9, 12 to 10), // tide: waves
+            listOf(7 to 2, 7 to 3, 7 to 4, 7 to 5, 7 to 6, 7 to 7, 7 to 8, 7 to 9, 7 to 10, 7 to 11, 7 to 12, 7 to 13, 5 to 5, 4 to 4, 9 to 7, 10 to 6, 5 to 9, 4 to 8, 9 to 11, 10 to 10), // thorn
+            listOf(3 to 7, 4 to 7, 5 to 7, 6 to 7, 7 to 7, 8 to 7, 9 to 7, 10 to 7, 11 to 7, 12 to 7, 4 to 4, 5 to 4, 6 to 4, 7 to 4, 9 to 10, 10 to 10, 11 to 10, 12 to 10), // gale
+            listOf(5 to 3, 10 to 3, 5 to 4, 10 to 4, 6 to 5, 9 to 5, 7 to 6, 8 to 6, 7 to 7, 8 to 7, 7 to 8, 8 to 8, 6 to 9, 9 to 9, 5 to 10, 10 to 10, 5 to 11, 10 to 11), // bone: crossed
+            listOf(7 to 2, 7 to 3, 7 to 4, 7 to 10, 7 to 11, 7 to 12, 2 to 7, 3 to 7, 4 to 7, 10 to 7, 11 to 7, 12 to 7, 5 to 5, 9 to 5, 5 to 9, 9 to 9, 7 to 7), // star
+        )
+        for (i in 0 until 6) {
+            tile(T.RUNE0 + i); base(0x3C4250, 0.12f, 0.25f, 57 + i)
+            for ((x, y) in marks[i]) { set(x, y, rgb(0x8FA8D8)); set(x + 1, y, rgb(0x5C6E96)) }
+            border(rgb(0x262A34))
+        }
+        tile(T.RUNE_LIT); base(0x3C4250, 0.12f, 0.25f, 63)
+        for (y in 0 until 16) for (x in 0 until 16) {
+            val d = sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))
+            if (d < 6.5f) set(x, y, mix(0xFFF6C8, 0xFFB040, d / 6.5f))
+        }
+        border(rgb(0x262A34))
+        // altar
+        tile(T.ALTAR_SIDE); base(0x4A4458, 0.1f, 0.2f, 64)
+        for (x in 0 until 16) { set(x, 1, rgb(0xC8A850)); set(x, 14, rgb(0xC8A850)) }
+        for (y in 4..11) { set(4, y, rgb(0x8A7AB0)); set(11, y, rgb(0x8A7AB0)) }
+        tile(T.ALTAR_TOP); base(0x4A4458, 0.1f, 0.2f, 65); border(rgb(0xC8A850))
+        for (y in 0 until 16) for (x in 0 until 16) { val d = sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)); if (d < 3.5f) set(x, y, mix(0xFFFFFF, 0xC89BFF, d / 3.5f)) }
+        tile(T.ALTAR_USED); base(0x4A4458, 0.1f, 0.2f, 65); border(rgb(0x8A7A50))
+        tile(T.SEAL); for (y in 0 until 16) for (x in 0 until 16) {
+            val v = sin((x + y) * 0.9f) * 0.5f + 0.5f
+            set(x, y, rgb(mix(0x6A3AC8, 0xC89BFF, v), 1f, 150 + (v * 60).toInt()))
+        }
+        tile(T.PEDESTAL); base(0x4A4458, 0.1f, 0.2f, 66); border(rgb(0xC8A850))
+        for (y in 5..10) for (x in 5..10) set(x, y, mix(0xD8FFF4, 0x40C8A8, (abs(x - 7.5f) + abs(y - 7.5f)) / 5f))
+        tile(T.PEDESTAL_EMPTY); base(0x4A4458, 0.1f, 0.2f, 66); border(rgb(0x8A7A50))
+        tile(T.TABLET); base(0x3C4250, 0.12f, 0.25f, 67)
+        for (y in 3..12) for (x in 3..12) set(x, y, rgb(0x8C8470, 0.9f + n(x, y, 68) * 0.15f))
+        for (row in 0 until 4) for (x in 4..11) if (n(x, row, 69) > 0.35f) set(x, 4 + row * 2, rgb(0x3A3428))
+        tile(T.PLATE); base(0x5A6070, 0.1f, 0.2f, 70); border(rgb(0x2A2E38))
+        // ---- plants (cutout)
+        tile(T.TALL_GRASS); clear()
+        for (k in 0 until 7) { val x0 = 1 + k * 2; val h = 6 + (n(k, 0, 71) * 8).toInt(); for (y in 0 until h) set(x0 + (if (y > h / 2 && k % 2 == 0) 1 else 0), 15 - y, rgb(0x5A9A40, 0.75f + y * 0.03f)) }
+        tile(T.REED); clear()
+        for (k in 0 until 4) { val x0 = 2 + k * 4; for (y in 0 until 15) set(x0, 15 - y, rgb(0x8A9A50, 0.8f + y * 0.02f)); for (y in 0 until 3) set(x0, 2 + y, rgb(0x6A4A2A)) }
+        for ((t, petal, center) in listOf(Triple(T.FLOWER_RED, 0xE04A30, 0xFFD050), Triple(T.MOONBLOOM, 0x8AD8FF, 0xFFFFFF))) {
+            tile(t); clear()
+            for (y in 7 until 16) set(7, y, rgb(0x3E7A30)); set(6, 11, rgb(0x3E7A30)); set(5, 10, rgb(0x3E7A30)); set(8, 12, rgb(0x3E7A30)); set(9, 11, rgb(0x3E7A30))
+            for ((dx, dy) in listOf(0 to -2, 0 to 2, -2 to 0, 2 to 0, -1 to -1, 1 to -1, -1 to 1, 1 to 1)) set(7 + dx, 5 + dy, rgb(petal, 0.9f + n(dx, dy, 72) * 0.2f))
+            set(7, 5, rgb(center))
+        }
+        tile(T.MUSHROOM); clear()
+        for (y in 9 until 16) { set(7, y, rgb(0xE8E0C8)); set(8, y, rgb(0xD0C8B0)) }
+        for (y in 4..8) for (x in 3..12) { val d = ((x - 7.5f) / 5f).let { it * it } + ((y - 8.5f) / 4.5f).let { it * it }; if (d < 1f) set(x, y, mix(0x40FFC8, 0x1A8A70, d)) }
+        set(5, 6, rgb(0xE8FFF8)); set(9, 5, rgb(0xE8FFF8)); set(10, 7, rgb(0xE8FFF8))
+        tile(T.BERRY); clear()
+        for (y in 0 until 16) for (x in 0 until 16) { val d = ((x - 7.5f) / 7.5f).let { it * it } + ((y - 9f) / 7f).let { it * it }; if (d < 1f && n(x, y, 73) > 0.2f) set(x, y, rgb(0x2E6A2A, 0.7f + n(x, y, 74) * 0.4f)) }
+        for (k in 0 until 7) { val x = 3 + (n(k, 0, 75) * 10).toInt(); val y = 5 + (n(k, 1, 75) * 9).toInt(); set(x, y, rgb(0x5A2AA0)); set(x + 1, y, rgb(0x8A5AE0)) }
+        // ---- cactus
+        tile(T.CACTUS_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (x == 0 || x == 15) 0 else rgb(0x3E8A3A, 0.8f + (if (x % 4 == 1) 0.25f else 0f) + n(x, y, 76) * 0.1f))
+        for (k in 0 until 8) set(1 + (n(k, 0, 77) * 14).toInt(), (n(k, 1, 77) * 16).toInt(), rgb(0xE8E0B0))
+        tile(T.CACTUS_TOP); base(0x4E9A44, 0.15f, 0.2f, 78); border(rgb(0x2E6A2A))
+        return px
+    }
+
+    private data class Quad(val a: Int, val b: Int, val c: Int, val d: Int)
+
+    /** Average colour of a tile (for the map and particles). */
+    fun average(atlas: IntArray, tileIndex: Int): Int {
+        val x0 = (tileIndex % COLS) * TILE; val y0 = (tileIndex / COLS) * TILE
+        var r = 0L; var g = 0L; var b = 0L; var n = 0
+        for (y in 0 until TILE) for (x in 0 until TILE) {
+            val c = atlas[(y0 + y) * W + x0 + x]
+            if ((c ushr 24) < 40) continue
+            r += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255; n++
+        }
+        if (n == 0) return 0xFF000000.toInt()
+        return argb(255, (r / n).toInt(), (g / n).toInt(), (b / n).toInt())
+    }
+
+    @Suppress("unused") private fun unused() = max(min(cos(0f), 1f), 0f)
+}

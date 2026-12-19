@@ -1,0 +1,157 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.World
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/** Anything with a body that moves through the voxel world. Position is the centre of the feet. */
+open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val height: Float) {
+    var vx = 0f; var vy = 0f; var vz = 0f
+    var yaw = 0f
+    var onGround = false
+    var inWater = false; var headInWater = false
+    var fallSpeed = 0f
+    var walkPhase = 0f
+    var stepUp = 1.05f
+
+    fun solidAt(w: World, bx: Int, by: Int, bz: Int): Boolean {
+        val id = w.get(bx, by, bz)
+        return id < 0 || B.solid[id]
+    }
+
+    fun boxFree(w: World, x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Boolean {
+        for (by in floor(y0).toInt()..floor(y1 - 0.001f).toInt()) for (bz in floor(z0).toInt()..floor(z1 - 0.001f).toInt()) for (bx in floor(x0).toInt()..floor(x1 - 0.001f).toInt())
+            if (solidAt(w, bx, by, bz)) return false
+        return true
+    }
+
+    fun free(w: World, px: Float, py: Float, pz: Float) = boxFree(w, px - halfW, py, pz - halfW, px + halfW, py + height, pz + halfW)
+
+    /** Moves with collision. Returns true if blocked horizontally. */
+    fun move(w: World, dt: Float): Boolean {
+        val feet = w.get(floor(x).toInt(), floor(y + 0.1f).toInt(), floor(z).toInt())
+        val mid = w.get(floor(x).toInt(), floor(y + height * 0.5f).toInt(), floor(z).toInt())
+        inWater = feet == B.WATER || mid == B.WATER
+        headInWater = w.get(floor(x).toInt(), floor(y + height - 0.15f).toInt(), floor(z).toInt()) == B.WATER
+        // vertical
+        val ny = y + vy * dt
+        if (free(w, x, ny, z)) { y = ny; onGround = false }
+        else {
+            if (vy < 0) {
+                onGround = true; fallSpeed = -vy
+                val snap = floor(ny) + 1f
+                if (snap <= y + 0.001f && free(w, x, snap, z)) y = snap
+            }
+            vy = 0f
+        }
+        var blocked = false
+        // horizontal, one axis at a time, with step-up
+        val nx = x + vx * dt
+        if (free(w, nx, y, z)) x = nx
+        else if (onGround && vy <= 0 && free(w, nx, y + stepUp, z) && free(w, x, y + stepUp, z)) { y += stepUp; x = nx }
+        else { vx = 0f; blocked = true }
+        val nz = z + vz * dt
+        if (free(w, x, y, nz)) z = nz
+        else if (onGround && vy <= 0 && free(w, x, y + stepUp, nz) && free(w, x, y + stepUp, z)) { y += stepUp; z = nz }
+        else { vz = 0f; blocked = true }
+        return blocked
+    }
+
+    fun distTo(o: Body): Float { val dx = o.x - x; val dy = o.y - y; val dz = o.z - z; return sqrt(dx * dx + dy * dy + dz * dz) }
+}
+
+enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: Float, val hostile: Boolean, val halfW: Float, val height: Float) {
+    MOSSBACK("Mossback", 22, 0, 2.6f, false, 0.45f, 1.1f),
+    HOLLOW("Hollow", 30, 8, 3.1f, true, 0.3f, 1.9f),
+    CRAWLER("Crawler", 18, 6, 4.4f, true, 0.55f, 0.7f),
+    WARDEN("Sanctum Warden", 70, 13, 2.8f, true, 0.45f, 2.3f),
+    FROSTWOLF("Frostwolf", 26, 7, 4.6f, true, 0.4f, 0.9f),
+    WISP("Wisp", 4, 0, 1.6f, false, 0.2f, 0.4f),
+}
+
+class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) : Body(x, y, z, type.halfW, type.height) {
+    val id = nextId++
+    val maxHp = type.hp + level * 15
+    var hp = maxHp
+    var attackCd = 0f
+    var hurt = 0f
+    var dead = false
+    var deathT = 0f
+    var wanderYaw = 0f; var wanderT = 0f
+    var flee = 0f
+    var hoverPhase = Random.nextFloat() * 6f
+    var aggro = false
+    var attackAnim = 0f
+
+    companion object { var nextId = 1 }
+
+    val damage get() = type.damage + level * 3
+
+    /** One AI + physics step. Returns damage dealt to the player this step. */
+    fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float): Int {
+        if (dead) { deathT += dt; return 0 }
+        attackCd -= dt; hurt -= dt; flee -= dt; attackAnim = (attackAnim - dt * 3f).coerceAtLeast(0f)
+        var dealt = 0
+        val dx = p.x - x; val dz = p.z - z
+        val dist = sqrt(dx * dx + dz * dz)
+        var wantX = 0f; var wantZ = 0f; var speed = type.speed
+        if (type == MobType.WISP) {
+            // drift, bob, flee a little when the player is close
+            wanderT -= dt
+            if (wanderT <= 0) { wanderYaw = rnd.nextFloat() * 6.283f; wanderT = 2f + rnd.nextFloat() * 3f }
+            val away = if (dist < 4f) 1f else 0f
+            wantX = cos(wanderYaw) - dx / (dist + 0.01f) * away * 2f; wantZ = sin(wanderYaw) - dz / (dist + 0.01f) * away * 2f
+            hoverPhase += dt
+            val ground = w.surfaceY(floor(x).toInt(), floor(z).toInt())
+            vy = ((ground + 2.2f + sin(hoverPhase * 1.3f) * 0.6f) - y) * 2f
+            vx = wantX * speed; vz = wantZ * speed
+            // fly: no collision with plants, simple solid test
+            val nx = x + vx * dt; val nz = z + vz * dt; val ny = y + vy * dt
+            if (free(w, nx, ny, nz)) { x = nx; y = ny; z = nz }
+            yaw = atan2(vz, vx)
+            return 0
+        }
+        if (type.hostile) {
+            val sees = dist < (if (daylight < 0.3f) 22f else 14f) && abs(p.y - y) < 8f
+            if (sees) aggro = true
+            if (dist > 40f) aggro = false
+            if (wardActive) {
+                val wdx = x - wardX; val wdz = z - wardZ
+                val wd = sqrt(wdx * wdx + wdz * wdz)
+                if (wd < 6f) { aggro = false; wantX = wdx / (wd + 0.01f); wantZ = wdz / (wd + 0.01f); speed *= 1.3f }
+            }
+            if (aggro && wantX == 0f && wantZ == 0f) {
+                wantX = dx / (dist + 0.01f); wantZ = dz / (dist + 0.01f)
+                if (dist < 1.2f + type.halfW && abs(p.y - y) < 1.8f) {
+                    wantX = 0f; wantZ = 0f
+                    if (attackCd <= 0f) { attackCd = 1.1f; dealt = damage; attackAnim = 1f }
+                }
+            }
+        } else if (flee > 0f) {
+            wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= 1.6f
+        }
+        if (wantX == 0f && wantZ == 0f && !aggro) {
+            wanderT -= dt
+            if (wanderT <= 0) { wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f }
+            if (!wanderYaw.isNaN()) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }
+        }
+        val accel = if (onGround) 10f else 3f
+        vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
+        vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
+        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt
+        val blocked = move(w, dt)
+        if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
+        val sp = sqrt(vx * vx + vz * vz)
+        if (sp > 0.2f) yaw = atan2(vz, vx)
+        walkPhase += sp * dt * 3f
+        // hollows burn away in sunlight on the surface
+        if (type == MobType.HOLLOW && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
+        return dealt
+    }
+}

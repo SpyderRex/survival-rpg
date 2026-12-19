@@ -1,0 +1,417 @@
+package com.spyderrex.sigilwild.gl
+
+import android.content.Context
+import android.opengl.GLES30.*
+import android.opengl.GLSurfaceView
+import android.util.Log
+import com.spyderrex.sigilwild.engine.Atlas
+import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Chunk
+import com.spyderrex.sigilwild.engine.Shaders
+import com.spyderrex.sigilwild.game.Game
+import com.spyderrex.sigilwild.game.FloatList
+import com.spyderrex.sigilwild.game.Models
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+class RenderSettings {
+    @Volatile var radius = 4
+    @Volatile var quality = 0           // 0 auto, 1 fast, 2 sharp
+    @Volatile var brightness = 1f
+    @Volatile var fov = 70f
+    @Volatile var fps = 0f
+    @Volatile var scaleNow = 0.7f
+    @Volatile var errors = 0
+}
+
+class GameView(ctx: Context, holder: () -> Game?, settings: RenderSettings) : GLSurfaceView(ctx) {
+    init {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+        preserveEGLContextOnPause = true
+        setRenderer(WorldRenderer(holder, settings))
+        renderMode = RENDERMODE_CONTINUOUSLY
+    }
+}
+
+private class Prog(vs: String, fs: String) {
+    val id: Int
+    private val locs = HashMap<String, Int>()
+    init {
+        val v = sh(GL_VERTEX_SHADER, Shaders.ES_HEADER + vs); val f = sh(GL_FRAGMENT_SHADER, Shaders.ES_HEADER + fs)
+        id = glCreateProgram(); glAttachShader(id, v); glAttachShader(id, f); glLinkProgram(id)
+        val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) throw RuntimeException("link: " + glGetProgramInfoLog(id))
+        glDeleteShader(v); glDeleteShader(f)
+    }
+    private fun sh(t: Int, src: String): Int {
+        val s = glCreateShader(t); glShaderSource(s, src); glCompileShader(s)
+        val ok = IntArray(1); glGetShaderiv(s, GL_COMPILE_STATUS, ok, 0)
+        if (ok[0] == 0) throw RuntimeException("compile: " + glGetShaderInfoLog(s))
+        return s
+    }
+    fun use() = glUseProgram(id)
+    fun loc(n: String) = locs.getOrPut(n) { glGetUniformLocation(id, n) }
+    fun f(n: String, v: Float) { val l = loc(n); if (l >= 0) glUniform1f(l, v) }
+    fun i(n: String, v: Int) { val l = loc(n); if (l >= 0) glUniform1i(l, v) }
+    fun v2(n: String, a: Float, b: Float) { val l = loc(n); if (l >= 0) glUniform2f(l, a, b) }
+    fun v3(n: String, a: Float, b: Float, c: Float) { val l = loc(n); if (l >= 0) glUniform3f(l, a, b, c) }
+    fun v4(n: String, a: Float, b: Float, c: Float, d: Float) { val l = loc(n); if (l >= 0) glUniform4f(l, a, b, c, d) }
+    fun m4(n: String, m: FloatArray) { val l = loc(n); if (l >= 0) glUniformMatrix4fv(l, 1, false, m, 0) }
+    fun v4a(n: String, a: FloatArray, count: Int) { val l = loc(n); if (l >= 0 && count > 0) glUniform4fv(l, count, a, 0) }
+}
+
+private class GpuChunk(val key: Long) {
+    var vbo = 0; var quads = 0
+    var tvbo = 0; var tquads = 0
+    var version = -1
+    val cx = Chunk.keyX(key); val cz = Chunk.keyZ(key)
+}
+
+class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
+    private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog
+    private lateinit var skyP: Prog; private lateinit var lineP: Prog; private lateinit var blitP: Prog
+    private var atlasTex = 0; private var indexBuf = 0
+    private var cubeVbo = 0; private var quadVbo = 0; private var fsVbo = 0; private var lineVbo = 0
+    private var instVbo = 0; private var partVbo = 0
+    private var fbo = 0; private var fboTex = 0; private var fboDepth = 0; private var fbW = 0; private var fbH = 0
+    private var vw = 1; private var vh = 1
+    private val chunks = HashMap<Long, GpuChunk>()
+    private var lastGame: Game? = null
+    private val inst = FloatList(); private val parts = FloatList()
+    private var scratch: ByteBuffer = ByteBuffer.allocateDirect(1 shl 20).order(ByteOrder.nativeOrder())
+    private var fscratch: FloatBuffer = ByteBuffer.allocateDirect(1 shl 18).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private var last = 0L; private var fpsT = 0f; private var fpsN = 0
+    private var scale = 0.7f; private var perfT = 0f; private var perfN = 0; private var locked = false
+    private var failed = false
+    private val vp = FloatArray(16); private val invVp = FloatArray(16)
+    private var hurtFlash = 0f; private var lastHp = -1f
+    private val dyn = FloatArray(16); private val dynCol = FloatArray(16)
+
+    companion object { const val MAXQ = 16384 }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null
+        try {
+            chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
+            partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
+            lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
+        } catch (e: Exception) { Log.e("Sigilwild", "shader", e); failed = true; com.spyderrex.sigilwild.ui.CrashLog.nonFatal("shaders", e); return }
+        // atlas
+        val px = Atlas.build()
+        val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder())
+        for (c in px) { bb.put(((c shr 16) and 255).toByte()); bb.put(((c shr 8) and 255).toByte()); bb.put((c and 255).toByte()); bb.put(((c ushr 24) and 255).toByte()) }
+        bb.flip()
+        val ids = IntArray(1)
+        glGenTextures(1, ids, 0); atlasTex = ids[0]
+        glBindTexture(GL_TEXTURE_2D, atlasTex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Atlas.W, Atlas.H, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        // shared quad index buffer
+        val ib = ByteBuffer.allocateDirect(MAXQ * 6 * 2).order(ByteOrder.nativeOrder())
+        for (q in 0 until MAXQ) { val b = q * 4; for (k in intArrayOf(0, 1, 2, 0, 2, 3)) ib.putShort((b + k).toShort()) }
+        ib.flip()
+        indexBuf = buf(); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf); glBufferData(GL_ELEMENT_ARRAY_BUFFER, ib.capacity(), ib, GL_STATIC_DRAW)
+        // unit cube with normals (36 verts)
+        val cube = FloatList()
+        val faces = arrayOf(
+            floatArrayOf(1f, 0f, 0f), floatArrayOf(-1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, -1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 0f, -1f))
+        for (n in faces) {
+            val (u, v) = if (n[0] != 0f) floatArrayOf(0f, 1f, 0f) to floatArrayOf(0f, 0f, 1f) else if (n[1] != 0f) floatArrayOf(1f, 0f, 0f) to floatArrayOf(0f, 0f, 1f) else floatArrayOf(1f, 0f, 0f) to floatArrayOf(0f, 1f, 0f)
+            val corners = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)
+            for ((a, b) in corners) {
+                for (k in 0 until 3) cube.add(n[k] + u[k] * a + v[k] * b)
+                for (k in 0 until 3) cube.add(n[k])
+            }
+        }
+        cubeVbo = buf(); upload(cubeVbo, cube.a, cube.n)
+        quadVbo = buf(); upload(quadVbo, floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f), 12)
+        fsVbo = quadVbo
+        val L = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 0f,
+            0f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 0f,
+            0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 0f, 1f, 1f)
+        lineVbo = buf(); upload(lineVbo, L, L.size)
+        instVbo = buf(); partVbo = buf()
+        last = System.nanoTime()
+    }
+
+    private fun buf(): Int { val b = IntArray(1); glGenBuffers(1, b, 0); return b[0] }
+    private fun upload(b: Int, a: FloatArray, n: Int, usage: Int = GL_STATIC_DRAW) {
+        if (fscratch.capacity() < n) fscratch = ByteBuffer.allocateDirect(n * 8).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        fscratch.clear(); fscratch.put(a, 0, n); fscratch.flip()
+        glBindBuffer(GL_ARRAY_BUFFER, b); glBufferData(GL_ARRAY_BUFFER, max(4, n * 4), if (n > 0) fscratch else null, usage)
+    }
+    private fun uploadBytes(b: Int, a: ByteArray) {
+        if (scratch.capacity() < a.size) scratch = ByteBuffer.allocateDirect(a.size * 2).order(ByteOrder.nativeOrder())
+        scratch.clear(); scratch.put(a); scratch.flip()
+        glBindBuffer(GL_ARRAY_BUFFER, b); glBufferData(GL_ARRAY_BUFFER, max(4, a.size), if (a.isNotEmpty()) scratch else null, GL_STATIC_DRAW)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { vw = max(1, width); vh = max(1, height); fbW = 0 }
+
+    private fun ensureFbo() {
+        val w = max(1, (vw * scale).toInt()); val h = max(1, (vh * scale).toInt())
+        if (w == fbW && h == fbH && fbo != 0) return
+        if (fbo != 0) { glDeleteFramebuffers(1, intArrayOf(fbo), 0); glDeleteTextures(1, intArrayOf(fboTex), 0); glDeleteRenderbuffers(1, intArrayOf(fboDepth), 0) }
+        val ids = IntArray(1)
+        glGenTextures(1, ids, 0); fboTex = ids[0]
+        glBindTexture(GL_TEXTURE_2D, fboTex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glGenRenderbuffers(1, ids, 0); fboDepth = ids[0]
+        glBindRenderbuffer(GL_RENDERBUFFER, fboDepth); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h)
+        glGenFramebuffers(1, ids, 0); fbo = ids[0]
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fboTex, 0)
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, fboDepth)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        fbW = w; fbH = h
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        try { frame() } catch (e: Throwable) {
+            com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
+            try { glBindFramebuffer(GL_FRAMEBUFFER, 0); glDepthMask(true); glDisable(GL_BLEND) } catch (_: Throwable) {}
+        }
+    }
+
+    private fun adapt(dt: Float) {
+        when (settings.quality) {
+            1 -> scale = 0.55f
+            2 -> scale = 0.9f
+            else -> {
+                perfT += dt; perfN++
+                if (perfT > 2f) {
+                    val fps = perfN / perfT; perfT = 0f; perfN = 0
+                    if (fps < 26f && scale > 0.45f) { scale = max(0.45f, scale - 0.1f); locked = true }
+                    else if (fps > 55f && scale < 0.9f && !locked) scale = min(0.9f, scale + 0.1f)
+                }
+            }
+        }
+        settings.scaleNow = scale
+    }
+
+    private fun frame() {
+        val now = System.nanoTime(); val dt = min(0.1f, (now - last) / 1e9f); last = now
+        fpsT += dt; fpsN++; if (fpsT > 1f) { settings.fps = fpsN / fpsT; fpsT = 0f; fpsN = 0 }
+        if (failed) { glClearColor(0.3f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
+        val g = holder()
+        if (g !== lastGame) { for (c in chunks.values) free(c); chunks.clear(); lastGame = g }
+        if (g == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
+        g.world.radius = settings.radius
+        g.update(dt)
+        adapt(dt)
+        ensureFbo()
+        // ---- upload finished meshes (a few per frame to avoid hitches)
+        var uploads = 0
+        while (uploads < 6) {
+            val m = g.world.meshOut.poll() ?: break
+            val gc = chunks.getOrPut(m.key) { GpuChunk(m.key) }
+            if (gc.vbo == 0) { gc.vbo = buf(); gc.tvbo = buf() }
+            uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads
+            uploadBytes(gc.tvbo, m.trans); gc.tquads = m.transQuads
+            uploads++
+        }
+        while (true) { val k = g.world.unloaded.poll() ?: break; chunks.remove(k)?.let { free(it) } }
+
+        // ---- camera
+        val aspect = vw.toFloat() / vh
+        val fovy = (settings.fov * PI / 180f).toFloat() / aspect.coerceAtLeast(1f) * 1.25f
+        val proj = perspective(fovy.coerceIn(0.7f, 1.3f), aspect, 0.08f, settings.radius * 16f + 24f)
+        val cp = g.camPos; val cd = g.camDir
+        val view = lookAt(cp[0], cp[1], cp[2], cp[0] + cd[0], cp[1] + cd[1], cp[2] + cd[2])
+        mul(proj, view, vp)
+        invert(vp, invVp)
+        val dl = g.daylight
+        val sunA = (g.time * 2 * PI).toFloat()
+        val sunX = cos(sunA); val sunY = sin(sunA); val sunZ = 0.25f
+        val sl = sqrt(sunX * sunX + sunY * sunY + sunZ * sunZ)
+        val dusk = (1f - kotlin.math.abs(sunY) * 3f).coerceIn(0f, 1f) * (if (sunY > -0.2f) 1f else 0f)
+        val zen = mix3(floatArrayOf(0.02f, 0.025f, 0.06f), floatArrayOf(0.28f, 0.5f, 0.86f), dl)
+        var hor = mix3(floatArrayOf(0.05f, 0.06f, 0.1f), floatArrayOf(0.66f, 0.78f, 0.92f), dl)
+        hor = mix3(hor, floatArrayOf(0.95f, 0.55f, 0.35f), dusk * 0.6f)
+        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - 8
+        val fogCol = if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
+        val sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
+        val fogEnd = if (g.player.headInWater) 14f else settings.radius * 16f - 4f
+        val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f
+
+        // ---- dynamic lights (nearest four)
+        var dn = 0
+        fun light(x: Float, y: Float, z: Float, r: Float, cr: Float, cg: Float, cb: Float) {
+            if (dn >= 4) return
+            dyn[dn * 4] = x; dyn[dn * 4 + 1] = y; dyn[dn * 4 + 2] = z; dyn[dn * 4 + 3] = r
+            dynCol[dn * 4] = cr; dynCol[dn * 4 + 1] = cg; dynCol[dn * 4 + 2] = cb; dynCol[dn * 4 + 3] = 1f
+            dn++
+        }
+        val p = g.player
+        if (g.wispT > 0f) light(p.x, p.y + 2.1f, p.z, 11f, 1.0f, 0.92f, 0.7f)
+        val held = g.hotbarItem()
+        if (held == B.TORCH || held == B.LANTERN) light(p.x, p.y + 1.3f, p.z, 9f, 1.0f, 0.72f, 0.4f)
+        for (pr in g.projectiles) light(pr.x, pr.y, pr.z, 6f, 1f, 0.55f, 0.2f)
+        for (gl in g.glows) light(gl.x, gl.y, gl.z, gl.radius * min(1f, gl.life), gl.r, gl.g, gl.b)
+
+        // ---- render scene into the scaled buffer
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+        glViewport(0, 0, fbW, fbH)
+        glClearColor(fogCol[0], fogCol[1], fogCol[2], 1f)
+        glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND)
+        glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW)
+        // sky first (no depth write)
+        if (!underground && !g.player.headInWater) {
+            glDepthMask(false)
+            skyP.use(); skyP.m4("uInvVP", invVp); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
+            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
+            glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
+            glDepthMask(true)
+        }
+        fun lightUniforms(pr: Prog) {
+            pr.f("uDaylight", dl); pr.v3("uSunLight", sunLight[0], sunLight[1], sunLight[2]); pr.v3("uFogCol", fogCol[0], fogCol[1], fogCol[2])
+            pr.v2("uFog", fogStart, fogEnd); pr.v3("uCam", cp[0], cp[1], cp[2]); pr.i("uDynCount", dn); pr.v4a("uDyn", dyn, 4); pr.v4a("uDynCol", dynCol, 4)
+            pr.f("uBright", settings.brightness)
+        }
+        // chunks
+        chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
+        glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
+        val visible = ArrayList<GpuChunk>()
+        for (c in chunks.values) if (inFrustum(c)) visible.add(c)
+        for (c in visible) drawChunk(c, c.vbo, c.quads)
+        // creatures and player
+        Models.build(g, inst, cp[0], cp[2], settings.radius * 16f)
+        if (inst.n > 0) {
+            boxP.use(); boxP.m4("uViewProj", vp); lightUniforms(boxP); boxP.v3("uSunDir", sunX / sl, max(0.2f, sunY / sl), sunZ / sl)
+            upload(instVbo, inst.a, inst.n, GL_STREAM_DRAW)
+            glBindBuffer(GL_ARRAY_BUFFER, cubeVbo)
+            fa(0, 3, 6, 0, 0); fa(1, 3, 6, 3, 0)
+            glBindBuffer(GL_ARRAY_BUFFER, instVbo)
+            fa(2, 4, 16, 0, 1); fa(3, 4, 16, 4, 1); fa(4, 4, 16, 8, 1); fa(5, 4, 16, 12, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 36, inst.n / 16)
+            off(6)
+        }
+        // selection outline
+        if (g.ray.hit && g.targetMob == null && !g.dead) {
+            lineP.use(); lineP.m4("uViewProj", vp); lineP.v3("uOffset", g.ray.x.toFloat(), g.ray.y.toFloat(), g.ray.z.toFloat())
+            lineP.v4("uColor", 0.05f, 0.05f, 0.06f, 1f)
+            glBindBuffer(GL_ARRAY_BUFFER, lineVbo); fa(0, 3, 3, 0, 0)
+            glLineWidth(2f); glDrawArrays(GL_LINES, 0, 24); off(1)
+        }
+        // translucent: water, ice, seals (far to near)
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        chunkP.use(); chunkP.f("uTrans", 1f)
+        visible.sortByDescending { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
+        for (c in visible) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads)
+        // particles
+        parts.clear()
+        for (pt in g.particles) {
+            val a = (pt.life / pt.maxLife).coerceIn(0f, 1f)
+            parts.add(pt.x); parts.add(pt.y); parts.add(pt.z); parts.add(pt.size * (0.5f + 0.5f * a))
+            val c = pt.color
+            val lit = if (pt.glow) 1f else Models.lightAt(g, pt.x, pt.y, pt.z)
+            parts.add(((c shr 16) and 255) / 255f * lit); parts.add(((c shr 8) and 255) / 255f * lit); parts.add((c and 255) / 255f * lit); parts.add(if (pt.glow) a else 1f)
+        }
+        if (parts.n > 0) {
+            partP.use(); partP.m4("uViewProj", vp)
+            val rx = -sin(g.camYaw); val rz = cos(g.camYaw)
+            partP.v3("uRight", rx, 0f, rz)
+            partP.v3("uUp", -cd[0] * cd[1] / max(0.01f, sqrt(cd[0] * cd[0] + cd[2] * cd[2])), sqrt(cd[0] * cd[0] + cd[2] * cd[2]), -cd[2] * cd[1] / max(0.01f, sqrt(cd[0] * cd[0] + cd[2] * cd[2])))
+            upload(partVbo, parts.a, parts.n, GL_STREAM_DRAW)
+            glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0)
+            glBindBuffer(GL_ARRAY_BUFFER, partVbo); fa(1, 4, 8, 0, 1); fa(2, 4, 8, 4, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, parts.n / 8)
+            off(3)
+        }
+        glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST)
+
+        // ---- upscale to the screen with vignette, hurt flash and underwater tint
+        if (lastHp >= 0f && g.hp < lastHp - 0.5f) hurtFlash = 0.6f
+        lastHp = g.hp
+        hurtFlash = max(0f, hurtFlash - dt * 1.5f)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glViewport(0, 0, vw, vh)
+        blitP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
+        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater) 0.5f else 0f)
+        drawQuad()
+    }
+
+    private fun drawChunk(c: GpuChunk, vbo: Int, quads: Int) {
+        chunkP.v3("uChunk", c.cx * 16f, 0f, c.cz * 16f)
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
+        var done = 0
+        while (done < quads) {
+            val n = min(MAXQ, quads - done)
+            val base = done * 4 * 12
+            glVertexAttribIPointer(0, 4, GL_UNSIGNED_SHORT, 12, base)
+            glVertexAttribIPointer(1, 4, GL_UNSIGNED_BYTE, 12, base + 8)
+            glDrawElements(GL_TRIANGLES, n * 6, GL_UNSIGNED_SHORT, 0)
+            done += n
+        }
+        glDisableVertexAttribArray(0); glDisableVertexAttribArray(1)
+    }
+
+    private fun fa(loc: Int, size: Int, stride: Int, off: Int, div: Int) {
+        glEnableVertexAttribArray(loc); glVertexAttribPointer(loc, size, GL_FLOAT, false, stride * 4, off * 4); glVertexAttribDivisor(loc, div)
+    }
+    private fun off(n: Int) { for (i in 0 until n) { glVertexAttribDivisor(i, 0); glDisableVertexAttribArray(i) } }
+    private fun drawQuad() { glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0); glDrawArrays(GL_TRIANGLES, 0, 6); off(1) }
+    private fun free(c: GpuChunk) { if (c.vbo != 0) glDeleteBuffers(2, intArrayOf(c.vbo, c.tvbo), 0) }
+
+    private fun inFrustum(c: GpuChunk): Boolean {
+        val x0 = c.cx * 16f; val z0 = c.cz * 16f
+        // test the 8 corners against each clip plane
+        var allOut: Boolean
+        for (plane in 0 until 6) {
+            allOut = true
+            for (k in 0 until 8) {
+                val x = x0 + (if (k and 1 != 0) 16f else 0f); val y = if (k and 2 != 0) Chunk.H.toFloat() else 0f; val z = z0 + (if (k and 4 != 0) 16f else 0f)
+                val cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12]
+                val cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]
+                val cz = vp[2] * x + vp[6] * y + vp[10] * z + vp[14]
+                val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
+                val inside = when (plane) { 0 -> cx >= -cw; 1 -> cx <= cw; 2 -> cy >= -cw; 3 -> cy <= cw; 4 -> cz >= -cw; else -> cz <= cw }
+                if (inside) { allOut = false; break }
+            }
+            if (allOut) return false
+        }
+        return true
+    }
+
+    private fun mix3(a: FloatArray, b: FloatArray, t: Float) = floatArrayOf(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+    private fun perspective(fovy: Float, aspect: Float, n: Float, f: Float): FloatArray {
+        val t = 1f / tan(fovy / 2); val m = FloatArray(16)
+        m[0] = t / aspect; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1f; m[14] = 2 * f * n / (n - f); return m
+    }
+    private fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float): FloatArray {
+        var fx = cx - ex; var fy = cy - ey; var fz = cz - ez
+        val fl = sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl
+        var sx = fy * 0f - fz * 1f; var sy = fz * 0f - fx * 0f; var sz = fx * 1f - fy * 0f
+        val sl = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1e-5f); sx /= sl; sy /= sl; sz /= sl
+        val ux = sy * fz - sz * fy; val uy = sz * fx - sx * fz; val uz = sx * fy - sy * fx
+        val m = FloatArray(16)
+        m[0] = sx; m[4] = sy; m[8] = sz
+        m[1] = ux; m[5] = uy; m[9] = uz
+        m[2] = -fx; m[6] = -fy; m[10] = -fz
+        m[12] = -(sx * ex + sy * ey + sz * ez); m[13] = -(ux * ex + uy * ey + uz * ez); m[14] = fx * ex + fy * ey + fz * ez; m[15] = 1f
+        return m
+    }
+    private fun mul(a: FloatArray, b: FloatArray, o: FloatArray) {
+        for (c in 0 until 4) for (r in 0 until 4) { var s = 0f; for (k in 0 until 4) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s }
+    }
+    private fun invert(m: FloatArray, inv: FloatArray) { android.opengl.Matrix.invertM(inv, 0, m, 0) }
+}

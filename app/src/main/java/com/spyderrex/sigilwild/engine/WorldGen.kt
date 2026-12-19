@@ -1,0 +1,285 @@
+package com.spyderrex.sigilwild.engine
+
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+object Biome {
+    const val PLAINS = 0; const val FOREST = 1; const val DESERT = 2; const val TUNDRA = 3
+    const val MARSH = 4; const val PEAKS = 5; const val WEIRDWOOD = 6; const val SHORE = 7
+    val names = listOf("Meadowlands", "Old Forest", "Glass Desert", "Whitefrost", "Drowned Marsh", "Spine Peaks", "Weirdwood", "Shore")
+}
+
+/** Generates terrain from the seed. Stateless apart from the seed, so chunks can be built on any thread. */
+class WorldGen(val seed: Int) {
+
+    private fun smooth(e0: Float, e1: Float, x: Float): Float { val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
+
+    fun temperature(x: Int, z: Int) = Noise.fbm(x / 520f, z / 520f, 3, seed + 11)
+    fun moisture(x: Int, z: Int) = Noise.fbm(x / 440f, z / 440f, 3, seed + 23)
+    private fun weird(x: Int, z: Int) = Noise.fbm(x / 700f, z / 700f, 2, seed + 37)
+    private fun peaks(x: Int, z: Int) = smooth(0.12f, 0.42f, Noise.fbm(x / 340f, z / 340f, 3, seed + 51))
+
+    fun height(x: Int, z: Int): Int {
+        val cont = Noise.fbm(x / 380f, z / 380f, 4, seed + 1)
+        val detail = Noise.fbm(x / 70f, z / 70f, 3, seed + 2)
+        val p = peaks(x, z)
+        val ridge = 1f - abs(Noise.fbm(x / 150f, z / 150f, 3, seed + 3))
+        var h = 34f + cont * 16f + detail * 5f + p * (18f + ridge * 22f)
+        // keep the spawn area gentle and above water
+        val d2 = (x * x + z * z).toFloat()
+        if (d2 < 90f * 90f) { val t = 1f - d2 / (90f * 90f); h = h * (1 - t) + max(h, 36f).coerceAtMost(44f) * t }
+        return floor(h).toInt().coerceIn(6, Chunk.H - 8)
+    }
+
+    fun biome(x: Int, z: Int, h: Int = height(x, z)): Int {
+        if (h <= Chunk.SEA + 1) return if (moisture(x, z) > 0.18f && h >= Chunk.SEA - 2) Biome.MARSH else Biome.SHORE
+        if (peaks(x, z) > 0.55f && h > 56) return Biome.PEAKS
+        val t = temperature(x, z); val m = moisture(x, z)
+        if (weird(x, z) > 0.33f) return Biome.WEIRDWOOD
+        return when {
+            t < -0.22f -> Biome.TUNDRA
+            t > 0.25f && m < 0.0f -> Biome.DESERT
+            m > 0.28f && h < Chunk.SEA + 6 -> Biome.MARSH
+            m > 0.02f -> Biome.FOREST
+            else -> Biome.PLAINS
+        }
+    }
+
+    /** Fills a chunk. Edits from the save are applied afterwards by the World. */
+    fun generate(c: Chunk) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        val heights = IntArray(18 * 18)
+        for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
+        val biomes = IntArray(256)
+        for (z in 0 until 16) for (x in 0 until 16) {
+            val wx = x0 + x; val wz = z0 + z
+            val h = heights[(z + 1) * 18 + x + 1]
+            val bio = biome(wx, wz, h); biomes[z * 16 + x] = bio
+            // steepness exposes stone on cliffs
+            val steep = maxOf(abs(h - heights[(z + 1) * 18 + x]), abs(h - heights[(z + 1) * 18 + x + 2]), abs(h - heights[z * 18 + x + 1]), abs(h - heights[(z + 2) * 18 + x + 1]))
+            for (y in 0 until Chunk.H) {
+                var id = B.AIR
+                if (y == 0) id = B.BEDROCK
+                else if (y <= h) {
+                    val depth = h - y
+                    id = when {
+                        depth == 0 -> surfaceTop(bio, h, steep)
+                        depth < 4 -> subSurface(bio, steep)
+                        else -> B.STONE
+                    }
+                } else if (y <= Chunk.SEA) id = if (bio == Biome.TUNDRA && y == Chunk.SEA) B.ICE else B.WATER
+                c.setRaw(x, y, z, id)
+            }
+        }
+        carveCaves(c, heights)
+        placeOres(c, biomes)
+        placeSanctums(c)
+        placeFlora(c, heights, biomes)
+        placeTrees(c)
+        c.recomputeHeights()
+    }
+
+    private fun surfaceTop(bio: Int, h: Int, steep: Int): Int {
+        if (steep >= 4 && bio != Biome.DESERT) return B.STONE
+        return when (bio) {
+            Biome.DESERT -> B.SAND
+            Biome.SHORE -> if (h < Chunk.SEA - 3) B.CLAY else B.SAND
+            Biome.TUNDRA -> B.SNOW_GRASS
+            Biome.PEAKS -> if (h > 70) B.SNOW else B.STONE
+            Biome.MARSH -> if (h <= Chunk.SEA) B.MUD else B.GRASS
+            else -> B.GRASS
+        }
+    }
+
+    private fun subSurface(bio: Int, steep: Int): Int = when {
+        steep >= 4 && bio != Biome.DESERT -> B.STONE
+        bio == Biome.DESERT -> B.SANDSTONE
+        bio == Biome.SHORE -> B.SAND
+        bio == Biome.PEAKS -> B.STONE
+        bio == Biome.MARSH -> B.MUD
+        else -> B.DIRT
+    }
+
+    private fun carveCaves(c: Chunk, heights: IntArray) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        // sample the cave field every 4 blocks and interpolate, which is far cheaper than per block
+        val gx = 5; val gy = Chunk.H / 4 + 1; val gz = 5
+        val a = FloatArray(gx * gy * gz); val b = FloatArray(gx * gy * gz)
+        for (iz in 0 until gz) for (iy in 0 until gy) for (ix in 0 until gx) {
+            val wx = (x0 + ix * 4).toFloat(); val wy = (iy * 4).toFloat(); val wz = (z0 + iz * 4).toFloat()
+            val i = (iz * gy + iy) * gx + ix
+            a[i] = Noise.perlin3(wx / 38f, wy / 22f, wz / 38f, seed + 61)
+            b[i] = Noise.perlin3(wx / 38f, wy / 22f, wz / 38f, seed + 67)
+        }
+        for (z in 0 until 16) for (x in 0 until 16) {
+            val h = heights[(z + 1) * 18 + x + 1]
+            for (y in 2 until min(h, Chunk.H - 1)) {
+                // stay out of the sea floor so oceans don't drain into caves
+                if (h <= Chunk.SEA && y > h - 4) continue
+                val fx = x / 4f; val fy = y / 4f; val fz = z / 4f
+                val ix = fx.toInt(); val iy = fy.toInt(); val iz = fz.toInt()
+                val tx = fx - ix; val ty = fy - iy; val tz = fz - iz
+                fun s(arr: FloatArray): Float {
+                    fun g(dx: Int, dy: Int, dz: Int) = arr[((iz + dz) * gy + iy + dy) * gx + ix + dx]
+                    val c00 = g(0, 0, 0) + (g(1, 0, 0) - g(0, 0, 0)) * tx; val c10 = g(0, 1, 0) + (g(1, 1, 0) - g(0, 1, 0)) * tx
+                    val c01 = g(0, 0, 1) + (g(1, 0, 1) - g(0, 0, 1)) * tx; val c11 = g(0, 1, 1) + (g(1, 1, 1) - g(0, 1, 1)) * tx
+                    val c0 = c00 + (c10 - c00) * ty; val c1 = c01 + (c11 - c01) * ty
+                    return c0 + (c1 - c0) * tz
+                }
+                val va = s(a); val vb = s(b)
+                val width = 0.075f + (if (y < 20) 0.03f else 0f)
+                if (abs(va) < width && abs(vb) < width * 1.6f) c.setRaw(x, y, z, B.AIR)
+            }
+        }
+    }
+
+    private fun placeOres(c: Chunk, biomes: IntArray) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        for (z in 0 until 16) for (x in 0 until 16) {
+            val weird = biomes[z * 16 + x] == Biome.WEIRDWOOD
+            for (y in 1 until 70) {
+                if (c.get(x, y, z) != B.STONE) continue
+                val wx = x0 + x; val wz = z0 + z
+                val r = Noise.hash(wx, y, wz, seed + 71)
+                if (r > 0.03f) continue
+                // pick an ore by depth; clusters grow from seeds placed by the hash
+                val ore = when {
+                    y < 22 && r < (if (weird) 0.004f else 0.0016f) -> B.AETHER_ORE
+                    y < 44 && r < 0.008f -> B.IRON_ORE
+                    r < 0.02f -> B.COAL_ORE
+                    else -> -1
+                }
+                if (ore < 0) continue
+                val size = if (ore == B.COAL_ORE) 5 else if (ore == B.IRON_ORE) 4 else 3
+                var px = x; var py = y; var pz = z
+                for (k in 0 until size) {
+                    if (px in 0..15 && pz in 0..15 && py in 1 until Chunk.H && c.get(px, py, pz) == B.STONE) c.setRaw(px, py, pz, ore)
+                    when (Noise.hashInt(wx, y + k, wz, seed + 73) % 6) { 0 -> px++; 1 -> px--; 2 -> py++; 3 -> py--; 4 -> pz++; else -> pz-- }
+                }
+            }
+        }
+    }
+
+    private fun placeSanctums(c: Chunk) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        val rx0 = Sanctum.regionOf(x0 - 24); val rx1 = Sanctum.regionOf(x0 + 40)
+        val rz0 = Sanctum.regionOf(z0 - 24); val rz1 = Sanctum.regionOf(z0 + 40)
+        for (rz in rz0..rz1) for (rx in rx0..rx1) {
+            val s = Sanctum.of(seed, rx, rz) ?: continue
+            if (!s.touchesChunk(c.cx, c.cz)) continue
+            val surface = height(s.shaftX0 + 2, s.shaftZ0 + 2)
+            for (z in 0 until 16) for (x in 0 until 16) {
+                val wx = x0 + x; val wz = z0 + z
+                if (!s.containsXZ(wx, wz)) continue
+                for (y in Sanctum.FY - 1..minOf(Chunk.H - 1, surface + 4)) {
+                    val id = s.blockAt(wx, y, wz, surface)
+                    if (id >= 0) c.setRaw(x, y, z, id)
+                }
+            }
+        }
+    }
+
+    private fun placeFlora(c: Chunk, heights: IntArray, biomes: IntArray) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        for (z in 0 until 16) for (x in 0 until 16) {
+            val h = heights[(z + 1) * 18 + x + 1]
+            if (h + 1 >= Chunk.H) continue
+            val top = c.get(x, h, z); val above = c.get(x, h + 1, z)
+            if (above != B.AIR) continue
+            val wx = x0 + x; val wz = z0 + z
+            val r = Noise.hash(wx, 3, wz, seed + 81)
+            val bio = biomes[z * 16 + x]
+            val plant = when {
+                top == B.SAND && bio == Biome.DESERT -> if (r < 0.006f) B.CACTUS else -1
+                top == B.MUD || (bio == Biome.MARSH && top == B.GRASS) -> if (r < 0.16f) B.REED else if (r < 0.17f) B.MOONBLOOM else -1
+                top == B.GRASS && bio == Biome.WEIRDWOOD -> when { r < 0.05f -> B.MOONBLOOM; r < 0.08f -> B.MUSHROOM; r < 0.2f -> B.TALL_GRASS; else -> -1 }
+                top == B.GRASS -> when { r < 0.012f -> B.FLOWER_RED; r < 0.02f -> B.BERRY_BUSH; r < (if (bio == Biome.PLAINS) 0.22f else 0.12f) -> B.TALL_GRASS; r < 0.122f + 0.002f -> B.MOONBLOOM; else -> -1 }
+                top == B.SNOW_GRASS -> if (r < 0.01f) B.BERRY_BUSH else -1
+                else -> -1
+            }
+            if (plant == B.CACTUS) { val tall = 2 + (r * 300).toInt() % 2; for (k in 1..tall) if (h + k < Chunk.H) c.setRaw(x, h + k, z, B.CACTUS) }
+            else if (plant >= 0) c.setRaw(x, h + 1, z, plant)
+        }
+        // glowcaps on cave floors
+        for (z in 0 until 16) for (x in 0 until 16) for (y in 3 until 40) {
+            if (c.get(x, y, z) == B.AIR && c.get(x, y - 1, z) == B.STONE && Noise.hash(x0 + x, y, z0 + z, seed + 83) < 0.02f) c.setRaw(x, y, z, B.MUSHROOM)
+        }
+    }
+
+    /** Trees are decided per 5x5 cell, so trees near chunk edges come out the same from both sides. */
+    private fun placeTrees(c: Chunk) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        val cell = 5
+        val cxa = floor((x0 - 4) / cell.toFloat()).toInt(); val cxb = floor((x0 + 20) / cell.toFloat()).toInt()
+        val cza = floor((z0 - 4) / cell.toFloat()).toInt(); val czb = floor((z0 + 20) / cell.toFloat()).toInt()
+        for (gz in cza..czb) for (gx in cxa..cxb) {
+            val tx = gx * cell + Noise.hashInt(gx, gz, 1, seed + 91) % cell
+            val tz = gz * cell + Noise.hashInt(gx, gz, 2, seed + 91) % cell
+            val h = height(tx, tz)
+            if (h <= Chunk.SEA) continue
+            val bio = biome(tx, tz, h)
+            val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; else -> 0f }
+            if (Noise.hash(gx, gz, 3, seed + 91) > density) continue
+            if (Sanctum.near(seed, tx, tz) != null) continue
+            // the ground must be soil; steep columns get no tree
+            if (abs(height(tx + 1, tz) - h) > 2 || abs(height(tx, tz + 1) - h) > 2) continue
+            val kind = Noise.hashInt(gx, gz, 4, seed + 91)
+            when (bio) {
+                Biome.WEIRDWOOD -> paleTree(c, tx, h + 1, tz, kind)
+                Biome.TUNDRA -> pineTree(c, tx, h + 1, tz, kind)
+                else -> oakTree(c, tx, h + 1, tz, kind)
+            }
+        }
+    }
+
+    private fun put(c: Chunk, wx: Int, y: Int, wz: Int, id: Int, force: Boolean) {
+        val lx = wx - c.cx * 16; val lz = wz - c.cz * 16
+        if (lx !in 0..15 || lz !in 0..15 || y !in 1 until Chunk.H) return
+        val cur = c.get(lx, y, lz)
+        if (force || cur == B.AIR || cur == B.TALL_GRASS || cur == B.FLOWER_RED || cur == B.REED) c.setRaw(lx, y, lz, id)
+    }
+
+    private fun oakTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val trunk = 4 + kind % 3
+        for (dy in -2..2) for (dz in -2..2) for (dx in -2..2) {
+            val yy = y + trunk - 1 + dy
+            val r = abs(dx) + abs(dz) + (if (dy > 0) dy * 2 else 0)
+            if (r <= 3 && !(abs(dx) == 2 && abs(dz) == 2 && Noise.hash(x + dx, yy, z + dz, seed) < 0.6f)) put(c, x + dx, yy, z + dz, B.LEAVES, false)
+        }
+        put(c, x, y + trunk + 2, z, B.LEAVES, false)
+        for (k in 0 until trunk + 1) put(c, x, y + k, z, B.LOG, true)
+    }
+
+    private fun pineTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val trunk = 6 + kind % 3
+        for (k in 2..trunk + 1) {
+            val r = ((trunk + 2 - k) / 2).coerceAtMost(2)
+            for (dz in -r..r) for (dx in -r..r) if (abs(dx) + abs(dz) <= r) put(c, x + dx, y + k, z + dz, B.LEAVES, false)
+        }
+        put(c, x, y + trunk + 2, z, B.LEAVES, false)
+        for (k in 0 until trunk + 1) put(c, x, y + k, z, B.LOG, true)
+    }
+
+    private fun paleTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val trunk = 6 + kind % 4
+        // a tall pale trunk with a drooping violet crown
+        for (dy in -3..1) for (dz in -3..3) for (dx in -3..3) {
+            val d = dx * dx + dz * dz + (if (dy > 0) dy * dy * 4 else 0)
+            val yy = y + trunk + dy
+            if (d <= 9 && (dy >= -1 || d >= 6)) put(c, x + dx, yy, z + dz, B.VIOLET_LEAVES, false)
+        }
+        for (k in 0 until trunk + 1) put(c, x, y + k, z, B.PALE_LOG, true)
+    }
+
+    /** A safe spawn point near the origin: on land, out of water. */
+    fun spawnPoint(): IntArray {
+        for (r in 0..64 step 4) for (a in 0 until 8) {
+            val x = (r * kotlin.math.cos(a * 0.785f)).toInt(); val z = (r * kotlin.math.sin(a * 0.785f)).toInt()
+            val h = height(x, z)
+            if (h > Chunk.SEA + 1 && Sanctum.near(seed, x, z) == null) return intArrayOf(x, h + 1, z)
+        }
+        return intArrayOf(0, height(0, 0) + 1, 0)
+    }
+}

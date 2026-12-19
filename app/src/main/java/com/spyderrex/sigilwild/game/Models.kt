@@ -1,0 +1,221 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Growable float list for per-frame instance data. */
+class FloatList(cap: Int = 4096) {
+    var a = FloatArray(cap); var n = 0
+    fun clear() { n = 0 }
+    fun add(v: Float) { if (n == a.size) a = a.copyOf(a.size * 2); a[n++] = v }
+}
+
+/**
+ * Builds box instances for every body in view: 16 floats each
+ * (centre xyz + yaw, half size xyz + swing, rgb + light, emissive, roll, scale, 0).
+ * Local space: +x is forward, +y up, +z to the body's right.
+ */
+object Models {
+    private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f
+    private var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
+    private lateinit var out: FloatList
+
+    private fun rgb(c: Long, m: Float = 1f): FloatArray {
+        val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f
+        return if (hurtT > 0f) floatArrayOf(min(1f, r * m + 0.5f), g * m * 0.5f, b * m * 0.5f) else floatArrayOf(r * m, g * m, b * m)
+    }
+
+    /** A box whose top hangs from a pivot (lx,ly,lz) in body space, swung by `swing` about the side axis. */
+    private fun limb(px: Float, py: Float, pz: Float, len: Float, hx: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
+        val ox = len / 2 * sin(swing); val oy = -len / 2 * cos(swing)
+        box(px + ox, py + oy, pz, hx, len / 2, hz, swing, col, emis)
+    }
+
+    private fun box(lx: Float, ly: Float, lz: Float, hx: Float, hy: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
+        // roll (death tip-over) turns the whole body about its forward axis
+        var yy = ly * scale; var zz = lz * scale; val xx = lx * scale
+        if (roll != 0f) { val cr = cos(roll); val sr = sin(roll); val ny = yy * cr - zz * sr; val nz = yy * sr + zz * cr; yy = ny; zz = nz }
+        val c = cos(byaw); val s = sin(byaw)
+        val wx = bx + xx * c - zz * s; val wz = bz + xx * s + zz * c
+        val k = rgb(col)
+        out.add(wx); out.add(by + yy); out.add(wz); out.add(byaw)
+        out.add(hx); out.add(hy); out.add(hz); out.add(swing)
+        out.add(k[0]); out.add(k[1]); out.add(k[2]); out.add(light)
+        out.add(emis); out.add(roll); out.add(scale); out.add(0f)
+    }
+
+    fun build(g: Game, o: FloatList, camX: Float, camZ: Float, maxDist: Float) {
+        out = o
+        o.clear()
+        val p = g.player
+        if (!g.firstPerson && !g.dead) {
+            begin(p.x, p.y, p.z, p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, 0f, 1f)
+            player(g)
+        }
+        for (m in g.mobs) {
+            val dx = m.x - camX; val dz = m.z - camZ
+            if (dx * dx + dz * dz > maxDist * maxDist) continue
+            val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
+            val sc = if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f
+            begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
+            when (m.type) {
+                MobType.MOSSBACK -> mossback(m)
+                MobType.HOLLOW -> hollow(m)
+                MobType.CRAWLER -> crawler(m)
+                MobType.WARDEN -> warden(m)
+                MobType.FROSTWOLF -> wolf(m)
+                MobType.WISP -> wisp(g, m)
+            }
+        }
+    }
+
+    private fun begin(x: Float, y: Float, z: Float, yaw: Float, l: Float, hurt: Float, r: Float, s: Float) {
+        bx = x; by = y; bz = z; byaw = yaw; light = l; hurtT = hurt; roll = r; scale = s
+    }
+
+    fun lightAt(g: Game, x: Float, y: Float, z: Float): Float {
+        val surf = g.world.surfaceY(floor(x).toInt(), floor(z).toInt())
+        var l = if (y >= surf) 0.25f + 0.85f * g.daylight else 0.18f * g.daylight + 0.05f
+        if (g.wispT > 0f) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 10f) * 0.95f) }
+        val held = g.hotbarItem()
+        if (held == B.TORCH || held == B.LANTERN) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 9f) * 0.9f) }
+        for (k in g.lights) {
+            val (lx, ly, lz) = Game.unpack(k)
+            val d = sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
+            if (d < 12f) l = max(l, (1f - d / 12f) * 1.0f)
+        }
+        return l.coerceIn(0.08f, 1.15f)
+    }
+
+    private fun player(g: Game) {
+        val p = g.player
+        val sp = sqrt(p.vx * p.vx + p.vz * p.vz)
+        val sw = sin(p.walkPhase * 2.2f) * min(0.8f, sp * 0.18f)
+        val atk = if (g.input.attack) sin(System.nanoTime() / 1e9f * 14f) * 0.9f else 0f
+        val cloak = 0x2E4A5AL; val skin = 0xD8B090L; val trousers = 0x3A3028L; val boots = 0x2A2018L
+        val armor = g.armor
+        val torso = when (armor) { I.IRON_ARMOR -> 0x9A9CA4L; I.HIDE_ARMOR -> 0x8A6440L; else -> 0x5A6A5AL }
+        // legs
+        limb(0f, 0.78f, -0.12f, 0.78f, 0.1f, 0.1f, sw, trousers)
+        limb(0f, 0.78f, 0.12f, 0.78f, 0.1f, 0.1f, -sw, trousers)
+        box(sin(sw) * 0.35f, 0.06f, -0.12f, 0.13f, 0.06f, 0.11f, 0f, boots)
+        box(-sin(sw) * 0.35f, 0.06f, 0.12f, 0.13f, 0.06f, 0.11f, 0f, boots)
+        // body
+        box(0f, 1.1f, 0f, 0.14f, 0.32f, 0.24f, 0f, torso)
+        box(0f, 0.84f, 0f, 0.15f, 0.04f, 0.25f, 0f, 0xC8A850L)                // belt
+        // cloak flows behind
+        box(-0.19f, 1.02f, 0f, 0.04f, 0.42f, 0.27f, -min(0.5f, sp * 0.08f), cloak)
+        // arms
+        limb(0f, 1.38f, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, torso)
+        limb(0f, 1.38f, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f), torso)
+        // head and hood
+        box(0.02f, 1.62f, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
+        box(0.21f, 1.66f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)          // eyes
+        box(0.21f, 1.66f, 0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)
+        box(-0.04f, 1.69f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloak)                   // hood
+        box(-0.02f, 1.87f, 0f, 0.18f, 0.03f, 0.2f, 0f, cloak)
+        // held item glints in the right hand
+        val held = g.hotbarItem()
+        if (held != 0) {
+            val d = I.def(held)
+            val col = if (held < 128) 0xB0A080L else d.color and 0xFFFFFF
+            val emis = if (held == B.TORCH || held == B.LANTERN || held == I.GLIMMER || d.kind == Kind.WAND) 0.8f else 0f
+            val swing = sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f)
+            val hx = 0.66f * sin(swing); val hy = 1.38f - 0.66f * cos(swing)
+            box(hx + 0.08f, hy + 0.05f, 0.33f, 0.06f, if (d.kind == Kind.TOOL || d.kind == Kind.WEAPON || d.kind == Kind.WAND) 0.22f else 0.09f, 0.06f, swing - 0.6f, col, emis)
+        }
+        // the wisp of light
+        if (g.wispT > 0f) {
+            val t = System.nanoTime() / 1e9f
+            val wl = light; light = 1f
+            box(-0.3f + cos(t * 1.7f) * 0.2f, 2.05f + sin(t * 2.3f) * 0.12f, -0.45f, 0.07f, 0.07f, 0.07f, t * 3f, 0xFFF4C0L, 1f)
+            light = wl
+        }
+    }
+
+    private fun mossback(m: Mob) {
+        val sw = sin(m.walkPhase * 2.4f) * 0.6f
+        val body = 0x6A5A40L; val moss = 0x4A7A34L
+        for ((fx, fz, ph) in listOf(Triple(0.3f, -0.2f, 1f), Triple(0.3f, 0.2f, -1f), Triple(-0.3f, -0.2f, -1f), Triple(-0.3f, 0.2f, 1f))) limb(fx, 0.55f, fz, 0.55f, 0.07f, 0.07f, sw * ph, 0x4A3E2CL)
+        box(0f, 0.72f, 0f, 0.48f, 0.22f, 0.26f, 0f, body)
+        box(-0.02f, 0.97f, 0f, 0.42f, 0.07f, 0.24f, 0f, moss)
+        box(0.15f, 1.02f, 0.05f, 0.08f, 0.05f, 0.08f, 0f, 0x8AD8FFL, 0.4f)   // a moonbloom growing in its moss
+        box(0.58f, 0.86f, 0f, 0.14f, 0.13f, 0.13f, 0f, body)
+        box(0.66f, 1.06f, -0.1f, 0.03f, 0.12f, 0.02f, -0.3f, 0xE8E0C8L)       // antlers
+        box(0.66f, 1.06f, 0.1f, 0.03f, 0.12f, 0.02f, -0.3f, 0xE8E0C8L)
+        box(0.72f, 0.9f, -0.07f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L)
+        box(0.72f, 0.9f, 0.07f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L)
+    }
+
+    private fun hollow(m: Mob) {
+        val sw = sin(m.walkPhase * 2f) * 0.5f
+        val body = 0x2A2433L; val rag = 0x3E3450L
+        limb(0f, 0.95f, -0.11f, 0.95f, 0.07f, 0.07f, sw, body)
+        limb(0f, 0.95f, 0.11f, 0.95f, 0.07f, 0.07f, -sw, body)
+        box(0f, 1.3f, 0f, 0.12f, 0.36f, 0.2f, 0.1f, rag)
+        val reach = m.attackAnim * 1.4f
+        limb(0f, 1.62f, -0.27f, 0.95f, 0.055f, 0.055f, -sw * 0.5f - 0.3f - reach, body)
+        limb(0f, 1.62f, 0.27f, 0.95f, 0.055f, 0.055f, sw * 0.5f - 0.3f - reach, body)
+        box(0.03f, 1.84f, 0f, 0.15f, 0.17f, 0.15f, 0.15f, 0x1A1622L)
+        box(0.18f, 1.86f, -0.06f, 0.01f, 0.025f, 0.03f, 0f, 0x9FF4FFL, 1f)
+        box(0.18f, 1.86f, 0.06f, 0.01f, 0.025f, 0.03f, 0f, 0x9FF4FFL, 1f)
+    }
+
+    private fun crawler(m: Mob) {
+        val t = m.walkPhase * 3f
+        val body = 0x3A2A2AL
+        box(0f, 0.32f, 0f, 0.42f, 0.14f, 0.3f, 0f, body)
+        box(0.42f, 0.34f, 0f, 0.16f, 0.12f, 0.2f, 0f, 0x2A1E1EL)
+        box(0.58f, 0.38f, -0.08f, 0.01f, 0.03f, 0.03f, 0f, 0xFF4A3AL, 1f)
+        box(0.58f, 0.38f, 0.08f, 0.01f, 0.03f, 0.03f, 0f, 0xFF4A3AL, 1f)
+        for (i in 0 until 4) for (side in listOf(-1f, 1f)) {
+            val fx = 0.3f - i * 0.2f
+            val lift = sin(t + i * 1.3f + (if (side > 0) 1.5f else 0f)) * 0.1f
+            box(fx, 0.25f + lift, side * 0.5f, 0.04f, 0.04f, 0.24f, 0f, 0x2A1E1EL)
+            box(fx, 0.12f + lift * 0.5f, side * 0.72f, 0.04f, 0.13f, 0.04f, 0f, 0x2A1E1EL)
+        }
+    }
+
+    private fun warden(m: Mob) {
+        val sw = sin(m.walkPhase * 1.6f) * 0.45f
+        val stone = 0x4A5468L; val dark = 0x2A3040L
+        limb(0f, 1.05f, -0.16f, 1.05f, 0.13f, 0.13f, sw, dark)
+        limb(0f, 1.05f, 0.16f, 1.05f, 0.13f, 0.13f, -sw, dark)
+        box(0f, 1.55f, 0f, 0.24f, 0.5f, 0.36f, 0f, stone)
+        box(0.25f, 1.62f, 0f, 0.01f, 0.12f, 0.12f, 0f, 0xC89BFFL, 1f)       // chest rune
+        val smash = m.attackAnim * 1.8f
+        limb(0f, 1.98f, -0.47f, 1.1f, 0.12f, 0.12f, -sw * 0.6f - smash, stone)
+        limb(0f, 1.98f, 0.47f, 1.1f, 0.12f, 0.12f, sw * 0.6f - smash, stone)
+        box(0.02f, 2.24f, 0f, 0.18f, 0.16f, 0.18f, 0f, dark)
+        box(0.2f, 2.25f, 0f, 0.01f, 0.03f, 0.12f, 0f, 0xC89BFFL, 1f)
+    }
+
+    private fun wolf(m: Mob) {
+        val sw = sin(m.walkPhase * 2.8f) * 0.6f
+        val fur = 0xD8E4F0L
+        for ((fx, fz, ph) in listOf(Triple(0.28f, -0.13f, 1f), Triple(0.28f, 0.13f, -1f), Triple(-0.28f, -0.13f, -1f), Triple(-0.28f, 0.13f, 1f))) limb(fx, 0.5f, fz, 0.5f, 0.06f, 0.06f, sw * ph, 0xB8C8D8L)
+        box(0f, 0.62f, 0f, 0.42f, 0.17f, 0.18f, 0f, fur)
+        box(0.5f, 0.74f, 0f, 0.15f, 0.13f, 0.12f, 0f, fur)
+        box(0.66f, 0.7f, 0f, 0.07f, 0.06f, 0.07f, 0f, 0xA8B8C8L)
+        box(0.55f, 0.9f, -0.07f, 0.03f, 0.06f, 0.03f, 0f, fur)
+        box(0.55f, 0.9f, 0.07f, 0.03f, 0.06f, 0.03f, 0f, fur)
+        box(0.64f, 0.78f, -0.06f, 0.01f, 0.02f, 0.02f, 0f, 0x6AC8FFL, 1f)
+        box(0.64f, 0.78f, 0.06f, 0.01f, 0.02f, 0.02f, 0f, 0x6AC8FFL, 1f)
+        box(-0.5f, 0.7f, 0f, 0.18f, 0.04f, 0.04f, -0.5f + sw * 0.2f, fur)
+    }
+
+    private fun wisp(g: Game, m: Mob) {
+        val t = System.nanoTime() / 1e9f + m.hoverPhase
+        val l = light; light = 1f
+        box(0f, 0.2f, 0f, 0.1f, 0.1f, 0.1f, t * 2f, 0xFFF0A0L, 1f)
+        box(0f, 0.2f, 0f, 0.05f, 0.16f, 0.05f, t * 3f, 0xFFFFFFL, 1f)
+        light = l
+        if (abs(sin(t * 7f)) > 0.9f && g.particles.size < 500) g.particles.add(Particle(m.x, m.y + 0.2f, m.z, 0f, 0.4f, 0f, 0.8f, 0xFFFFF0A0.toInt(), 0.05f, -0.2f, true))
+    }
+}
