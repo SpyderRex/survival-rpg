@@ -276,7 +276,7 @@ class Game(val seed: Int) {
         while (d < maxD) {
             val px = tx - camDir[0] * d; val py = ty - camDir[1] * d; val pz = tz - camDir[2] * d
             val id = world.get(floor(px).toInt(), floor(py).toInt(), floor(pz).toInt())
-            if (id < 0 || B.opaque[id]) { d -= 0.25f; break }
+            if (id < 0 || B.opaque[id] || B.solid[id]) { d -= 0.25f; break }
             d += 0.2f
         }
         d = d.coerceIn(0.3f, maxD)
