@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 object Atlas {
     const val TILE = 16
     const val COLS = 16
-    const val ROWS = 6
+    const val ROWS = 8
     const val W = TILE * COLS
     const val H = TILE * ROWS
 
@@ -335,6 +335,31 @@ object Atlas {
         tile(T.CROPS); clear(); for (k in 0 until 7) { val x0 = 1 + k * 2; val h = 9 + (n(k, 1, 104) * 5).toInt()
             for (y in 15 downTo 15 - h) set(x0, y, rgb(0x8A9A3A, 0.8f + (15 - y) * 0.02f))
             for (y in 15 - h - 3..15 - h) { set(x0, y, rgb(0xE8C060, 0.85f + n(x0, y, 105) * 0.2f)); set(x0 + 1, y, rgb(0xC8A040, 0.85f)) } }
+        // camp stations and gardens
+        tile(T.WELL_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))); set(x, y, if (d < 5.2f) rgb(0x2A5A8A, 0.7f + n(x, y, 140) * 0.4f) else rgb(0x8A8A86, 0.75f + n(x, y, 141) * 0.3f)) }
+        tile(T.WELL_SIDE); for (y in 0 until 16) for (x in 0 until 16) { val mortar = y % 4 == 3 || (x + (y / 4) * 5) % 8 == 0; set(x, y, if (mortar) rgb(0x4A4A46) else rgb(0x8C8C88, 0.75f + n(x, y, 142) * 0.35f)) }
+        for (x in 0 until 16) { set(x, 0, rgb(0x6B4A2B)); set(x, 1, rgb(0x8A6438)) }
+        tile(T.SMELTER); for (y in 0 until 16) for (x in 0 until 16) { val mortar = y % 5 == 4 || (x + (y / 5) * 3) % 6 == 0; set(x, y, if (mortar) rgb(0x3A2A22) else rgb(0x9A5A3A, 0.7f + n(x, y, 143) * 0.35f)) }
+        for (y in 9 until 15) for (x in 4 until 12) set(x, y, mix(0xFFE070, 0xC03A10, ((y - 9) / 6f + n(x, y, 144) * 0.3f).coerceIn(0f, 1f)))
+        tile(T.SMELTER_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.abs(x - 7.5f) + kotlin.math.abs(y - 7.5f); set(x, y, if (d < 4f) rgb(0xFF8A30, 0.7f + n(x, y, 145) * 0.5f) else rgb(0x8A5A3A, 0.7f + n(x, y, 146) * 0.3f)) }
+        tile(T.TANNING); clear(); for (y in 0 until 16) { set(1, y, rgb(0x6B4A2B)); set(14, y, rgb(0x6B4A2B)) }
+        for (x in 1..14) { set(x, 1, rgb(0x8A6438)); set(x, 14, rgb(0x8A6438)) }
+        for (y in 3..12) for (x in 3..12) if (n(x, y, 147) > 0.04f) set(x, y, rgb(0xB08458, 0.8f + n(x / 2, y / 2, 148) * 0.3f))
+        tile(T.DRYING); clear(); for (y in 0 until 16) { set(1, y, rgb(0x6B4A2B)); set(14, y, rgb(0x6B4A2B)) }
+        for (x in 1..14) { set(x, 2, rgb(0x8A6438)); set(x, 8, rgb(0x8A6438)) }
+        for (k in 0 until 4) { val x0 = 3 + k * 3; for (y in 3..6 + (k % 2) * 1) set(x0, y, rgb(0xA0403A, 0.8f + n(k, y, 149) * 0.3f)); for (y in 9..12) set(x0 + 1, y, rgb(0x8A3A30, 0.85f)) }
+        tile(T.LOOM); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8A6438, 0.8f + n(x, y, 150) * 0.2f))
+        for (y in 2..13) for (x in 2..13) set(x, y, if (x % 2 == 0) rgb(0xE0D8C0, 0.9f) else rgb(0xB8A880, 0.9f))
+        for (x in 2..13) { set(x, 7, rgb(0xC84A4A)); set(x, 8, rgb(0xC84A4A)) }
+        tile(T.GATE); clear(); for (y in 0 until 16) { set(0, y, rgb(0x6B4A2B)); set(1, y, rgb(0x8A6438)); set(14, y, rgb(0x8A6438)); set(15, y, rgb(0x6B4A2B)) }
+        for (x in 0 until 16) { set(x, 2, rgb(0x9A7448)); set(x, 3, rgb(0x6B4A2B)); set(x, 12, rgb(0x9A7448)); set(x, 13, rgb(0x6B4A2B)) }
+        for (k in 0 until 12) { set(2 + k, 3 + k * 9 / 12, rgb(0x9A7448)); set(3 + k, 3 + k * 9 / 12, rgb(0x6B4A2B)) }
+        for (y in 0 until 16) for (x in 5..10) if (x % 3 == 0) set(x, y, rgb(0x8A6438))
+        tile(T.GATE_OPEN); clear(); for (y in 0 until 16) { set(0, y, rgb(0x6B4A2B)); set(1, y, rgb(0x8A6438)); set(14, y, rgb(0x8A6438)); set(15, y, rgb(0x6B4A2B)) }
+        tile(T.SPIKES); clear(); for (k in 0 until 5) { val x0 = 1 + k * 3; for (y in 6 until 16) { val w = (y - 6) / 4; for (dx in -w..w) set(x0 + dx, y, rgb(if (y < 9) 0xC8C8C0 else 0x7A5A38, 0.8f + n(k, y, 151) * 0.2f)) } }
+        tile(T.SPROUT); clear(); for (k in 0 until 6) { val x0 = 1 + k * 2 + (k % 2); val h = 3 + (n(k, 3, 152) * 4).toInt(); for (y in 15 downTo 15 - h) set(x0, y, rgb(0x5AA040, 0.8f + (15 - y) * 0.04f)); set(x0 + 1, 15 - h, rgb(0x7AC050)) }
+        tile(T.ROOTS); clear(); for (k in 0 until 5) { val x0 = 1 + k * 3; for (y in 6 until 13) { set(x0, y, rgb(0x4A9A3A, 0.8f + n(k, y, 153) * 0.2f)); set(x0 + 1, y - 2, rgb(0x6AB848)) }
+            for (y in 12..15) { set(x0, y, rgb(0xE06A2A, 0.9f)); set(x0 + 1, y, rgb(0xC0501A, 0.9f)) } }
         tile(T.FENCE); clear(); for (y in 0 until 16) { set(1, y, rgb(0x8A6438)); set(2, y, rgb(0x6B4A2B)); set(13, y, rgb(0x8A6438)); set(14, y, rgb(0x6B4A2B)) }
         for (x in 0 until 16) { set(x, 4, rgb(0x9A7448)); set(x, 5, rgb(0x6B4A2B)); set(x, 10, rgb(0x9A7448)); set(x, 11, rgb(0x6B4A2B)) }
         return px

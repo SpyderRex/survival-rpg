@@ -42,6 +42,8 @@ object I {
     const val IRON_HELM = 196; const val AETHER_CIRCLET = 197; const val HIDE_BOOTS = 198; const val FLEET_BOOTS = 199; const val IRON_GREAVES = 200
     const val AETHER_ROBE = 201; const val BUCKLER = 202; const val IRON_SHIELD = 203; const val AETHER_AEGIS = 204; const val BONE_CHARM = 205
     const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209; const val WHEAT = 210; const val BREAD = 211; const val WOOL = 212; const val WOOL_CLOAK = 213; const val BOAT = 214; const val EMBER_GLAND = 215
+    const val LEATHER = 216; const val CLOTH = 217; const val JERKY = 218; const val HOE = 219; const val SEEDS = 220; const val EMBERROOT = 221; const val ROAST_ROOT = 222
+    const val STEEL = 223; const val LEATHER_VEST = 224; const val LEATHER_HOOD = 225; const val CLOTH_TUNIC = 226; const val STEEL_SWORD = 227; const val DRIED_FISH = 228; const val LEATHER_BOOTS = 229; const val STEEL_HELM = 230
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -137,6 +139,21 @@ object I {
         d(ItemDef(WOOL_CLOAK, "Woolen Cloak", Kind.ARMOR, "Heavy wool against the winter.", stack = 1, color = 0xFFC8B8A0, armor = 2, warmth = 6, slot = Slot.BODY))
         d(ItemDef(BOAT, "Boat", Kind.TOOL, "Aim at water and tap Use to put it in. Tap Use again to climb in; steer with the stick; tap Use to step out.", stack = 1, color = 0xFF8A6438))
         d(ItemDef(EMBER_GLAND, "Ember Gland", Kind.MATERIAL, "Still warm. Burns for hours.", color = 0xFFFF7A30))
+        d(ItemDef(LEATHER, "Leather", Kind.MATERIAL, "Tanned hide: supple and strong. Made at a Tanning Rack.", color = 0xFF8A5A30))
+        d(ItemDef(CLOTH, "Cloth", Kind.MATERIAL, "Woven at a Loom from fiber or wool.", color = 0xFFE0D8C0))
+        d(ItemDef(JERKY, "Jerky", Kind.FOOD, "Dried meat. Filling, and it keeps forever.", glyph = "≡", color = 0xFFA0503A, hunger = 22, heal = 3))
+        d(ItemDef(DRIED_FISH, "Dried Fish", Kind.FOOD, "Salted and dried on a rack.", glyph = "≈", color = 0xFFC8A070, hunger = 18, heal = 2))
+        d(ItemDef(HOE, "Hoe", Kind.TOOL, "Aim at grass or dirt and tap Use to turn it into farmland. Then plant seeds or emberroot on it.", stack = 1, glyph = "⌐", color = 0xFFA08A60, durability = 200))
+        d(ItemDef(SEEDS, "Duskwheat Seeds", Kind.MATERIAL, "Hold them, aim at farmland and tap Use to plant. Shake them from tall grass, or thresh them from wheat.", glyph = "∴", color = 0xFFD8C070))
+        d(ItemDef(EMBERROOT, "Emberroot", Kind.FOOD, "A hot orange root. Eat it, roast it, or plant it on farmland to grow more.", glyph = "♠", color = 0xFFE06A2A, hunger = 9, thirst = 2))
+        d(ItemDef(ROAST_ROOT, "Roast Emberroot", Kind.FOOD, "Sweet and warming.", glyph = "♠", color = 0xFFC0501A, hunger = 16, heal = 3))
+        d(ItemDef(STEEL, "Steel Ingot", Kind.MATERIAL, "Iron and charcoal, made at a Smelter. The best metal there is.", glyph = "▬", color = 0xFFB8C8D8))
+        d(ItemDef(LEATHER_VEST, "Leather Jerkin", Kind.ARMOR, "Supple leather, tougher and warmer than raw hide.", stack = 1, color = 0xFF8A5A30, armor = 5, warmth = 4, slot = Slot.BODY))
+        d(ItemDef(LEATHER_HOOD, "Leather Hood", Kind.ARMOR, "Keeps rain off your neck.", stack = 1, color = 0xFF8A5A30, armor = 2, warmth = 2, slot = Slot.HEAD))
+        d(ItemDef(LEATHER_BOOTS, "Leather Boots", Kind.ARMOR, "Dry feet are warm feet.", stack = 1, color = 0xFF7A4A28, armor = 2, warmth = 2, slot = Slot.FEET))
+        d(ItemDef(CLOTH_TUNIC, "Quilted Tunic", Kind.ARMOR, "Layers of cloth: very warm, light to wear.", stack = 1, color = 0xFFD8C8A8, armor = 2, warmth = 7, slot = Slot.BODY))
+        d(ItemDef(STEEL_SWORD, "Steel Longsword", Kind.WEAPON, "Smelter steel, keen and true.", stack = 1, glyph = "†", color = 0xFFD8E4F0, damage = 17, durability = 700, slot = Slot.WEAPON, wclass = WClass.SWORD))
+        d(ItemDef(STEEL_HELM, "Steel Helm", Kind.ARMOR, "A smith's finest helm.", stack = 1, color = 0xFFC8D4E0, armor = 6, slot = Slot.HEAD))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -149,7 +166,8 @@ class Recipe(val out: Int, val count: Int, val inputs: List<Pair<Int, Int>>, val
 
 object Recipes {
     const val HAND = 0; const val BENCH = 1; const val FURNACE = 2; const val ALTAR = 3; const val FIRE = 4
-    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar", "Fire")
+    const val SMELTER = 5; const val TANNING = 6; const val DRYING = 7; const val LOOM = 8
+    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar", "Fire", "Smelter", "Tanning Rack", "Drying Rack", "Loom")
 
     val all = listOf(
         Recipe(B.PLANKS, 4, listOf(B.LOG to 1)),
@@ -247,5 +265,37 @@ object Recipes {
         Recipe(I.ECHO_PENDANT, 1, listOf(I.ECHO to 1, I.GLIMMER to 3, I.IRON to 1), ALTAR),
         Recipe(I.CHART, 1, listOf(I.ECHO to 1, I.HIDE to 1, I.GLIMMER to 2), ALTAR),
         Recipe(B.MOONBLOOM, 1, listOf(I.GLIMMER to 2, B.FLOWER_RED to 1), ALTAR),
+        // camp building
+        Recipe(B.GATE, 1, listOf(I.STICK to 4, B.PLANKS to 2)),
+        Recipe(B.DRYING_RACK, 1, listOf(I.STICK to 6, I.FIBER to 3)),
+        Recipe(I.HOE, 1, listOf(I.STICK to 2, I.FLINT to 1, I.FIBER to 1)),
+        Recipe(I.HOE, 1, listOf(I.STICK to 2, B.COBBLE to 2), BENCH),
+        Recipe(I.SEEDS, 3, listOf(I.WHEAT to 1)),
+        Recipe(B.WELL, 1, listOf(B.COBBLE to 12, B.PLANKS to 3, I.FIBER to 4), BENCH),
+        Recipe(B.TANNING_RACK, 1, listOf(I.STICK to 6, I.FIBER to 4, B.PLANKS to 2), BENCH),
+        Recipe(B.LOOM, 1, listOf(B.PLANKS to 6, I.STICK to 4, I.FIBER to 6), BENCH),
+        Recipe(B.SMELTER, 1, listOf(B.COBBLE to 10, B.CLAY to 6, I.IRON to 2), BENCH),
+        Recipe(B.SPIKES, 2, listOf(I.STICK to 4, I.FLINT to 1), BENCH),
+        Recipe(B.SPIKES, 4, listOf(I.STICK to 2, I.IRON to 1), BENCH),
+        Recipe(I.LEATHER, 1, listOf(I.HIDE to 2), TANNING),
+        Recipe(I.LEATHER, 2, listOf(I.FUR to 2), TANNING),
+        Recipe(I.LEATHER_VEST, 1, listOf(I.LEATHER to 5, I.FIBER to 2), TANNING),
+        Recipe(I.LEATHER_HOOD, 1, listOf(I.LEATHER to 2, I.FIBER to 1), TANNING),
+        Recipe(I.LEATHER_BOOTS, 1, listOf(I.LEATHER to 2, I.FIBER to 1), TANNING),
+        Recipe(I.SKIN_EMPTY, 1, listOf(I.LEATHER to 1), TANNING),
+        Recipe(I.JERKY, 2, listOf(I.RAW_MEAT to 2), DRYING),
+        Recipe(I.DRIED_FISH, 2, listOf(I.RAW_FISH to 2), DRYING),
+        Recipe(I.CLOTH, 1, listOf(I.FIBER to 4), LOOM),
+        Recipe(I.CLOTH, 2, listOf(I.WOOL to 2), LOOM),
+        Recipe(I.CLOTH_TUNIC, 1, listOf(I.CLOTH to 5), LOOM),
+        Recipe(I.BANDAGE, 4, listOf(I.CLOTH to 1), LOOM),
+        Recipe(B.BED, 1, listOf(I.CLOTH to 3, B.PLANKS to 3), LOOM),
+        Recipe(I.IRON, 3, listOf(B.IRON_ORE to 2, I.COAL to 1), SMELTER),
+        Recipe(I.STEEL, 1, listOf(I.IRON to 2, I.COAL to 2), SMELTER),
+        Recipe(B.GLASS, 3, listOf(B.SAND to 2, I.COAL to 1), SMELTER),
+        Recipe(B.BRICK, 6, listOf(B.CLAY to 4), SMELTER),
+        Recipe(I.STEEL_SWORD, 1, listOf(I.STEEL to 3, I.LEATHER to 1), BENCH),
+        Recipe(I.STEEL_HELM, 1, listOf(I.STEEL to 4, I.LEATHER to 1), BENCH),
+        Recipe(I.ROAST_ROOT, 1, listOf(I.EMBERROOT to 1), FIRE),
     ).filter { it.inputs.isNotEmpty() }
 }

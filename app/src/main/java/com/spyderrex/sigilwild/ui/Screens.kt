@@ -328,6 +328,11 @@ private fun Bars(h: Hud, modifier: Modifier) {
 
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
+    h.camp?.let { c ->
+        Column(Modifier.padding(top = 6.dp).width(220.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+            Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, lineHeight = 14.sp)
+        }
+    }
     val q = h.quest ?: return
     Column(Modifier.padding(top = 6.dp).width(220.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(8.dp)) {
         Text(q, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
@@ -906,7 +911,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Quests", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row { for ((i, n) in listOf("Quests", "Camp", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -930,9 +935,28 @@ private fun JournalMenu(vm: GameVM) {
                     Text("COMPLETED", color = Gold, fontSize = 13.sp)
                     for (i in (g.questIndex - 1).coerceAtMost(com.spyderrex.sigilwild.game.Quests.main.size - 1) downTo 0) Text("✓ ${com.spyderrex.sigilwild.game.Quests.main[i].title}", color = Dim, fontSize = 13.sp)
                 }
-                1 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                1 -> {
+                    val cl = g.campLevel
+                    Text("YOUR CAMP · level ${cl} of ${g.campLevels.size}", color = Dim, fontSize = 11.sp)
+                    val c = g.campCurrent()
+                    if (c == null) Text("Every camp task is done. Keep building: the world is endless.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
+                    else {
+                        Text(c.title, color = Color(0xFFFFB070), fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif)
+                        Text(c.intro, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
+                        Spacer(Modifier.height(6.dp))
+                        for (t in c.tasks) { val p = t.progress(g).coerceAtMost(t.target); val done = p >= t.target
+                            Text((if (done) "✓ " else "· ") + "${t.text}  ($p/${t.target})", color = if (done) Dim else Bone, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                        Text("Reward: " + c.reward.joinToString(", ") { (id, n) -> "$n ${I.name(id)}" } + " · ${c.xp} xp", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("ALL CAMP LEVELS", color = Gold, fontSize = 13.sp)
+                    for ((i, lv) in g.campLevels.withIndex()) Text((if (i < cl) "✓ " else if (i == cl) "▸ " else "· ") + "${i + 1}. ${lv.title}", color = if (i < cl) Dim else if (i == cl) Color(0xFFFFB070) else Bone, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
+                }
+                2 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                2 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                3 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
@@ -1286,6 +1310,27 @@ Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum st
 CATACOMBS AND GUARDIANS
 Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full of Boneguards, Hollows and crawlers, with chests in some rooms. In the deepest hall waits a guardian (the Hollow King, the Matriarch of Bone or the Thornmother). Step out of the ring of light before it slams, and watch for its other tricks. Its chest opens only once it falls. Catacomb walls can be dug through.
 
+YOUR CAMP, LEVEL BY LEVEL
+The orange card under your stats is your camp: a list of things to build, level by level. A fire, a bench, a sheltered bed and a chest; then a Hearth, a well, walls and a door; then a fenced garden; then a tanning rack, drying rack and loom; then a smelter, steel and spike traps; then a village. Open the Journal's Camp tab to see every task and its reward.
+
+STATIONS
+Workbench: tools, weapons, furniture. Furnace: iron, glass, bricks. Smelter: more iron from the same ore, and steel (iron and coal) for steel swords and helms. Tanning Rack: hide into leather, and leather armour. Drying Rack: jerky and dried fish that fill you up and never spoil. Loom: cloth from fiber or wool, quilted tunics (very warm), bandages and better beds. Well: tap it to drink your fill and fill every empty waterskin.
+
+GARDENS
+Make a hoe (sticks and flint, or sticks and cobblestone at a bench). Aim at grass or dirt and tap Till. Hold Duskwheat Seeds (from tall grass, or wheat) or an Emberroot, aim at the farmland and tap Plant. Crops ripen in about half a day: faster in rain or with water (or a well) within four blocks, slowly in winter. Strike ripe crops to harvest: wheat gives seeds back. Fence your garden; gates open and close with Use.
+
+DEFENCES
+Fences and gates keep beasts out. Spike Traps hurt and slow anything hostile that walks over them, but never you or your people.
+
+RIVERS, PONDS AND FISH
+Rivers and creeks wind through the land, and ponds lie in the meadows. Silverfin swim in them (fish with a rod, or strike them from the bank). Herons and turtles live by the water.
+
+PETS
+Wild cats and stray hounds wander the meadows and forests. Hold fish and tap Feed on a cat, or meat on a hound; it may take a few tries (cooked food works better). A hound fights beside you. A cat purrs and slowly heals you when you rest near it, and hisses when danger comes. Tap your pet to make it sit and stay, or follow. Feed it to heal it. Up to four.
+
+THE SKY
+This is not our world. A great red sun and a small blue one cross the sky by day; three moons rise at night, and a ringed giant hangs always in the north-east.
+
 SEASONS AND WEATHER
 Each season lasts six days: spring, summer, autumn, winter. The top of the screen shows the day, season and weather. Rain refills your thirst when you stand out in it, but wet clothes chill you; storms bring lightning and thunder. Winter turns rain to snow, tints the land white and makes farms yield little, so store food and wear a wool cloak (from ram's wool). Autumn harvests are rich. Deserts and the Ashlands stay dry.
 
@@ -1308,7 +1353,7 @@ THE WORLD MAP AND FINDING YOUR WAY
 Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Everything you build (your Hearth, beds, workbenches, furnaces, chests, campfires, settlement buildings), your boats, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
 
 THE CAMERA
-Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Settings still chooses first or third person for the close view.
+Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Pulled back, you can still drag up and down to tilt between looking straight down and a low angle. Underground or in a Catacomb, pulling back cuts away the rock above your head so you can see the rooms and passages around you. Settings still chooses first or third person for the close view.
 
 UNDERGROUND MAPS
 Below ground the minimap turns into a floor plan of the passages you have walked (it says BELOW). Green marks the way out, and an arrow on the edge points to it; the distance shows under the minimap. Ladders are yellow, chests orange. Tap it for the full underground map. Back on the surface, the world map returns.

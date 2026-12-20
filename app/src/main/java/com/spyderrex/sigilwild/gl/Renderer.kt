@@ -305,7 +305,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fun lightUniforms(pr: Prog) {
             pr.f("uDaylight", dl); pr.v3("uSunLight", sunLight[0], sunLight[1], sunLight[2]); pr.v3("uFogCol", fogCol[0], fogCol[1], fogCol[2])
             pr.v2("uFog", fogStart, fogEnd); pr.v3("uCam", cp[0], cp[1], cp[2]); pr.i("uDynCount", dn); pr.v4a("uDyn", dyn, 4); pr.v4a("uDynCol", dynCol, 4)
-            pr.f("uBright", settings.brightness)
+            pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY)
         }
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)

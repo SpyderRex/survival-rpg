@@ -58,8 +58,8 @@ object Models {
             begin(p.x, p.y, p.z, p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, 0f, 1f)
             player(g)
             // from high up, a bright marker shows where you are
-            if (g.camZoom > 0.25f) {
-                val k = 0.4f + g.camZoom * 1.4f; val wl = light; light = 1f
+            if (g.camZoom > 0.5f) {
+                val k = (g.camZoom - 0.5f) * 3.6f; val wl = light; light = 1f
                 box(0f, 2.4f + k, 0f, 0.18f * k, 0.18f * k, 0.18f * k, 0.785f, 0xFFE8A0L, 1f)
                 box(0f, 2.4f + k, 0f, 0.42f * k, 0.03f, 0.42f * k, 0f, 0xFFFFFFL, 1f)
                 light = wl
@@ -114,6 +114,11 @@ object Models {
                 MobType.SHAMBLER -> shambler(m)
                 MobType.CINDER_HOUND -> hound(m)
                 MobType.MOTH -> moth(g, m)
+                MobType.FISH -> fish(m)
+                MobType.TURTLE -> turtle(m)
+                MobType.HERON -> heron(m)
+                MobType.CAT -> cat(m)
+                MobType.DOG -> dog(m)
                 else -> person(m)
             }
             if (m.champion && !m.dead) {
@@ -600,6 +605,68 @@ object Models {
         box(-0.42f, 0.45f, 0f, 0.18f, 0.07f, 0.07f, 0.35f, fur)
         box(-0.58f, 0.52f, 0f, 0.05f, 0.05f, 0.05f, 0f, 0xF0E8E0L)
         box(0.42f, 0.5f, -0.045f, 0.005f, 0.014f, 0.014f, 0f, 0x101010L); box(0.42f, 0.5f, 0.045f, 0.005f, 0.014f, 0.014f, 0f, 0x101010L)
+    }
+
+    private fun fish(m: Mob) {
+        val col = longArrayOf(0xB8C8D8L, 0xD8A060L, 0x8AA870L)[m.id % 3]
+        val wag = sin(m.walkPhase * 2f) * 0.5f
+        box(0f, 0.12f, 0f, 0.2f, 0.07f, 0.05f, 0f, col)
+        box(0.18f, 0.13f, 0f, 0.06f, 0.05f, 0.04f, 0f, col)
+        box(-0.24f, 0.12f, 0f, 0.07f, 0.06f, 0.012f, wag, shadeL(col, 0.75f))
+        box(0f, 0.21f, 0f, 0.08f, 0.03f, 0.01f, 0f, shadeL(col, 0.8f))
+        box(0.2f, 0.15f, -0.035f, 0.01f, 0.012f, 0.012f, 0f, 0x101010L); box(0.2f, 0.15f, 0.035f, 0.01f, 0.012f, 0.012f, 0f, 0x101010L)
+    }
+
+    private fun turtle(m: Mob) {
+        quad(m, 0.1f, 0.18f, 0.16f, 0.05f, 0x5A7A3AL, 2f, 0.5f)
+        box(0f, 0.2f, 0f, 0.3f, 0.1f, 0.26f, 0f, 0x4A6A2AL)
+        box(0f, 0.28f, 0f, 0.22f, 0.06f, 0.18f, 0f, 0x6A8A3AL)
+        box(0.36f, 0.16f, 0f, 0.09f, 0.06f, 0.07f, 0f, 0x7A9A4AL)
+        box(0.42f, 0.19f, -0.04f, 0.01f, 0.012f, 0.012f, 0f, 0x101010L); box(0.42f, 0.19f, 0.04f, 0.01f, 0.012f, 0.012f, 0f, 0x101010L)
+    }
+
+    private fun heron(m: Mob) {
+        val sw = sin(m.walkPhase * 2.4f) * 0.4f
+        limb(0f, 0.55f, -0.06f, 0.55f, 0.02f, 0.02f, sw, 0x9A8A5AL); limb(0f, 0.55f, 0.06f, 0.55f, 0.02f, 0.02f, -sw, 0x9A8A5AL)
+        box(0f, 0.72f, 0f, 0.22f, 0.13f, 0.12f, 0f, 0x9AA8B8L)
+        box(-0.24f, 0.7f, 0f, 0.1f, 0.05f, 0.1f, 0f, 0x6A7888L)
+        box(0.2f, 0.92f, 0f, 0.04f, 0.18f, 0.04f, 0.3f, 0xC8D0D8L)
+        box(0.28f, 1.08f, 0f, 0.07f, 0.06f, 0.06f, 0f, 0xC8D0D8L)
+        box(0.42f, 1.07f, 0f, 0.1f, 0.015f, 0.015f, 0f, 0xD8B040L)
+        box(0.32f, 1.11f, 0f, 0.06f, 0.012f, 0.065f, 0f, 0x2A2A30L)
+    }
+
+    private fun cat(m: Mob) {
+        val fur = longArrayOf(0x8A7A6AL, 0x2A2A2AL, 0xD8904AL, 0xC8C0B0L)[m.id % 4]
+        val sit = m.tame && m.sitting
+        if (!sit) quad(m, 0.17f, 0.15f, 0.07f, 0.03f, shadeL(fur, 0.8f), 3.4f) else { box(0.12f, 0.08f, -0.05f, 0.03f, 0.08f, 0.03f, 0f, fur); box(0.12f, 0.08f, 0.05f, 0.03f, 0.08f, 0.03f, 0f, fur) }
+        val by = if (sit) 0.18f else 0.26f
+        box(if (sit) -0.04f else 0f, by, 0f, 0.2f, 0.08f, 0.08f, if (sit) 0.5f else 0f, fur)
+        box(0.24f, by + 0.1f, 0f, 0.08f, 0.07f, 0.07f, 0f, fur)
+        box(0.25f, by + 0.19f, -0.045f, 0.02f, 0.04f, 0.02f, 0f, fur); box(0.25f, by + 0.19f, 0.045f, 0.02f, 0.04f, 0.02f, 0f, fur)
+        box(0.32f, by + 0.12f, -0.035f, 0.005f, 0.014f, 0.014f, 0f, 0x9ADA4AL); box(0.32f, by + 0.12f, 0.035f, 0.005f, 0.014f, 0.014f, 0f, 0x9ADA4AL)
+        box(-0.28f, by + 0.12f + sin(System.nanoTime() / 1e9f * 2f + m.id) * 0.03f, 0f, 0.02f, 0.14f, 0.02f, -0.6f, fur)
+        if (m.tame) box(0.18f, by + 0.04f, 0f, 0.02f, 0.03f, 0.085f, 0f, 0xC03A3AL)
+    }
+
+    private fun dog(m: Mob) {
+        val fur = longArrayOf(0x8A6A4AL, 0x5A4A3AL, 0xC8B090L, 0x3A3A3AL)[m.id % 4]
+        val sit = m.tame && m.sitting
+        if (!sit) quad(m, 0.28f, 0.22f, 0.1f, 0.045f, shadeL(fur, 0.8f), 3f) else { box(0.18f, 0.14f, -0.07f, 0.04f, 0.14f, 0.04f, 0f, fur); box(0.18f, 0.14f, 0.07f, 0.04f, 0.14f, 0.04f, 0f, fur) }
+        val by = if (sit) 0.32f else 0.42f
+        box(if (sit) -0.05f else 0f, by, 0f, 0.3f, 0.12f, 0.12f, if (sit) 0.45f else 0f, fur)
+        box(0.36f, by + 0.13f, 0f, 0.12f, 0.1f, 0.1f, 0f, fur)
+        box(0.5f, by + 0.09f, 0f, 0.07f, 0.05f, 0.06f, 0f, shadeL(fur, 1.15f))
+        box(0.57f, by + 0.12f, 0f, 0.02f, 0.02f, 0.025f, 0f, 0x101010L)
+        box(0.33f, by + 0.24f, -0.07f, 0.03f, 0.06f, 0.025f, 0f, shadeL(fur, 0.8f)); box(0.33f, by + 0.24f, 0.07f, 0.03f, 0.06f, 0.025f, 0f, shadeL(fur, 0.8f))
+        box(0.46f, by + 0.17f, -0.05f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L); box(0.46f, by + 0.17f, 0.05f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L)
+        box(-0.36f, by + 0.1f, 0f, 0.03f, 0.13f, 0.03f, -0.7f + (if (m.tame) sin(System.nanoTime() / 1e9f * 8f + m.id) * 0.4f else 0f), fur)
+        if (m.tame) box(0.26f, by + 0.06f, 0f, 0.025f, 0.035f, 0.12f, 0f, 0xC03A3AL)
+    }
+
+    private fun shadeL(c: Long, k: Float): Long {
+        val r = (((c shr 16) and 255) * k).toInt().coerceIn(0, 255); val g = (((c shr 8) and 255) * k).toInt().coerceIn(0, 255); val b = ((c and 255) * k).toInt().coerceIn(0, 255)
+        return ((r shl 16) or (g shl 8) or b).toLong()
     }
 
     private fun moth(g: Game, m: Mob) {

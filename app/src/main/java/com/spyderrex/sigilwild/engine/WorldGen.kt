@@ -22,16 +22,82 @@ class WorldGen(val seed: Int) {
     private fun weird(x: Int, z: Int) = Noise.fbm(x / 700f, z / 700f, 2, seed + 37)
     private fun peaks(x: Int, z: Int) = smooth(0.12f, 0.42f, Noise.fbm(x / 340f, z / 340f, 3, seed + 51))
 
-    fun height(x: Int, z: Int): Int {
+    /** Places kept as they were in older saves (no new rivers or ponds): x, z, radius. */
+    val dryZones = java.util.concurrent.CopyOnWriteArrayList<FloatArray>()
+
+    /** The broad shape of the land, without the small bumps. */
+    private fun baseShape(x: Int, z: Int, withDetail: Boolean): Float {
         val cont = Noise.fbm(x / 380f, z / 380f, 4, seed + 1)
-        val detail = Noise.fbm(x / 70f, z / 70f, 3, seed + 2)
         val p = peaks(x, z)
         val ridge = 1f - abs(Noise.fbm(x / 150f, z / 150f, 3, seed + 3))
-        var h = 34f + cont * 16f + detail * 5f + p * (18f + ridge * 22f)
+        var h = 34f + cont * 16f + p * (18f + ridge * 22f)
+        if (withDetail) h += Noise.fbm(x / 70f, z / 70f, 3, seed + 2) * 5f
         // keep the spawn area gentle and above water
         val d2 = (x * x + z * z).toFloat()
         if (d2 < 90f * 90f) { val t = 1f - d2 / (90f * 90f); h = h * (1 - t) + max(h, 36f).coerceAtMost(44f) * t }
-        return floor(h).toInt().coerceIn(6, Chunk.H - 8)
+        return h
+    }
+
+    fun height(x: Int, z: Int): Int = (water(x, z) and 0xFFFF).toInt() - 1000
+
+    /** The surface of a river, creek or pond in this column, or -1 if there is none. */
+    fun waterLevel(x: Int, z: Int): Int = ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it }
+
+    /** Rivers, creeks and ponds shape the land. Packs (water level + 1000) shl 16 or (ground + 1000). */
+    private fun water(x: Int, z: Int): Long {
+        val full = baseShape(x, z, true)
+        val h0 = floor(full).toInt().coerceIn(6, Chunk.H - 8)
+        fun out(wl: Int, h: Int) = ((wl + 1000).toLong() shl 16) or (h.coerceIn(6, Chunk.H - 8) + 1000).toLong()
+        // land near where you first wake, and around older homes, keeps its old shape
+        var allow = 1f
+        val od = kotlin.math.sqrt((x * x + z * z).toFloat())
+        if (od < 60f) allow = ((od - 40f) / 20f).coerceIn(0f, 1f)
+        for (dz in dryZones) { val d = kotlin.math.sqrt((x - dz[0]) * (x - dz[0]) + (z - dz[1]) * (z - dz[1])); if (d < dz[2] + 16f) allow = min(allow, ((d - dz[2]) / 16f).coerceIn(0f, 1f)) }
+        val p = peaks(x, z)
+        if (p > 0.45f) return out(-1, h0)
+        val base = baseShape(x, z, false)
+        val L = max(floor(base).toInt() - 1, Chunk.SEA)
+        val mtn = (1f - p / 0.45f).coerceIn(0f, 1f)
+        // a river, then a creek, then a pond: whichever this column falls in
+        val rv = abs(Noise.fbm(x / 260f, z / 260f, 3, seed + 71))
+        val rw = 0.017f * allow * mtn; val rb = 0.06f
+        if (rv < rb) {
+            if (rv < rw) { val depth = 1 + ((1f - rv / rw) * 2.6f).toInt(); return out(L, L - depth) }
+            return out(-1, bank(h0, L, ((rv - rw) / (rb - rw)).coerceIn(0f, 1f)))
+        }
+        val cr = abs(Noise.fbm(x / 120f, z / 120f, 2, seed + 73))
+        val cw = 0.008f * allow * mtn; val cb = 0.045f
+        if (cr < cb && temperature(x, z) < 0.3f) {
+            if (cr < cw) return out(L, L - 1 - (if (cr < cw * 0.4f) 1 else 0))
+            return out(-1, bank(h0, L, ((cr - cw) / (cb - cw)).coerceIn(0f, 1f)))
+        }
+        // ponds: one chance in each 72-block cell
+        val cell = 72
+        val gx = Math.floorDiv(x, cell); val gz = Math.floorDiv(z, cell)
+        for (oz in -1..1) for (ox in -1..1) {
+            val cx = gx + ox; val cz = gz + oz
+            if (Noise.hash(cx, cz, 5, seed + 77) > 0.28f) continue
+            val px = cx * cell + 14 + (Noise.hash(cx, cz, 6, seed + 77) * 44).toInt(); val pz = cz * cell + 14 + (Noise.hash(cx, cz, 7, seed + 77) * 44).toInt()
+            val pr = 3.5f + Noise.hash(cx, cz, 8, seed + 77) * 5f
+            val d = kotlin.math.sqrt(((x - px) * (x - px) + (z - pz) * (z - pz)).toFloat())
+            if (d > pr + 5f) continue
+            var pa = 1f
+            val pod = kotlin.math.sqrt((px * px + pz * pz).toFloat()); if (pod < 60f) continue
+            for (dz in dryZones) { val dd = kotlin.math.sqrt((px - dz[0]) * (px - dz[0]) + (pz - dz[1]) * (pz - dz[1])); if (dd < dz[2] + pr + 6f) pa = 0f }
+            if (pa == 0f || peaks(px, pz) > 0.3f) continue
+            val pl = max(floor(baseShape(px, pz, false)).toInt() - 1, Chunk.SEA)
+            if (d < pr) { val depth = 1 + ((1f - d / pr) * 2.6f).toInt(); return out(pl, pl - depth) }
+            return out(-1, bank(h0, pl, ((d - pr) / 5f).coerceIn(0f, 1f)))
+        }
+        return out(-1, h0)
+    }
+
+    /** Ground beside water: never below the water's edge, sloping up into the land around. */
+    private fun bank(h0: Int, L: Int, t: Float): Int {
+        val edge = L + 1
+        if (h0 <= edge) return edge
+        val k = t * t * (3 - 2 * t)
+        return (edge + (h0 - edge) * k).toInt()
     }
 
     fun biome(x: Int, z: Int, h: Int = height(x, z)): Int {
@@ -62,10 +128,14 @@ class WorldGen(val seed: Int) {
         val heights = IntArray(18 * 18)
         for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
         val biomes = IntArray(256)
+        val wls = IntArray(18 * 18)
+        for (z in -1..16) for (x in -1..16) wls[(z + 1) * 18 + x + 1] = waterLevel(x0 + x, z0 + z)
+        val nearWater = IntArray(256) { i -> val x = i % 16; val z = i / 16; var m = -1; for (dz in 0..2) for (dx in 0..2) m = max(m, wls[(z + dz) * 18 + x + dx]); m }
         for (z in 0 until 16) for (x in 0 until 16) {
             val wx = x0 + x; val wz = z0 + z
             val h = heights[(z + 1) * 18 + x + 1]
             val bio = biome(wx, wz, h); biomes[z * 16 + x] = bio
+            val wl = wls[(z + 1) * 18 + x + 1]
             // steepness exposes stone on cliffs
             val steep = maxOf(abs(h - heights[(z + 1) * 18 + x]), abs(h - heights[(z + 1) * 18 + x + 2]), abs(h - heights[z * 18 + x + 1]), abs(h - heights[(z + 2) * 18 + x + 1]))
             for (y in 0 until Chunk.H) {
@@ -74,15 +144,18 @@ class WorldGen(val seed: Int) {
                 else if (y <= h) {
                     val depth = h - y
                     id = when {
+                        depth == 0 && wl > h -> if (Noise.hash(wx, 9, wz, seed + 79) < 0.25f) B.GRAVEL else if (bio == Biome.MARSH || Noise.hash(wx, 8, wz, seed + 79) < 0.3f) B.CLAY else B.SAND
+                        depth == 0 && wl >= 0 -> B.SAND
                         depth == 0 -> surfaceTop(bio, h, steep)
                         depth < 4 -> subSurface(bio, steep)
                         else -> B.STONE
                     }
                 } else if (y <= Chunk.SEA) id = if (bio == Biome.TUNDRA && y == Chunk.SEA) B.ICE else B.WATER
+                else if (y <= wl) id = if (bio == Biome.TUNDRA && y == wl) B.ICE else B.WATER
                 c.setRaw(x, y, z, id)
             }
         }
-        carveCaves(c, heights)
+        carveCaves(c, heights, nearWater)
         placeOres(c, biomes)
         placeSanctums(c)
         placeFlora(c, heights, biomes)
@@ -116,7 +189,7 @@ class WorldGen(val seed: Int) {
         else -> B.DIRT
     }
 
-    private fun carveCaves(c: Chunk, heights: IntArray) {
+    private fun carveCaves(c: Chunk, heights: IntArray, nearWater: IntArray) {
         val x0 = c.cx * 16; val z0 = c.cz * 16
         // sample the cave field every 4 blocks and interpolate, which is far cheaper than per block
         val gx = 5; val gy = Chunk.H / 4 + 1; val gz = 5
@@ -132,6 +205,8 @@ class WorldGen(val seed: Int) {
             for (y in 2 until min(h, Chunk.H - 1)) {
                 // stay out of the sea floor so oceans don't drain into caves
                 if (h <= Chunk.SEA && y > h - 4) continue
+                val nw = nearWater[z * 16 + x]
+                if (nw >= 0 && y > nw - 9) continue
                 val fx = x / 4f; val fy = y / 4f; val fz = z / 4f
                 val ix = fx.toInt(); val iy = fy.toInt(); val iz = fz.toInt()
                 val tx = fx - ix; val ty = fy - iy; val tz = fz - iz
@@ -236,8 +311,8 @@ class WorldGen(val seed: Int) {
         for (gz in cza..czb) for (gx in cxa..cxb) {
             val tx = gx * cell + Noise.hashInt(gx, gz, 1, seed + 91) % cell
             val tz = gz * cell + Noise.hashInt(gx, gz, 2, seed + 91) % cell
-            val h = height(tx, tz)
-            if (h <= Chunk.SEA) continue
+            val wpk = water(tx, tz); val h = (wpk and 0xFFFF).toInt() - 1000
+            if (h <= Chunk.SEA || (wpk shr 16) >= 1000) continue
             val bio = biome(tx, tz, h)
             val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; Biome.FUNGAL -> 0.4f; Biome.BLOSSOM -> 0.3f; Biome.ASHLANDS -> 0.1f; else -> 0f }
             if (Noise.hash(gx, gz, 3, seed + 91) > density) continue
@@ -349,7 +424,7 @@ class WorldGen(val seed: Int) {
         for (r in 0..64 step 4) for (a in 0 until 8) {
             val x = (r * kotlin.math.cos(a * 0.785f)).toInt(); val z = (r * kotlin.math.sin(a * 0.785f)).toInt()
             val h = height(x, z)
-            if (h > Chunk.SEA + 1 && Sanctum.near(seed, x, z) == null) return intArrayOf(x, h + 1, z)
+            if (h > Chunk.SEA + 1 && waterLevel(x, z) < 0 && Sanctum.near(seed, x, z) == null) return intArrayOf(x, h + 1, z)
         }
         return intArrayOf(0, height(0, 0) + 1, 0)
     }

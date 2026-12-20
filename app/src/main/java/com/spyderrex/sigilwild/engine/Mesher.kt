@@ -225,7 +225,7 @@ class Mesher(private val world: World) {
         a[o] = px.toByte(); a[o + 1] = (px shr 8).toByte()
         a[o + 2] = py.toByte(); a[o + 3] = (py shr 8).toByte()
         a[o + 4] = pz.toByte(); a[o + 5] = (pz shr 8).toByte()
-        a[o + 6] = tile.toByte(); a[o + 7] = 0
+        a[o + 6] = tile.toByte(); a[o + 7] = (tile shr 8).toByte()
         a[o + 8] = info.toByte(); a[o + 9] = ao.toByte(); a[o + 10] = s.toByte(); a[o + 11] = b.toByte()
     }
 }

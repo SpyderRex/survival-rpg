@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 9
+    private const val VERSION = 10
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -72,6 +72,11 @@ object Save {
             o.writeInt(g.marks.size); for ((k, v) in g.marks) { o.writeLong(k); o.writeInt(v) }
             val wl = g.waypoints.toList(); o.writeInt(wl.size); for (w in wl) { o.writeUTF(w.name); o.writeFloat(w.x); o.writeFloat(w.y); o.writeFloat(w.z) }
             o.writeUTF(g.pinName); o.writeFloat(g.camZoom)
+            // v10: gardens, pets, camp level, land kept dry for old homes
+            o.writeInt(g.planted.size); for ((k, v) in g.planted) { o.writeLong(k); o.writeFloat(v) }
+            val pl = g.pets; o.writeInt(pl.size); for (m in pl) { o.writeUTF(m.type.name); o.writeFloat(m.x); o.writeFloat(m.y); o.writeFloat(m.z); o.writeInt(m.hp); o.writeUTF(m.petName); o.writeBoolean(m.sitting) }
+            o.writeInt(g.campLevel)
+            val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) { o.writeFloat(z[0]); o.writeFloat(z[1]); o.writeFloat(z[2]) }
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -207,6 +212,20 @@ object Save {
                         repeat(i.readInt()) { g.waypoints.add(Game.Waypoint(i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat())) }
                         g.pinName = i.readUTF(); i.readFloat()
                     } else { g.needsMarkScan = true; g.giveStarterKit() }
+                    if (version >= 10) {
+                        repeat(i.readInt()) { g.planted[i.readLong()] = i.readFloat() }
+                        repeat(i.readInt()) {
+                            val t = MobType.valueOf(i.readUTF()); val m = Mob(t, i.readFloat(), i.readFloat(), i.readFloat())
+                            m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = i.readBoolean(); m.tame = true
+                            g.mobs.add(m)
+                        }
+                        g.campLevel = i.readInt()
+                        repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
+                    } else {
+                        // keep the land around an older home as it was: no new rivers or ponds through it
+                        if (g.hasHome) g.world.gen.dryZones.add(floatArrayOf(g.homeX.toFloat(), g.homeZ.toFloat(), 110f))
+                        for ((k, _) in g.marks) { val (x, _, z) = Game.unpack(k); if (g.world.gen.dryZones.none { (x - it[0]) * (x - it[0]) + (z - it[1]) * (z - it[1]) < it[2] * it[2] * 0.5f }) g.world.gen.dryZones.add(floatArrayOf(x.toFloat(), z.toFloat(), 60f)) }
+                    }
                 } else g.difficulty = 1
             } else {
                 g.difficulty = 1

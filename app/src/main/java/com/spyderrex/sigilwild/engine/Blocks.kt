@@ -24,7 +24,9 @@ object T {
     const val FARMLAND = 83; const val CROPS = 84; const val FENCE = 85
     const val ASH = 86; const val BASALT = 87; const val BASALT_TOP = 88; const val EMBER_VENT = 89; const val MYCEL_TOP = 90; const val MYCEL_SIDE = 91
     const val STEM = 92; const val CAP_RED = 93; const val CAP_BLUE = 94; const val BLOSSOM = 95
-    const val COUNT = 96
+    const val WELL_TOP = 96; const val WELL_SIDE = 97; const val SMELTER = 98; const val SMELTER_TOP = 99; const val TANNING = 100; const val DRYING = 101
+    const val LOOM = 102; const val GATE = 103; const val GATE_OPEN = 104; const val SPIKES = 105; const val SPROUT = 106; const val ROOTS = 107
+    const val COUNT = 108
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -67,7 +69,9 @@ object B {
     const val STONE_BRICK = 61; const val GRAVEL = 62; const val CAIRN = 63; const val CRACKED_BRICK = 64; const val URN = 65
     const val HEARTH = 66; const val ROOF_TILES = 67; const val PALE_PLANKS = 68; const val TIMBER = 69; const val POLISHED_STONE = 70; const val BOOKSHELF = 71; const val FARMLAND = 72; const val CROPS = 73; const val FENCE = 74
     const val ASH = 75; const val BASALT = 76; const val EMBER_VENT = 77; const val MYCEL = 78; const val STEM = 79; const val CAP_RED = 80; const val CAP_BLUE = 81; const val BLOSSOM_LEAVES = 82
-    const val COUNT = 83
+    const val WELL = 83; const val SMELTER = 84; const val TANNING_RACK = 85; const val DRYING_RACK = 86; const val LOOM = 87
+    const val GATE = 88; const val GATE_OPEN = 89; const val SPIKES = 90; const val SPROUT_WHEAT = 91; const val SPROUT_ROOT = 92; const val ROOTS = 93
+    const val COUNT = 94
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -151,6 +155,17 @@ object B {
         d(BlockDef(CAP_RED, "Red Cap", hardness = 0.4f, top = T.CAP_RED, drop = CAP_RED))
         d(BlockDef(CAP_BLUE, "Glowcap Crown", hardness = 0.4f, light = 8, top = T.CAP_BLUE, drop = CAP_BLUE))
         d(BlockDef(BLOSSOM_LEAVES, "Blossom", opaque = false, hardness = 0.25f, top = T.BLOSSOM, drop = -1))
+        d(BlockDef(WELL, "Well", hardness = 2.0f, tool = Tool.PICK, top = T.WELL_TOP, side = T.WELL_SIDE, bottom = T.COBBLE, interact = true))
+        d(BlockDef(SMELTER, "Smelter", hardness = 2.2f, tool = Tool.PICK, light = 10, top = T.SMELTER_TOP, side = T.SMELTER, bottom = T.COBBLE, interact = true))
+        d(BlockDef(TANNING_RACK, "Tanning Rack", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.TANNING, interact = true))
+        d(BlockDef(DRYING_RACK, "Drying Rack", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.DRYING, interact = true))
+        d(BlockDef(LOOM, "Loom", hardness = 1.2f, tool = Tool.AXE, top = T.PLANKS, side = T.LOOM, interact = true))
+        d(BlockDef(GATE, "Gate", opaque = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE, interact = true))
+        d(BlockDef(GATE_OPEN, "Open Gate", solid = false, opaque = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE_OPEN, drop = GATE, interact = true))
+        d(BlockDef(SPIKES, "Spike Trap", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.6f, tool = Tool.AXE, top = T.SPIKES))
+        d(BlockDef(SPROUT_WHEAT, "Duskwheat Sprouts", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.SPROUT, drop = -1))
+        d(BlockDef(SPROUT_ROOT, "Emberroot Sprouts", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.SPROUT, drop = -1))
+        d(BlockDef(ROOTS, "Emberroot", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.ROOTS, drop = -1))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

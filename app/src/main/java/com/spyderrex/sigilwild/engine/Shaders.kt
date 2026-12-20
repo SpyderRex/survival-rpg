@@ -14,6 +14,7 @@ uniform vec4 uDyn[4];        // xyz, radius
 uniform vec4 uDynCol[4];
 uniform int uDynCount;
 uniform float uBright;
+uniform float uCutY;        // cutaway height (underground, zoomed out)
 
 vec3 dynLight(vec3 wp){
   vec3 acc = vec3(0.0);
@@ -59,7 +60,7 @@ void main(){
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
   float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.002 + cuv * 0.996) / vec2(16.0, 6.0);
+  vUV = (vec2(tx, ty) + 0.002 + cuv * 0.996) / vec2(16.0, 8.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;
@@ -86,6 +87,7 @@ in vec3 vTint;
 in float vSnowK;
 out vec4 fragColor;
 void main(){
+  if (vWP.y > uCutY) discard;
   vec4 t = texture(uAtlas, vUV);
   if (uTrans < 0.5 && t.a < 0.5) discard;
   t.rgb = mix(t.rgb * vTint, vec3(0.92, 0.94, 0.98), vSnowK);
@@ -140,6 +142,7 @@ in float vEmis;
 in vec3 vWP;
 out vec4 fragColor;
 void main(){
+  if (vWP.y > uCutY + 0.5) discard;
   vec3 n = normalize(vN);
   float dir = 0.62 + 0.38 * max(dot(n, uSunDir), 0.0);
   float side = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.6 : (abs(n.x) > abs(n.z) ? 0.82 : 0.7);
@@ -191,22 +194,86 @@ uniform float uTime;
 in vec2 vP;
 out vec4 fragColor;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vn(vec3 p){
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+vec3 rotY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
+// a lit sphere in the sky: returns (coverage, shade); lit by the light direction L
+vec2 orb(vec3 d, vec3 P, float R, vec3 L, out vec3 nrm){
+  float b = dot(d, P); float disc = b * b - (1.0 - R * R);
+  nrm = vec3(0.0, 1.0, 0.0);
+  if (disc < 0.0) return vec2(0.0);
+  float t = b - sqrt(disc);
+  nrm = normalize(d * t - P);
+  float edge = smoothstep(0.0, 0.0004, disc);
+  return vec2(edge, max(dot(nrm, L), 0.0));
+}
 void main(){
   vec4 a = uInvVP * vec4(vP, 1.0, 1.0);
   vec3 d = normalize(a.xyz / a.w);
   float up = clamp(d.y, -1.0, 1.0);
+  float night = 1.0 - uDaylight;
   vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, up));
-  float sd = dot(d, uSunDir);
-  c += vec3(1.0, 0.85, 0.6) * pow(max(sd, 0.0), 40.0) * 0.6 * (0.3 + uDaylight);
-  if (sd > 0.9975) c = mix(c, vec3(1.0, 0.97, 0.85), 0.95);
-  float md = dot(d, -uSunDir);
-  if (md > 0.9985) c = mix(c, vec3(0.85, 0.88, 0.95), 0.9 * (1.0 - uDaylight));
-  // stars
-  if (uDaylight < 0.6 && up > 0.0) {
+  c *= mix(vec3(1.0), vec3(0.96, 0.9, 1.1), 0.6);                 // a faintly violet alien sky
+  // night: stars and a drifting nebula
+  if (uDaylight < 0.7 && up > -0.1) {
+    float k = (1.0 - uDaylight / 0.7);
+    float n = vn(d * 3.0) * 0.6 + vn(d * 7.0 + 4.0) * 0.4;
+    float band = exp(-pow(dot(d, normalize(vec3(0.3, 0.5, 0.81))) * 2.6, 2.0));
+    c += mix(vec3(0.35, 0.08, 0.45), vec3(0.05, 0.35, 0.42), vn(d * 2.0 + 9.0)) * smoothstep(0.45, 0.9, n) * band * 0.55 * k;
     vec3 q = floor(d * 160.0);
     float s = h(q);
-    if (s > 0.9965) c += vec3(0.8, 0.85, 1.0) * (s - 0.9965) * 280.0 * (1.0 - uDaylight / 0.6) * (0.6 + 0.4 * sin(uTime * 3.0 + s * 50.0));
+    if (s > 0.996) c += mix(vec3(0.8, 0.85, 1.0), vec3(1.0, 0.7, 0.6), h(q + 3.0)) * (s - 0.996) * 260.0 * k * (0.6 + 0.4 * sin(uTime * 3.0 + s * 50.0));
   }
+  // the great ringed world, always in the north-east sky
+  vec3 L = normalize(uSunDir + vec3(0.0, 0.2, 0.0));
+  vec3 P = normalize(vec3(0.55, 0.95, -0.72));
+  float R = 0.16;
+  vec3 pn; vec2 pl = orb(d, P, R, L, pn);
+  float b = dot(d, P); float disc = b * b - (1.0 - R * R); float tP = disc > 0.0 ? b - sqrt(disc) : 1e9;
+  vec3 N = normalize(vec3(0.2, 0.75, 0.6));
+  float vis = mix(0.7, 1.0, night);
+  // rings behind the planet
+  float dn = dot(d, N);
+  float tR = abs(dn) > 1e-4 ? dot(P, N) / dn : -1.0;
+  float rr = tR > 0.0 ? length(d * tR - P) / R : 0.0;
+  float ringA = (tR > 0.0 && rr > 1.35 && rr < 2.3) ? (0.55 + 0.45 * sin(rr * 38.0)) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.15, 2.3, rr)) * (rr > 1.8 && rr < 1.86 ? 0.2 : 1.0) : 0.0;
+  vec3 ringC = vec3(0.95, 0.85, 0.68) * (0.55 + 0.45 * max(dot(N, L) * sign(dot(N, -d)) * 0.5 + 0.5, 0.0));
+  if (tR > tP) ringA = 0.0;  // hidden behind the planet
+  if (pl.x > 0.0) {
+    // bands across its latitude
+    float lat = dot(pn, N);
+    float bands = vn(vec3(lat * 14.0, 0.0, 0.0)) * 0.6 + vn(vec3(lat * 40.0, 3.0, 0.0)) * 0.25 + 0.15 * sin(lat * 60.0);
+    vec3 pc = mix(vec3(0.78, 0.58, 0.4), vec3(0.95, 0.86, 0.7), bands);
+    pc = mix(pc, vec3(0.75, 0.3, 0.2), smoothstep(0.82, 0.9, vn(pn * 9.0)) * 0.6);
+    float sh = mix(0.3 + 0.7 * pl.y, 0.72 + 0.28 * pl.y, uDaylight);
+    c = mix(c, mix(pc * sh, c, 0.18 * uDaylight), pl.x);
+  }
+  c = mix(c, ringC, clamp(ringA * 0.95 * vis, 0.0, 1.0));
+  // a small blue-green world far off
+  vec2 p2 = orb(d, normalize(vec3(-0.7, 0.3, -0.35)), 0.035, L, pn);
+  c = mix(c, mix(vec3(0.2, 0.55, 0.6), vec3(0.6, 0.9, 0.85), vn(pn * 6.0)) * (0.1 + 0.9 * p2.y), p2.x * vis * 0.9);
+  // three moons at night, of different sizes
+  vec3 M = -uSunDir;
+  vec3 m1 = normalize(M + vec3(0.0, 0.15, 0.0));
+  vec3 m2 = normalize(rotY(M, 0.9) + vec3(0.0, 0.55, 0.0));
+  vec3 m3 = normalize(rotY(M, -0.75) + vec3(0.0, 0.35, 0.0));
+  float mv = smoothstep(0.0, 0.5, night) * 0.95 + 0.05;
+  vec2 o1 = orb(d, m1, 0.075, uSunDir, pn); c = mix(c, vec3(0.86, 0.88, 0.95) * (0.12 + 0.88 * o1.y) * (0.75 + 0.25 * vn(pn * 12.0)), o1.x * mv);
+  vec2 o2 = orb(d, m2, 0.032, uSunDir, pn); c = mix(c, vec3(0.95, 0.55, 0.45) * (0.15 + 0.85 * o2.y), o2.x * mv);
+  vec2 o3 = orb(d, m3, 0.018, uSunDir, pn); c = mix(c, vec3(0.6, 0.75, 1.0) * (0.2 + 0.8 * o3.y), o3.x * mv);
+  c += vec3(0.5, 0.55, 0.7) * pow(max(dot(d, m1), 0.0), 600.0) * night * 0.4;
+  // two suns: a great red sun and a small fierce blue one that trails it
+  float sd = dot(d, uSunDir);
+  float sunUp = 0.3 + uDaylight;
+  c += vec3(1.0, 0.45, 0.25) * pow(max(sd, 0.0), 28.0) * 0.55 * sunUp;
+  if (sd > 0.9955) { float lim = smoothstep(0.9955, 0.9995, sd); c = mix(c, mix(vec3(1.0, 0.32, 0.12), vec3(1.0, 0.72, 0.45), lim), 0.97); }
+  vec3 s2 = normalize(rotY(uSunDir, 0.42) + vec3(0.0, 0.1, 0.0));
+  float sd2 = dot(d, s2);
+  c += vec3(0.4, 0.65, 1.0) * pow(max(sd2, 0.0), 300.0) * 0.45 * sunUp;
+  if (sd2 > 0.99955) c = vec3(0.92, 0.97, 1.0);
   fragColor = vec4(c, 1.0);
 }
 """
