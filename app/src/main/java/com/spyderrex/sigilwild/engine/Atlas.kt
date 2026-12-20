@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 object Atlas {
     const val TILE = 16
     const val COLS = 16
-    const val ROWS = 5
+    const val ROWS = 6
     const val W = TILE * COLS
     const val H = TILE * ROWS
 
@@ -290,6 +290,37 @@ object Atlas {
             if (dx <= w) set(x, y, rgb(0xB0663C, 0.7f + (w - dx) / w * 0.35f + (if (y == 9 || y == 10) -0.25f else 0f)))
         }
         for (x in 5..10) set(x, 3, rgb(0x8A4A2A))
+        // ---- homestead blocks
+        tile(T.ROOF_TILES); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = if (row % 2 == 0) 0 else 2
+            val edge = y % 4 == 3; val gap = (x + off) % 4 == 3
+            set(x, y, rgb(0xA8503A, (if (edge) 0.6f else 0.85f + (3 - y % 4) * 0.06f) * (if (gap) 0.8f else 1f) + n(x / 4, row, 93) * 0.12f))
+        }
+        tile(T.PALE_PLANKS); for (y in 0 until 16) for (x in 0 until 16) {
+            val seam = y % 4 == 3; val joint = ((x + (y / 4) * 5) % 16) == 0
+            set(x, y, rgb(0xD8D0DC, if (seam || joint) 0.62f else 0.82f + sn(x * 0.5f, y * 2f, 94) * 0.22f))
+        }
+        tile(T.TIMBER); for (y in 0 until 16) for (x in 0 until 16) {
+            val beam = x < 2 || x > 13 || y < 2 || y > 13 || kotlin.math.abs(x - y) < 2
+            set(x, y, if (beam) rgb(0x5A3E24, 0.85f + n(x, y, 95) * 0.2f) else rgb(0xE8E0CC, 0.88f + n(x / 2, y / 2, 96) * 0.12f))
+        }
+        tile(T.POLISHED); for (y in 0 until 16) for (x in 0 until 16) {
+            val edge = x == 0 || y == 0 || x == 15 || y == 15
+            set(x, y, if (edge) rgb(0x6A6A70) else rgb(0xA8A8B0, 0.92f + sn(x * 0.2f, y * 0.2f, 97) * 0.12f + (if (x == 1 || y == 1) 0.1f else 0f)))
+        }
+        tile(T.BOOKSHELF); for (y in 0 until 16) for (x in 0 until 16) {
+            val shelf = y == 0 || y == 7 || y == 8 || y == 15 || x == 0 || x == 15
+            if (shelf) set(x, y, rgb(0x6B4A2B, 0.9f + n(x, y, 98) * 0.15f))
+            else { val book = (x + (if (y < 8) 0 else 3)) / 2; val cols = intArrayOf(0x8A2E2E, 0x2E4A8A, 0x3E7A3E, 0x8A6A2E, 0x5A2E6A, 0x2E6A6A)
+                set(x, y, rgb(cols[(book * 7 + y / 8) % 6], if ((x + (if (y < 8) 0 else 3)) % 2 == 0) 0.8f else 1f - (if (y == 1 || y == 9) 0.25f else 0f))) }
+        }
+        tile(T.HEARTH_SIDE); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = if (row % 2 == 0) 0 else 3
+            val mortar = y % 4 == 3 || (x + off) % 6 == 5
+            set(x, y, if (mortar) rgb(0x3A3430) else rgb(0x8A7A6A, 0.8f + n(x / 2, y / 2, 99) * 0.25f))
+        }
+        for (y in 5..13) for (x in 4..11) { val w = 4 - (13 - y) / 3; if (kotlin.math.abs(x - 7.5f) <= w) set(x, y, if (y > 10) rgb(0xFFB040) else rgb(0xFF6A20, 0.8f + n(x, y, 100) * 0.3f)) }
+        tile(T.HEARTH_TOP); base(0x5A4A3A, 0.15f, 0.2f, 101); for (y in 3..12) for (x in 3..12) set(x, y, rgb(if ((x + y) % 3 == 0) 0xFFB040 else 0xE0501A, 0.8f + n(x, y, 102) * 0.3f))
         return px
     }
 

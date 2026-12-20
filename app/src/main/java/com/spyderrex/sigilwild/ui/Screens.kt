@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -146,6 +147,7 @@ fun App(vm: GameVM) {
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
+        vm.dialog?.let { DialogOverlay(vm, it) }
         vm.reading?.let { ReadingOverlay(vm, it) }
         vm.crashReport?.let { CrashCard(vm, it) }
         vm.toast?.let { msg ->
@@ -174,6 +176,10 @@ private fun TitleScreen(vm: GameVM) {
             val m = Modifier.fillMaxWidth().height(50.dp)
             if (vm.hasSave) { Button(onClick = { vm.continueGame() }, modifier = m) { Text("Continue", fontSize = 17.sp) }; Spacer(Modifier.height(10.dp)) }
             Button(onClick = { vm.newGame() }, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)) { Text(if (vm.hasSave) "New world" else "Begin", fontSize = 17.sp) }
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (d in 0..3) Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (vm.newDifficulty == d) Gold else Dim, fontSize = 12.sp, fontWeight = if (vm.newDifficulty == d) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clickable { vm.changeNewDifficulty(d) }.padding(vertical = 4.dp), textAlign = TextAlign.Center)
+            }
+            Text(com.spyderrex.sigilwild.game.Difficulty.desc[vm.newDifficulty], color = Dim, fontSize = 10.sp, lineHeight = 13.sp)
             if (vm.hasSave) Text("A new world replaces your saved one.", color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = m) { Text("How to play", color = Bone) }
@@ -209,7 +215,9 @@ private fun PlayLayer(vm: GameVM) {
             Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) { Text("The land is being woven around you...", color = Dim, fontFamily = FontFamily.Serif) }
             return@Box
         }
+        Pops(g)
         Crosshair(hud)
+        hud.talk?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
             Bars(hud, Modifier)
             QuestTracker(vm, hud)
@@ -238,7 +246,10 @@ private fun BoxScope.Crosshair(h: Hud) {
         drawLine(col, c - Offset(7f, 0f), c + Offset(7f, 0f), 2.5f); drawLine(col, c - Offset(0f, 7f), c + Offset(0f, 7f), 2.5f)
         if (h.mining > 0f) drawArc(Gold, -90f, 360f * h.mining, false, topLeft = Offset(4f, 4f), size = Size(size.width - 8f, size.height - 8f), style = Stroke(4f))
     }
-    if (h.target.isNotEmpty()) Text(h.target, color = Bone, fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 30.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+    if (h.target.isNotEmpty()) Column(Modifier.align(Alignment.Center).offset(y = 34.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(h.target, color = if (h.targetChampion) Color(0xFFE05AFF) else Bone, fontSize = 12.sp)
+        if (h.targetFrac >= 0f) Box(Modifier.width(90.dp).height(4.dp).background(Color(0x66000000), RoundedCornerShape(2.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(h.targetFrac).background(Color(0xFFD9473F), RoundedCornerShape(2.dp))) }
+    }
 }
 
 @Composable
@@ -330,6 +341,8 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 for (dz in -1..1) for (dx in -1..1) { val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue; mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
                 val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
+                if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 4.5f)
+                for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
                 for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x, m.z, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
                 val c = Offset(size.width / 2, size.height / 2); val a = g.camYaw
                 drawCircle(Color.Black, 6f, c); drawCircle(Color.White, 4f, c)
@@ -339,6 +352,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
             Text("N", color = Bone, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).offset(y = 8.dp))
         }
         Text(h.place, color = Bone, fontSize = 11.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 2.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+        h.homeText?.let { Text("⌂ $it", color = Color(0xFFFF9A40), fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp)) }
         Text(h.timeText, color = Dim, fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
     }
 }
@@ -867,9 +881,18 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(8.dp))
                 Text("Brightness", color = Bone); Slider(value = vm.brightness, onValueChange = { vm.changeBrightness(it) }, valueRange = 0.7f..1.8f)
                 Text("Look speed", color = Bone); Slider(value = vm.lookSpeed, onValueChange = { vm.changeLook(it) }, valueRange = 0.4f..2.2f)
+                Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
+                Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                val g = vm.game
+                if (g != null) {
+                    Text("Difficulty (this world)", color = Bone)
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (d in 0..3) OutlinedButton(onClick = { vm.changeDifficulty(d) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (g.difficulty == d) Gold else Bone, fontSize = 10.sp) } }
+                    Text(com.spyderrex.sigilwild.game.Difficulty.desc[g.difficulty], color = Dim, fontSize = 10.sp, lineHeight = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
                 Text("Camera", color = Bone)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = { vm.changeFirstPerson(false) }, modifier = Modifier.weight(1f)) { Text("Third person", color = if (!vm.firstPerson) Gold else Bone, fontSize = 12.sp) }
@@ -915,6 +938,16 @@ Six skills grow as you use them: Blades, Heavy Arms, Archery, Sorcery, Guard and
 LOOT, CACHES AND CHAMPIONS
 Creatures drop gear, which glows on the ground by its rarity; walk over it to pick it up. Champions (glowing violet, with a name) are far stronger and always drop fine things.
 The wild hides caches: abandoned camps, broken watchtowers, and waycairns (stacked stones marked with an X) with a hoard buried three blocks beneath. Some cairns mark a forgotten vault deep underground: dig down. Break old urns for small finds. Far Sight points to the nearest cache. The minimap (top right) shows what you have found; tap it for the big map.
+
+HOME: THE HEARTH
+Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unravelled comes within thirty paces. Tap Use on it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
+
+OTHER PEOPLE
+Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and one can follow you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
+Peddlers trade. Grey Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
+
+DIFFICULTY
+Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.
 
 SHELTER
 Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Ladders let you climb: push forward or hold Jump.
@@ -962,6 +995,47 @@ private fun ChestOverlay(vm: GameVM) {
                 Text("Pack", color = Gold)
                 for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) { for (col in 0 until 8) { val i = row * 8 + col; Slot(vm, g.inv, i, 40) { vm.post { it.chestMove(false, i) } } } }
             }
+        }
+    }
+}
+
+@Composable
+private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).blockTouches(), contentAlignment = Alignment.BottomCenter) {
+        Row(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f).padding(bottom = 10.dp).background(Color(0xF0181614), RoundedCornerShape(12.dp)).border(1.dp, Color(d.color).copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(14.dp)) {
+            Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
+                Text(d.title, color = Color(d.color), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(d.text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                for ((i, o) in d.options.withIndex()) {
+                    val dim = o.first.startsWith("✗") || o.first.startsWith("(")
+                    Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Damage numbers and words floating over the world, drawn every frame. */
+@Composable
+private fun Pops(g: Game) {
+    var frame by remember { mutableStateOf(0L) }
+    LaunchedEffect(g) { while (true) androidx.compose.runtime.withFrameNanos { frame = it } }
+    val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
+    Canvas(Modifier.fillMaxSize()) {
+        @Suppress("UNUSED_VARIABLE") val f = frame
+        val list = g.popScreen
+        if (list.isEmpty()) return@Canvas
+        paint.textSize = 17.dp.toPx()
+        val nc = drawContext.canvas.nativeCanvas
+        for (p in list) {
+            val x = p.fx * size.width; val y = p.fy * size.height
+            val a = (p.alpha * 255).toInt().coerceIn(0, 255)
+            paint.color = android.graphics.Color.argb(a * 3 / 4, 0, 0, 0); nc.drawText(p.text, x + 2f, y + 2f, paint)
+            paint.color = (p.color and 0xFFFFFF) or (a shl 24); nc.drawText(p.text, x, y, paint)
         }
     }
 }

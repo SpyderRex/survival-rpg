@@ -48,6 +48,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
     var crashReport by mutableStateOf(CrashLog.read())
     var craftTab by mutableIntStateOf(0)
+    var dialog by mutableStateOf<com.spyderrex.sigilwild.game.Dialog?>(null)
+    var newDifficulty by mutableIntStateOf(prefs.getInt("newdiff", 1))
+    var musicVol by mutableFloatStateOf(prefs.getFloat("music", 0.55f))
+    var sfxVol by mutableFloatStateOf(prefs.getFloat("sfx", 0.8f))
+    val audio = Audio(app)
     var seenSkillUps by mutableIntStateOf(0)
 
     var radius by mutableIntStateOf(prefs.getInt("radius", 4))
@@ -67,6 +72,20 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     init {
         settings.radius = radius; settings.quality = quality; settings.brightness = brightness
+        audio.musicVol = musicVol; audio.sfxVol = sfxVol
+        // sound runs at frame rate so effects land on time
+        viewModelScope.launch {
+            var last = System.nanoTime()
+            while (true) {
+                delay(16)
+                val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceAtMost(0.1f); last = now
+                val g = game
+                if (g != null && screen == Screen.PLAY) {
+                    while (true) { val e = g.sounds.poll() ?: break; audio.play(e) }
+                    audio.update(if (g.started) g.musicWant() else 1, dt)
+                } else audio.update(1, dt)
+            }
+        }
         viewModelScope.launch {
             while (true) {
                 delay(100)
@@ -76,6 +95,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g.openCraft) { g.openCraft = false; craftTab = 0; openMenu(Menu.CRAFT) }
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { chestOpen = true; g.paused = true }
                 g.reading?.let { reading = it; g.reading = null; g.paused = true }
+                val d = g.dialog
+                if (d !== dialog) { dialog = d; g.paused = d != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (g.saveRequested) { g.saveRequested = false; save() }
             }
         }
@@ -90,7 +111,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         if (loading) return
         loading = true
         viewModelScope.launch {
-            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.newGame() } }
+            val diff = newDifficulty
+            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.difficulty = diff; it.applyDifficulty(); it.newGame() } }
             game?.world?.shutdown()
             applyTo(g)
             game = g
@@ -143,9 +165,15 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- menus
     fun openMenu(m: Menu) { menu = m; game?.paused = true }
-    fun closeMenu() { menu = Menu.NONE; game?.paused = chestOpen || reading != null }
-    fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null } }
-    fun closeReading() { reading = null; game?.paused = menu != Menu.NONE || chestOpen }
+    fun closeMenu() { menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
+    fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
+    fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
+    fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> opt.second(g); g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }
+    fun changeMusic(v: Float) { musicVol = v; audio.musicVol = v; prefs.edit().putFloat("music", v).apply() }
+    fun changeSfx(v: Float) { sfxVol = v; audio.sfxVol = v; prefs.edit().putFloat("sfx", v).apply() }
+    fun changeNewDifficulty(d: Int) { newDifficulty = d; prefs.edit().putInt("newdiff", d).apply() }
+    fun changeDifficulty(d: Int) { post { it.difficulty = d; it.applyDifficulty(); it.say("Difficulty: ${com.spyderrex.sigilwild.game.Difficulty.names[d]}.") } }
+    fun closeReading() { reading = null; game?.paused = menu != Menu.NONE || chestOpen || dialog != null }
     fun dismissCrash() { crashReport = null; CrashLog.clear() }
 
     fun post(a: (Game) -> Unit) { game?.post(a) }
@@ -158,5 +186,5 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun changeFirstPerson(v: Boolean) { firstPerson = v; game?.firstPerson = v; prefs.edit().putBoolean("fp", v).apply() }
     fun changeCamDist(v: Float) { camDist = v; game?.camDist = v; prefs.edit().putFloat("camdist", v).apply() }
 
-    override fun onCleared() { game?.world?.shutdown() }
+    override fun onCleared() { game?.world?.shutdown(); audio.release() }
 }

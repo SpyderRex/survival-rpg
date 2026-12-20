@@ -41,7 +41,7 @@ object I {
     const val AETHER_CLEAVER = 191; const val AETHER_GLAIVE = 192; const val AETHER_BOW = 193; const val HIDE_CAP = 194; const val FUR_HOOD = 195
     const val IRON_HELM = 196; const val AETHER_CIRCLET = 197; const val HIDE_BOOTS = 198; const val FLEET_BOOTS = 199; const val IRON_GREAVES = 200
     const val AETHER_ROBE = 201; const val BUCKLER = 202; const val IRON_SHIELD = 203; const val AETHER_AEGIS = 204; const val BONE_CHARM = 205
-    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208
+    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -99,7 +99,7 @@ object I {
         d(ItemDef(FUR_COAT, "Fur Coat", Kind.ARMOR, "Keeps the cold out entirely.", stack = 1, color = 0xFF8A6A50, armor = 4, warmth = 7, slot = Slot.BODY))
         d(ItemDef(SPEAR, "Tusk Spear", Kind.WEAPON, "Long reach. A hunter's weapon.", stack = 1, color = 0xFFE8DCC0, damage = 10, durability = 260, slot = Slot.WEAPON, wclass = WClass.SPEAR, vsAnimal = 0.15f))
         // ---- weapons
-        d(ItemDef(FLINT_KNIFE, "Flint Knife", Kind.WEAPON, "Quick and nasty. Skins game cleanly.", stack = 1, color = 0xFF6A6A78, damage = 5, durability = 160, slot = Slot.WEAPON, wclass = WClass.DAGGER, vsAnimal = 0.2f))
+        d(ItemDef(FLINT_KNIFE, "Flint Knife", Kind.WEAPON, "Quick and nasty. Skins game cleanly.", stack = 1, color = 0xFF6A6A78, damage = 6, durability = 160, slot = Slot.WEAPON, wclass = WClass.DAGGER, vsAnimal = 0.2f))
         d(ItemDef(BONE_CLUB, "Bone Club", Kind.WEAPON, "Heavy, knobbled, and grim.", stack = 1, color = 0xFFE8E0C8, damage = 11, durability = 200, slot = Slot.WEAPON, wclass = WClass.MACE, vsHollow = 0.15f))
         d(ItemDef(EMBER_ROD, "Ember Rod", Kind.WAND, "A stick with a caught spark of glimmer. Shoots weak bolts of will.", stack = 1, color = 0xFFFFB060, damage = 5, power = 1.12f, durability = 250, slot = Slot.WEAPON, wclass = WClass.WAND))
         d(ItemDef(IRON_DAGGER, "Iron Dirk", Kind.WEAPON, "Fast as thought.", stack = 1, color = 0xFFE8E0D8, damage = 9, durability = 450, slot = Slot.WEAPON, wclass = WClass.DAGGER, gtier = 1))
@@ -130,6 +130,7 @@ object I {
         d(ItemDef(HUNTER_TOTEM, "Hunter's Totem", Kind.ARMOR, "A carved fox. The wild seems to forgive you.", stack = 1, color = 0xFFD07040, vsAnimal = 0.25f, move = 0.03f, slot = Slot.CHARM))
         d(ItemDef(GLIMMER_RING, "Glimmer Ring", Kind.ARMOR, "A ring with a caught light in it.", stack = 1, color = 0xFFFFF0A0, power = 1.15f, manaBonus = 12, slot = Slot.CHARM, gtier = 1))
         d(ItemDef(ECHO_PENDANT, "Echo Pendant", Kind.ARMOR, "Someone's memory, worn close. It keeps you.", stack = 1, color = 0xFF60E8C8, hpBonus = 25, power = 1.15f, slot = Slot.CHARM, gtier = 2))
+        d(ItemDef(HEARTH_TOKEN, "Hearth Token", Kind.POTION, "A warm stone with your Hearth's ember in it. Use it to return home in a breath.", stack = 8, color = 0xFFFF9A40))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -157,6 +158,9 @@ object Recipes {
         Recipe(B.CAMPFIRE, 1, listOf(I.STICK to 3, B.COBBLE to 3)),
         Recipe(B.CAMPFIRE, 1, listOf(B.LOG to 2, I.STICK to 2)),
         Recipe(B.THATCH, 2, listOf(I.FIBER to 4)),
+        Recipe(B.HEARTH, 1, listOf(B.COBBLE to 8, B.LOG to 2, I.FIBER to 4)),
+        Recipe(I.HEARTH_TOKEN, 2, listOf(I.GLIMMER to 1, I.BONE to 1, B.COBBLE to 1)),
+        Recipe(B.PALE_PLANKS, 4, listOf(B.PALE_LOG to 1)),
         Recipe(B.LADDER, 3, listOf(I.STICK to 7)),
         Recipe(I.BOW, 1, listOf(I.STICK to 3, I.FIBER to 3)),
         Recipe(I.ARROW, 4, listOf(I.STICK to 1, I.FLINT to 1, I.FEATHER to 1)),
@@ -167,6 +171,10 @@ object Recipes {
         Recipe(B.CHEST, 1, listOf(B.PLANKS to 8), BENCH),
         Recipe(B.DOOR, 1, listOf(B.PLANKS to 6), BENCH),
         Recipe(B.STONE_BRICK, 4, listOf(B.COBBLE to 4), BENCH),
+        Recipe(B.TIMBER, 4, listOf(B.PLANKS to 2, B.CLAY to 2), BENCH),
+        Recipe(B.POLISHED_STONE, 4, listOf(B.COBBLE to 4, B.SAND to 1), BENCH),
+        Recipe(B.BOOKSHELF, 1, listOf(B.PLANKS to 6, I.HIDE to 3), BENCH),
+        Recipe(B.ROOF_TILES, 4, listOf(B.CLAY to 3), FURNACE),
         Recipe(I.SPEAR, 1, listOf(I.STICK to 2, I.TUSK to 1, I.FIBER to 2), BENCH),
         Recipe(I.FLINT_KNIFE, 1, listOf(I.FLINT to 2, I.STICK to 1, I.FIBER to 1)),
         Recipe(I.BONE_CLUB, 1, listOf(I.BONE to 4, I.STICK to 1, I.FIBER to 2), BENCH),

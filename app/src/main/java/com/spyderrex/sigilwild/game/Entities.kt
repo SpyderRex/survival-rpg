@@ -67,7 +67,7 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
 }
 
 enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: Float, val hostile: Boolean, val halfW: Float, val height: Float,
-                   val neutral: Boolean = false, val skittish: Boolean = false, val flier: Boolean = false, val animal: Boolean = true) {
+                   val neutral: Boolean = false, val skittish: Boolean = false, val flier: Boolean = false, val animal: Boolean = true, val person: Boolean = false) {
     MOSSBACK("Mossback", 22, 0, 2.6f, false, 0.45f, 1.1f, skittish = true),
     HOLLOW("Hollow", 30, 8, 3.1f, true, 0.3f, 1.9f, animal = false),
     CRAWLER("Crawler", 18, 6, 4.4f, true, 0.55f, 0.7f, animal = false),
@@ -83,13 +83,22 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     TOAD("Bog Toad", 8, 0, 2.2f, false, 0.25f, 0.4f),
     FOX("Ember Fox", 12, 0, 5.4f, false, 0.25f, 0.55f, skittish = true),
     MOTH("Lantern Moth", 6, 0, 2.0f, false, 0.25f, 0.4f, flier = true),
+    SURVIVOR("Survivor", 80, 0, 3.4f, false, 0.3f, 1.8f, animal = false, person = true),
+    PEDDLER("Peddler", 80, 0, 2.2f, false, 0.32f, 1.8f, animal = false, person = true),
+    PILGRIM("Grey Pilgrim", 80, 0, 1.8f, false, 0.3f, 1.95f, animal = false, person = true),
+    LAMPLIGHTER("The Lamplighter", 999, 0, 1.2f, false, 0.25f, 1.6f, flier = true, animal = false, person = true),
+    CUTTER("Thread-Cutter", 42, 9, 3.9f, true, 0.3f, 1.8f, animal = false),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    val maxHp = (type.hp + level * 15) * (if (champion) 3 else 1)
+    val maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    var npc: Npc? = null
+    var goalX = 0f; var goalZ = 0f; var hasGoal = false; var allyCd = 0f
+    var barkT = 0f
     var burnT = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
-    val title: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
+    val title: String get() = npc?.name ?: baseTitle
+    private val baseTitle: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
     var hp = maxHp
     var attackCd = 0f
     var hurt = 0f
@@ -104,13 +113,15 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     companion object {
         var nextId = 1
         @Volatile var tracker = false
+        @Volatile var hpMul = 1f
+        @Volatile var dmgMul = 1f
         val CHAMPION_NAMES = listOf("Dread", "Ancient", "Grim", "Blighted", "Ravenous", "Thrice-Woken", "Hollow-Crowned", "Feral", "Ashen", "Wailing")
     }
 
-    val damage get() = ((type.damage + level * 3) * (if (champion) 1.5f else 1f)).toInt()
+    val damage get() = ((type.damage + level * 2) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
 
     /** One AI + physics step. Returns damage dealt to the player this step. */
-    fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float): Int {
+    fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float, wardR: Float = 6f): Int {
         if (dead) { deathT += dt; return 0 }
         attackCd -= dt; hurt -= dt; flee -= dt; attackAnim = (attackAnim - dt * 3f).coerceAtLeast(0f); slowT -= dt
         var dealt = 0
@@ -121,7 +132,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             // drift, bob, flee a little when the player is close
             wanderT -= dt
             if (wanderT <= 0) { wanderYaw = rnd.nextFloat() * 6.283f; wanderT = 2f + rnd.nextFloat() * 3f }
-            val away = if (dist < 4f) 1f else 0f
+            val away = if (dist < 4f && type != MobType.LAMPLIGHTER) 1f else 0f
+            if (type == MobType.LAMPLIGHTER && dist < 6f) { wantX = 0f; wanderYaw = atan2(dz, dx) }
             wantX = cos(wanderYaw) - dx / (dist + 0.01f) * away * 2f; wantZ = sin(wanderYaw) - dz / (dist + 0.01f) * away * 2f
             hoverPhase += dt
             val ground = w.surfaceY(floor(x).toInt(), floor(z).toInt())
@@ -144,7 +156,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             if (wardActive) {
                 val wdx = x - wardX; val wdz = z - wardZ
                 val wd = sqrt(wdx * wdx + wdz * wdz)
-                if (wd < 6f) { aggro = false; wantX = wdx / (wd + 0.01f); wantZ = wdz / (wd + 0.01f); speed *= 1.3f }
+                if (wd < wardR) { aggro = false; wantX = wdx / (wd + 0.01f); wantZ = wdz / (wd + 0.01f); speed *= 1.3f }
             }
             if (aggro && wantX == 0f && wantZ == 0f) {
                 wantX = dx / (dist + 0.01f); wantZ = dz / (dist + 0.01f)
@@ -156,7 +168,13 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         } else if (flee > 0f) {
             wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= 1.6f
         }
-        if (wantX == 0f && wantZ == 0f && !aggro) {
+        // people with somewhere to be
+        if (hasGoal && !type.hostile) {
+            val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
+            if (gd > 1.6f) { wantX = gx / gd; wantZ = gz / gd; if (gd > 6f) speed *= 1.5f } else { wantX = 0f; wantZ = 0f }
+        }
+        if (type.person && !hasGoal && dist < 3.5f) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
+        if (wantX == 0f && wantZ == 0f && !aggro && !(type.person && (hasGoal || dist < 3.5f))) {
             wanderT -= dt
             if (wanderT <= 0) { wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f }
             if (!wanderYaw.isNaN()) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }
@@ -169,6 +187,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
         val sp = sqrt(vx * vx + vz * vz)
         if (sp > 0.2f) yaw = atan2(vz, vx)
+        allyCd -= dt; barkT -= dt
         walkPhase += sp * dt * 3f
         // hollows burn away in sunlight on the surface
         if (type == MobType.HOLLOW && !champion && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }

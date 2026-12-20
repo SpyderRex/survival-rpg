@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 3
+    private const val VERSION = 4
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -50,6 +50,10 @@ object Save {
             o.writeInt(g.skillXp.size); for (x in g.skillXp) o.writeInt(x)
             o.writeInt(g.opened.size); for (k in g.opened) o.writeLong(k)
             o.writeInt(g.cachesKnown.size); for (k in g.cachesKnown) o.writeLong(k)
+            // v4: home, people, difficulty
+            o.writeInt(g.difficulty); o.writeBoolean(g.hasHome); o.writeInt(g.homeX); o.writeInt(g.homeY); o.writeInt(g.homeZ); o.writeInt(g.lampNight)
+            o.writeInt(g.npcs.size)
+            for (n in g.npcs) { o.writeUTF(n.name); o.writeInt(n.trade.ordinal); o.writeInt(n.look); o.writeBoolean(n.hutBuilt); o.writeBoolean(n.following); o.writeInt(n.lastWorkDay); o.writeInt(n.lastServiceDay); o.writeInt(n.talks) }
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -113,11 +117,20 @@ object Save {
                 val nk = i.readInt(); for (k in 0 until nk) { val x = i.readInt(); if (k < g.skillXp.size) g.skillXp[k] = x }
                 repeat(i.readInt()) { g.opened.add(i.readLong()) }
                 repeat(i.readInt()) { g.cachesKnown.add(i.readLong()) }
+                if (version >= 4) {
+                    g.difficulty = i.readInt().coerceIn(0, 3); g.hasHome = i.readBoolean(); g.homeX = i.readInt(); g.homeY = i.readInt(); g.homeZ = i.readInt(); g.lampNight = i.readInt()
+                    repeat(i.readInt()) {
+                        val n = Npc(i.readUTF(), Trade.entries[i.readInt().coerceIn(0, Trade.entries.size - 1)], i.readInt(), 0, 0, true)
+                        n.hutBuilt = i.readBoolean(); n.following = i.readBoolean(); n.lastWorkDay = i.readInt(); n.lastServiceDay = i.readInt(); n.talks = i.readInt()
+                        g.npcs.add(n)
+                    }
+                } else g.difficulty = 1
             } else {
+                g.difficulty = 1
                 // chests already opened before caches existed keep what they hold
                 g.opened.addAll(g.chests.keys)
             }
-            g.refreshGear()
+            g.refreshGear(); g.applyDifficulty()
             g.say("You remember where you were.")
             g
         }

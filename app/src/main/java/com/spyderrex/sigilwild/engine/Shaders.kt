@@ -54,7 +54,7 @@ void main(){
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
   float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.002 + cuv * 0.996) / vec2(16.0, 5.0);
+  vUV = (vec2(tx, ty) + 0.002 + cuv * 0.996) / vec2(16.0, 6.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;

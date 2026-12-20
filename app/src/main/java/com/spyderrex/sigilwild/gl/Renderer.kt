@@ -234,6 +234,18 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val view = lookAt(cp[0], cp[1], cp[2], cp[0] + cd[0], cp[1] + cd[1], cp[2] + cd[2])
         mul(proj, view, vp)
         invert(vp, invVp)
+        // floating numbers: project them for the UI to draw
+        run {
+            val out = ArrayList<com.spyderrex.sigilwild.game.PopScreen>()
+            for (pp in g.pops) {
+                val cx = vp[0] * pp.x + vp[4] * pp.y + vp[8] * pp.z + vp[12]
+                val cy = vp[1] * pp.x + vp[5] * pp.y + vp[9] * pp.z + vp[13]
+                val cw = vp[3] * pp.x + vp[7] * pp.y + vp[11] * pp.z + vp[15]
+                if (cw <= 0.1f) continue
+                out.add(com.spyderrex.sigilwild.game.PopScreen(0.5f + cx / cw * 0.5f, 0.5f - cy / cw * 0.5f, pp.text, pp.color, (1f - pp.t / 1.1f).coerceIn(0f, 1f)))
+            }
+            g.popScreen = out
+        }
         val dl = g.daylight
         val sunA = (g.time * 2 * PI).toFloat()
         val sunX = cos(sunA); val sunY = sin(sunA); val sunZ = 0.25f

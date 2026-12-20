@@ -81,6 +81,7 @@ object Models {
                 MobType.TOAD -> toad(m)
                 MobType.FOX -> fox(m)
                 MobType.MOTH -> moth(g, m)
+                else -> person(m)
             }
             if (m.champion && !m.dead) {
                 // a crown of violet sparks marks a champion
@@ -222,6 +223,63 @@ object Models {
         box(0.66f, 1.06f, 0.1f, 0.03f, 0.12f, 0.02f, -0.3f, 0xE8E0C8L)
         box(0.72f, 0.9f, -0.07f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L)
         box(0.72f, 0.9f, 0.07f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L)
+    }
+
+    /** Survivors, peddlers, pilgrims, the Lamplighter and Thread-Cutters: people, more or less. */
+    private fun person(m: Mob) {
+        val look = m.npc?.look ?: (m.id * 7919)
+        val sw = sin(m.walkPhase * 2.2f) * min(0.7f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.2f)
+        val skins = longArrayOf(0xD8B090L, 0xB08060L, 0x8A5A3AL, 0xE8C8A8L, 0x6A4A30L)
+        val skin = skins[look % skins.size]
+        val reach = m.attackAnim * 1.3f
+        when (m.type) {
+            MobType.LAMPLIGHTER -> {
+                val t = System.nanoTime() / 1e9f
+                val wl = light; light = 1f
+                box(0f, 0.9f, 0f, 0.2f, 0.75f, 0.22f, 0f, 0xD8D4E8L, 0.35f)      // a long pale robe
+                box(0f, 1.78f, 0f, 0.17f, 0.17f, 0.17f, 0f, 0xE8E4F4L, 0.5f)
+                box(0.17f, 1.8f, -0.06f, 0.01f, 0.02f, 0.03f, 0f, 0x3A3A60L); box(0.17f, 1.8f, 0.06f, 0.01f, 0.02f, 0.03f, 0f, 0x3A3A60L)
+                limb(0f, 1.5f, 0.28f, 0.6f, 0.05f, 0.05f, -1.1f, 0xD8D4E8L, 0.3f)
+                box(0.6f, 1.35f + sin(t * 2f) * 0.03f, 0.28f, 0.09f, 0.12f, 0.09f, t * 0.5f, 0xFFE8A0L, 1f)   // the lantern
+                light = wl
+                return
+            }
+            else -> {}
+        }
+        val cloth = when (m.type) {
+            MobType.CUTTER -> 0x7A1E1EL
+            MobType.PILGRIM -> 0x8A8A90L
+            MobType.PEDDLER -> longArrayOf(0x6A4A2AL, 0x4A5A3AL, 0x5A3A5AL)[look % 3]
+            else -> longArrayOf(0x4A5A6AL, 0x6A5A3AL, 0x3A5A4AL, 0x6A3A3AL, 0x5A5A5AL, 0x4A3A6AL)[look % 6]
+        }
+        val trousers = if (m.type == MobType.PILGRIM) cloth else longArrayOf(0x3A3028L, 0x2A2A30L, 0x4A3A2AL)[(look / 7) % 3]
+        val tall = if (m.type == MobType.PILGRIM) 1.08f else 1f
+        limb(0f, 0.78f * tall, -0.12f, 0.78f * tall, 0.1f, 0.1f, sw, trousers)
+        limb(0f, 0.78f * tall, 0.12f, 0.78f * tall, 0.1f, 0.1f, -sw, trousers)
+        box(0f, 1.1f * tall, 0f, 0.14f, 0.32f * tall, 0.24f, 0f, cloth)
+        if (m.type == MobType.PILGRIM) box(0f, 0.6f, 0f, 0.16f, 0.5f, 0.26f, 0f, cloth)     // the robe's skirt
+        limb(0f, 1.38f * tall, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, cloth)
+        limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth)
+        val hy = 1.62f * tall
+        box(0.02f, hy, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
+        box(0.21f, hy + 0.04f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, if (m.type == MobType.CUTTER) 0xE04A3AL else 0x1A1A20L, if (m.type == MobType.CUTTER) 0.8f else 0f)
+        box(0.21f, hy + 0.04f, 0.07f, 0.01f, 0.03f, 0.03f, 0f, if (m.type == MobType.CUTTER) 0xE04A3AL else 0x1A1A20L, if (m.type == MobType.CUTTER) 0.8f else 0f)
+        when (m.type) {
+            MobType.CUTTER -> { box(-0.04f, hy + 0.07f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloth); box(0.06f, hy + 0.25f, 0f, 0.1f, 0.06f, 0.1f, -0.3f, cloth)
+                val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a)
+                box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.28f, 0.04f, a - 0.6f, 0xC8C8D0L) }
+            MobType.PILGRIM -> { box(-0.04f, hy + 0.06f, 0f, 0.21f, 0.18f, 0.22f, 0f, cloth); box(0.1f, hy + 0.2f, 0f, 0.12f, 0.08f, 0.12f, -0.4f, cloth)
+                box(0.35f, 1.0f, 0.4f, 0.03f, 1.0f, 0.03f, 0f, 0x8A6438L) }
+            MobType.PEDDLER -> { box(-0.36f, 1.25f, 0f, 0.2f, 0.42f, 0.28f, 0f, 0x8A6438L); box(-0.36f, 1.7f, 0f, 0.16f, 0.06f, 0.24f, 0f, 0x6B4A2BL)
+                box(-0.36f, 1.0f, 0.3f, 0.06f, 0.08f, 0.06f, 0f, 0xB0B0B8L); box(-0.12f, hy + 0.2f, 0f, 0.24f, 0.03f, 0.26f, 0f, 0x6A4A2AL); box(-0.02f, hy + 0.27f, 0f, 0.15f, 0.06f, 0.15f, 0f, 0x6A4A2AL) }
+            else -> {
+                // hair, and a hood for some
+                val hair = longArrayOf(0x2A1E14L, 0x6A4A2AL, 0xC8A860L, 0x1A1A1AL, 0x8A8A8AL, 0x8A3A1AL)[(look / 3) % 6]
+                if (look % 4 == 0) box(-0.04f, hy + 0.07f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloth)
+                else { box(-0.05f, hy + 0.1f, 0f, 0.17f, 0.12f, 0.2f, 0f, hair); box(0.02f, hy + 0.2f, 0f, 0.19f, 0.03f, 0.2f, 0f, hair) }
+                if (m.npc?.following == true) { val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a); box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.04f, a - 0.6f, 0xD8D0C8L) }
+            }
+        }
     }
 
     private fun hollow(m: Mob) {

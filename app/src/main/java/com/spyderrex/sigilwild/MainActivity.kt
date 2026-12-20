@@ -49,5 +49,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (vm.screen == Screen.PLAY) vm.saveNow()
+        vm.audio.pause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.audio.resume()
     }
 }

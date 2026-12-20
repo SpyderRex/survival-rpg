@@ -44,6 +44,31 @@ class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, va
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
 class Glow(val x: Float, val y: Float, val z: Float, var life: Float, val r: Float, val g: Float, val b: Float, val radius: Float)
 class Message(val text: String, val at: Long)
+/** A floating number or word above something. */
+class Pop(val x: Float, var y: Float, val z: Float, val text: String, val color: Int) { var t = 0f }
+class SoundEvent(val id: Int, val vol: Float, val pitch: Float)
+class PopScreen(val fx: Float, val fy: Float, val text: String, val color: Int, val alpha: Float)
+
+object Sfx {
+    const val HIT = 0; const val CRIT = 1; const val SWING = 2; const val BOW = 3; const val BOLT = 4; const val HURT = 5; const val MOB_DIE = 6
+    const val PICKUP = 7; const val BREAK = 8; const val PLACE = 9; const val CHEST = 10; const val CAST = 11; const val LEVEL = 12; const val EAT = 13
+    const val SPLASH = 14; const val DOOR = 15; const val URN = 16; const val ROAR = 17; const val STEP_SOFT = 18; const val STEP_HARD = 19; const val BLOCK = 20
+    const val CLICK = 21; const val HOLLOW = 22; const val QUEST = 23; const val TALK = 24; const val COINS = 25; const val LOOT = 26
+    val names = listOf("hit", "crit", "swing", "bow", "bolt", "hurt", "mob_die", "pickup", "break", "place", "chest", "cast", "level", "eat",
+        "splash", "door", "urn", "roar", "step_soft", "step_hard", "block", "click", "hollow", "quest", "talk", "coins", "loot")
+}
+
+object Difficulty {
+    val names = listOf("Peaceful", "Gentle", "Normal", "Hard")
+    val desc = listOf("No hostile creatures roam the land (Sanctum guardians still wake, weakly). Hunger and thirst come slowly.",
+        "Fewer, weaker foes; they hit softly. Hunger and thirst are forgiving. For exploring and building.",
+        "The world as it is: the night is dangerous, but fair.",
+        "More foes, tougher and fiercer. For those who want the dark to bite.")
+    val hp = floatArrayOf(0.5f, 0.75f, 1f, 1.35f)
+    val dmg = floatArrayOf(0.4f, 0.55f, 1f, 1.4f)
+    val drain = floatArrayOf(0.5f, 0.7f, 1f, 1.15f)
+    val hostileCap = intArrayOf(0, 4, 7, 10)
+}
 
 /** Everything the HUD needs, captured once per frame. */
 class Hud(
@@ -54,6 +79,7 @@ class Hud(
     val messages: List<String>, val coords: String,
     val quest: String?, val questGoal: String?, val questPointer: String?, val tasks: List<String>,
     val attackLabel: String, val targetChampion: Boolean, val skillUps: Int,
+    val talk: String?, val homeText: String?, val targetFrac: Float,
 )
 
 class Game(val seed: Int) {
@@ -81,6 +107,39 @@ class Game(val seed: Int) {
     val cachesKnown = ConcurrentHashMap.newKeySet<Long>()   // caches seen or revealed
     val drops = CopyOnWriteArrayList<Drop>()
     private var discoverTimer = 0f
+    // ---- home, people, difficulty
+    @Volatile var difficulty = 1
+    var hasHome = false; var homeX = 0; var homeY = 0; var homeZ = 0
+    val npcs = CopyOnWriteArrayList<Npc>()          // people who live at your Hearth
+    @Volatile var dialog: Dialog? = null
+    var talkMob: Mob? = null
+    private val buildJobs = java.util.ArrayDeque<IntArray>()
+    private var buildTimer = 0f
+    private var peopleTimer = 0f
+    var blessT = 0f
+    var lampNight = -1
+    val pops = CopyOnWriteArrayList<Pop>()
+    @Volatile var popScreen: List<PopScreen> = emptyList()
+    val sounds = ConcurrentLinkedQueue<SoundEvent>()
+    private var stepAcc = 0f
+    private var wasInWater = false
+    val stockpile: Inventory get() = chests.getOrPut(HOME_KEY) { Inventory(18) }
+
+    /** Which music suits where you are: 0 day, 1 night, 2 the deep places. */
+    fun musicWant(): Int {
+        val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
+        if (player.y < world.surfaceY(px, pz) - 7 || (Sanctum.near(seed, px, pz) != null && player.y < Sanctum.FY + 6)) return 2
+        return if (daylight < 0.35f) 1 else 0
+    }
+
+    fun applyDifficulty() { Mob.hpMul = Difficulty.hp[difficulty]; Mob.dmgMul = Difficulty.dmg[difficulty] }
+
+    fun pop(x: Float, y: Float, z: Float, text: String, color: Int) { pops.add(Pop(x, y, z, text, color)); while (pops.size > 24) pops.removeAt(0) }
+    fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f) {
+        val d = sqrt(dist2(x, z, player.x, player.z))
+        val v = (1f - d / 28f).coerceIn(0f, 1f)
+        if (v > 0.02f && sounds.size < 32) sounds.add(SoundEvent(id, v, pitch * (0.94f + rnd.nextFloat() * 0.12f)))
+    }
     @Volatile var selected = 0
     var spawnX = 0f; var spawnY = 60f; var spawnZ = 0f
     @Volatile var dead = false
@@ -209,6 +268,7 @@ class Game(val seed: Int) {
         while (true) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
         world.update(player.x, player.z)
         refreshGear()
+        applyDifficulty()
         if (!started) {
             if (world.readyAround(player.x, player.z, 1)) {
                 started = true
@@ -295,7 +355,14 @@ class Game(val seed: Int) {
         // ---- creatures
         spawning(dt)
         for (m in mobs) {
-            val d = m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
+            val atHome = hasHome && m.type.hostile && dist2(m.x, m.z, homeX + 0.5f, homeZ + 0.5f) < 30f * 30f
+            val wasAggro = m.aggro
+            val d = if (atHome) m.think(world, player, dt, daylight, rnd, true, homeX + 0.5f, homeZ + 0.5f, 30f) else m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
+            if (!wasAggro && m.aggro && m.type.hostile) {
+                if (m.champion) { sound(Sfx.ROAR, m.x, m.z); say("${m.title} has seen you!") }
+                else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
+                else if (m.type == MobType.HOLLOW && rnd.nextFloat() < 0.5f) sound(Sfx.HOLLOW, m.x, m.z)
+            }
             if (d > 0) hurt(d.toFloat() * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
             if (!m.dead && (m.burnT > 0f || m.bleedT > 0f)) tickDots(m, dt)
             if (m.champion && !m.dead && rnd.nextFloat() < dt * 12) particles.add(Particle(m.x + rnd.nextFloat() - 0.5f, m.y + rnd.nextFloat() * m.height, m.z + rnd.nextFloat() - 0.5f, 0f, 1.2f, 0f, 0.7f, 0xFFE05AFF.toInt(), 0.07f, -1f, true))
@@ -306,6 +373,15 @@ class Game(val seed: Int) {
         stepProjectiles(dt)
         stepParticles(dt)
         stepDrops(dt)
+        for (pp in pops) { pp.t += dt; pp.y += dt * 0.9f; if (pp.t > 1.1f) pops.remove(pp) }
+        people(dt)
+        // footsteps and splashes
+        if (player.onGround && mag > 0.05f) {
+            stepAcc += sqrt(player.vx * player.vx + player.vz * player.vz) * dt
+            if (stepAcc > 2.1f) { stepAcc = 0f; val under = world.get(floor(player.x).toInt(), floor(player.y - 0.2f).toInt(), floor(player.z).toInt()); sound(if (under in intArrayOf(B.GRASS, B.DIRT, B.SAND, B.SNOW, B.SNOW_GRASS, B.MUD, B.LEAVES, B.GRAVEL, B.CLAY)) Sfx.STEP_SOFT else Sfx.STEP_HARD) }
+        }
+        if (player.inWater && !wasInWater && player.fallSpeed > 3f) sound(Sfx.SPLASH)
+        wasInWater = player.inWater
         if (secondWindCd > 0f) secondWindCd -= dt
         discoverTimer -= dt
         if (discoverTimer <= 0f) { discoverTimer = 1f; discoverCaches() }
@@ -372,14 +448,14 @@ class Game(val seed: Int) {
 
     // ================================================================= survival
     private fun survival(dt: Float, sprint: Boolean, mag: Float) {
-        val drain = (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
+        val drain = Difficulty.drain[difficulty] * (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
         hunger = (hunger - dt / 13f * drain).coerceAtLeast(0f)
         thirst = (thirst - dt / 9.5f * drain * (if (world.gen.biome(floor(player.x).toInt(), floor(player.z).toInt()) == Biome.DESERT) 1.6f else 1f)).coerceAtLeast(0f)
         // warmth: cold biomes, night, water; warmed by lights, the sun and a coat
         val bx = floor(player.x).toInt(); val bz = floor(player.z).toInt()
         val bio = world.gen.biome(bx, bz)
         val cold = (if (bio == Biome.TUNDRA) 1.2f else 0f) + (if (bio == Biome.PEAKS && player.y > 60) 1f else 0f) + (if (isNight) 0.5f else 0f) + (if (player.inWater) 1.2f else 0f)
-        val nearFire = nearLight(5)
+        val nearFire = nearLight(5) || blessT > 0f
         val coat = gs.warmth * 0.15f
         val delta = if (nearFire) 3f else if (cold > 0f) -cold * 0.9f + coat else 0.6f
         warmth = (warmth + delta * dt).coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
@@ -389,7 +465,8 @@ class Game(val seed: Int) {
         var starve = 0f
         if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.7f
         if (starve > 0f) hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold")
-        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.55f)
+        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)))
+        if (blessT > 0f) { blessT -= dt; hp = min(maxHp.toFloat(), hp + dt * 1.2f) }
         mana = min(maxMana.toFloat(), mana + dt * (1.1f + level * 0.08f) * (if (perk(Skill.SORCERY, 10)) 1.3f else 1f))
     }
 
@@ -415,11 +492,13 @@ class Game(val seed: Int) {
                 dmg *= 0.2f
                 for (i in 0 until 8) particles.add(Particle(player.x + cos(camYaw) * 0.5f, player.y + 1.1f, player.z + sin(camYaw) * 0.5f, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.4f, 0xFFF0E8C0.toInt(), 0.07f, 6f, true))
                 if (rnd.nextFloat() < 0.3f) say("Blocked!")
+                sound(Sfx.BLOCK)
                 train(Skill.GUARD, 3)
             }
         }
         if (melee && gs.armor > 0f) train(Skill.GUARD, 1)
         hp -= dmg
+        if (dmg >= 1f) sound(Sfx.HURT)
         if (dmg >= 1f) for (i in 0 until 6) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.5f, 0xFFD04040.toInt(), 0.08f))
         if (hp <= 0f && perk(Skill.GUARD, 20) && secondWindCd <= 0f) { hp = maxHp * 0.25f; secondWindCd = 240f; say("Second Wind! You refuse to fall.") }
         if (hp <= 0f) die(by)
@@ -441,7 +520,7 @@ class Game(val seed: Int) {
 
     fun gainXp(n: Int) {
         xp += n
-        while (xp >= level * 12) { xp -= level * 12; level++; say("Attunement deepens. Level $level: more health and will."); hp = maxHp.toFloat(); mana = maxMana.toFloat() }
+        while (xp >= level * 12) { xp -= level * 12; level++; say("Attunement deepens. Level $level: more health and will."); hp = maxHp.toFloat(); mana = maxMana.toFloat(); sound(Sfx.LEVEL) }
     }
 
     // ================================================================= aiming, mining, combat
@@ -454,17 +533,19 @@ class Game(val seed: Int) {
         // creatures along the same ray
         targetMob = null
         var best = if (ray.hit) ray.dist else (if (firstPerson) 0f else camDist) + 4.5f
+        talkMob = null
         for (m in mobs) {
             if (m.dead) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (t in 0f..best && m.distTo(player) < gs.reach.coerceAtMost(7f)) { best = t; targetMob = m }
+            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) talkMob = m; continue }
+            if (t in 0f..best && m.distTo(player) - m.halfW < gs.reach.coerceAtMost(7f) + 0.4f) { best = t; targetMob = m }
         }
         // anything along the crosshair for bows and wands
         rangedMob = null
         if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) {
             var rb = if (ray.hit) ray.dist else 60f
             for (m in mobs) {
-                if (m.dead || m.distTo(player) > 45f) continue
+                if (m.dead || m.type.person || m.distTo(player) > 45f) continue
                 val t = rayBox(m.x - m.halfW - 0.2f, m.y, m.z - m.halfW - 0.2f, m.x + m.halfW + 0.2f, m.y + m.height, m.z + m.halfW + 0.2f)
                 if (t in 0f..rb) { rb = t; rangedMob = m }
             }
@@ -499,6 +580,7 @@ class Game(val seed: Int) {
             mineT = 0f
             if (attackCd <= 0f) {
                 attackCd = gs.interval * (if (WClass.isBlade(wc) && perk(Skill.BLADES, 10)) 0.9f else 1f)
+                sound(Sfx.SWING)
                 strike(m, gs.damage, wc, true)
                 if (perk(Skill.HEAVY, 20) && WClass.isHeavy(wc)) for (o in mobs) if (o !== m && !o.dead && o.distTo(m) < 2.2f && o.distTo(player) < 5f) strike(o, gs.damage * 0.5f, wc, false)
                 wearWeapon(1)
@@ -538,6 +620,7 @@ class Game(val seed: Int) {
             val sp = if (steady) 40f else 32f; val grav = if (steady) 6f else 9f
             val lift = aimD * grav / (2f * sp) * 0.9f
             projectiles.add(Projectile(sx, sy, sz, dx * sp, dy * sp + lift, dz * sp, gs.damage.toInt(), 0xFFB08A5A, arrow = true, src = WClass.BOW, gravity = grav))
+            sound(Sfx.BOW)
             if (perk(Skill.ARCHERY, 20) && rnd.nextFloat() < 0.25f) projectiles.add(Projectile(sx, sy + 0.1f, sz, (dx + 0.03f) * sp, dy * sp + lift, (dz - 0.03f) * sp, gs.damage.toInt(), 0xFFB08A5A, arrow = true, src = WClass.BOW, gravity = grav))
         } else {
             attackCd = gs.interval
@@ -545,6 +628,7 @@ class Game(val seed: Int) {
             if (mana < cost) { say("Not enough will for a bolt."); attackCd = 1f; return }
             mana -= cost
             projectiles.add(Projectile(sx, sy, sz, dx * 26f, dy * 26f, dz * 26f, gs.damage.toInt(), 0xFFC89BFF, src = WClass.WAND))
+            sound(Sfx.BOLT)
             train(Skill.SORCERY, 1)
         }
         wearWeapon(1)
@@ -575,8 +659,12 @@ class Game(val seed: Int) {
         m.hp -= dealt; m.hurt = 0.3f
         if (gs.lifesteal > 0f && src >= 0) hp = min(maxHp.toFloat(), hp + dealt * gs.lifesteal)
         val kx = m.x - player.x; val kz = m.z - player.z; val kl = sqrt(kx * kx + kz * kz) + 0.01f
-        val kb = (if (src == WClass.MACE) 9f else if (src == WClass.BOW || src == WClass.WAND || src < 0) 2f else 6f) * (if (m.champion) 0.4f else 1f)
-        m.vx += kx / kl * kb; m.vz += kz / kl * kb; if (main && src != WClass.BOW) m.vy = 4f
+        val kb = (when (src) { WClass.MACE -> 8f; WClass.AXE -> 5f; WClass.SPEAR -> 5f; WClass.SWORD -> 3.5f; WClass.DAGGER, WClass.NONE -> 2f; else -> 2f }) * (if (m.champion) 0.4f else 1f)
+        m.vx += kx / kl * kb; m.vz += kz / kl * kb; if (main && src != WClass.BOW && src != WClass.DAGGER) m.vy = 3f
+        // a solid hit staggers them for a moment
+        m.attackCd = max(m.attackCd, 0.35f)
+        pop(m.x, m.y + m.height + 0.2f, m.z, if (isCrit) "$dealt!" else "$dealt", if (isCrit) 0xFFFFD040.toInt() else 0xFFFFFFFF.toInt())
+        sound(if (isCrit) Sfx.CRIT else Sfx.HIT, m.x, m.z)
         m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
         for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
         if (gs.fire > 0f && src >= 0) for (i in 0 until 4) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.5f, 0xFFFF8030.toInt(), 0.08f, -1f, true))
@@ -616,6 +704,8 @@ class Game(val seed: Int) {
         if (id <= 0) return
         if (!world.set(x, y, z, B.AIR)) return
         lights.remove(pack(x, y, z))
+        sound(if (id == B.URN) Sfx.URN else Sfx.BREAK, x + 0.5f, z + 0.5f)
+        if (id == B.HEARTH && hasHome && x == homeX && y == homeY && z == homeZ) { hasHome = false; say("Your Hearth goes cold. Your people will wait for a new one.") }
         chips(x + 0.5f, y + 0.5f, z + 0.5f, id, 10)
         // a chest spills its contents
         if (id == B.CHEST) chestAt(x, y, z)
@@ -666,6 +756,7 @@ class Game(val seed: Int) {
                 val left = inv.add(d.id, d.n, d.meta)
                 if (left < d.n) {
                     drops.remove(d)
+                    sound(if (Gear.isGear(d.id)) Sfx.LOOT else Sfx.PICKUP)
                     say(if (Gear.isGear(d.id)) "You pick up the ${Gear.name(d.id, d.meta)} (${Rarity.names[Gear.rarity(d.meta)]})." else "+${d.n} ${I.name(d.id)}")
                     if (left > 0) drops.add(Drop(d.x, d.y, d.z, d.id, left, d.meta))
                     if (Gear.isGear(d.id)) bump("loot_gear")
@@ -712,14 +803,18 @@ class Game(val seed: Int) {
             MobType.TOAD -> { give(I.RAW_MEAT, 1); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1); gainXp(1) }
             MobType.FOX -> { give(I.FUR, 1 + rnd.nextInt(2)); gainXp(2) }
             MobType.MOTH -> { give(I.GLIMMER, 1 + rnd.nextInt(2)); gainXp(1) }
+            MobType.CUTTER -> { if (rnd.nextBoolean()) give(I.ARROW, 4 + rnd.nextInt(6)); if (rnd.nextFloat() < 0.5f) give(I.IRON, 1 + rnd.nextInt(2)); if (rnd.nextFloat() < 0.4f) give(I.BANDAGE, 2); gainXp(4); bump("kill_cutter") }
+            MobType.SURVIVOR, MobType.PEDDLER, MobType.PILGRIM, MobType.LAMPLIGHTER -> {}
         }
         bump("kill_${m.type.name}")
+        sound(Sfx.MOB_DIE, m.x, m.z)
         if (m.type.animal) { bump("kill_animal"); train(Skill.SURVIVAL, 2) }
         // creatures carry weapons, armour and trinkets
         val tier = (m.level / 2).coerceIn(0, 3)
         val gearChance = when {
             m.champion -> 1f
             m.type == MobType.WARDEN -> 0.4f
+            m.type == MobType.CUTTER -> 0.25f
             m.type.hostile -> 0.07f + m.level * 0.01f
             m.type == MobType.BEAR -> 0.12f
             m.type == MobType.BOAR || m.type == MobType.FROSTWOLF -> 0.04f
@@ -749,7 +844,8 @@ class Game(val seed: Int) {
     fun use() {
         val held = hotbarItem()
         val hd = I.def(held)
-        // interactive blocks first
+        // people first, then interactive blocks
+        talkMob?.let { talk(it); return }
         if (ray.hit && B.def(ray.block).interact) { interact(ray.x, ray.y, ray.z, ray.block); return }
         // drinking or filling from water
         if (ray.water && (!ray.hit || ray.dist > 0f)) {
@@ -764,8 +860,10 @@ class Game(val seed: Int) {
             if (hd.kind != Kind.BLOCK) { thirst = min(100f, thirst + 25f); say("You drink. Cold, and a little sweet."); return }
         }
         // consumables
+        if (held == I.HEARTH_TOKEN) { inv.takeFrom(selected); goHome(); return }
         if ((hd.kind == Kind.FOOD || hd.kind == Kind.POTION) && eatCd <= 0f) {
             eatCd = 0.6f
+            sound(Sfx.EAT)
             hunger = min(100f, hunger + hd.hunger); thirst = min(100f, thirst + hd.thirst)
             hp = (hp + hd.heal).coerceIn(1f, maxHp.toFloat()); mana = min(maxMana.toFloat(), mana + hd.mana)
             inv.takeFrom(selected)
@@ -793,6 +891,8 @@ class Game(val seed: Int) {
             }
             if (world.set(px, py, pz, held)) {
                 bump("place_$held")
+                sound(Sfx.PLACE, px + 0.5f, pz + 0.5f)
+                if (held == B.HEARTH) setHome(px, py, pz)
                 if (held in BUILD_BLOCKS) bump("build")
                 inv.takeFrom(selected)
                 if (B.light[held] > 0) lights.add(pack(px, py, pz))
@@ -808,16 +908,19 @@ class Game(val seed: Int) {
         val s = Sanctum.near(seed, x, z)
         when (id) {
             B.BENCH, B.FURNACE, B.CAMPFIRE -> post { openCraft = true }
+            B.HEARTH -> hearthDialog(x, y, z)
             B.DOOR, B.DOOR_OPEN -> {
                 val to = if (id == B.DOOR) B.DOOR_OPEN else B.DOOR
                 if (to == B.DOOR && overlaps(player, x, y, z)) return
                 world.set(x, y, z, to)
                 for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }
+                sound(Sfx.DOOR, x + 0.5f, z + 0.5f)
             }
             B.CHEST -> {
                 val k = pack(x, y, z)
                 chestAt(x, y, z)
                 openChest = k
+                sound(Sfx.CHEST, x + 0.5f, z + 0.5f)
             }
             B.BED -> {
                 spawnX = x + 0.5f; spawnY = y + 0.2f; spawnZ = z + 0.5f
@@ -996,7 +1099,12 @@ class Game(val seed: Int) {
     private fun discoverCaches() {
         val near = Caches.near(world.gen, player.x, player.z, 1) { it.kind != Caches.VAULT && it.key !in cachesKnown } ?: return
         val dx = near.x - player.x; val dz = near.z - player.z
-        if (dx * dx + dz * dz < 22f * 22f) { cachesKnown.add(near.key); say(when (near.kind) { Caches.CAMP -> "You spot an old camp. Someone left in a hurry."; Caches.BURIED -> "A waycairn. Old travellers marked their hoards this way: dig below it."; else -> "The stump of a watchtower rises from the grass." }) }
+        if (dx * dx + dz * dz < 22f * 22f) {
+            if (near.kind == Caches.CAMP && Noise.hash(near.x, near.z, 3, seed) < 0.5f && mobs.none { it.type.person && it.distTo(player) < 30f }) {
+                mobs.add(Mob(MobType.SURVIVOR, near.x + 2.5f, near.y.toFloat(), near.z + 1.5f).also { it.npc = Npcs.make(Random(near.x * 31 + near.z + seed)) })
+                say("Someone is sitting by the cold hearth. A survivor.")
+            }
+            cachesKnown.add(near.key); say(when (near.kind) { Caches.CAMP -> "You spot an old camp. Someone left in a hurry."; Caches.BURIED -> "A waycairn. Old travellers marked their hoards this way: dig below it."; else -> "The stump of a watchtower rises from the grass." }) }
     }
 
     private fun triggerPlate(x: Int, y: Int, z: Int) {
@@ -1031,6 +1139,7 @@ class Game(val seed: Int) {
         }
         mana -= cost
         bump("cast")
+        sound(Sfx.CAST)
         train(Skill.SORCERY, 3)
         spellCd = sg.cooldown * (if (perk(Skill.SORCERY, 30)) 0.5f else 1f)
         for (i in 0 until 14) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(player.x + cos(a) * 0.5f, player.y + 1.2f, player.z + sin(a) * 0.5f, cos(a) * 1.5f, rnd.nextFloat() * 2f, sin(a) * 1.5f, 0.8f, col, 0.09f, -1f, true)) }
@@ -1064,7 +1173,7 @@ class Game(val seed: Int) {
                 if (world.get(x, y, z) == B.WATER && world.get(x, y + 1, z) == B.AIR) world.set(x, y, z, B.ICE)
             }
         }
-        for (m in mobs) if (!m.dead && m.distTo(player) < r + 1) { m.hp -= (10 * p).toInt(); m.vx = 0f; m.vz = 0f; m.attackCd = 2f; m.aggro = true; if (m.hp <= 0) kill(m) }
+        for (m in mobs) if (!m.dead && !m.type.person && m.distTo(player) < r + 1) { m.hp -= (10 * p).toInt(); m.vx = 0f; m.vz = 0f; m.attackCd = 2f; m.aggro = true; if (m.hp <= 0) kill(m) }
         for (i in 0 until 50) { val a = rnd.nextFloat() * 6.283f; val d = rnd.nextFloat() * r; particles.add(Particle(player.x + cos(a) * d, player.y + 0.3f, player.z + sin(a) * d, 0f, 1.5f, 0f, 1.2f, 0xFFE0F4FF.toInt(), 0.1f, -0.3f, true)) }
     }
 
@@ -1128,18 +1237,21 @@ class Game(val seed: Int) {
         if (spawnTimer > 0) return
         spawnTimer = 1.2f
         val hostiles = mobs.count { it.type.hostile }
-        val calm = mobs.size - hostiles
+        val people = mobs.count { it.type.person && it.npc?.recruited != true }
+        val calm = mobs.size - hostiles - mobs.count { it.type.person }
+        val cap = Difficulty.hostileCap[difficulty]
         val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
         val a = rnd.nextFloat() * 6.283f; val d = 18f + rnd.nextFloat() * 18f
         val x = floor(player.x + cos(a) * d).toInt(); val z = floor(player.z + sin(a) * d).toInt()
         if (!world.ready(x, z)) return
         if (wardT > 0 && dist2(x.toFloat(), z.toFloat(), wardX, wardZ) < 100f) return
+        val nearHome = hasHome && dist2(x.toFloat(), z.toFloat(), homeX.toFloat(), homeZ.toFloat()) < 34f * 34f
         val surf = world.surfaceY(x, z)
         val bio = world.gen.biome(x, z)
         val inSanctum = Sanctum.near(seed, px, pz) != null && player.y < Sanctum.FY + 6
         val underground = player.y < surf - 6 || inSanctum
         if (underground) {
-            if (hostiles >= 6) return
+            if (hostiles >= min(6, cap) || nearHome) return
             // find a cave floor near the player's depth
             val py = floor(player.y).toInt()
             for (dy in -6..6) {
@@ -1155,8 +1267,25 @@ class Game(val seed: Int) {
         }
         val y = surf + 1
         if (world.get(x, y, z) != B.AIR || world.get(x, surf, z) == B.WATER) return
+        // other people: survivors, peddlers, pilgrims; the Lamplighter by night; Thread-Cutters far from home
+        val far = sqrt(player.x * player.x + player.z * player.z)
+        if (people < 2 && !nearHome && rnd.nextFloat() < 0.1f) {
+            if (isNight) {
+                if (lampNight != day && mobs.none { it.type == MobType.LAMPLIGHTER } && rnd.nextFloat() < 0.5f) { mobs.add(Mob(MobType.LAMPLIGHTER, x + 0.5f, y + 1f, z + 0.5f).also { it.npc = Npc("The Lamplighter", Trade.MYSTIC, 0, 0, 0) }); return }
+            } else {
+                val t = when (rnd.nextInt(10)) { in 0..4 -> MobType.SURVIVOR; in 5..7 -> MobType.PEDDLER; else -> MobType.PILGRIM }
+                val npc = if (t == MobType.SURVIVOR) Npcs.make(rnd) else Npc(Npcs.name(rnd), Trade.FORAGER, rnd.nextInt(1 shl 20), 0, 0)
+                mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f).also { it.npc = npc })
+                return
+            }
+        }
+        if (cap > 0 && far > 140f && !nearHome && hostiles < cap && rnd.nextFloat() < (if (isNight) 0.05f else 0.03f) * (if (difficulty >= 3) 1.6f else 1f)) {
+            val n = 1 + rnd.nextInt(if (difficulty >= 2) 3 else 2)
+            repeat(n) { k -> mobs.add(Mob(MobType.CUTTER, x + 0.5f + k, y.toFloat(), z + 0.5f, levelHere(), champion = k == 0 && rollChampion())) }
+            return
+        }
         if (isNight) {
-            if (hostiles >= 7 || lightNear(x, y, z, 10)) return
+            if (hostiles >= cap || nearHome || lightNear(x, y, z, 10)) return
             val t = if (bio == Biome.TUNDRA && rnd.nextFloat() < 0.5f) MobType.FROSTWOLF else MobType.HOLLOW
             mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere(), champion = rollChampion()))
             if (bio == Biome.WEIRDWOOD || rnd.nextFloat() < 0.15f) if (calm < 8) mobs.add(Mob(MobType.WISP, x + 0.5f, y + 2f, z + 0.5f))
@@ -1174,14 +1303,14 @@ class Game(val seed: Int) {
                 Biome.FOREST -> when { r < 0.25f -> MobType.MOSSBACK; r < 0.45f -> MobType.BOAR; r < 0.6f -> MobType.FOX; r < 0.78f -> MobType.RABBIT; r < 0.9f -> MobType.DUSKFOWL; else -> MobType.BEAR }
                 else -> when { r < 0.3f -> MobType.RABBIT; r < 0.55f -> MobType.DUSKFOWL; r < 0.75f -> MobType.MOSSBACK; r < 0.9f -> MobType.ELK; else -> MobType.BOAR }
             }
-            if (t.hostile && hostiles >= 4) return
+            if (t.hostile && (hostiles >= min(4, cap) || nearHome)) return
             mobs.add(Mob(t, x + 0.5f, y.toFloat() + (if (t.flier) 2f else 0f), z + 0.5f))
             // herds and flocks
             if (t == MobType.ELK || t == MobType.DUSKFOWL || t == MobType.RABBIT) repeat(rnd.nextInt(3)) { mobs.add(Mob(t, x + 0.5f + rnd.nextFloat() * 3 - 1.5f, y.toFloat() + 0.5f, z + 0.5f + rnd.nextFloat() * 3 - 1.5f)) }
         }
     }
 
-    private fun rollChampion(): Boolean = day >= 2 && mobs.none { it.champion && !it.dead } && rnd.nextFloat() < 0.05f + levelHere() * 0.01f
+    private fun rollChampion(): Boolean = difficulty > 0 && day >= 2 && mobs.none { it.champion && !it.dead } && rnd.nextFloat() < 0.05f + levelHere() * 0.01f
 
     private fun levelHere(): Int {
         val d = sqrt(player.x * player.x + player.z * player.z)
@@ -1219,7 +1348,7 @@ class Game(val seed: Int) {
                 p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.z += p.vz * dt / steps
                 val id = world.get(floor(p.x).toInt(), floor(p.y).toInt(), floor(p.z).toInt())
                 if (id < 0 || B.solid[id]) { p.dead = true; break }
-                for (m in mobs) if (!m.dead && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
+                for (m in mobs) if (!m.dead && !m.type.person && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
                     if (p.src < 0) { m.hp -= p.damage * (if (m.type == MobType.HOLLOW) 2 else 1); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
                     else strike(m, p.damage.toFloat(), p.src, true)
                     if (p.arrow) { m.vx += p.vx * 0.08f; m.vz += p.vz * 0.08f }
@@ -1424,6 +1553,7 @@ class Game(val seed: Int) {
             for ((id, n) in q.reward) give(id, n)
             gainXp(q.xp)
             say("Quest complete: ${q.title}.")
+            sound(Sfx.QUEST)
             questIndex++
             currentQuest()?.let { say("New quest: ${it.title}. ${it.goal}.") } ?: say(Quests.FINALE)
             saveRequested = true
@@ -1431,6 +1561,7 @@ class Game(val seed: Int) {
         if (taskDay != day) {
             taskDay = day
             tasks.clear(); tasks.addAll(Quests.dailyTasks(this, rnd))
+            dailyWork()
             if (day > 1 || questIndex > 2) say("New Hearth tasks for day $day. See the Journal.")
         }
         for (t in tasks) if (!t.done && stat(t.key) - t.start >= t.target) {
@@ -1450,6 +1581,243 @@ class Game(val seed: Int) {
         }
         wearTool(1)
         for (i in 0 until 10) particles.add(Particle(fishX, fishY + 0.9f, fishZ, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.6f, 0xFFB8D8FF.toInt(), 0.06f))
+    }
+
+    // ================================================================= home and people
+    fun setHome(x: Int, y: Int, z: Int) {
+        val moved = hasHome
+        hasHome = true; homeX = x; homeY = y; homeZ = z
+        spawnX = x + 1.5f; spawnY = y.toFloat(); spawnZ = z + 0.5f
+        bump("hearth")
+        say(if (moved) "Your home moves to the new Hearth. Your people will follow." else "You kindle a Hearth. This is home now: you wake here, and nothing unravelled will come within thirty paces.")
+        for (n in npcs) n.hutBuilt = false
+    }
+
+    fun goHome() {
+        if (!hasHome) { say("You have no Hearth to return to. Build a Hearthstone."); return }
+        player.x = homeX + 1.5f; player.z = homeZ + 0.5f; player.y = homeY + 1f; player.vx = 0f; player.vy = 0f; player.vz = 0f
+        var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 20) player.y += 1f
+        for (i in 0 until 30) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 1f, 0xFFFF9A40.toInt(), 0.1f, 1f, true))
+        say("The ember in the token flares, and you are home.")
+        sound(Sfx.CAST)
+    }
+
+    private fun hearthDialog(x: Int, y: Int, z: Int) {
+        if (!hasHome || x != homeX || y != homeY || z != homeZ) {
+            dialog = Dialog("A cold Hearthstone", "This Hearthstone is not your home.", listOf("Make this my home" to { g: Game -> g.setHome(x, y, z); g.dialog = null }, "Leave it" to { g: Game -> g.dialog = null }))
+            return
+        }
+        val folk = if (npcs.isEmpty()) "No one lives here yet but you. Survivors wander the wild; if you find one, ask them to come home with you."
+            else "Living here: " + npcs.joinToString(", ") { "${it.name} (${it.trade.title})" } + "."
+        val stock = (0 until stockpile.size).count { stockpile.counts[it] > 0 }
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        opts += "Open the stockpile ($stock)" to { g -> g.dialog = null; g.openChest = HOME_KEY; g.sound(Sfx.CHEST) }
+        opts += "Rest here: wake at the Hearth" to { g -> g.spawnX = x + 1.5f; g.spawnY = y.toFloat(); g.spawnZ = z + 0.5f; g.say("You will wake by the Hearth."); g.dialog = null }
+        if (npcs.any { it.following }) opts += "Send your companion home" to { g -> g.npcs.forEach { it.following = false }; g.say("Your companion heads home."); g.dialog = null }
+        opts += "Warm yourself and leave" to { g -> g.warmth = 100f; g.dialog = null }
+        dialog = Dialog("Your Hearth", "The fire is warm and the stones hold the heat. $folk\n\nEach dawn, those who live here leave their work in the stockpile.", opts, 0xFFFF9A40)
+    }
+
+    fun talk(m: Mob) {
+        val n = m.npc ?: return
+        n.talks++
+        sound(Sfx.TALK, m.x, m.z)
+        m.yaw = atan2(player.z - m.z, player.x - m.x)
+        when (m.type) {
+            MobType.SURVIVOR -> if (!n.recruited) survivorDialog(m, n) else homeDialog(m, n)
+            MobType.PEDDLER -> peddlerDialog(m, n)
+            MobType.PILGRIM -> {
+                val line = Npcs.pilgrimLines[(n.look + n.talks) % Npcs.pilgrimLines.size]
+                dialog = Dialog("${n.name}, a Grey Pilgrim", "The pilgrim does not stop walking for long.\n\n\"$line\"", listOf(
+                    "Ask the way" to { g ->
+                        val c = Caches.near(g.world.gen, g.player.x, g.player.z, 3) { !g.opened.contains(pack(it.x, it.y, it.z)) }
+                        if (c != null) { g.cachesKnown.add(c.key); g.dialog = Dialog(n.name, "The pilgrim points with a long grey finger.\n\n\"${c.name}. ${sqrt(g.dist2(g.player.x, g.player.z, c.x.toFloat(), c.z.toFloat())).toInt()} paces, ${g.dirName(c.x - g.player.x, c.z - g.player.z)}. Take what was left there. The dead do not need it.\"\n\nIt is marked on your map.", listOf("Thank you" to { gg: Game -> gg.dialog = null })) }
+                        else g.dialog = null
+                    },
+                    "Walk on" to { g -> g.dialog = null }), 0xFFB8B8C8)
+            }
+            MobType.LAMPLIGHTER -> {
+                dialog = Dialog("The Lamplighter", "A tall pale shape holds a lantern that burns with no wick.\n\n\"${Npcs.lampLines[n.talks % Npcs.lampLines.size]}\"", listOf(
+                    "Sit by the light" to { g ->
+                        g.hp = g.maxHp.toFloat(); g.mana = g.maxMana.toFloat(); g.warmth = 100f; g.hunger = max(g.hunger, 60f); g.thirst = max(g.thirst, 60f)
+                        g.blessT = 240f; g.lampNight = g.day
+                        g.say("Warmth fills you. The lamplight goes with you for a while.")
+                        g.dialog = null
+                        m.dead = true; m.deathT = 0.5f
+                        for (i in 0 until 30) g.particles.add(Particle(m.x, m.y + 1f, m.z, g.rnd.nextFloat() * 2 - 1, g.rnd.nextFloat() * 2, g.rnd.nextFloat() * 2 - 1, 1.6f, 0xFFFFE8A0.toInt(), 0.1f, -0.6f, true))
+                    },
+                    "Let it go" to { g -> g.dialog = null }), 0xFFFFE8A0)
+            }
+            else -> {}
+        }
+    }
+
+    private fun survivorDialog(m: Mob, n: Npc) {
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        val wantText = if (n.wantN > 0) " First, though: I need ${n.wantN} ${I.name(n.wantId)}. I haven't had any in days." else ""
+        opts += "Come and live at my Hearth" to { g ->
+            when {
+                !g.hasHome -> g.dialog = Dialog(n.name, "\"Home? You don't have one. Kindle a Hearthstone somewhere good, and ask me again. I'll wait around here.\"\n\n(Craft a Hearthstone from cobblestone, logs and fiber, and place it.)", listOf("I will" to { gg: Game -> gg.dialog = null }))
+                n.wantN > 0 && g.inv.count(n.wantId) < n.wantN -> g.dialog = Dialog(n.name, "\"I'd like that.$wantText\"\n\nYou have ${g.inv.count(n.wantId)}.", listOf("I'll find some" to { gg: Game -> gg.dialog = null }))
+                else -> {
+                    if (n.wantN > 0) g.inv.remove(n.wantId, n.wantN)
+                    n.recruited = true; g.npcs.add(n); g.bump("recruit")
+                    m.dead = true; m.deathT = 0.79f
+                    g.dialog = Dialog(n.name, "\"Then I'm with you. I'll find my way to your Hearth and put up a roof of my own.\"\n\n${n.name} the ${n.trade.title} will live at your home. ${n.trade.desc}", listOf("Welcome" to { gg: Game -> gg.dialog = null }), 0xFF7AD86A)
+                    g.sound(Sfx.QUEST)
+                }
+            }
+        }
+        opts += "Tell me about yourself" to { g -> g.dialog = Dialog(n.name, "\"${n.backstory}\"\n\n\"These days I'm a ${n.trade.title.lowercase()}. ${n.trade.desc}\"", listOf("Back" to { gg: Game -> gg.survivorDialog(m, n) })) }
+        opts += "Farewell" to { g -> g.dialog = null }
+        dialog = Dialog("${n.name}, a survivor", "A wary face, tired eyes, and a hand never far from a knife.\n\n\"Another one who woke by a cold hearth? Then we're kin, of a sort.\"$wantText", opts, 0xFF7AD86A)
+    }
+
+    private fun homeDialog(m: Mob, n: Npc) {
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        if (!n.following) opts += "Come with me" to { g -> g.npcs.forEach { it.following = false }; n.following = true; g.say("${n.name} picks up a weapon and falls in beside you."); g.dialog = null }
+        else opts += "Go home and rest" to { g -> n.following = false; g.say("${n.name} heads back to the Hearth."); g.dialog = null }
+        val served = n.lastServiceDay == day
+        when (n.trade) {
+            Trade.SMITH -> opts += (if (served) "(Repairs done for today)" else "Repair my gear") to { g -> if (!served) { n.lastServiceDay = g.day; for (k in 0 until Slot.COUNT) g.equipWear[k] = 0; for (i in 0 until g.inv.size) if (Gear.isGear(g.inv.ids[i])) g.inv.wear[i] = 0; g.say("${n.name} hammers your gear true. Everything is repaired.") }; g.dialog = null }
+            Trade.MYSTIC -> opts += (if (served) "(Blessed today)" else "Bless me") to { g -> if (!served) { n.lastServiceDay = g.day; g.blessT = 180f; g.mana = g.maxMana.toFloat(); g.say("${n.name} draws a sigil on your brow. You feel the Loom's warmth.") }; g.dialog = null }
+            Trade.COOK -> opts += (if (served) "(Fed today)" else "Anything hot?") to { g -> if (!served) { n.lastServiceDay = g.day; g.give(I.STEW, 2) }; g.dialog = null }
+            else -> {}
+        }
+        opts += "Farewell" to { g -> g.dialog = null }
+        val mood = if (n.following) "\"Lead on. I've got your back.\"" else listOf("\"It's good to have a roof.\"", "\"Quiet day. I like quiet days.\"", "\"The fire's warm. Thank you for that.\"", "\"I heard something in the night. It didn't come close. The Hearth keeps them off.\"")[n.talks % 4]
+        dialog = Dialog("${n.name}, ${n.trade.title}", "$mood\n\n${n.trade.desc}", opts, 0xFF7AD86A)
+    }
+
+    private fun peddlerDialog(m: Mob, n: Npc) {
+        val trades = Npcs.peddlerTrades(Random(m.id * 31 + seed), levelHere() / 2)
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        for ((give, get) in trades) {
+            val ok = give.all { (id, k) -> inv.count(id) >= k }
+            opts += ((if (ok) "" else "✗ ") + give.joinToString(" + ") { (id, k) -> "$k ${I.name(id)}" } + "  →  ${get.second} ${I.name(get.first)}") to { g ->
+                if (give.all { (id, k) -> g.inv.count(id) >= k }) {
+                    for ((id, k) in give) g.inv.remove(id, k)
+                    if (Gear.isGear(get.first)) g.give(get.first, 1, false, Gear.rollCrafted(g.rnd, get.first, 10)) else g.give(get.first, get.second)
+                    g.sound(Sfx.COINS); g.bump("trade")
+                }
+                g.peddlerDialog(m, n)
+            }
+        }
+        opts += "That's all" to { g -> g.dialog = null }
+        dialog = Dialog("${n.name}, a peddler", "A pack taller than they are, hung with pots and charms.\n\n\"Trade, friend? Fair prices, and no questions about where anything came from.\"", opts, 0xFFE8C46A)
+    }
+
+    /** Your people: following you, keeping the Hearth, building, fighting. */
+    private fun people(dt: Float) {
+        // build huts, one block at a time
+        var budget = 3
+        while (buildTimer <= 0f && buildJobs.isNotEmpty() && budget-- > 0) {
+            val j = buildJobs.peekFirst()!!
+            if (!world.ready(j[0], j[2])) break
+            buildJobs.pollFirst()
+            val cur = world.get(j[0], j[1], j[2])
+            if (cur == j[3]) continue
+            if (cur >= 0 && (B.def(cur).replaceable || cur == B.AIR || cur == B.LEAVES || cur == B.VIOLET_LEAVES || (j[3] == B.AIR && !B.def(cur).interact && cur != B.HEARTH))) {
+                world.set(j[0], j[1], j[2], j[3]); buildTimer = if (j[3] == B.AIR) 0f else 0.09f
+                if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(Sfx.PLACE, j[0].toFloat(), j[2].toFloat())
+            }
+        }
+        if (buildTimer > 0f) buildTimer -= dt
+        peopleTimer -= dt
+        val tick = peopleTimer <= 0f
+        if (tick) peopleTimer = 0.5f
+        for (n in npcs) {
+            val m = mobs.firstOrNull { it.npc === n && !it.dead }
+            val nearHome = hasHome && dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat()) < 70f * 70f
+            if (m == null) {
+                if (!tick) continue
+                if (n.following) mobs.add(Mob(MobType.SURVIVOR, player.x - cos(camYaw) * 2f, player.y + 0.5f, player.z - sin(camYaw) * 2f).also { it.npc = n })
+                else if (nearHome && world.ready(homeX + 3, homeZ + 3)) {
+                    val a = (n.look % 628) / 100f
+                    val x = homeX + 0.5f + cos(a) * 4f; val z = homeZ + 0.5f + sin(a) * 4f
+                    mobs.add(Mob(MobType.SURVIVOR, x, world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = n })
+                    if (!n.hutBuilt) { n.hutBuilt = true; planHut(n) }
+                }
+                continue
+            }
+            // what they're doing
+            val foe = if (n.following || n.trade == Trade.GUARD || n.trade == Trade.HUNTER) mobs.firstOrNull { it.type.hostile && !it.dead && it.distTo(m) < (if (n.following) 10f else 16f) && (n.following || (hasHome && dist2(it.x, it.z, homeX.toFloat(), homeZ.toFloat()) < 32f * 32f)) } else null
+            if (foe != null) {
+                m.hasGoal = true; m.goalX = foe.x; m.goalZ = foe.z
+                if (m.distTo(foe) < 1.8f + foe.halfW && m.allyCd <= 0f) {
+                    m.allyCd = 0.9f; m.attackAnim = 1f
+                    val dmg = (8 + level * 1.5f + (if (n.trade == Trade.GUARD) 6 else 0)).toInt()
+                    foe.hp -= dmg; foe.hurt = 0.3f; foe.vx += (foe.x - m.x) * 2f; foe.vz += (foe.z - m.z) * 2f
+                    pop(foe.x, foe.y + foe.height + 0.2f, foe.z, "$dmg", 0xFF9AE08A.toInt())
+                    sound(Sfx.HIT, foe.x, foe.z, 0.9f)
+                    if (foe.hp <= 0) kill(foe)
+                }
+            } else if (n.following) {
+                val d = sqrt(dist2(m.x, m.z, player.x, player.z))
+                if (d > 30f || abs(m.y - player.y) > 12f) { m.x = player.x - cos(camYaw) * 2f; m.z = player.z - sin(camYaw) * 2f; m.y = player.y + 0.5f; m.vx = 0f; m.vz = 0f }
+                m.hasGoal = d > 3f; m.goalX = player.x - cos(camYaw) * 1.5f; m.goalZ = player.z - sin(camYaw) * 1.5f
+            } else if (hasHome) {
+                if (tick && rnd.nextFloat() < 0.05f) { val a = rnd.nextFloat() * 6.283f; val r = if (isNight) 3f else 3f + rnd.nextFloat() * 8f; m.goalX = homeX + 0.5f + cos(a) * r; m.goalZ = homeZ + 0.5f + sin(a) * r; m.hasGoal = true }
+                if (sqrt(dist2(m.x, m.z, homeX.toFloat(), homeZ.toFloat())) > 60f) { m.dead = true; m.deathT = 0.79f }
+            } else m.hasGoal = false
+            m.hp = m.maxHp     // your people do not fall
+        }
+    }
+
+    /** A small hut of planks and thatch near the Hearth, built by a new arrival. */
+    private fun planHut(n: Npc) {
+        for (tries in 0 until 24) {
+            val a = (n.look % 1000) / 159f + tries * 0.9f; val r = 8f + (tries % 4) * 2f
+            val cx = homeX + (cos(a) * r).toInt(); val cz = homeZ + (sin(a) * r).toInt()
+            if (!world.ready(cx - 3, cz - 3) || !world.ready(cx + 3, cz + 3)) continue
+            val gy = world.surfaceY(cx, cz)
+            var ok = true
+            for (dz in -2..2) for (dx in -2..2) {
+                val h = world.surfaceY(cx + dx, cz + dz)
+                if (abs(h - gy) > 1 || world.get(cx + dx, h, cz + dz).let { it < 0 || it == B.WATER || it == B.HEARTH || !B.solid[it] && it != B.AIR }) ok = false
+                for (dy in 1..4) { val b = world.get(cx + dx, gy + dy, cz + dz); if (b < 0 || !(b == B.AIR || B.def(b).replaceable || b == B.LEAVES)) ok = false }
+            }
+            if (!ok) continue
+            val y = gy + 1
+            val wall = if (n.look % 3 == 0) B.TIMBER else if (n.look % 3 == 1) B.PLANKS else B.LOG
+            // floor, walls with a doorway facing the Hearth, a window, a thatch roof, a bedroll and a lantern
+            val doorSide = if (abs(homeX - cx) > abs(homeZ - cz)) (if (homeX > cx) 0 else 1) else (if (homeZ > cz) 2 else 3)
+            for (dz in -2..2) for (dx in -2..2) buildJobs.add(intArrayOf(cx + dx, y - 1, cz + dz, B.PLANKS))
+            for (dy in 0..2) for (dz in -2..2) for (dx in -2..2) {
+                if (abs(dx) != 2 && abs(dz) != 2) { buildJobs.add(intArrayOf(cx + dx, y + dy, cz + dz, B.AIR)); continue }
+                val door = when (doorSide) { 0 -> dx == 2 && dz == 0; 1 -> dx == -2 && dz == 0; 2 -> dz == 2 && dx == 0; else -> dz == -2 && dx == 0 } && dy <= 1
+                val window = dy == 1 && ((dx == 0 && abs(dz) == 2) || (dz == 0 && abs(dx) == 2)) && !door
+                if (door) continue
+                buildJobs.add(intArrayOf(cx + dx, y + dy, cz + dz, if (window) B.GLASS else if (abs(dx) == 2 && abs(dz) == 2) B.LOG else wall))
+            }
+            for (dz in -2..2) for (dx in -2..2) buildJobs.add(intArrayOf(cx + dx, y + 3, cz + dz, B.THATCH))
+            for (dz in -1..1) for (dx in -1..1) buildJobs.add(intArrayOf(cx + dx, y + 4, cz + dz, B.THATCH))
+            buildJobs.add(intArrayOf(cx - 1, y, cz - 1, B.BED)); buildJobs.add(intArrayOf(cx + 1, y + 2, cz + 1, B.LANTERN))
+            say("${n.name} starts building a hut by your Hearth.")
+            return
+        }
+    }
+
+    /** Each dawn, your people leave their work in the stockpile. */
+    private fun dailyWork() {
+        if (!hasHome || npcs.isEmpty()) return
+        var any = false
+        for (n in npcs) {
+            if (n.lastWorkDay == day) continue
+            n.lastWorkDay = day
+            val st = stockpile
+            when (n.trade) {
+                Trade.FORAGER -> { st.add(I.FIBER, 6); st.add(I.DUSKBERRY, 5); st.add(B.LOG, 6); if (rnd.nextBoolean()) st.add(B.MUSHROOM, 3) }
+                Trade.HUNTER -> { st.add(I.RAW_MEAT, 3); st.add(I.HIDE, 2); st.add(I.FEATHER, 3); if (rnd.nextFloat() < 0.4f) st.add(I.FUR, 2) }
+                Trade.SMITH -> { st.add(I.IRON, 2); st.add(I.ARROW, 12) }
+                Trade.COOK -> { st.add(I.STEW, 2); st.add(I.COOKED_MEAT, 2); st.add(I.COOKED_FISH, 2) }
+                Trade.GUARD -> { st.add(I.BONE, 2); st.add(B.TORCH, 6); if (rnd.nextFloat() < 0.15f) { val (gid, gm) = Gear.loot(rnd, levelHere() / 2); st.add(gid, 1, gm) } }
+                Trade.MYSTIC -> { st.add(I.GLIMMER, 2); st.add(listOf(I.HEAL_DRAUGHT, I.MANA_TONIC).random(rnd), 1) }
+                Trade.MASON -> { st.add(B.COBBLE, 16); st.add(B.STONE_BRICK, 8); st.add(B.BRICK, 4) }
+            }
+            any = true
+        }
+        if (any) say("Your people have been at work. See the stockpile by the Hearth.")
     }
 
     // ================================================================= hud
@@ -1473,6 +1841,9 @@ class Game(val seed: Int) {
             currentQuest()?.pointer?.invoke(this)?.let { pt -> "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
+            talkMob?.let { "Tap Use to talk to ${it.title}" },
+            if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}" } else if (blessT > 0f) "Blessed by lamplight" else null,
+            tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
         )
     }
 
@@ -1485,7 +1856,8 @@ class Game(val seed: Int) {
     }
 
     companion object {
-        val BUILD_BLOCKS = setOf(B.PLANKS, B.LOG, B.PALE_LOG, B.COBBLE, B.STONE_BRICK, B.BRICK, B.THATCH, B.GLASS, B.SANDSTONE, B.DOOR, B.STONE, B.DIRT, B.CLAY, B.LANTERN, B.LADDER)
+        const val HOME_KEY = Long.MIN_VALUE + 7
+        val BUILD_BLOCKS = setOf(B.HEARTH, B.ROOF_TILES, B.PALE_PLANKS, B.TIMBER, B.POLISHED_STONE, B.BOOKSHELF, B.PLANKS, B.LOG, B.PALE_LOG, B.COBBLE, B.STONE_BRICK, B.BRICK, B.THATCH, B.GLASS, B.SANDSTONE, B.DOOR, B.STONE, B.DIRT, B.CLAY, B.LANTERN, B.LADDER)
         fun pack(x: Int, y: Int, z: Int): Long = ((x.toLong() and 0x3FFFFFF) shl 38) or ((y.toLong() and 0xFFF) shl 26) or (z.toLong() and 0x3FFFFFF)
         fun unpack(k: Long): Triple<Int, Int, Int> {
             var x = ((k shr 38) and 0x3FFFFFF).toInt(); if (x and 0x2000000 != 0) x = x or 0xFC000000.toInt()
