@@ -38,6 +38,11 @@ layout(location = 1) in uvec4 aInfo;
 uniform mat4 uViewProj;
 uniform vec3 uChunk;
 uniform float uTime;
+uniform vec3 uLeafTint;
+uniform vec3 uGrassTint;
+uniform float uSnow;
+out vec3 vTint;
+out float vSnowK;
 out vec2 vUV;
 out float vShade;
 out float vSky;
@@ -61,6 +66,10 @@ void main(){
   vSky = float(aInfo.z) / 15.0;
   vBlk = float(aInfo.w) / 15.0;
   vWP = p;
+  // seasons: leaves turn and grass browns; winter lays snow on open grass
+  vTint = vec3(1.0); vSnowK = 0.0;
+  if (tile == 8u) vTint = uLeafTint;
+  else if (tile == 0u || tile == 43u || tile == 1u) { vTint = uGrassTint; if (tile == 0u && nrm == 2u) vSnowK = uSnow * vSky; }
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """
@@ -73,10 +82,13 @@ in float vShade;
 in float vSky;
 in float vBlk;
 in vec3 vWP;
+in vec3 vTint;
+in float vSnowK;
 out vec4 fragColor;
 void main(){
   vec4 t = texture(uAtlas, vUV);
   if (uTrans < 0.5 && t.a < 0.5) discard;
+  t.rgb = mix(t.rgb * vTint, vec3(0.92, 0.94, 0.98), vSnowK);
   float s = vSky * vSky;
   vec3 sky = uSunLight * s;
   float b = pow(vBlk, 1.35);

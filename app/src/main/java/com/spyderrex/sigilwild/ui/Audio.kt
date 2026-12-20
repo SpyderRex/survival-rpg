@@ -21,6 +21,24 @@ class Audio(private val ctx: Context) {
     private var cur: MediaPlayer? = null; private var curTrack = -1; private var curV = 0f
     private var old: MediaPlayer? = null; private var oldV = 0f
     private var paused = false
+    private val ambRes = listOf("ambient_rain", "ambient_wind").map { ctx.resources.getIdentifier(it, "raw", ctx.packageName) }
+    private val amb = arrayOfNulls<MediaPlayer>(2)
+    private val ambV = FloatArray(2)
+
+    /** Weather ambience: rain and wind loops, faded to the volumes given (0..1). */
+    fun ambience(rain: Float, wind: Float, dt: Float) {
+        if (paused) return
+        try {
+            for (k in 0..1) {
+                val want = (if (k == 0) rain else wind).coerceIn(0f, 1f)
+                ambV[k] += (want - ambV[k]) * minOf(1f, dt * 1.5f)
+                if (ambV[k] > 0.01f && amb[k] == null && ambRes[k] != 0) amb[k] = MediaPlayer.create(ctx, ambRes[k])?.also { it.isLooping = true; it.setVolume(0f, 0f); it.start() }
+                if (ambV[k] <= 0.005f && amb[k] != null) { amb[k]?.release(); amb[k] = null }
+                val v = ambV[k] * sfxVol
+                amb[k]?.setVolume(v, v)
+            }
+        } catch (_: Exception) {}
+    }
 
     fun play(e: SoundEvent) {
         if (paused || sfxVol <= 0f) return
@@ -52,7 +70,7 @@ class Audio(private val ctx: Context) {
         } catch (_: Exception) {}
     }
 
-    fun pause() { paused = true; try { cur?.pause(); old?.release(); old = null; pool.autoPause() } catch (_: Exception) {} }
-    fun resume() { paused = false; try { cur?.start(); pool.autoResume() } catch (_: Exception) {} }
-    fun release() { try { cur?.release(); old?.release(); pool.release() } catch (_: Exception) {} }
+    fun pause() { paused = true; try { cur?.pause(); old?.release(); old = null; amb.forEach { it?.pause() }; pool.autoPause() } catch (_: Exception) {} }
+    fun resume() { paused = false; try { cur?.start(); amb.forEach { it?.start() }; pool.autoResume() } catch (_: Exception) {} }
+    fun release() { try { cur?.release(); old?.release(); amb.forEach { it?.release() }; pool.release() } catch (_: Exception) {} }
 }

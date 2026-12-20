@@ -41,7 +41,7 @@ object I {
     const val AETHER_CLEAVER = 191; const val AETHER_GLAIVE = 192; const val AETHER_BOW = 193; const val HIDE_CAP = 194; const val FUR_HOOD = 195
     const val IRON_HELM = 196; const val AETHER_CIRCLET = 197; const val HIDE_BOOTS = 198; const val FLEET_BOOTS = 199; const val IRON_GREAVES = 200
     const val AETHER_ROBE = 201; const val BUCKLER = 202; const val IRON_SHIELD = 203; const val AETHER_AEGIS = 204; const val BONE_CHARM = 205
-    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209; const val WHEAT = 210; const val BREAD = 211
+    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209; const val WHEAT = 210; const val BREAD = 211; const val WOOL = 212; const val WOOL_CLOAK = 213; const val BOAT = 214; const val EMBER_GLAND = 215
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -133,6 +133,10 @@ object I {
         d(ItemDef(HEARTH_TOKEN, "Hearth Token", Kind.POTION, "A warm stone with your Hearth's ember in it. Use it to return home in a breath.", stack = 8, color = 0xFFFF9A40))
         d(ItemDef(WHEAT, "Duskwheat", Kind.MATERIAL, "Grain from your farms. Bake it at a fire.", color = 0xFFE8C060))
         d(ItemDef(BREAD, "Dark Bread", Kind.FOOD, "Dense, nutty, and it keeps.", color = 0xFF9A6A3A, hunger = 30, heal = 2))
+        d(ItemDef(WOOL, "Wool", Kind.MATERIAL, "Thick and warm, from a woolly ram.", color = 0xFFE8E0D0))
+        d(ItemDef(WOOL_CLOAK, "Woolen Cloak", Kind.ARMOR, "Heavy wool against the winter.", stack = 1, color = 0xFFC8B8A0, armor = 2, warmth = 6, slot = Slot.BODY))
+        d(ItemDef(BOAT, "Boat", Kind.TOOL, "Aim at water and tap Use to put it in. Tap Use again to climb in; steer with the stick; tap Use to step out.", stack = 1, color = 0xFF8A6438))
+        d(ItemDef(EMBER_GLAND, "Ember Gland", Kind.MATERIAL, "Still warm. Burns for hours.", color = 0xFFFF7A30))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -200,6 +204,10 @@ object Recipes {
         Recipe(I.COOKED_FISH, 1, listOf(I.RAW_FISH to 1), FIRE),
         Recipe(I.BREAD, 2, listOf(I.WHEAT to 3), FIRE),
         Recipe(B.FENCE, 4, listOf(I.STICK to 6), HAND),
+        Recipe(I.WOOL_CLOAK, 1, listOf(I.WOOL to 6, I.FIBER to 2), BENCH),
+        Recipe(I.BOAT, 1, listOf(B.PLANKS to 6, I.STICK to 2, I.FIBER to 2), BENCH),
+        Recipe(B.TORCH, 8, listOf(I.EMBER_GLAND to 1, I.STICK to 4)),
+        Recipe(I.STEW, 2, listOf(B.MUSHROOM to 3, I.WHEAT to 1), FIRE),
         Recipe(I.ROAST_EGG, 1, listOf(I.EGG to 1), FIRE),
         Recipe(B.FURNACE, 1, listOf(B.COBBLE to 8), BENCH),
         Recipe(I.STONE_PICK, 1, listOf(B.COBBLE to 3, I.STICK to 2), BENCH),

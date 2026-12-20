@@ -1208,6 +1208,18 @@ Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum st
 CATACOMBS AND GUARDIANS
 Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full of Boneguards, Hollows and crawlers, with chests in some rooms. In the deepest hall waits a guardian (the Hollow King, the Matriarch of Bone or the Thornmother). Step out of the ring of light before it slams, and watch for its other tricks. Its chest opens only once it falls. Catacomb walls can be dug through.
 
+SEASONS AND WEATHER
+Each season lasts six days: spring, summer, autumn, winter. The top of the screen shows the day, season and weather. Rain refills your thirst when you stand out in it, but wet clothes chill you; storms bring lightning and thunder. Winter turns rain to snow, tints the land white and makes farms yield little, so store food and wear a wool cloak (from ram's wool). Autumn harvests are rich. Deserts and the Ashlands stay dry.
+
+FAR LANDS
+Travel more than about 300 paces from where you woke to find stranger country. The Ashlands: black basalt and ash, ember vents that glow and warm you, and cinder hounds at night. The Fungal Grove: giant red and blue mushrooms, glowing caps, shamblers and owls. Blossom Vale: pink trees, flowers, rams and crabs by the water. Ember glands from cinder hounds make torches by the handful.
+
+SANCTUM PUZZLES
+Every Sanctum's seal is bound to a puzzle; the tablet in its chamber tells you which. Glyph Lattice: wake every glyph. Rune Riddle: touch the runes the riddle names, in order. Wandering Echoes: bring three echoes to the seal. Singing Stones: touch a stone to hear their song, then touch them back in the same order (a wrong note starts it over). Rune Wheels: tap each wheel to turn it until all four match the tablet's clue.
+
+BOATS
+Craft a boat at a workbench (6 planks, 2 sticks, 2 fiber). Hold it, aim at open water and tap Launch. Steer with the stick: boats are fast. Tap Ashore to step onto the nearest land; the boat stays where you left it. Walk up to it and tap Board to sail again. Strike an empty boat to pick it up. You can fish from a boat: hold the rod and aim at the water.
+
 RAIDS
 Once your home is a Hamlet, raiders may come at dusk. You'll hear drums. Your wardens and companion fight beside you; break the raid to win its spoils.
 

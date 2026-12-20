@@ -85,7 +85,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g != null && screen == Screen.PLAY) {
                     while (true) { val e = g.sounds.poll() ?: break; audio.play(e) }
                     audio.update(if (g.started) g.musicWant() else 1, dt)
-                } else audio.update(1, dt)
+                    val lw = if (g.started && !g.underground) g.localWeather() else 0
+                    val inside = if (g.exposed) 1f else 0.35f
+                    audio.ambience(if (lw == com.spyderrex.sigilwild.game.Weather.RAIN) 0.55f * g.weatherAmt * inside else if (lw == com.spyderrex.sigilwild.game.Weather.STORM) 0.85f * g.weatherAmt * inside else 0f,
+                        if (lw == com.spyderrex.sigilwild.game.Weather.SNOW || lw == com.spyderrex.sigilwild.game.Weather.STORM) 0.5f * g.weatherAmt * inside else if (lw == com.spyderrex.sigilwild.game.Weather.FOG) 0.2f * g.weatherAmt else 0f, dt)
+                } else { audio.update(1, dt); audio.ambience(0f, 0f, dt) }
             }
         }
         viewModelScope.launch {

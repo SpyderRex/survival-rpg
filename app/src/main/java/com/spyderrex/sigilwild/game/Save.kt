@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 7
+    private const val VERSION = 8
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -64,6 +64,10 @@ object Save {
             // v7: the underground map, and your pin
             o.writeInt(g.explored.size); for (k in g.explored) o.writeLong(k)
             o.writeBoolean(g.hasPin); o.writeFloat(g.pinX); o.writeFloat(g.pinZ)
+            // v8: boats
+            val bl = g.boats.toList()
+            o.writeInt(bl.size); for (b in bl) { o.writeFloat(b.x); o.writeFloat(b.y); o.writeFloat(b.z); o.writeFloat(b.yaw) }
+            o.writeInt(bl.indexOf(g.riding))
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -189,6 +193,10 @@ object Save {
                     if (version >= 7) {
                         repeat(i.readInt()) { g.explored.add(i.readLong()) }
                         g.hasPin = i.readBoolean(); g.pinX = i.readFloat(); g.pinZ = i.readFloat()
+                    }
+                    if (version >= 8) {
+                        repeat(i.readInt()) { g.boats.add(Game.Boat(i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat())) }
+                        val ri = i.readInt(); g.riding = g.boats.getOrNull(ri)
                     }
                 } else g.difficulty = 1
             } else {

@@ -8,7 +8,8 @@ import kotlin.math.min
 object Biome {
     const val PLAINS = 0; const val FOREST = 1; const val DESERT = 2; const val TUNDRA = 3
     const val MARSH = 4; const val PEAKS = 5; const val WEIRDWOOD = 6; const val SHORE = 7
-    val names = listOf("Meadowlands", "Old Forest", "Glass Desert", "Whitefrost", "Drowned Marsh", "Spine Peaks", "Weirdwood", "Shore")
+    const val ASHLANDS = 8; const val FUNGAL = 9; const val BLOSSOM = 10
+    val names = listOf("Meadowlands", "Old Forest", "Glass Desert", "Whitefrost", "Drowned Marsh", "Spine Peaks", "Weirdwood", "Shore", "Ashlands", "Fungal Grove", "Blossom Vale")
 }
 
 /** Generates terrain from the seed. Stateless apart from the seed, so chunks can be built on any thread. */
@@ -38,6 +39,14 @@ class WorldGen(val seed: Int) {
         if (peaks(x, z) > 0.55f && h > 56) return Biome.PEAKS
         val t = temperature(x, z); val m = moisture(x, z)
         if (weird(x, z) > 0.33f) return Biome.WEIRDWOOD
+        // the newer lands lie well away from where you first woke
+        val far = x * x + z * z > 300 * 300
+        val special = if (far) Noise.fbm(x / 300f, z / 300f, 2, seed + 61) else -1f
+        if (far && special > 0.2f) {
+            if (t > 0.18f && m < 0.05f) return Biome.ASHLANDS
+            if (m > 0.12f && t > -0.15f) return Biome.FUNGAL
+            if (t in -0.15f..0.22f) return Biome.BLOSSOM
+        }
         return when {
             t < -0.22f -> Biome.TUNDRA
             t > 0.25f && m < 0.0f -> Biome.DESERT
@@ -91,6 +100,8 @@ class WorldGen(val seed: Int) {
             Biome.TUNDRA -> B.SNOW_GRASS
             Biome.PEAKS -> if (h > 70) B.SNOW else B.STONE
             Biome.MARSH -> if (h <= Chunk.SEA) B.MUD else B.GRASS
+            Biome.ASHLANDS -> B.ASH
+            Biome.FUNGAL -> B.MYCEL
             else -> B.GRASS
         }
     }
@@ -101,6 +112,7 @@ class WorldGen(val seed: Int) {
         bio == Biome.SHORE -> B.SAND
         bio == Biome.PEAKS -> B.STONE
         bio == Biome.MARSH -> B.MUD
+        bio == Biome.ASHLANDS -> B.BASALT
         else -> B.DIRT
     }
 
@@ -200,8 +212,12 @@ class WorldGen(val seed: Int) {
                 top == B.GRASS && bio == Biome.WEIRDWOOD -> when { r < 0.05f -> B.MOONBLOOM; r < 0.08f -> B.MUSHROOM; r < 0.2f -> B.TALL_GRASS; else -> -1 }
                 top == B.GRASS -> when { r < 0.012f -> B.FLOWER_RED; r < 0.02f -> B.BERRY_BUSH; r < (if (bio == Biome.PLAINS) 0.22f else 0.12f) -> B.TALL_GRASS; r < 0.122f + 0.002f -> B.MOONBLOOM; else -> -1 }
                 top == B.SNOW_GRASS -> if (r < 0.01f) B.BERRY_BUSH else -1
+                top == B.ASH -> if (r < 0.012f) -2 else -1
+                top == B.MYCEL -> when { r < 0.09f -> B.MUSHROOM; r < 0.12f -> B.MOONBLOOM; else -> -1 }
                 else -> -1
             }
+            if (plant == -2) { c.setRaw(x, h, z, B.EMBER_VENT); continue }
+            if (top == B.GRASS && bio == Biome.BLOSSOM && plant == -1 && r < 0.06f) { c.setRaw(x, h + 1, z, if (r < 0.03f) B.FLOWER_RED else B.MOONBLOOM); continue }
             if (plant == B.CACTUS) { val tall = 2 + (r * 300).toInt() % 2; for (k in 1..tall) if (h + k < Chunk.H) c.setRaw(x, h + k, z, B.CACTUS) }
             else if (plant >= 0) c.setRaw(x, h + 1, z, plant)
         }
@@ -223,7 +239,7 @@ class WorldGen(val seed: Int) {
             val h = height(tx, tz)
             if (h <= Chunk.SEA) continue
             val bio = biome(tx, tz, h)
-            val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; else -> 0f }
+            val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; Biome.FUNGAL -> 0.4f; Biome.BLOSSOM -> 0.3f; Biome.ASHLANDS -> 0.1f; else -> 0f }
             if (Noise.hash(gx, gz, 3, seed + 91) > density) continue
             if (Sanctum.near(seed, tx, tz) != null) continue
             // the ground must be soil; steep columns get no tree
@@ -232,6 +248,9 @@ class WorldGen(val seed: Int) {
             when (bio) {
                 Biome.WEIRDWOOD -> paleTree(c, tx, h + 1, tz, kind)
                 Biome.TUNDRA -> pineTree(c, tx, h + 1, tz, kind)
+                Biome.FUNGAL -> giantMushroom(c, tx, h + 1, tz, kind)
+                Biome.BLOSSOM -> blossomTree(c, tx, h + 1, tz, kind)
+                Biome.ASHLANDS -> deadTree(c, tx, h + 1, tz, kind)
                 else -> oakTree(c, tx, h + 1, tz, kind)
             }
         }
@@ -286,6 +305,32 @@ class WorldGen(val seed: Int) {
         }
         put(c, x, y + trunk + 2, z, B.LEAVES, false)
         for (k in 0 until trunk + 1) put(c, x, y + k, z, B.LOG, true)
+    }
+
+    private fun giantMushroom(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val stem = 4 + kind % 4
+        val cap = if (kind % 3 == 0) B.CAP_BLUE else B.CAP_RED
+        val r = 2 + kind % 2
+        for (dz in -r..r) for (dx in -r..r) { val d = dx * dx + dz * dz; if (d <= r * r + 1) put(c, x + dx, y + stem, z + dz, cap, false); if (d in (r - 1) * (r - 1) + 1..r * r + 1) put(c, x + dx, y + stem - 1, z + dz, cap, false) }
+        for (dz in -1..1) for (dx in -1..1) if (abs(dx) + abs(dz) <= 1) put(c, x + dx, y + stem + 1, z + dz, cap, false)
+        for (k in 0 until stem) put(c, x, y + k, z, B.STEM, true)
+    }
+
+    private fun blossomTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val trunk = 4 + kind % 2
+        for (dy in -2..2) for (dz in -3..3) for (dx in -3..3) {
+            val yy = y + trunk - 1 + dy
+            val r = dx * dx + dz * dz + (if (dy > 0) dy * dy * 3 else dy * dy)
+            if (r <= 9 && Noise.hash(x + dx, yy, z + dz, seed + 5) < 0.85f) put(c, x + dx, yy, z + dz, B.BLOSSOM_LEAVES, false)
+        }
+        for (k in 0 until trunk + 1) put(c, x, y + k, z, B.LOG, true)
+    }
+
+    private fun deadTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {
+        val trunk = 3 + kind % 4
+        for (k in 0 until trunk) put(c, x, y + k, z, B.BASALT, true)
+        val dx = if (kind % 2 == 0) 1 else -1
+        put(c, x + dx, y + trunk - 1, z, B.BASALT, true); put(c, x + dx * 2, y + trunk, z, B.BASALT, true)
     }
 
     private fun paleTree(c: Chunk, x: Int, y: Int, z: Int, kind: Int) {

@@ -98,6 +98,10 @@ object ItemArt {
             }
             I.WHEAT -> { for (k in 0 until 3) { line(5 + k * 3, 14, 7 + k * 2, 4, c(0x9A8A3A)); for (y in 2..6) { p(6 + k * 2 + (y % 2), y, main); p(7 + k * 2, y + 1, shade(main, 0.8f)) } } }
             I.BREAD -> { for (y in 5..12) for (x in 2..13) { val dx = (x - 7.5f) / 6f; val dy = (y - 9f) / 4.2f; if (dx * dx + dy * dy < 1f) p(x, y, shade(main, 0.85f + (9 - y) * 0.05f)) }; for (k in 0..2) line(4 + k * 3, 7, 6 + k * 3, 9, shade(main, 1.3f)) }
+            I.WOOL -> { disc(6f, 9f, 3.5f, main, c(0xFFFFFF)); disc(10f, 8f, 3.5f, main, c(0xFFFFFF)); disc(8f, 11f, 3f, shade(main, 0.9f)) }
+            I.WOOL_CLOAK -> { for (y in 2..15) for (x in 2..13) { val w = 2 + (y - 2) / 2; if (kotlin.math.abs(x - 7.5f) <= w && !(y < 4 && x in 6..9)) p(x, y, shade(main, 0.8f + Noise.hash(x, y, 31) * 0.2f)) } }
+            I.BOAT -> { for (x in 1..14) { val d = (kotlin.math.abs(x - 7.5f) / 7f); for (y in 8..(12 - (d * 3).toInt())) p(x, y, shade(main, 0.85f + (12 - y) * 0.04f)) }; line(2, 8, 13, 8, shade(main, 1.3f)); line(7, 2, 7, 8, c(0x6B4A2B)); for (y in 3..7) for (x in 8..(8 + (y - 2))) p(x, y, c(0xE8E0D0)) }
+            I.EMBER_GLAND -> { disc(8f, 8.5f, 4.5f, c(0xC04A20), c(0xFFB060)); disc(8f, 8f, 1.8f, c(0xFFE0A0)) }
             I.HEARTH_TOKEN -> { disc(8f, 8.5f, 5.5f, c(0x8A7A6A), c(0xA89888)); disc(8f, 8.5f, 2.5f, c(0xFF7A20), c(0xFFD060)) }
             else -> disc(8f, 8f, 5f, main)
         }

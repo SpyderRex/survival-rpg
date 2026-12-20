@@ -22,7 +22,9 @@ object T {
     const val CAIRN = 72; const val CAIRN_TOP = 73; const val CRACKED_BRICK = 74; const val URN = 75
     const val ROOF_TILES = 76; const val PALE_PLANKS = 77; const val TIMBER = 78; const val POLISHED = 79; const val BOOKSHELF = 80; const val HEARTH_SIDE = 81; const val HEARTH_TOP = 82
     const val FARMLAND = 83; const val CROPS = 84; const val FENCE = 85
-    const val COUNT = 86
+    const val ASH = 86; const val BASALT = 87; const val BASALT_TOP = 88; const val EMBER_VENT = 89; const val MYCEL_TOP = 90; const val MYCEL_SIDE = 91
+    const val STEM = 92; const val CAP_RED = 93; const val CAP_BLUE = 94; const val BLOSSOM = 95
+    const val COUNT = 96
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -64,7 +66,8 @@ object B {
     const val CAMPFIRE = 56; const val DOOR = 57; const val DOOR_OPEN = 58; const val LADDER = 59; const val THATCH = 60
     const val STONE_BRICK = 61; const val GRAVEL = 62; const val CAIRN = 63; const val CRACKED_BRICK = 64; const val URN = 65
     const val HEARTH = 66; const val ROOF_TILES = 67; const val PALE_PLANKS = 68; const val TIMBER = 69; const val POLISHED_STONE = 70; const val BOOKSHELF = 71; const val FARMLAND = 72; const val CROPS = 73; const val FENCE = 74
-    const val COUNT = 75
+    const val ASH = 75; const val BASALT = 76; const val EMBER_VENT = 77; const val MYCEL = 78; const val STEM = 79; const val CAP_RED = 80; const val CAP_BLUE = 81; const val BLOSSOM_LEAVES = 82
+    const val COUNT = 83
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -140,6 +143,14 @@ object B {
         d(BlockDef(FARMLAND, "Farmland", hardness = 0.5f, tool = Tool.SHOVEL, top = T.FARMLAND, side = T.DIRT, drop = DIRT))
         d(BlockDef(CROPS, "Duskwheat", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.CROPS, drop = -1))
         d(BlockDef(FENCE, "Fence", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.FENCE))
+        d(BlockDef(ASH, "Ash", hardness = 0.5f, tool = Tool.SHOVEL, top = T.ASH, drop = ASH))
+        d(BlockDef(BASALT, "Basalt", hardness = 2.2f, tool = Tool.PICK, top = T.BASALT_TOP, side = T.BASALT, drop = BASALT))
+        d(BlockDef(EMBER_VENT, "Ember Vent", hardness = 2.0f, tool = Tool.PICK, light = 11, top = T.EMBER_VENT, drop = BASALT))
+        d(BlockDef(MYCEL, "Mycelium", hardness = 0.6f, tool = Tool.SHOVEL, top = T.MYCEL_TOP, side = T.MYCEL_SIDE, bottom = T.DIRT, drop = DIRT))
+        d(BlockDef(STEM, "Mushroom Stem", hardness = 1.0f, tool = Tool.AXE, top = T.STEM, drop = STEM))
+        d(BlockDef(CAP_RED, "Red Cap", hardness = 0.4f, top = T.CAP_RED, drop = CAP_RED))
+        d(BlockDef(CAP_BLUE, "Glowcap Crown", hardness = 0.4f, light = 8, top = T.CAP_BLUE, drop = CAP_BLUE))
+        d(BlockDef(BLOSSOM_LEAVES, "Blossom", opaque = false, hardness = 0.25f, top = T.BLOSSOM, drop = -1))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

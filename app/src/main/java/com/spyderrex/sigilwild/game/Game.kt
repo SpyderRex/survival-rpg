@@ -22,6 +22,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -47,6 +48,15 @@ class Message(val text: String, val at: Long)
 /** A floating number or word above something. */
 class Pop(val x: Float, var y: Float, val z: Float, val text: String, val color: Int) { var t = 0f }
 class SoundEvent(val id: Int, val vol: Float, val pitch: Float)
+
+object Weather {
+    const val CLEAR = 0; const val RAIN = 1; const val STORM = 2; const val SNOW = 3; const val FOG = 4
+    val names = listOf("Clear", "Rain", "Storm", "Snow", "Fog")
+}
+object Seasons {
+    val names = listOf("Spring", "Summer", "Autumn", "Winter")
+    const val DAYS = 6
+}
 class PopScreen(val fx: Float, val fy: Float, val text: String, val color: Int, val alpha: Float)
 
 object Sfx {
@@ -54,8 +64,9 @@ object Sfx {
     const val PICKUP = 7; const val BREAK = 8; const val PLACE = 9; const val CHEST = 10; const val CAST = 11; const val LEVEL = 12; const val EAT = 13
     const val SPLASH = 14; const val DOOR = 15; const val URN = 16; const val ROAR = 17; const val STEP_SOFT = 18; const val STEP_HARD = 19; const val BLOCK = 20
     const val CLICK = 21; const val HOLLOW = 22; const val QUEST = 23; const val TALK = 24; const val COINS = 25; const val LOOT = 26
+    const val THUNDER = 27; const val CHIME = 28; const val BUZZ = 29; const val PADDLE = 30
     val names = listOf("hit", "crit", "swing", "bow", "bolt", "hurt", "mob_die", "pickup", "break", "place", "chest", "cast", "level", "eat",
-        "splash", "door", "urn", "roar", "step_soft", "step_hard", "block", "click", "hollow", "quest", "talk", "coins", "loot")
+        "splash", "door", "urn", "roar", "step_soft", "step_hard", "block", "click", "hollow", "quest", "talk", "coins", "loot", "thunder", "chime", "buzz", "paddle")
 }
 
 object Difficulty {
@@ -158,6 +169,82 @@ class Game(val seed: Int) {
     @Volatile var underground = false
     @Volatile var exitX = 0f; @Volatile var exitZ = 0f; @Volatile var exitName: String? = null
     @Volatile var questTarget: FloatArray? = null
+    // ---- seasons and weather
+    val season get() = (day / Seasons.DAYS) % 4
+    @Volatile var weather = Weather.CLEAR
+    @Volatile var weatherAmt = 0f
+    @Volatile var flash = 0f
+    @Volatile var seasonTints = floatArrayOf(1f, 1f, 1f, 1f, 1f, 1f, 0f)
+    private var weatherT = 90f
+    private var thunderT = 8f; private var thunderDelay = -1f
+    var exposed = false
+    /** Weather where you stand: deserts stay dry, cold places get snow instead of rain. */
+    fun localWeather(): Int {
+        val bio = world.gen.biome(floor(player.x).toInt(), floor(player.z).toInt())
+        return when {
+            weather == Weather.CLEAR || weather == Weather.FOG -> if (weather == Weather.FOG && bio == Biome.DESERT) Weather.CLEAR else weather
+            bio == Biome.DESERT || bio == Biome.ASHLANDS -> Weather.CLEAR
+            (bio == Biome.TUNDRA || (bio == Biome.PEAKS && player.y > 58) || season == 3) && weather == Weather.RAIN -> Weather.SNOW
+            weather == Weather.SNOW && season != 3 && bio != Biome.TUNDRA && bio != Biome.PEAKS -> Weather.RAIN
+            else -> weather
+        }
+    }
+
+    private fun stepWeather(dt: Float) {
+        weatherT -= dt
+        if (weatherT <= 0f) {
+            val r = rnd.nextFloat()
+            weather = when (season) {
+                0 -> when { r < 0.45f -> Weather.CLEAR; r < 0.75f -> Weather.RAIN; r < 0.85f -> Weather.STORM; else -> Weather.FOG }
+                1 -> when { r < 0.65f -> Weather.CLEAR; r < 0.8f -> Weather.RAIN; r < 0.95f -> Weather.STORM; else -> Weather.FOG }
+                2 -> when { r < 0.4f -> Weather.CLEAR; r < 0.65f -> Weather.RAIN; r < 0.75f -> Weather.STORM; else -> Weather.FOG }
+                else -> when { r < 0.4f -> Weather.CLEAR; r < 0.8f -> Weather.SNOW; else -> Weather.FOG }
+            }
+            weatherT = 120f + rnd.nextFloat() * 240f
+            val local = localWeather()
+            if (local != Weather.CLEAR) say(when (local) { Weather.RAIN -> "Rain begins to fall."; Weather.STORM -> "A storm rolls in. Thunder mutters in the hills."; Weather.SNOW -> "Snow drifts down."; else -> "A fog creeps over the land." })
+        }
+        val local = localWeather()
+        val target = if (local == Weather.CLEAR) 0f else 1f
+        weatherAmt += (target - weatherAmt) * min(1f, dt / 6f)
+        val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
+        exposed = world.surfaceY(px, pz) <= floor(player.y).toInt()
+        // falling rain and snow around you
+        if (weatherAmt > 0.05f && (local == Weather.RAIN || local == Weather.STORM || local == Weather.SNOW)) {
+            val snow = local == Weather.SNOW
+            val n = ((if (snow) 6f else if (local == Weather.STORM) 18f else 12f) * weatherAmt).toInt()
+            repeat(n) {
+                val x = player.x + rnd.nextFloat() * 24f - 12f; val z = player.z + rnd.nextFloat() * 24f - 12f
+                val top = world.surfaceY(floor(x).toInt(), floor(z).toInt())
+                val y = max(player.y + 6f + rnd.nextFloat() * 6f, top + 2f)
+                if (top > player.y + 3f && y < top + 1f) return@repeat
+                if (snow) particles.add(Particle(x, y, z, rnd.nextFloat() - 0.5f, -1.6f, rnd.nextFloat() - 0.5f, 5f, 0xFFF4F6FF.toInt(), 0.045f, 0f))
+                else particles.add(Particle(x, y, z, 0f, -17f, 0f, 0.8f, 0xFF9AB4D8.toInt(), 0.03f, 0f))
+            }
+        }
+        // thunder and lightning
+        if (flash > 0f) flash -= dt * 3f
+        if (local == Weather.STORM && weatherAmt > 0.5f) {
+            thunderT -= dt
+            if (thunderT <= 0f) {
+                thunderT = 7f + rnd.nextFloat() * 14f
+                flash = 1f
+                val a = rnd.nextFloat() * 6.283f; val d = 18f + rnd.nextFloat() * 30f
+                val lx = player.x + cos(a) * d; val lz = player.z + sin(a) * d; val ly = world.surfaceY(floor(lx).toInt(), floor(lz).toInt()) + 1f
+                for (k in 0 until 40) particles.add(Particle(lx + rnd.nextFloat() * 0.6f - 0.3f, ly + k * 0.6f, lz + rnd.nextFloat() * 0.6f - 0.3f, 0f, 0f, 0f, 0.35f, 0xFFF0F4FF.toInt(), 0.12f, 0f, true))
+                glows.add(Glow(lx, ly + 2f, lz, 1.4f, 1.4f, 1.6f, 1f, 14f))
+                thunderDelay = d / 60f
+            }
+        }
+        if (thunderDelay >= 0f) { thunderDelay -= dt; if (thunderDelay < 0f) sounds.add(SoundEvent(Sfx.THUNDER, 0.9f, 0.85f + rnd.nextFloat() * 0.3f)) }
+        // seasonal colour
+        val sn = season; val f = ((day % Seasons.DAYS) + time) / Seasons.DAYS   // progress through the season
+        val leaf = when (sn) { 0 -> floatArrayOf(0.95f, 1.08f, 0.9f); 1 -> floatArrayOf(1f, 1f, 1f); 2 -> lerp3(floatArrayOf(1f, 1f, 1f), floatArrayOf(1.55f, 0.82f, 0.38f), min(1f, f * 2f)); else -> floatArrayOf(0.8f, 0.82f, 0.85f) }
+        val grass = when (sn) { 0 -> floatArrayOf(0.95f, 1.08f, 0.92f); 1 -> floatArrayOf(1.05f, 1.02f, 0.85f); 2 -> floatArrayOf(1.12f, 0.95f, 0.66f); else -> floatArrayOf(0.88f, 0.9f, 0.88f) }
+        val snowCover = if (sn == 3) min(1f, f * 3f) * 0.85f else 0f
+        seasonTints = floatArrayOf(leaf[0], leaf[1], leaf[2], grass[0], grass[1], grass[2], snowCover)
+    }
+    private fun lerp3(a: FloatArray, b: FloatArray, t: Float) = floatArrayOf(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
     @Volatile var hasPin = false; @Volatile var pinX = 0f; @Volatile var pinZ = 0f
     private var exploreTimer = 0f
     fun exploredKey(x: Int, y: Int, z: Int) = pack(x shr 1, y shr 2, z shr 1)
@@ -381,6 +468,7 @@ class Game(val seed: Int) {
         val accel = if (player.onGround) 14f else 4f
         player.vx += ((if (mag > 0.05f) wantX else 0f) - player.vx) * (accel * dt).coerceAtMost(1f)
         player.vz += ((if (mag > 0.05f) wantZ else 0f) - player.vz) * (accel * dt).coerceAtMost(1f)
+        if (riding == null) {
         val onLadder = world.get(floor(player.x).toInt(), floor(player.y + 0.2f).toInt(), floor(player.z).toInt()) == B.LADDER ||
             world.get(floor(player.x).toInt(), floor(player.y + 1.2f).toInt(), floor(player.z).toInt()) == B.LADDER
         if (onLadder) {
@@ -409,6 +497,7 @@ class Game(val seed: Int) {
             val dmg = ((player.fallSpeed - 15f) * 4.5f).toInt()
             if (dmg > 0) { hurt(dmg.toFloat(), "the fall") }
         }
+        } else rideBoat(dt, wantX, wantZ, mag)
         if (mag > 0.05f) {
             player.walkPhase += sqrt(player.vx * player.vx + player.vz * player.vz) * dt * 2.6f
             if (!firstPerson) player.yaw = turnToward(player.yaw, atan2(player.vz, player.vx), dt * 12f)
@@ -457,6 +546,8 @@ class Game(val seed: Int) {
         stepDrops(dt)
         for (pp in pops) { pp.t += dt; pp.y += dt * 0.9f; if (pp.t > 1.1f) pops.remove(pp) }
         people(dt)
+        stepWeather(dt)
+        stepChimes(dt)
         explore(dt)
         dungeons(dt)
         raids(dt)
@@ -473,7 +564,7 @@ class Game(val seed: Int) {
         if (discoverTimer <= 0f) { discoverTimer = 1f; discoverCaches() }
         // ---- quests, fishing, campfire embers, sanctum discovery
         questTimer -= dt
-        if (questTimer <= 0f) { questTimer = 0.5f; checkQuests(); checkTown(); hints() }
+        if (questTimer <= 0f) { questTimer = 0.5f; checkQuests(); checkTown(); hints(); seasonNews() }
         if (fishT > 0f) {
             fishT -= dt
             if (rnd.nextFloat() < dt * 3) particles.add(Particle(fishX, fishY + 0.95f, fishZ, 0f, 0.6f, 0f, 0.5f, 0xFFE8F4FF.toInt(), 0.05f, 0f))
@@ -540,10 +631,15 @@ class Game(val seed: Int) {
         // warmth: cold biomes, night, water; warmed by lights, the sun and a coat
         val bx = floor(player.x).toInt(); val bz = floor(player.z).toInt()
         val bio = world.gen.biome(bx, bz)
-        val cold = (if (bio == Biome.TUNDRA) 1.2f else 0f) + (if (bio == Biome.PEAKS && player.y > 60) 1f else 0f) + (if (isNight) 0.5f else 0f) + (if (player.inWater) 1.2f else 0f)
+        val lw = localWeather()
+        val wet = exposed && weatherAmt > 0.3f
+        var cold = (if (bio == Biome.TUNDRA) 1.2f else 0f) + (if (bio == Biome.PEAKS && player.y > 60) 1f else 0f) + (if (isNight) 0.5f else 0f) + (if (player.inWater) 1.2f else 0f) +
+            (if (season == 3 && bio != Biome.DESERT && bio != Biome.ASHLANDS) 0.7f else 0f) + (if (wet && (lw == Weather.RAIN || lw == Weather.STORM)) 0.5f else 0f) + (if (wet && lw == Weather.SNOW) 0.8f else 0f) - (if (season == 1) 0.3f else 0f)
+        if (bio == Biome.ASHLANDS) cold = -1f
+        if (wet && (lw == Weather.RAIN || lw == Weather.STORM)) thirst = min(100f, thirst + dt * 0.25f)
         val nearFire = nearLight(5) || blessT > 0f
         val coat = gs.warmth * 0.15f
-        val delta = if (nearFire) 3f else if (cold > 0f) -cold * 0.9f + coat else 0.6f
+        val delta = if (nearFire) 3f else if (cold > 0f) -cold * 0.9f + coat else if (cold < 0f) 1.5f else 0.6f
         warmth = (warmth + delta * dt).coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
         // breath
         if (player.headInWater) { air -= dt; if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
@@ -593,6 +689,7 @@ class Game(val seed: Int) {
     private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f) die(by) }
 
     private fun die(by: String) {
+        riding = null
         hp = 0f; dead = true; deathTimer = 4f
         sound(Sfx.MOB_DIE, pitch = 0.7f)
         if (dist2(player.x, player.z, lastDeathX, lastDeathZ) < 20f * 20f) deathsHere++ else deathsHere = 1
@@ -601,6 +698,7 @@ class Game(val seed: Int) {
     }
 
     private fun respawn() {
+        riding = null
         dead = false
         hp = maxHp * 0.75f; hunger = max(hunger, 50f); thirst = max(thirst, 50f); warmth = max(warmth, 60f); air = 10f
         var x = if (hasHome) homeX + 1.5f else spawnX; var z = if (hasHome) homeZ + 0.5f else spawnZ
@@ -691,6 +789,7 @@ class Game(val seed: Int) {
             return
         }
         val m = targetMob
+        if (m == null && attackCd <= 0f && tryPickBoat()) { attackCd = 0.4f; return }
         if (m != null) {
             mineT = 0f
             if (attackCd <= 0f) {
@@ -918,6 +1017,12 @@ class Game(val seed: Int) {
             MobType.SKINK -> { give(I.RAW_MEAT, 1); give(I.HIDE, 1); gainXp(1) }
             MobType.TOAD -> { give(I.RAW_MEAT, 1); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1); gainXp(1) }
             MobType.FOX -> { give(I.FUR, 1 + rnd.nextInt(2)); gainXp(2) }
+            MobType.RAM -> { give(I.RAW_MEAT, 2); give(I.WOOL, 2 + rnd.nextInt(2)); if (rnd.nextFloat() < 0.4f) give(I.HIDE, 1); gainXp(2) }
+            MobType.CRAB -> { give(I.RAW_FISH, 1); gainXp(1) }
+            MobType.OWL -> { give(I.FEATHER, 2 + rnd.nextInt(3)); gainXp(1) }
+            MobType.NEWT -> { give(I.EMBER_GLAND, 1); gainXp(2) }
+            MobType.SHAMBLER -> { give(B.MUSHROOM, 3 + rnd.nextInt(3)); if (rnd.nextFloat() < 0.4f) give(I.GLIMMER, 1); gainXp(4) }
+            MobType.CINDER_HOUND -> { give(I.HIDE, 1); give(I.EMBER_GLAND, 1); gainXp(5) }
             MobType.MOTH -> { give(I.GLIMMER, 1 + rnd.nextInt(2)); gainXp(1) }
             MobType.CUTTER -> { if (rnd.nextBoolean()) give(I.ARROW, 4 + rnd.nextInt(6)); if (rnd.nextFloat() < 0.5f) give(I.IRON, 1 + rnd.nextInt(2)); if (rnd.nextFloat() < 0.4f) give(I.BANDAGE, 2); gainXp(4); bump("kill_cutter") }
             MobType.SURVIVOR, MobType.PEDDLER, MobType.PILGRIM, MobType.LAMPLIGHTER -> {}
@@ -972,6 +1077,11 @@ class Game(val seed: Int) {
         val held = hotbarItem()
         val hd = I.def(held)
         if (planMode != null) { placePlan(); return }
+        if (riding != null) {
+            if (held == I.ROD && ray.water) { /* fishing from the boat falls through below */ } else { dismount(); return }
+        }
+        if (held == I.BOAT && ray.water) { placeBoat(); return }
+        if (riding == null && held != I.BOAT) nearestBoat(2.2f)?.let { if (!(ray.hit && B.def(ray.block).interact) && talkMob == null) { board(it); return } }
         // people first, then interactive blocks
         talkMob?.let { talk(it); return }
         if (ray.hit && B.def(ray.block).interact) { interact(ray.x, ray.y, ray.z, ray.block); return }
@@ -1063,8 +1173,8 @@ class Game(val seed: Int) {
                     saveRequested = true
                 } else say("Your bedroll will hold you here if you fall. You can only sleep at night.")
             }
-            B.GLYPH_OFF, B.GLYPH_ON -> if (s != null && s.puzzle == Sanctum.P_LATTICE) pressGlyph(s, x, y, z)
-            in B.RUNE0..B.RUNE0 + 5 -> if (s != null && s.puzzle == Sanctum.P_RUNES) pressRune(s, x, y, z, id - B.RUNE0)
+            B.GLYPH_OFF, B.GLYPH_ON -> if (s != null && s.puzzle == Sanctum.P_LATTICE) pressGlyph(s, x, y, z) else if (s != null && s.puzzle == Sanctum.P_CHIMES && z == s.panelZ && x in s.panelX0..s.panelX0 + 3) pressChime(s, x - s.panelX0)
+            in B.RUNE0..B.RUNE0 + 5 -> if (s != null && s.puzzle == Sanctum.P_RUNES) pressRune(s, x, y, z, id - B.RUNE0) else if (s != null && s.puzzle == Sanctum.P_WHEELS) turnWheel(s, x, y, z, id - B.RUNE0)
             B.RUNE_LIT -> say("This rune is already awake.")
             B.PEDESTAL -> {
                 world.set(x, y, z, B.PEDESTAL_EMPTY); give(I.ECHO, 1)
@@ -1075,7 +1185,7 @@ class Game(val seed: Int) {
                 if (s != null && s.puzzle == Sanctum.P_ECHOES && !solved.contains(skey(s))) {
                     if (inv.count(I.ECHO) >= 3) { inv.remove(I.ECHO, 3); solve(s) }
                     else say("The seal hums. Three echoes wander these halls; bring them here. (${inv.count(I.ECHO)}/3)")
-                } else if (s != null && !solved.contains(skey(s))) say(when (s.puzzle) { Sanctum.P_LATTICE -> "The seal is bound to the glyph panel. Light every glyph."; else -> "The seal is bound to the runes. Read the tablet." })
+                } else if (s != null && !solved.contains(skey(s))) say(when (s.puzzle) { Sanctum.P_LATTICE -> "The seal is bound to the glyph panel. Light every glyph."; Sanctum.P_CHIMES -> "The seal is bound to the singing stones on the north wall. Touch one to hear their song."; Sanctum.P_WHEELS -> "The seal is bound to the rune wheels on the north wall. Read the tablet."; else -> "The seal is bound to the runes. Read the tablet." })
             }
             B.TABLET -> readTablet(s)
             B.ALTAR -> claimAltar(s, x, y, z)
@@ -1151,6 +1261,169 @@ class Game(val seed: Int) {
         saveRequested = true
     }
 
+    // ---- singing stones
+    private var chimeKey = Long.MIN_VALUE; private var chimeStep = -1; private var chimeTimer = 0f; private var chimeInput = 0; private var chimeHeard = false
+    private var chimeLitX = 0; private var chimeLitY = 0; private var chimeLitZ = 0; private var chimeLitT = -1f
+    private val chimePitch = floatArrayOf(0.75f, 0.95f, 1.2f, 1.5f)
+
+    private fun lightChime(s: Sanctum, i: Int) {
+        if (chimeLitT >= 0f) world.set(chimeLitX, chimeLitY, chimeLitZ, B.GLYPH_OFF)
+        chimeLitX = s.panelX0 + i; chimeLitY = Sanctum.FY + 1; chimeLitZ = s.panelZ; chimeLitT = 0.45f
+        world.set(chimeLitX, chimeLitY, chimeLitZ, B.GLYPH_ON)
+        sound(Sfx.CHIME, chimeLitX + 0.5f, chimeLitZ + 0.5f, chimePitch[i])
+        for (k in 0 until 8) particles.add(Particle(chimeLitX + 0.5f, chimeLitY + 0.5f, chimeLitZ + 1.1f, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 2, rnd.nextFloat() * 2, 0.6f, 0xFF8AE0FF.toInt(), 0.07f, 0f, true))
+    }
+
+    private fun pressChime(s: Sanctum, i: Int) {
+        val k = skey(s)
+        if (solved.contains(k)) { say("The stones hum, content."); return }
+        if (chimeKey == k && chimeStep >= 0) return
+        if (chimeKey != k || !chimeHeard) {
+            chimeKey = k; chimeStep = 0; chimeTimer = 0.5f; chimeInput = 0; chimeHeard = false
+            say("The stones begin to sing. Listen...")
+            return
+        }
+        lightChime(s, i)
+        if (s.chimeOrder[chimeInput] == i) {
+            chimeInput++
+            if (chimeInput >= s.chimeOrder.size) { say("The last note rings true. The song is whole."); chimeHeard = false; solve(s) }
+        } else {
+            sound(Sfx.BUZZ, s.panelX0 + 2f, s.panelZ + 0.5f)
+            say("A wrong note. The stones fall silent. Touch one to hear the song again (${s.chimeOrder.size} notes).")
+            chimeInput = 0; chimeHeard = false
+        }
+    }
+
+    private fun stepChimes(dt: Float) {
+        if (chimeLitT >= 0f) { chimeLitT -= dt; if (chimeLitT < 0f) world.set(chimeLitX, chimeLitY, chimeLitZ, B.GLYPH_OFF) }
+        if (chimeStep < 0) return
+        val s = Sanctum.near(seed, floor(player.x).toInt(), floor(player.z).toInt())
+        if (s == null || skey(s) != chimeKey) { chimeStep = -1; return }
+        chimeTimer -= dt
+        if (chimeTimer > 0f) return
+        if (chimeStep < s.chimeOrder.size) { lightChime(s, s.chimeOrder[chimeStep]); chimeStep++; chimeTimer = 0.75f }
+        else { chimeStep = -1; chimeHeard = true; chimeInput = 0; say("Now sing it back: touch the stones in the same order.") }
+    }
+
+    private fun turnWheel(s: Sanctum, x: Int, y: Int, z: Int, cur: Int) {
+        if (solved.contains(skey(s))) { say("The wheels are locked in place."); return }
+        if (z != s.panelZ || x !in s.panelX0..s.panelX0 + 3) return
+        val next = (cur + 1) % 6
+        world.set(x, y, z, B.RUNE0 + next)
+        sound(Sfx.CLICK, x + 0.5f, z + 0.5f, 0.8f + next * 0.08f)
+        say("The wheel turns to ${B.RUNE_NAMES[next]}.")
+        val ok = (0 until 4).all { world.get(s.panelX0 + it, Sanctum.FY + 1, s.panelZ) == B.RUNE0 + s.wheelTarget[it] }
+        if (ok) { say("The wheels lock with a deep click."); solve(s) }
+    }
+
+    // ---- boats
+    class Boat(var x: Float, var y: Float, var z: Float, var yaw: Float) { var bob = 0f; var speed = 0f }
+    val boats = CopyOnWriteArrayList<Boat>()
+    var riding: Boat? = null
+    private var paddleT = 0f
+
+    /** The y of the water's surface in this column, near `nearY`, or NaN if there is no open water. */
+    fun waterTop(x: Float, z: Float, nearY: Float): Float {
+        val bx = floor(x).toInt(); val bz = floor(z).toInt()
+        for (dy in 2 downTo -3) {
+            val y = floor(nearY).toInt() + dy
+            if (world.get(bx, y, bz) == B.WATER && world.get(bx, y + 1, bz).let { it >= 0 && it != B.WATER && !B.solid[it] }) return y + 1f
+        }
+        return Float.NaN
+    }
+
+    fun nearestBoat(r: Float): Boat? = boats.minByOrNull { dist2(it.x, it.z, player.x, player.z) + (it.y - player.y).let { d -> d * d } }?.takeIf { dist2(it.x, it.z, player.x, player.z) < r * r && abs(it.y - player.y) < 2.5f }
+
+    private fun placeBoat(): Boolean {
+        val top = waterTop(ray.wx + 0.5f, ray.wz + 0.5f, ray.wy.toFloat())
+        if (top.isNaN()) { say("A boat needs open water: aim at the surface of a lake or the sea."); return true }
+        if (dist2(ray.wx + 0.5f, ray.wz + 0.5f, player.x, player.z) > 36f) { say("Get a little closer to the water."); return true }
+        inv.takeFrom(selected)
+        val b = Boat(ray.wx + 0.5f, top, ray.wz + 0.5f, camYaw)
+        boats.add(b)
+        sound(Sfx.SPLASH, b.x, b.z)
+        tip("boat", "Your boat floats. Tap Use near it to climb in, steer with the stick, and tap Use again to step ashore. Strike an empty boat to carry it away.")
+        say("You set the boat on the water.")
+        board(b)
+        return true
+    }
+
+    private fun board(b: Boat) {
+        riding = b; fishT = 0f
+        player.x = b.x; player.z = b.z; player.y = b.y - 0.15f
+        player.vx = 0f; player.vy = 0f; player.vz = 0f
+        say("You climb into the boat. Steer with the stick; tap Use to step ashore.")
+    }
+
+    private fun dismount() {
+        val b = riding ?: return
+        // find the nearest dry footing around the boat
+        var best: Triple<Int, Int, Int>? = null; var bd = 1e9f
+        val cx = floor(b.x).toInt(); val cz = floor(b.z).toInt(); val cy = floor(b.y).toInt()
+        for (r in 1..4) {
+            for (dx in -r..r) for (dz in -r..r) {
+                if (maxOf(abs(dx), abs(dz)) != r) continue
+                for (dy in -1..3) {
+                    val x = cx + dx; val z = cz + dz; val y = cy + dy
+                    val below = world.get(x, y - 1, z)
+                    if (below < 0 || !B.solid[below] || below == B.WATER) continue
+                    if (!player.free(world, x + 0.5f, y.toFloat(), z + 0.5f)) continue
+                    if (world.get(x, y, z) == B.WATER) continue
+                    val d = (dx * dx + dz * dz).toFloat() + abs(dy) * 0.5f
+                    if (d < bd) { bd = d; best = Triple(x, y, z) }
+                }
+            }
+            if (best != null) break
+        }
+        val t = best
+        if (t == null) { say("No shore close enough to step onto. Paddle nearer to land."); return }
+        riding = null
+        player.x = t.first + 0.5f; player.y = t.second.toFloat(); player.z = t.third + 0.5f
+        player.vx = 0f; player.vy = 0f; player.vz = 0f; player.fallSpeed = 0f
+        say("You step ashore. The boat waits where you left it.")
+    }
+
+    private fun rideBoat(dt: Float, wantX: Float, wantZ: Float, mag: Float) {
+        val b = riding ?: return
+        val sp = 7f
+        val tx = if (mag > 0.05f) wantX / max(0.01f, sqrt(wantX * wantX + wantZ * wantZ)) * sp * mag else 0f
+        val tz = if (mag > 0.05f) wantZ / max(0.01f, sqrt(wantX * wantX + wantZ * wantZ)) * sp * mag else 0f
+        player.vx += (tx - player.vx) * (dt * 2.2f).coerceAtMost(1f)
+        player.vz += (tz - player.vz) * (dt * 2.2f).coerceAtMost(1f)
+        // move axis by axis, only over water
+        val nx = b.x + player.vx * dt
+        if (!waterTop(nx, b.z, b.y - 0.5f).isNaN() && !waterTop(nx + sign(player.vx) * 0.6f, b.z, b.y - 0.5f).isNaN()) b.x = nx else player.vx *= -0.2f
+        val nz = b.z + player.vz * dt
+        if (!waterTop(b.x, nz, b.y - 0.5f).isNaN() && !waterTop(b.x, nz + sign(player.vz) * 0.6f, b.y - 0.5f).isNaN()) b.z = nz else player.vz *= -0.2f
+        val top = waterTop(b.x, b.z, b.y - 0.5f)
+        if (!top.isNaN()) b.y += (top - b.y) * (dt * 4f).coerceAtMost(1f)
+        b.speed = sqrt(player.vx * player.vx + player.vz * player.vz)
+        if (b.speed > 0.4f) b.yaw = turnToward(b.yaw, atan2(player.vz, player.vx), dt * 3f)
+        b.bob += dt
+        player.x = b.x; player.z = b.z; player.y = b.y - 0.15f + sin(b.bob * 2f) * 0.03f
+        player.vy = 0f; player.onGround = true; player.inWater = false; player.headInWater = false; player.fallSpeed = 0f
+        player.yaw = b.yaw
+        if (b.speed > 1.5f) {
+            paddleT -= dt
+            if (paddleT <= 0f) { paddleT = 0.9f; sound(Sfx.PADDLE, b.x, b.z, 0.9f + rnd.nextFloat() * 0.2f)
+                for (k in 0 until 4) particles.add(Particle(b.x - cos(b.yaw) * 0.9f, b.y + 0.05f, b.z - sin(b.yaw) * 0.9f, rnd.nextFloat() - 0.5f, 1f + rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.5f, 0xFFB8D8E8.toInt(), 0.05f, 9f, false)) }
+        }
+    }
+
+    /** Strike an empty boat to lift it back into your pack. */
+    private fun tryPickBoat(): Boolean {
+        if (riding != null) return false
+        val b = nearestBoat(2.6f) ?: return false
+        val ang = atan2(b.z - player.z, b.x - player.x)
+        var d = abs(ang - camYaw) % (2f * PI.toFloat()); if (d > PI) d = 2f * PI.toFloat() - d
+        if (d > 0.9f) return false
+        boats.remove(b)
+        if (inv.add(I.BOAT, 1) > 0) drops.add(Drop(b.x, b.y + 0.3f, b.z, I.BOAT, 1, 0))
+        sound(Sfx.PICKUP)
+        say("You haul the boat out of the water and carry it.")
+        return true
+    }
+
     private fun readTablet(s: Sanctum?) {
         if (s == null) return
         val k = skey(s)
@@ -1158,6 +1431,8 @@ class Game(val seed: Int) {
         val hint = when (s.puzzle) {
             Sanctum.P_LATTICE -> "Beneath the carving, a smaller line:\n\"Touch a glyph and it wakes, or sleeps, with its four neighbours. Wake them all.\"\n\n"
             Sanctum.P_RUNES -> { riddlesRead[k] = s.riddle; s.riddle + "\n\n" }
+            Sanctum.P_CHIMES -> "Beneath the carving:\n\"Four stones remember a song. Touch one, and listen. Then sing it back to them, stone by stone. A wrong note, and they forget you.\"\n\n"
+            Sanctum.P_WHEELS -> { val t = "Beneath the carving:\n\"Four wheels of runes on the north wall. Tap a wheel to turn it. Set them, left to right, so the\n" + s.wheelClue + ".\"\n\n"; riddlesRead[k] = t; t }
             else -> "Beneath the carving:\n\"Three echoes of me wander these halls. Bring them home to the seal.\"\n\n"
         }
         reading = hint + Lore.fragment(idx)
@@ -1431,7 +1706,7 @@ class Game(val seed: Int) {
         }
         if (isNight) {
             if (hostiles >= cap || nearHome || lightNear(x, y, z, 10)) return
-            val t = if (bio == Biome.TUNDRA && rnd.nextFloat() < 0.5f) MobType.FROSTWOLF else MobType.HOLLOW
+            val t = if (bio == Biome.TUNDRA && rnd.nextFloat() < 0.5f) MobType.FROSTWOLF else if (bio == Biome.ASHLANDS && rnd.nextFloat() < 0.6f) MobType.CINDER_HOUND else if (bio == Biome.FUNGAL && rnd.nextFloat() < 0.3f) MobType.CRAWLER else MobType.HOLLOW
             mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere(), champion = rollChampion()))
             if (bio == Biome.WEIRDWOOD || rnd.nextFloat() < 0.15f) if (calm < 8) mobs.add(Mob(MobType.WISP, x + 0.5f, y + 2f, z + 0.5f))
             if (rnd.nextFloat() < 0.2f && calm < 8) mobs.add(Mob(MobType.MOTH, x + 0.5f, y + 2f, z + 0.5f))
@@ -1441,11 +1716,14 @@ class Game(val seed: Int) {
             val t = when (bio) {
                 Biome.TUNDRA -> when { r < 0.2f -> MobType.FROSTWOLF; r < 0.45f -> MobType.ELK; r < 0.7f -> MobType.RABBIT; r < 0.82f -> MobType.BEAR; else -> MobType.FOX }
                 Biome.DESERT -> if (r < 0.8f) MobType.SKINK else MobType.RABBIT
-                Biome.PEAKS -> if (r < 0.6f) MobType.ELK else MobType.RABBIT
-                Biome.SHORE -> if (r < 0.6f) MobType.DUSKFOWL else MobType.TOAD
+                Biome.PEAKS -> when { r < 0.45f -> MobType.ELK; r < 0.8f -> MobType.RAM; else -> MobType.RABBIT }
+                Biome.SHORE -> when { r < 0.4f -> MobType.CRAB; r < 0.75f -> MobType.DUSKFOWL; else -> MobType.TOAD }
+                Biome.ASHLANDS -> when { r < 0.6f -> MobType.NEWT; r < 0.85f -> MobType.SKINK; else -> MobType.CINDER_HOUND }
+                Biome.FUNGAL -> when { r < 0.35f -> MobType.SHAMBLER; r < 0.6f -> MobType.TOAD; r < 0.8f -> MobType.MOTH; else -> MobType.RABBIT }
+                Biome.BLOSSOM -> when { r < 0.35f -> MobType.RAM; r < 0.6f -> MobType.RABBIT; r < 0.8f -> MobType.FOX; else -> MobType.DUSKFOWL }
                 Biome.MARSH -> when { r < 0.45f -> MobType.TOAD; r < 0.8f -> MobType.DUSKFOWL; else -> MobType.BOAR }
                 Biome.WEIRDWOOD -> when { r < 0.3f -> MobType.WISP; r < 0.55f -> MobType.MOSSBACK; r < 0.75f -> MobType.FOX; else -> MobType.MOTH }
-                Biome.FOREST -> when { r < 0.25f -> MobType.MOSSBACK; r < 0.45f -> MobType.BOAR; r < 0.6f -> MobType.FOX; r < 0.78f -> MobType.RABBIT; r < 0.9f -> MobType.DUSKFOWL; else -> MobType.BEAR }
+                Biome.FOREST -> if (isNight && r < 0.15f) MobType.OWL else when { r < 0.25f -> MobType.MOSSBACK; r < 0.45f -> MobType.BOAR; r < 0.6f -> MobType.FOX; r < 0.78f -> MobType.RABBIT; r < 0.9f -> MobType.DUSKFOWL; else -> MobType.BEAR }
                 else -> when { r < 0.3f -> MobType.RABBIT; r < 0.55f -> MobType.DUSKFOWL; r < 0.75f -> MobType.MOSSBACK; r < 0.9f -> MobType.ELK; else -> MobType.BOAR }
             }
             if (t.hostile && (hostiles >= min(4, cap) || nearHome)) return
@@ -1531,7 +1809,7 @@ class Game(val seed: Int) {
             val id = world.get(floor(p.x).toInt(), floor(p.y).toInt(), floor(p.z).toInt())
             if (id > 0 && B.solid[id]) { p.vx *= 0.3f; p.vz *= 0.3f; p.vy = 0f; p.y = floor(p.y) + 1.01f }
         }
-        while (particles.size > 600) particles.removeAt(0)
+        if (particles.size > 900) particles.subList(0, particles.size - 900).clear()
         val g = glows.iterator()
         while (g.hasNext()) { val x = g.next(); x.life -= dt; if (x.life <= 0) g.remove() }
     }
@@ -1753,6 +2031,7 @@ class Game(val seed: Int) {
     }
 
     fun goHome() {
+        riding = null
         if (!hasHome) { say("You have no Hearth to return to. Build a Hearthstone."); return }
         player.x = homeX + 1.5f; player.z = homeZ + 0.5f; player.y = homeY + 1f; player.vx = 0f; player.vy = 0f; player.vz = 0f
         var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 20) player.y += 1f
@@ -2074,7 +2353,8 @@ class Game(val seed: Int) {
         // farms: grain, and replanting what was picked
         for (b in buildings) if (b.plan == Plan.FARM && b.done) {
             val workers = npcs.count { it.trade == Trade.FORAGER || it.trade == Trade.COOK }
-            stockpile.add(I.WHEAT, 5 + min(workers, 3) * 2); if (rnd.nextBoolean()) stockpile.add(I.DUSKBERRY, 3)
+            val yieldMul = when (season) { 0 -> 1.2f; 1 -> 1f; 2 -> 1.4f; else -> 0.4f } * (if (weather == Weather.RAIN) 1.25f else 1f)
+            stockpile.add(I.WHEAT, ((5 + min(workers, 3) * 2) * yieldMul).toInt().coerceAtLeast(1)); if (season != 3 && rnd.nextBoolean()) stockpile.add(I.DUSKBERRY, 3)
             for (bl in b.plan.blocks(b.rot)) if (bl[3] == B.CROPS) buildJobs.add(intArrayOf(b.x + bl[0], b.y + bl[1], b.z + bl[2], B.CROPS))
         }
         if (buildings.any { it.plan == Plan.SHRINE && it.done }) stockpile.add(I.GLIMMER, 1)
@@ -2108,7 +2388,10 @@ class Game(val seed: Int) {
     /** What the Use button will do right now. */
     private fun useLabel(): String {
         if (planMode != null) return "Build"
+        if (riding != null) return if (hotbarItem() == I.ROD && ray.water) "Fish" else "Ashore"
         talkMob?.let { return "Talk" }
+        if (hotbarItem() == I.BOAT && ray.water) return "Launch"
+        if (hotbarItem() != I.BOAT && nearestBoat(2.2f) != null && !(ray.hit && B.def(ray.block).interact)) return "Board"
         if (ray.hit && B.def(ray.block).interact) return when (ray.block) { B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.HEARTH -> "Hearth"; B.BENCH, B.FURNACE, B.CAMPFIRE -> "Craft"; B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; else -> "Touch" }
         val held = hotbarItem(); val d = I.def(held)
         if (held == I.HEARTH_TOKEN) return "Home"
@@ -2130,7 +2413,18 @@ class Game(val seed: Int) {
 
     /** Gets you out of anywhere. */
     fun unstuck() {
+        riding = null
         if (hasHome) goHome() else { player.x = spawnX; player.y = spawnY; player.z = spawnZ; player.vx = 0f; player.vy = 0f; player.vz = 0f; var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 40) player.y += 1f; say("You find your way back to where you woke.") }
+    }
+
+    private var lastSeason = -1
+    private fun seasonNews() {
+        val s = season
+        if (lastSeason >= 0 && s != lastSeason) {
+            say(when (s) { 0 -> "Spring comes. The land greens and the rains return."; 1 -> "Summer. Long warm days."; 2 -> "Autumn. The leaves turn, and the harvest is rich."; else -> "Winter. Snow and cold: wear warm clothes, keep a fire, and store food. Farms yield little." })
+            tip("seasons", "The seasons turn every ${Seasons.DAYS} days. Winter is cold and farms yield little; autumn brings the best harvest. Rain soaks and chills you if you're out in it, but you can drink it.")
+        }
+        lastSeason = s
     }
 
     /** First-time tips, so nothing is a mystery. */
@@ -2293,7 +2587,7 @@ class Game(val seed: Int) {
         val now = System.currentTimeMillis()
         hud = Hud(
             hp.toInt().coerceAtLeast(0), maxHp, hunger.toInt(), thirst.toInt(), warmth.toInt(), mana.toInt(), maxMana, air,
-            "Day $day, %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.entries[spell] else null,
+            "Day $day · ${Seasons.names[season]}" + (if (weatherAmt > 0.3f) " · ${Weather.names[localWeather()]}" else "") + " · %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.entries[spell] else null,
             if (spell >= 0) (1f - spellCd / Sigil.entries[spell].cooldown).coerceIn(0f, 1f) else 0f, dead, !started,
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text }, "${floor(player.x).toInt()}, ${floor(player.y).toInt()}, ${floor(player.z).toInt()}",

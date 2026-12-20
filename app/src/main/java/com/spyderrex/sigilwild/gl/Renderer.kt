@@ -251,13 +251,24 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val sunX = cos(sunA); val sunY = sin(sunA); val sunZ = 0.25f
         val sl = sqrt(sunX * sunX + sunY * sunY + sunZ * sunZ)
         val dusk = (1f - kotlin.math.abs(sunY) * 3f).coerceIn(0f, 1f) * (if (sunY > -0.2f) 1f else 0f)
-        val zen = mix3(floatArrayOf(0.02f, 0.025f, 0.06f), floatArrayOf(0.28f, 0.5f, 0.86f), dl)
+        var zen = mix3(floatArrayOf(0.02f, 0.025f, 0.06f), floatArrayOf(0.28f, 0.5f, 0.86f), dl)
         var hor = mix3(floatArrayOf(0.05f, 0.06f, 0.1f), floatArrayOf(0.66f, 0.78f, 0.92f), dl)
         hor = mix3(hor, floatArrayOf(0.95f, 0.55f, 0.35f), dusk * 0.6f)
+        // weather greys the sky
+        val wa = g.weatherAmt
+        if (wa > 0f) {
+            val grey = if (g.weather == com.spyderrex.sigilwild.game.Weather.SNOW || g.weather == com.spyderrex.sigilwild.game.Weather.FOG) floatArrayOf(0.62f, 0.64f, 0.68f) else floatArrayOf(0.36f, 0.38f, 0.42f)
+            val gd = mix3(floatArrayOf(0.03f, 0.03f, 0.04f), grey, dl)
+            val k = wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.9f else 0.7f)
+            zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
+        }
         val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - 8
         val fogCol = if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
-        val sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
-        val fogEnd = if (g.player.headInWater) 14f else settings.radius * 16f - 4f
+        var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
+        if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
+        if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
+        val weatherFog = when (g.weather) { com.spyderrex.sigilwild.game.Weather.FOG -> 0.75f; com.spyderrex.sigilwild.game.Weather.STORM -> 0.5f; com.spyderrex.sigilwild.game.Weather.SNOW -> 0.45f; com.spyderrex.sigilwild.game.Weather.RAIN -> 0.3f; else -> 0f } * wa
+        val fogEnd = if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog)
         val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f
 
         // ---- dynamic lights (nearest four)
@@ -298,6 +309,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
+        val st = g.seasonTints
+        chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6])
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU

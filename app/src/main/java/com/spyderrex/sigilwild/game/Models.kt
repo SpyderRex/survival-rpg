@@ -59,6 +59,12 @@ object Models {
             player(g)
         }
         drops(g, camX, camZ)
+        for (b in g.boats) {
+            val dx = b.x - camX; val dz = b.z - camZ
+            if (dx * dx + dz * dz > maxDist * maxDist) continue
+            begin(b.x, b.y - 0.18f + sin(b.bob * 2f) * 0.03f, b.z, b.yaw, lightAt(g, b.x, b.y + 0.5f, b.z), 0f, sin(b.bob * 1.3f) * 0.04f, 1f)
+            boat()
+        }
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
@@ -84,6 +90,12 @@ object Models {
                 MobType.SKINK -> skink(m)
                 MobType.TOAD -> toad(m)
                 MobType.FOX -> fox(m)
+                MobType.RAM -> ram(m)
+                MobType.CRAB -> crab(m)
+                MobType.OWL -> owl(m)
+                MobType.NEWT -> newt(m)
+                MobType.SHAMBLER -> shambler(m)
+                MobType.CINDER_HOUND -> hound(m)
                 MobType.MOTH -> moth(g, m)
                 else -> person(m)
             }
@@ -236,6 +248,18 @@ object Models {
     }
 
     /** The walking dead of the Catacombs; the Matriarch is the same frame, grown huge and crowned in light. */
+    private fun boat() {
+        val wood = 0x7A5634L; val dark = 0x4E3622L
+        box(0f, 0.06f, 0f, 1.0f, 0.06f, 0.42f, 0f, dark)                      // hull floor
+        box(0f, 0.24f, 0.44f, 0.95f, 0.18f, 0.05f, 0f, wood)                  // sides
+        box(0f, 0.24f, -0.44f, 0.95f, 0.18f, 0.05f, 0f, wood)
+        box(1.0f, 0.26f, 0f, 0.12f, 0.2f, 0.38f, 0f, wood)                    // bow
+        box(1.18f, 0.32f, 0f, 0.08f, 0.14f, 0.2f, 0f, dark)
+        box(-1.0f, 0.24f, 0f, 0.06f, 0.18f, 0.42f, 0f, wood)                  // stern
+        box(0.15f, 0.26f, 0f, 0.14f, 0.04f, 0.4f, 0f, dark)                   // thwart
+        box(-0.35f, 0.42f, 0.55f, 0.6f, 0.025f, 0.025f, 0.35f, 0xA08060L)     // oar
+    }
+
     private fun skeleton(m: Mob, queen: Boolean) {
         val sw = sin(m.walkPhase * 2.2f) * min(0.7f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.2f)
         val bone = 0xE0D8C4L; val dark = 0x5A5448L
@@ -478,6 +502,75 @@ object Models {
         box(-0.1f, 0.05f, -0.2f, 0.12f, 0.05f, 0.05f, 0f, skin); box(-0.1f, 0.05f, 0.2f, 0.12f, 0.05f, 0.05f, 0f, skin)
         box(0.13f, 0.05f, -0.15f, 0.05f, 0.05f, 0.04f, 0f, skin); box(0.13f, 0.05f, 0.15f, 0.05f, 0.05f, 0.04f, 0f, skin)
         if (sin(m.hoverPhase + System.nanoTime() / 4e8f) > 0.9f) box(0.15f, 0.1f + hop, 0f, 0.05f, 0.05f, 0.08f, 0f, 0x8AAA6AL)  // throat sac
+    }
+
+    private fun ram(m: Mob) {
+        val wool = 0xE0D8C8L
+        quad(m, 0.36f, 0.28f, 0.12f, 0.05f, 0x3A3028L, 2.8f)
+        box(0f, 0.62f, 0f, 0.42f, 0.24f, 0.26f, 0f, wool)
+        box(0.45f, 0.68f, 0f, 0.13f, 0.13f, 0.12f, 0f, 0x4A3A30L)
+        for (side in listOf(-1f, 1f)) { box(0.42f, 0.8f, side * 0.14f, 0.07f, 0.07f, 0.04f, 0.4f, 0xB8A888L); box(0.48f, 0.7f, side * 0.18f, 0.05f, 0.06f, 0.03f, -0.4f, 0xB8A888L) }
+        box(0.58f, 0.72f, -0.06f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L); box(0.58f, 0.72f, 0.06f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L)
+    }
+
+    private fun crab(m: Mob) {
+        val t = m.walkPhase * 5f
+        val shell = 0xC8503AL
+        box(0f, 0.14f, 0f, 0.16f, 0.07f, 0.22f, 0f, shell)
+        for (k in -1..1) for (side in listOf(-1f, 1f)) box(k * 0.08f, 0.06f, side * (0.26f + sin(t + k) * 0.02f), 0.02f, 0.05f, 0.06f, 0f, 0xA8402AL)
+        for (side in listOf(-1f, 1f)) { box(0.2f, 0.16f, side * 0.18f, 0.08f, 0.05f, 0.05f, 0f, shell); box(0.28f, 0.17f + (if (m.aggro) sin(t * 2f) * 0.03f else 0f), side * 0.2f, 0.05f, 0.04f, 0.04f, 0f, 0xE06A4AL) }
+        box(0.14f, 0.24f, -0.05f, 0.015f, 0.03f, 0.015f, 0f, 0x101010L); box(0.14f, 0.24f, 0.05f, 0.015f, 0.03f, 0.015f, 0f, 0x101010L)
+    }
+
+    private fun owl(m: Mob) {
+        val t = System.nanoTime() / 1e9f + m.hoverPhase
+        val flap = sin(t * 10f) * 0.6f
+        val body = 0x6A5A48L
+        box(0f, 0.2f, 0f, 0.13f, 0.17f, 0.13f, 0f, body)
+        box(0.05f, 0.42f, 0f, 0.12f, 0.1f, 0.12f, 0f, 0x7A6A58L)
+        box(0.16f, 0.44f, -0.05f, 0.01f, 0.035f, 0.035f, 0f, 0xF0C040L, 0.6f); box(0.16f, 0.44f, 0.05f, 0.01f, 0.035f, 0.035f, 0f, 0xF0C040L, 0.6f)
+        box(0.17f, 0.4f, 0f, 0.02f, 0.02f, 0.015f, 0f, 0x3A3028L)
+        for (side in listOf(-1f, 1f)) box(-0.02f, 0.28f + flap * 0.12f * side * side, side * 0.28f, 0.1f, 0.02f, 0.18f, side * flap * 0.4f, 0x5A4A3AL)
+    }
+
+    private fun newt(m: Mob) {
+        val t = m.walkPhase * 5f
+        val skin = 0x2A2228L
+        box(0f, 0.08f, 0f, 0.2f, 0.05f, 0.07f, 0f, skin)
+        box(0.24f, 0.09f, 0f, 0.07f, 0.04f, 0.05f, 0f, skin)
+        box(-0.3f, 0.07f, sin(t) * 0.05f, 0.14f, 0.025f, 0.025f, 0f, skin)
+        val wl = light; light = 1f
+        for (k in 0 until 4) box(0.15f - k * 0.1f, 0.135f, 0f, 0.03f, 0.01f, 0.03f, 0f, 0xFF7A30L, 1f)
+        light = wl
+        for ((x, z) in listOf(0.12f to -0.1f, 0.12f to 0.1f, -0.12f to -0.1f, -0.12f to 0.1f)) box(x + sin(t + x * 10) * 0.02f, 0.03f, z, 0.025f, 0.03f, 0.04f, 0f, skin)
+    }
+
+    private fun shambler(m: Mob) {
+        val sw = sin(m.walkPhase * 1.8f) * min(0.5f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.25f)
+        val stalk = 0xD8D0C0L; val cap = 0x6A3A7AL
+        limb(0f, 0.6f, -0.14f, 0.6f, 0.08f, 0.08f, sw, stalk); limb(0f, 0.6f, 0.14f, 0.6f, 0.08f, 0.08f, -sw, stalk)
+        box(0f, 0.95f, 0f, 0.18f, 0.35f, 0.2f, 0f, stalk)
+        limb(0f, 1.15f, -0.3f, 0.6f, 0.06f, 0.06f, -sw - m.attackAnim * 1.2f, stalk); limb(0f, 1.15f, 0.3f, 0.6f, 0.06f, 0.06f, sw - m.attackAnim * 1.2f, stalk)
+        box(0f, 1.45f, 0f, 0.42f, 0.14f, 0.42f, 0f, cap)
+        box(0f, 1.6f, 0f, 0.28f, 0.06f, 0.28f, 0f, cap)
+        val wl = light; light = 1f
+        for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.3f, 1.5f, sin(a) * 0.3f, 0.03f, 0.02f, 0.03f, 0f, 0xC0FF8AL, 0.8f) }
+        box(0.2f, 1.2f, -0.06f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF6A6AL else 0xC0FF8AL, 1f); box(0.2f, 1.2f, 0.06f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF6A6AL else 0xC0FF8AL, 1f)
+        light = wl
+    }
+
+    private fun hound(m: Mob) {
+        val hide = 0x2A2222L
+        quad(m, 0.36f, 0.28f, 0.1f, 0.05f, 0x1A1616L, 3.5f)
+        box(0f, 0.55f, 0f, 0.36f, 0.14f, 0.14f, 0f, hide)
+        box(0.42f, 0.62f, 0f, 0.14f, 0.12f, 0.11f, 0f, hide)
+        box(0.58f, 0.58f, 0f, 0.07f, 0.05f, 0.06f, 0f, 0x1A1414L)
+        box(0.4f, 0.78f, -0.07f, 0.03f, 0.06f, 0.025f, 0f, hide); box(0.4f, 0.78f, 0.07f, 0.03f, 0.06f, 0.025f, 0f, hide)
+        val wl = light; light = 1f
+        box(0.55f, 0.66f, -0.055f, 0.005f, 0.02f, 0.02f, 0f, 0xFF7A20L, 1f); box(0.55f, 0.66f, 0.055f, 0.005f, 0.02f, 0.02f, 0f, 0xFF7A20L, 1f)
+        for (k in 0 until 4) box(0.25f - k * 0.16f, 0.7f, 0f, 0.05f, 0.03f, 0.03f, 0f, 0xFF5A1AL, 0.9f)
+        box(-0.45f, 0.62f, 0f, 0.14f, 0.03f, 0.03f, 0.5f, 0xFF5A1AL, 0.8f)
+        light = wl
     }
 
     private fun fox(m: Mob) {

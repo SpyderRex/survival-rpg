@@ -15,7 +15,8 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         const val REGION = 128
         const val FY = 12                  // maze floor level (air starts here)
         const val WALL_H = 4
-        const val P_LATTICE = 0; const val P_RUNES = 1; const val P_ECHOES = 2
+        const val P_LATTICE = 0; const val P_RUNES = 1; const val P_ECHOES = 2; const val P_CHIMES = 3; const val P_WHEELS = 4
+        val puzzleNames = listOf("Glyph Lattice", "Rune Riddle", "Wandering Echoes", "Singing Stones", "Rune Wheels")
 
         private val cache = ConcurrentHashMap<Long, Any>()
         private val NONE = Any()
@@ -65,6 +66,10 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
     val lamps = HashSet<Long>()
     val shaftX0: Int; val shaftZ0: Int
     val loreIndex: Int
+    // singing stones: a song to repeat; rune wheels: four dials to set
+    val chimeOrder: IntArray
+    val wheelStart = IntArray(4); val wheelTarget = IntArray(4)
+    val wheelClue: String
 
     init {
         val home = rx == 0 && rz == 0
@@ -77,7 +82,9 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             ox = rx * REGION + 12 + rand.nextInt(maxOf(1, REGION - size - 24))
             oz = rz * REGION + 12 + rand.nextInt(maxOf(1, REGION - size - 24))
         }
-        puzzle = if (home) P_LATTICE else rand.nextInt(3)
+        val basePuzzle = rand.nextInt(3)
+        // newer puzzles, chosen by a separate hash so older Sanctums keep their layouts
+        puzzle = if (home) P_LATTICE else if (Noise.hash(rx, rz, 41, seed) < 0.4f) P_CHIMES + Noise.hashInt(rx, rz, 42, seed) % 2 else basePuzzle
         east = Array(n) { BooleanArray(n) }
         south = Array(n) { BooleanArray(n) }
         chamberC0 = n / 2 - 1
@@ -121,6 +128,12 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         }
         deadEnds.sortByDescending { abs(it[0] - n / 2) + abs(it[1] - n / 2) + rand.nextFloat() * 3 }
         if (puzzle == P_ECHOES) for (d in deadEnds.take(3)) pedestals.add(intArrayOf(ox + d[0] * 3 + 1, oz + d[1] * 3 + 1))
+        val r2 = Random(Noise.hashInt(rx, rz, 123, seed))
+        val songLen = minOf(7, 3 + tier)
+        chimeOrder = IntArray(songLen)
+        for (i in 0 until songLen) { var v: Int; do { v = r2.nextInt(4) } while (i > 0 && v == chimeOrder[i - 1]); chimeOrder[i] = v }
+        for (i in 0 until 4) { wheelTarget[i] = r2.nextInt(6); wheelStart[i] = (wheelTarget[i] + 1 + r2.nextInt(5)) % 6 }
+        wheelClue = (0 until 4).joinToString(";\n") { "${listOf("first", "second", "third", "fourth")[it]}, ${Riddles.imageFor(wheelTarget[it], r2)}" }
         // lamps in some pillars
         for (pz in 0..n) for (px in 0..n) if (rand.nextFloat() < 0.16f) lamps.add(Chunk.key(ox + px * 3, oz + pz * 3))
     }
@@ -295,6 +308,8 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             return if (latticeStart[i]) B.GLYPH_ON else B.GLYPH_OFF
         }
         if (puzzle == P_RUNES && y == runeY) for (i in 0 until 6) if (runeX[i] == x && runeZ[i] == z) return B.RUNE0 + i
+        if (puzzle == P_CHIMES && z == panelZ && x in panelX0..panelX0 + 3 && y == FY + 1) return B.GLYPH_OFF
+        if (puzzle == P_WHEELS && z == panelZ && x in panelX0..panelX0 + 3 && y == FY + 1) return B.RUNE0 + wheelStart[x - panelX0]
         return -1
     }
 
@@ -325,6 +340,7 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
 
 /** Builds rune riddles. Easy tiers speak in images; harder ones in relations you must reason out. */
 object Riddles {
+    fun imageFor(rune: Int, r: Random): String = images[rune][r.nextInt(images[rune].size)]
     private val images = listOf(
         listOf("what the fire leaves behind", "the grey that was once a forest", "the dust of a dead flame"),
         listOf("what the moon pulls and lets go", "the water that keeps returning", "the shore's slow breathing"),

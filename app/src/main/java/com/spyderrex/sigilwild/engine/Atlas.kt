@@ -321,6 +321,16 @@ object Atlas {
         }
         for (y in 5..13) for (x in 4..11) { val w = 4 - (13 - y) / 3; if (kotlin.math.abs(x - 7.5f) <= w) set(x, y, if (y > 10) rgb(0xFFB040) else rgb(0xFF6A20, 0.8f + n(x, y, 100) * 0.3f)) }
         tile(T.HEARTH_TOP); base(0x5A4A3A, 0.15f, 0.2f, 101); for (y in 3..12) for (x in 3..12) set(x, y, rgb(if ((x + y) % 3 == 0) 0xFFB040 else 0xE0501A, 0.8f + n(x, y, 102) * 0.3f))
+        tile(T.ASH); base(0x4A4646, 0.25f, 0.3f, 106); speck(0x2A2828, 0.2f, 107); speck(0x8A3A20, 0.03f, 108)
+        tile(T.BASALT); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x34323A, 0.75f + (if (x % 5 == 0) -0.2f else 0f) + n(x, y / 3, 109) * 0.3f))
+        tile(T.BASALT_TOP); base(0x3A3840, 0.2f, 0.25f, 110); for (i in 0 until 16) { set(i, 7, rgb(0x24222A)); set(7, i, rgb(0x24222A)) }
+        tile(T.EMBER_VENT); base(0x2A2830, 0.2f, 0.2f, 111); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.abs(x - 7.5f) + kotlin.math.abs(y - 7.5f) * 0.5f + sn(x * 0.4f, y * 0.4f, 112) * 3f; if (d < 4f) set(x, y, rgb(if (d < 2f) 0xFFD060 else 0xFF6A20, 0.85f + n(x, y, 113) * 0.3f)) }
+        tile(T.MYCEL_TOP); base(0x6A4A7A, 0.25f, 0.3f, 114); speck(0xB89ACA, 0.08f, 115); speck(0x3A2A4A, 0.1f, 116)
+        tile(T.MYCEL_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (y < 3 + (n(x, 0, 117) * 2).toInt()) rgb(0x6A4A7A, 0.8f + n(x, y, 118) * 0.3f) else rgb(0x5A3E2A, 0.8f + n(x, y, 119) * 0.3f))
+        tile(T.STEM); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xE8E0D0, 0.82f + sn(x * 0.3f, y * 1.5f, 120) * 0.2f))
+        tile(T.CAP_RED); base(0xB0302A, 0.15f, 0.25f, 121); for (k in 0 until 6) { val cx = (n(k, 1, 122) * 14).toInt() + 1; val cy = (n(k, 2, 122) * 14).toInt() + 1; set(cx, cy, rgb(0xF0E8D8)); set(cx + 1, cy, rgb(0xF0E8D8)); set(cx, cy + 1, rgb(0xE0D8C8)) }
+        tile(T.CAP_BLUE); base(0x3A7AB0, 0.2f, 0.3f, 123); speck(0x9AE0FF, 0.1f, 124); speck(0x1A3A6A, 0.06f, 125)
+        tile(T.BLOSSOM); for (y in 0 until 16) for (x in 0 until 16) { val v = n(x, y, 126); set(x, y, if (v < 0.14f) 0 else if (v > 0.9f) rgb(0xFFFFFF) else rgb(if (n(x / 2, y / 2, 127) > 0.6f) 0xF0A8C8 else 0xE888B0, 0.85f + n(x, y, 128) * 0.25f)) }
         tile(T.FARMLAND); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (y % 4 == 0) rgb(0x3A2614) else rgb(0x5A3A20, 0.8f + n(x, y, 103) * 0.3f))
         tile(T.CROPS); clear(); for (k in 0 until 7) { val x0 = 1 + k * 2; val h = 9 + (n(k, 1, 104) * 5).toInt()
             for (y in 15 downTo 15 - h) set(x0, y, rgb(0x8A9A3A, 0.8f + (15 - y) * 0.02f))
