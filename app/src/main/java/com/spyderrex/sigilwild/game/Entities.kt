@@ -135,6 +135,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         @Volatile var tracker = false
         @Volatile var hpMul = 1f
         @Volatile var dmgMul = 1f
+        @Volatile var stealth = 1f
         val CHAMPION_NAMES = listOf("Dread", "Ancient", "Grim", "Blighted", "Ravenous", "Thrice-Woken", "Hollow-Crowned", "Feral", "Ashen", "Wailing")
     }
 
@@ -213,7 +214,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         // skittish animals bolt when you run at them
         if (type.skittish && dist < (if (tracker) 4.5f else 7f) && (p.vx * p.vx + p.vz * p.vz) > (if (tracker) 22f else 12f)) flee = maxOf(flee, 2.5f)
         if (type.hostile || (type.neutral && aggro)) {
-            val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) && abs(p.y - y) < 8f
+            val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) * stealth && abs(p.y - y) < 8f
             if (sees) aggro = true
             if (dist > 40f) aggro = false
             if (wardActive) {

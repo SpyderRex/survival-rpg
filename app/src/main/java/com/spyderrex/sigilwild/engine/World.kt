@@ -94,6 +94,9 @@ class World(val seed: Int) {
         return true
     }
 
+    /** Rebuild every mesh (after a change to how the land is drawn). */
+    fun remeshAll() { for (c in chunks.values) if (c.generated) { c.version++; requestMesh(c, false) } }
+
     private fun requestMesh(c: Chunk, urgent: Boolean) {
         val id = jobId(Chunk.key(c.cx, c.cz), true)
         if (pending.add(id)) pool.execute(Job(Chunk.key(c.cx, c.cz), true, urgent))

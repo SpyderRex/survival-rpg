@@ -189,36 +189,63 @@ object Models {
         val sp = sqrt(p.vx * p.vx + p.vz * p.vz)
         val sw = sin(p.walkPhase * 2.2f) * min(0.8f, sp * 0.18f)
         val atk = if (g.input.attack) sin(System.nanoTime() / 1e9f * 14f) * 0.9f else 0f
-        val cloak = 0x2E4A5AL; val skin = 0xD8B090L; val trousers = 0x3A3028L
+        val h = g.hero; val cl = h.calling
+        val cloak = cl.cloak; val skin = Looks.skins[h.skin.coerceIn(0, Looks.skins.size - 1)]; val trousers = shadeL(cl.tunic, 0.6f)
+        val hairC = Looks.hairColors[h.hairColor.coerceIn(0, Looks.hairColors.size - 1)]
         val armor = g.armor
-        val torso = if (armor != 0) (I.def(armor).color and 0xFFFFFF).let { if (armor == I.IRON_ARMOR) 0x9A9CA4L else it } else 0x5A6A5AL
+        val torso = if (armor != 0) (I.def(armor).color and 0xFFFFFF).let { if (armor == I.IRON_ARMOR) 0x9A9CA4L else it } else cl.tunic
         val feet = g.equip[Slot.FEET]; val boots = if (feet != 0) I.def(feet).color and 0xFFFFFF else 0x2A2018L
         val head = g.equip[Slot.HEAD]
+        // body shape
+        val shZ = when (h.body) { 1 -> 0.2f; 2 -> 0.29f; 3 -> 0.19f; else -> 0.24f }
+        val shX = when (h.body) { 2 -> 0.17f; 3 -> 0.12f; else -> 0.14f }
+        val legZ = when (h.body) { 1, 3 -> 0.1f; 2 -> 0.14f; else -> 0.12f }
+        val limbW = when (h.body) { 2 -> 0.115f; 1, 3 -> 0.085f; else -> 0.1f }
+        val hipZ = when (h.body) { 1 -> 0.25f; 2 -> 0.28f; 3 -> 0.2f; else -> 0.25f }
         // legs
-        limb(0f, 0.78f, -0.12f, 0.78f, 0.1f, 0.1f, sw, trousers)
-        limb(0f, 0.78f, 0.12f, 0.78f, 0.1f, 0.1f, -sw, trousers)
-        box(sin(sw) * 0.35f, 0.06f, -0.12f, 0.13f, 0.06f, 0.11f, 0f, boots)
-        box(-sin(sw) * 0.35f, 0.06f, 0.12f, 0.13f, 0.06f, 0.11f, 0f, boots)
+        limb(0f, 0.78f, -legZ, 0.78f, limbW, limbW, sw, trousers)
+        limb(0f, 0.78f, legZ, 0.78f, limbW, limbW, -sw, trousers)
+        box(sin(sw) * 0.35f, 0.06f, -legZ, 0.13f, 0.06f, 0.11f, 0f, boots)
+        box(-sin(sw) * 0.35f, 0.06f, legZ, 0.13f, 0.06f, 0.11f, 0f, boots)
         // body
-        box(0f, 1.1f, 0f, 0.14f, 0.32f, 0.24f, 0f, torso)
-        box(0f, 0.84f, 0f, 0.15f, 0.04f, 0.25f, 0f, 0xC8A850L)                // belt
+        box(0f, 1.1f, 0f, shX, 0.32f, shZ, 0f, torso)
+        if (h.body == 1) box(0.1f, 1.2f, 0f, 0.06f, 0.08f, shZ * 0.75f, 0f, shadeL(torso, 1.06f))
+        box(0f, 0.84f, 0f, shX + 0.01f, 0.05f, hipZ, 0f, cl.accent)                // belt
         // cloak flows behind
-        box(-0.19f, 1.02f, 0f, 0.04f, 0.42f, 0.27f, -min(0.5f, sp * 0.08f), cloak)
+        box(-shX - 0.05f, 1.02f, 0f, 0.04f, 0.42f, shZ + 0.03f, -min(0.5f, sp * 0.08f), cloak)
+        // a mark of the calling on the shoulder
+        when (cl) {
+            Calling.THORNWARDEN -> { box(0f, 1.44f, -shZ - 0.02f, 0.12f, 0.05f, 0.08f, 0f, 0x4A7A2AL); box(0f, 1.44f, shZ + 0.02f, 0.12f, 0.05f, 0.08f, 0f, 0x4A7A2AL); box(0.02f, 1.52f, -shZ, 0.02f, 0.06f, 0.02f, 0.4f, 0x8AB040L) }
+            Calling.EMBERSAGE -> { val t = System.nanoTime() / 1e9f; val wl = light; light = 1f; box(0.05f, 1.95f + sin(t * 2f) * 0.05f, -0.32f, 0.04f, 0.04f, 0.04f, t, 0xFFA040L, 1f); light = wl }
+            Calling.THREADRUNNER -> { box(-0.02f, 1.3f, 0f, shX + 0.02f, 0.02f, shZ + 0.01f, 0.6f, 0x6AD0C8L) }
+            Calling.HEARTHWRIGHT -> { box(0.15f, 0.98f, shZ - 0.04f, 0.03f, 0.08f, 0.06f, 0f, 0x8A6438L); box(0.15f, 1.06f, shZ - 0.04f, 0.05f, 0.02f, 0.08f, 0f, 0x9A9AA0L) }
+            Calling.BONECHANTER -> { box(0f, 1.45f, -shZ - 0.02f, 0.1f, 0.06f, 0.09f, 0f, 0xE0D8C0L); box(0.1f, 1.45f, -shZ - 0.02f, 0.03f, 0.03f, 0.03f, 0f, 0x1A1A1AL) }
+            Calling.TIDECALLER -> { box(0f, 1.44f, shZ + 0.02f, 0.1f, 0.05f, 0.08f, 0f, 0x6AE0E0L); box(0.08f, 1.36f, shZ + 0.04f, 0.03f, 0.06f, 0.03f, 0.3f, 0xE8D0B0L) }
+        }
         // arms
-        limb(0f, 1.38f, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, torso)
-        limb(0f, 1.38f, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f), torso)
-        // head and hood
+        limb(0f, 1.38f, -shZ - 0.09f, 0.66f, limbW * 0.8f, limbW * 0.8f, -sw * 0.8f, torso)
+        limb(0f, 1.38f, shZ + 0.09f, 0.66f, limbW * 0.8f, limbW * 0.8f, sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f), torso)
+        // head
         box(0.02f, 1.62f, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
-        box(0.21f, 1.66f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)          // eyes
-        box(0.21f, 1.66f, 0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)
+        val eyeC = Looks.eyes[h.eye.coerceIn(0, Looks.eyes.size - 1)]
+        val eyeGlow = if (cl == Calling.EMBERSAGE || h.eye >= 4) 0.8f else 0f
+        box(0.21f, 1.66f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, if (cl == Calling.EMBERSAGE) 0xFFA040L else eyeC, eyeGlow)
+        box(0.21f, 1.66f, 0.07f, 0.01f, 0.03f, 0.03f, 0f, if (cl == Calling.EMBERSAGE) 0xFFA040L else eyeC, eyeGlow)
         if (head == 0) {
-            box(-0.04f, 1.69f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloak)                   // hood
-            box(-0.02f, 1.87f, 0f, 0.18f, 0.03f, 0.2f, 0f, cloak)
+            // hair
+            when (h.hair) {
+                0 -> { box(-0.03f, 1.79f, 0f, 0.19f, 0.05f, 0.2f, 0f, hairC); box(-0.12f, 1.66f, 0f, 0.1f, 0.12f, 0.2f, 0f, hairC) }
+                1 -> { box(-0.03f, 1.79f, 0f, 0.19f, 0.05f, 0.205f, 0f, hairC); box(-0.13f, 1.56f, 0f, 0.1f, 0.24f, 0.21f, 0f, hairC); box(-0.17f, 1.3f, 0f, 0.05f, 0.14f, 0.17f, 0.15f, hairC) }
+                2 -> { box(-0.03f, 1.79f, 0f, 0.19f, 0.05f, 0.2f, 0f, hairC); box(-0.12f, 1.66f, 0f, 0.1f, 0.12f, 0.2f, 0f, hairC); box(-0.22f, 1.3f, 0f, 0.04f, 0.26f, 0.045f, 0.12f, hairC); box(-0.25f, 1.03f, 0f, 0.035f, 0.035f, 0.035f, 0f, cl.accent) }
+                3 -> { box(-0.03f, 1.79f, 0f, 0.19f, 0.04f, 0.2f, 0f, hairC); box(-0.12f, 1.66f, 0f, 0.09f, 0.1f, 0.19f, 0f, hairC); box(-0.04f, 1.92f, 0f, 0.07f, 0.07f, 0.07f, 0f, hairC) }
+                4 -> {}
+                else -> { box(-0.02f, 1.8f, 0f, 0.21f, 0.07f, 0.22f, 0f, hairC); box(-0.13f, 1.64f, 0f, 0.11f, 0.16f, 0.22f, 0f, hairC); for (k in 0 until 4) box(-0.06f + (k % 2) * 0.08f, 1.9f, -0.14f + k * 0.09f, 0.04f, 0.06f, 0.04f, 0.5f * (k - 1.5f), hairC) }
+            }
         } else {
             val hc = I.def(head).color and 0xFFFFFF
             val glow = if (head == I.AETHER_CIRCLET) 0.7f else 0f
-            if (head == I.AETHER_CIRCLET) box(0f, 1.74f, 0f, 0.205f, 0.03f, 0.205f, 0f, hc, glow)
-            else { box(-0.02f, 1.74f, 0f, 0.215f, 0.13f, 0.22f, 0f, hc); box(-0.02f, 1.88f, 0f, 0.19f, 0.03f, 0.2f, 0f, hc); if (head == I.IRON_HELM) box(0.21f, 1.7f, 0f, 0.01f, 0.08f, 0.02f, 0f, 0x6A6A70L) }
+            if (head == I.AETHER_CIRCLET) { box(0f, 1.74f, 0f, 0.205f, 0.03f, 0.205f, 0f, hc, glow); box(-0.03f, 1.79f, 0f, 0.19f, 0.05f, 0.2f, 0f, hairC) }
+            else { box(-0.02f, 1.74f, 0f, 0.215f, 0.13f, 0.22f, 0f, hc); box(-0.02f, 1.88f, 0f, 0.19f, 0.03f, 0.2f, 0f, hc); if (head == I.IRON_HELM || head == I.STEEL_HELM) box(0.21f, 1.7f, 0f, 0.01f, 0.08f, 0.02f, 0f, 0x6A6A70L) }
         }
         // shield on the left forearm
         val sh = g.equip[Slot.SHIELD]

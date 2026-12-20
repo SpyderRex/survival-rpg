@@ -367,6 +367,48 @@ object Atlas {
 
     private data class Quad(val a: Int, val b: Int, val c: Int, val d: Int)
 
+    /**
+     * A softer, painted version of the atlas at twice the size: each tile is doubled with Scale2x (which rounds
+     * stair-step edges into smooth curves) and then gently blended, so textures read as brushwork rather than
+     * pixels. Alpha stays crisp enough for leaves and plants to cut out cleanly.
+     */
+    fun painted(src: IntArray): IntArray {
+        val w2 = W * 2; val h2 = H * 2
+        val out = IntArray(w2 * h2)
+        fun at(x: Int, y: Int, tx0: Int, ty0: Int): Int { val cx = x.coerceIn(tx0, tx0 + TILE - 1); val cy = y.coerceIn(ty0, ty0 + TILE - 1); return src[cy * W + cx] }
+        for (ty in 0 until ROWS) for (tx in 0 until COLS) {
+            val x0 = tx * TILE; val y0 = ty * TILE
+            for (y in y0 until y0 + TILE) for (x in x0 until x0 + TILE) {
+                val p = src[y * W + x]
+                val a = at(x, y - 1, x0, y0); val b = at(x + 1, y, x0, y0); val c = at(x - 1, y, x0, y0); val d = at(x, y + 1, x0, y0)
+                val e0 = if (c == a && c != d && a != b) a else p
+                val e1 = if (a == b && a != c && b != d) b else p
+                val e2 = if (d == c && d != b && c != a) c else p
+                val e3 = if (b == d && b != a && d != c) d else p
+                val ox = x * 2; val oy = y * 2
+                out[oy * w2 + ox] = e0; out[oy * w2 + ox + 1] = e1; out[(oy + 1) * w2 + ox] = e2; out[(oy + 1) * w2 + ox + 1] = e3
+            }
+        }
+        // a light blend inside each tile: 60% the pixel, 40% its four neighbours (colour only where opaque)
+        val res = out.copyOf()
+        val T2 = TILE * 2
+        for (y in 0 until h2) for (x in 0 until w2) {
+            val c = out[y * w2 + x]; if ((c ushr 24) < 128) continue
+            val tx0 = (x / T2) * T2; val ty0 = (y / T2) * T2
+            var r = 0; var g = 0; var bl = 0; var n = 0
+            for ((dx, dy) in arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                val nx = x + dx; val ny = y + dy
+                if (nx < tx0 || nx >= tx0 + T2 || ny < ty0 || ny >= ty0 + T2) continue
+                val o = out[ny * w2 + nx]; if ((o ushr 24) < 128) continue
+                r += (o shr 16) and 255; g += (o shr 8) and 255; bl += o and 255; n++
+            }
+            if (n == 0) continue
+            val cr = (c shr 16) and 255; val cg = (c shr 8) and 255; val cb = c and 255
+            res[y * w2 + x] = (c and 0xFF000000.toInt()) or ((cr * 6 / 10 + r * 4 / 10 / n) shl 16) or ((cg * 6 / 10 + g * 4 / 10 / n) shl 8) or (cb * 6 / 10 + bl * 4 / 10 / n)
+        }
+        return res
+    }
+
     /** Average colour of a tile (for the map and particles). */
     fun average(atlas: IntArray, tileIndex: Int): Int {
         val x0 = (tileIndex % COLS) * TILE; val y0 = (tileIndex / COLS) * TILE

@@ -142,6 +142,7 @@ fun App(vm: GameVM) {
         AndroidView(factory = { ctx -> GameView(ctx, { vm.game }, vm.settings).also { view = it } }, modifier = Modifier.fillMaxSize())
         when (vm.screen) {
             Screen.TITLE -> TitleScreen(vm)
+            Screen.CREATE -> CreateScreen(vm)
             Screen.INTRO -> IntroScreen(vm)
             Screen.PLAY -> PlayLayer(vm)
         }
@@ -186,7 +187,7 @@ private fun TitleScreen(vm: GameVM) {
         Column(Modifier.width(260.dp)) {
             val m = Modifier.fillMaxWidth().height(50.dp)
             if (vm.hasSave) { Button(onClick = { vm.continueGame() }, modifier = m) { Text("Continue", fontSize = 17.sp) }; Spacer(Modifier.height(10.dp)) }
-            Button(onClick = { vm.newGame() }, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)) { Text(if (vm.hasSave) "New world" else "Begin", fontSize = 17.sp) }
+            Button(onClick = { vm.startCreate() }, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)) { Text(if (vm.hasSave) "New world" else "Begin", fontSize = 17.sp) }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (d in 0..3) Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (vm.newDifficulty == d) Gold else Dim, fontSize = 12.sp, fontWeight = if (vm.newDifficulty == d) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clickable { vm.changeNewDifficulty(d) }.padding(vertical = 4.dp), textAlign = TextAlign.Center)
             }
@@ -763,9 +764,14 @@ private fun HeroMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
     var slot by remember { mutableIntStateOf(GSlot.WEAPON) }
     LaunchedEffect(Unit) { vm.seenSkillUps = g.skillUps }
-    FullPanel("Hero  ·  level ${g.level}", onClose = { vm.closeMenu() }) {
+    FullPanel("${g.hero.name}  ·  ${g.hero.calling.title}  ·  level ${g.level}", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Equipment", "Skills").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for ((i, n) in listOf("Equipment", "Skills").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
+            Spacer(Modifier.weight(1f))
+            Text("Change look", color = Dim, fontSize = 12.sp, modifier = Modifier.clickable { vm.startLookEdit() }.padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+        Text(g.hero.calling.perks.joinToString("  ·  "), color = Color(0xFF000000 or g.hero.calling.accent), fontSize = 11.sp)
         if (tab == 0) Row(Modifier.fillMaxSize()) {
             // the paper doll
             Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
@@ -1254,6 +1260,10 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colours. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
+                }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))

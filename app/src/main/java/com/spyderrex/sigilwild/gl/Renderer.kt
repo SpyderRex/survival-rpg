@@ -32,6 +32,9 @@ class RenderSettings {
     @Volatile var fps = 0f
     @Volatile var scaleNow = 0.7f
     @Volatile var errors = 0
+    /** Soft style: rounded land, painted textures, gentler colours. Classic: crisp blocks and pixels. */
+    @Volatile var soft = true
+    @Volatile var atlasDirty = false
 }
 
 class GameView(ctx: Context, holder: () -> Game?, settings: RenderSettings) : GLSurfaceView(ctx) {
@@ -108,16 +111,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
         } catch (e: Exception) { Log.e("Sigilwild", "shader", e); failed = true; com.spyderrex.sigilwild.ui.CrashLog.nonFatal("shaders", e); return }
         // atlas
-        val px = Atlas.build()
-        val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder())
-        for (c in px) { bb.put(((c shr 16) and 255).toByte()); bb.put(((c shr 8) and 255).toByte()); bb.put((c and 255).toByte()); bb.put(((c ushr 24) and 255).toByte()) }
-        bb.flip()
         val ids = IntArray(1)
         glGenTextures(1, ids, 0); atlasTex = ids[0]
-        glBindTexture(GL_TEXTURE_2D, atlasTex)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Atlas.W, Atlas.H, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        uploadAtlas()
         // shared quad index buffer
         val ib = ByteBuffer.allocateDirect(MAXQ * 6 * 2).order(ByteOrder.nativeOrder())
         for (q in 0 until MAXQ) { val b = q * 4; for (k in intArrayOf(0, 1, 2, 0, 2, 3)) ib.putShort((b + k).toShort()) }
@@ -132,7 +128,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             val corners = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)
             for ((a, b) in corners) {
                 for (k in 0 until 3) cube.add(n[k] + u[k] * a + v[k] * b)
-                for (k in 0 until 3) cube.add(n[k])
+                // normals lean toward the corner: boxes shade like rounded pebbles instead of flat crates
+                val cx = n[0] + u[0] * a + v[0] * b; val cy = n[1] + u[1] * a + v[1] * b; val cz = n[2] + u[2] * a + v[2] * b
+                val rx = n[0] * 0.75f + cx * 0.35f; val ry = n[1] * 0.75f + cy * 0.35f; val rz = n[2] * 0.75f + cz * 0.35f
+                val rl = kotlin.math.sqrt(rx * rx + ry * ry + rz * rz)
+                cube.add(rx / rl); cube.add(ry / rl); cube.add(rz / rl)
             }
         }
         cubeVbo = buf(); upload(cubeVbo, cube.a, cube.n)
@@ -180,7 +180,25 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fbW = w; fbH = h
     }
 
+    private var atlasPx: IntArray? = null
+    private fun uploadAtlas() {
+        val base = atlasPx ?: Atlas.build().also { atlasPx = it }
+        val soft = settings.soft
+        val px = if (soft) Atlas.painted(base) else base
+        val w = if (soft) Atlas.W * 2 else Atlas.W; val h = if (soft) Atlas.H * 2 else Atlas.H
+        val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder())
+        for (c in px) { bb.put(((c shr 16) and 255).toByte()); bb.put(((c shr 8) and 255).toByte()); bb.put((c and 255).toByte()); bb.put(((c ushr 24) and 255).toByte()) }
+        bb.flip()
+        glBindTexture(GL_TEXTURE_2D, atlasTex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb)
+        val f = if (soft) GL_LINEAR else GL_NEAREST
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        settings.atlasDirty = false
+    }
+
     override fun onDrawFrame(gl: GL10?) {
+        if (settings.atlasDirty && atlasTex != 0) uploadAtlas()
         try { frame() } catch (e: Throwable) {
             com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
             try { glBindFramebuffer(GL_FRAMEBUFFER, 0); glDepthMask(true); glDisable(GL_BLEND) } catch (_: Throwable) {}
@@ -310,7 +328,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
         val st = g.seasonTints
-        chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6])
+        chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
@@ -387,7 +405,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(0, 0, vw, vh)
         blitP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
-        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater) 0.5f else 0f)
+        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater) 0.5f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
         drawQuad()
     }
 

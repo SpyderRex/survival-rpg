@@ -42,6 +42,7 @@ uniform float uTime;
 uniform vec3 uLeafTint;
 uniform vec3 uGrassTint;
 uniform float uSnow;
+uniform float uWarp;
 out vec3 vTint;
 out float vSnowK;
 out vec2 vUV;
@@ -50,7 +51,12 @@ out float vSky;
 out float vBlk;
 out vec3 vWP;
 void main(){
-  vec3 p = vec3(aPos.xyz) / 16.0 + uChunk;
+  vec3 p = (vec3(aPos.xyz) - 64.0) / 16.0 + uChunk;
+  // soft style: a slow, gentle warp of space so no line in the world is perfectly straight
+  if (uWarp > 0.0) {
+    vec3 q = p * 0.37;
+    p += vec3(sin(q.z * 1.7 + q.y * 0.9) + 0.5 * sin(q.x * 2.3 + q.z * 0.7), 0.6 * sin(q.x * 1.3 + q.z * 1.9), sin(q.x * 1.9 + q.y * 1.1) + 0.5 * sin(q.z * 2.1 + q.x * 0.8)) * vec3(0.09, 0.05, 0.09) * uWarp;
+  }
   uint tile = aPos.w;
   uint corner = aInfo.x & 3u;
   uint nrm = aInfo.x >> 2u;
@@ -60,7 +66,7 @@ void main(){
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
   float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.002 + cuv * 0.996) / vec2(16.0, 8.0);
+  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 8.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;
@@ -300,10 +306,17 @@ void main(){ vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
 uniform sampler2D uTex;
 uniform float uHurt;
 uniform float uWater;
+uniform float uSoft;
 in vec2 vUV;
 out vec4 fragColor;
 void main(){
   vec3 c = texture(uTex, vUV).rgb;
+  // soft style: dusky violet shadows, warm amber light, a little richer colour - a storybook dusk rather than daylight plastic
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  vec3 tint = mix(vec3(0.9, 0.88, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.15, 0.75, l));
+  vec3 g = mix(vec3(l), c * tint, 1.15);
+  g = g * 0.94 + vec3(0.03, 0.025, 0.045);
+  c = mix(c, g, uSoft);
   vec2 q = vUV - 0.5;
   float vig = 1.0 - dot(q, q) * 0.9;
   c *= vig;

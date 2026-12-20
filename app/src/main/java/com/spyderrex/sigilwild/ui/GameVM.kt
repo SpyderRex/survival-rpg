@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.random.Random
 
-enum class Screen { TITLE, INTRO, PLAY }
+enum class Screen { TITLE, CREATE, INTRO, PLAY }
 enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
@@ -59,6 +59,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     var radius by mutableIntStateOf(prefs.getInt("radius", 4))
     var quality by mutableIntStateOf(prefs.getInt("quality", 0))
+    var softStyle by mutableStateOf(prefs.getBoolean("soft", true))
     var brightness by mutableFloatStateOf(prefs.getFloat("bright", 1f))
     var lookSpeed by mutableFloatStateOf(prefs.getFloat("look", 1f))
     var firstPerson by mutableStateOf(prefs.getBoolean("fp", false))
@@ -74,7 +75,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        settings.radius = radius; settings.quality = quality; settings.brightness = brightness
+        settings.radius = radius; settings.quality = quality; settings.brightness = brightness; settings.soft = softStyle; com.spyderrex.sigilwild.engine.Mesher.smooth = softStyle
         audio.musicVol = musicVol; audio.sfxVol = sfxVol
         // sound runs at frame rate so effects land on time
         viewModelScope.launch {
@@ -114,13 +115,30 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom
     }
 
+    // ---------------------------------------------------------------- character
+    var pendingHero = com.spyderrex.sigilwild.game.Hero()
+    var createForExisting = false
+    var lookOnly = false
+    fun startLookEdit() { val g = game ?: return; pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; lookOnly = true; menu = Menu.NONE; g.paused = true; screen = Screen.CREATE }
+    fun startCreate() { pendingHero = com.spyderrex.sigilwild.game.Hero(); createForExisting = false; lookOnly = false; screen = Screen.CREATE }
+    fun finishCreate() {
+        if (createForExisting) {
+            val h = pendingHero
+            val only = lookOnly
+            game?.let { g -> g.post { if (only) { val c = it.hero.calling; it.hero.copyFrom(h); it.hero.calling = c } else { it.hero.copyFrom(h); it.needsHero = false; it.hero.kit(it); it.say("You are ${h.name}, ${h.calling.title}.") } }; g.paused = false }
+            lookOnly = false
+            screen = Screen.PLAY
+            save()
+        } else newGame()
+    }
+
     // ---------------------------------------------------------------- title
     fun newGame() {
         if (loading) return
         loading = true
         viewModelScope.launch {
             val diff = newDifficulty
-            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.difficulty = diff; it.applyDifficulty(); it.newGame() } }
+            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.hero.copyFrom(pendingHero); it.difficulty = diff; it.applyDifficulty(); it.newGame() } }
             game?.world?.shutdown()
             applyTo(g)
             game = g
@@ -141,8 +159,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
             game?.world?.shutdown()
             applyTo(g)
             game = g
-            screen = Screen.PLAY
-            g.paused = false
+            if (g.needsHero) { pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; screen = Screen.CREATE; g.paused = true }
+            else { screen = Screen.PLAY; g.paused = false }
         }
     }
 
@@ -189,6 +207,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- settings
     fun changeRadius(r: Int) { radius = r; settings.radius = r; prefs.edit().putInt("radius", r).apply() }
+    fun changeSoft(v: Boolean) { softStyle = v; settings.soft = v; settings.atlasDirty = true; com.spyderrex.sigilwild.engine.Mesher.smooth = v; prefs.edit().putBoolean("soft", v).apply(); game?.world?.remeshAll() }
     fun changeQuality(q: Int) { quality = q; settings.quality = q; prefs.edit().putInt("quality", q).apply() }
     fun changeBrightness(b: Float) { brightness = b; settings.brightness = b; prefs.edit().putFloat("bright", b).apply() }
     fun changeLook(v: Float) { lookSpeed = v; game?.lookSpeed = v; prefs.edit().putFloat("look", v).apply() }

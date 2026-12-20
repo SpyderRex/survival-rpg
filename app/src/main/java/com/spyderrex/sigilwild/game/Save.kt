@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 10
+    private const val VERSION = 11
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -77,6 +77,8 @@ object Save {
             val pl = g.pets; o.writeInt(pl.size); for (m in pl) { o.writeUTF(m.type.name); o.writeFloat(m.x); o.writeFloat(m.y); o.writeFloat(m.z); o.writeInt(m.hp); o.writeUTF(m.petName); o.writeBoolean(m.sitting) }
             o.writeInt(g.campLevel)
             val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) { o.writeFloat(z[0]); o.writeFloat(z[1]); o.writeFloat(z[2]) }
+            // v11: who you are
+            val h = g.hero; o.writeUTF(h.name); o.writeInt(h.body); o.writeInt(h.skin); o.writeInt(h.hair); o.writeInt(h.hairColor); o.writeInt(h.eye); o.writeUTF(h.calling.name)
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -212,6 +214,7 @@ object Save {
                         repeat(i.readInt()) { g.waypoints.add(Game.Waypoint(i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat())) }
                         g.pinName = i.readUTF(); i.readFloat()
                     } else { g.needsMarkScan = true; g.giveStarterKit() }
+                    if (version < 11) g.needsHero = true
                     if (version >= 10) {
                         repeat(i.readInt()) { g.planted[i.readLong()] = i.readFloat() }
                         repeat(i.readInt()) {
@@ -221,6 +224,7 @@ object Save {
                         }
                         g.campLevel = i.readInt()
                         repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
+                        if (version >= 11) { val h = g.hero; h.name = i.readUTF(); h.body = i.readInt(); h.skin = i.readInt(); h.hair = i.readInt(); h.hairColor = i.readInt(); h.eye = i.readInt(); h.calling = runCatching { Calling.valueOf(i.readUTF()) }.getOrDefault(Calling.THORNWARDEN) }
                     } else {
                         // keep the land around an older home as it was: no new rivers or ponds through it
                         if (g.hasHome) g.world.gen.dryZones.add(floatArrayOf(g.homeX.toFloat(), g.homeZ.toFloat(), 110f))

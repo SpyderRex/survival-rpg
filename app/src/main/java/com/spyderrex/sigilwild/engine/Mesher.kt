@@ -10,6 +10,13 @@ class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqu
 
 class Mesher(private val world: World) {
     companion object {
+        /** Rounded land: natural ground and leaves have their corners and edges softened. */
+        @Volatile var smooth = true
+        const val BIAS = 64                   // positions are stored +4 blocks so softened corners can reach past the chunk edge
+        private val SMOOTH = BooleanArray(128).also { a ->
+            for (id in intArrayOf(B.GRASS, B.DIRT, B.STONE, B.SAND, B.SNOW, B.SNOW_GRASS, B.GRAVEL, B.CLAY, B.MUD, B.SANDSTONE, B.ASH, B.BASALT, B.MYCEL,
+                B.COAL_ORE, B.IRON_ORE, B.AETHER_ORE, B.ICE, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.FARMLAND, B.CAP_RED, B.CAP_BLUE, B.EMBER_VENT)) a[id] = true
+        }
         const val M = 15                      // light margin around the chunk
         const val RW = 16 + 2 * M             // region width
         const val VB = 12                     // bytes per vertex
@@ -211,7 +218,34 @@ class Mesher(private val world: World) {
         }
     }
 
-    private fun put(trans: Boolean, px: Int, py: Int, pz: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int) {
+    /**
+     * Where a corner of the voxel lattice really sits. Each corner looks at the 8 cells around it: on a flat
+     * floor or wall it stays put; at an edge or corner of natural ground it is drawn toward the solid cells,
+     * which rounds hills, softens cliffs and turns trees into round crowns. Next to anything built it never moves,
+     * so walls and floors stay true. Every face sharing the corner gets the same answer, so there are no gaps.
+     */
+    private var offX = 0; private var offY = 0; private var offZ = 0
+    private fun soften(lx: Int, ly: Int, lz: Int) {
+        offX = 0; offY = 0; offZ = 0
+        if (!smooth || ly <= 1 || ly >= Chunk.H - 1) return
+        var n = 0; var sx = 0; var sy = 0; var sz = 0
+        var allX = 0; var allY = 0; var allZ = 0
+        for (dy in -1..0) for (dz in -1..0) for (dx in -1..0) {
+            val id = idAt(lx + dx, ly + dy, lz + dz)
+            if (id <= 0) continue
+            if (SMOOTH[id]) { n++; val ux = dx * 2 + 1; val uy = dy * 2 + 1; val uz = dz * 2 + 1; sx += ux; sy += uy; sz += uz; allX = allX or (if (ux > 0) 1 else 2); allY = allY or (if (uy > 0) 1 else 2); allZ = allZ or (if (uz > 0) 1 else 2) }
+            else if (B.opaque[id] || B.solid[id]) return
+        }
+        if (n == 0 || n == 8) return
+        if (n == 4 && (allX != 3 || allY != 3 || allZ != 3)) return     // a flat floor, ceiling or wall stays flat
+        // centroid of the solid cells, in half-blocks; pulled half way: 16ths = sx/n * 0.5 * 16 * 0.5
+        offX = (sx * 7 / n); offY = (sy * 7 / n); offZ = (sz * 7 / n)
+    }
+
+    private fun put(trans: Boolean, px0: Int, py0: Int, pz0: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int) {
+        var px = px0; var py = py0; var pz = pz0
+        if (smooth) { soften(Math.floorDiv(px + 8, 16), Math.floorDiv(py + 8, 16), Math.floorDiv(pz + 8, 16)); px += offX; py += offY; pz += offZ }
+        px += BIAS; py += BIAS; pz += BIAS
         if (trans) {
             if (toutN + VB > tout.size) tout = tout.copyOf(tout.size * 2)
             write(tout, toutN, px, py, pz, tile, info, ao, s, b); toutN += VB

@@ -390,6 +390,7 @@ class Game(val seed: Int) {
         player.yaw = camYaw
         inv.add(I.SKIN_FULL, 1); inv.add(I.DUSKBERRY, 4)
         giveStarterKit()
+        hero.kit(this)
         say("You wake by a cold hearth. Your chest holds a single thread of light.")
         say("Something old waits beneath the mossy pillars ahead.")
     }
@@ -434,13 +435,20 @@ class Game(val seed: Int) {
     fun weaponId(): Int = if (equip[Slot.WEAPON] != 0) equip[Slot.WEAPON] else hotbarItem().takeIf { I.def(it).slot == Slot.WEAPON } ?: 0
     private fun weaponMeta(): Int = if (equip[Slot.WEAPON] != 0) equipMeta[Slot.WEAPON] else inv.meta[selected]
 
+    val hero = Hero()
+    /** An older save: ask who they are when it loads. */
+    @Volatile var needsHero = false
+    val calling get() = hero.calling
+
     fun refreshGear() {
         val s = GearStats()
+        hero.stats(s)
         for (k in 0 until Slot.COUNT) if (k != Slot.WEAPON && equip[k] != 0) Gear.addStats(equip[k], equipMeta[k], s)
         val w = weaponId()
         if (w != 0) Gear.addStats(w, weaponMeta(), s) else { s.damage = 3f; s.wclass = WClass.NONE; s.interval = WClass.interval[0]; s.reach = WClass.reach[0]; s.crit += WClass.critBase[0] }
         gs = s
         Mob.tracker = perk(Skill.SURVIVAL, 10)
+        Mob.stealth = if (hero.calling == Calling.THREADRUNNER) 0.65f else 1f
     }
 
     // ================================================================= frame
@@ -485,7 +493,7 @@ class Game(val seed: Int) {
         var speed = (if (sprint) 6.4f else 4.3f) * mag
         speed *= (1f + gs.move).coerceIn(0.6f, 1.6f)
         if (slowT > 0f) speed *= 0.5f
-        if (player.inWater) speed *= 0.55f
+        if (player.inWater) speed *= if (hero.calling == Calling.TIDECALLER) 1.15f else 0.55f
         val fwX = cos(camYaw); val fwZ = sin(camYaw)
         val rtX = -sin(camYaw); val rtZ = cos(camYaw)
         val wantX = (fwX * my + rtX * mx) / max(mag, 0.001f) * speed
@@ -563,7 +571,7 @@ class Game(val seed: Int) {
                 else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
                 else if (m.type == MobType.HOLLOW && rnd.nextFloat() < 0.5f) sound(Sfx.HOLLOW, m.x, m.z)
             }
-            if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
+            if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (hero.calling == Calling.BONECHANTER && (m.type == MobType.HOLLOW || m.type == MobType.BONEGUARD || m.type == MobType.HOLLOW_KING || m.type == MobType.BONE_MATRIARCH)) 0.75f else 1f) * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
             if (!m.dead && (m.burnT > 0f || m.bleedT > 0f)) tickDots(m, dt)
             if (!m.dead && (m.archer || m.type.boss)) specialAttacks(m, dt)
             if (m.champion && !m.dead && rnd.nextFloat() < dt * 12) particles.add(Particle(m.x + rnd.nextFloat() - 0.5f, m.y + rnd.nextFloat() * m.height, m.z + rnd.nextFloat() - 0.5f, 0f, 1.2f, 0f, 0.7f, 0xFFE05AFF.toInt(), 0.07f, -1f, true))
@@ -667,7 +675,7 @@ class Game(val seed: Int) {
     private fun survival(dt: Float, sprint: Boolean, mag: Float) {
         val drain = Difficulty.drain[difficulty] * (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
         hunger = (hunger - dt / 13f * drain).coerceAtLeast(0f)
-        thirst = (thirst - dt / 9.5f * drain * (if (world.gen.biome(floor(player.x).toInt(), floor(player.z).toInt()) == Biome.DESERT) 1.6f else 1f)).coerceAtLeast(0f)
+        thirst = (thirst - dt / 9.5f * drain * (if (hero.calling == Calling.TIDECALLER) 0.5f else 1f) * (if (world.gen.biome(floor(player.x).toInt(), floor(player.z).toInt()) == Biome.DESERT) 1.6f else 1f)).coerceAtLeast(0f)
         // warmth: cold biomes, night, water; warmed by lights, the sun and a coat
         val bx = floor(player.x).toInt(); val bz = floor(player.z).toInt()
         val bio = world.gen.biome(bx, bz)
@@ -689,7 +697,8 @@ class Game(val seed: Int) {
         if (warmth < floor && delta < 0f) warmth = minOf(w0, warmth.coerceAtLeast(floor))
         warmth = warmth.coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
         // breath
-        if (player.headInWater) { air -= dt; if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
+        if (hero.calling == Calling.THORNWARDEN && daylight > 0.5f && exposed && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.5f)
+        if (player.headInWater) { air -= dt * (if (hero.calling == Calling.TIDECALLER) 0.25f else 1f); if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
         // starving, parched, freezing
         var starve = 0f
         if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.35f
@@ -698,7 +707,7 @@ class Game(val seed: Int) {
         else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)))
         if (hasHome && thirst < 100f) for (b in buildings) if (b.plan == Plan.WELL && b.done && dist2(player.x, player.z, b.cx, b.cz) < 30f * 30f) { thirst = min(100f, thirst + dt * 2f); break }
         if (blessT > 0f) { blessT -= dt; hp = min(maxHp.toFloat(), hp + dt * 1.2f) }
-        mana = min(maxMana.toFloat(), mana + dt * (1.1f + level * 0.08f) * (if (perk(Skill.SORCERY, 10)) 1.3f else 1f))
+        mana = min(maxMana.toFloat(), mana + dt * (1.1f + level * 0.08f) * (if (perk(Skill.SORCERY, 10)) 1.3f else 1f) * (if (hero.calling == Calling.EMBERSAGE) 1.5f else 1f))
     }
 
     private fun nearLight(r: Int): Boolean {
@@ -886,7 +895,7 @@ class Game(val seed: Int) {
             if (perk(Skill.ARCHERY, 20) && rnd.nextFloat() < 0.25f) projectiles.add(Projectile(sx, sy + 0.1f, sz, (dx + 0.03f) * sp, dy * sp + lift, (dz - 0.03f) * sp, gs.damage.toInt(), 0xFFB08A5A, arrow = true, src = WClass.BOW, gravity = grav))
         } else {
             attackCd = gs.interval
-            val cost = 2f * (if (perk(Skill.SORCERY, 20)) 0.85f else 1f)
+            val cost = 2f * (if (perk(Skill.SORCERY, 20)) 0.85f else 1f) * (if (hero.calling == Calling.EMBERSAGE) 0.75f else 1f)
             if (mana < cost) { say("Not enough will for a bolt."); attackCd = 1f; return }
             mana -= cost
             projectiles.add(Projectile(sx, sy, sz, dx * 26f, dy * 26f, dz * 26f, gs.damage.toInt(), 0xFFC89BFF, src = WClass.WAND))
@@ -1450,7 +1459,7 @@ class Game(val seed: Int) {
 
     private fun rideBoat(dt: Float, wantX: Float, wantZ: Float, mag: Float) {
         val b = riding ?: return
-        val sp = 7f
+        val sp = if (hero.calling == Calling.TIDECALLER) 9.5f else 7f
         val tx = if (mag > 0.05f) wantX / max(0.01f, sqrt(wantX * wantX + wantZ * wantZ)) * sp * mag else 0f
         val tz = if (mag > 0.05f) wantZ / max(0.01f, sqrt(wantX * wantX + wantZ * wantZ)) * sp * mag else 0f
         player.vx += (tx - player.vx) * (dt * 2.2f).coerceAtMost(1f)
@@ -2343,7 +2352,7 @@ class Game(val seed: Int) {
         if (!canCraft(r, st)) return
         for ((id, n) in r.inputs) inv.remove(id, n)
         val beforeSlots = IntArray(inv.size) { if (inv.ids[it] == r.out) inv.counts[it] else 0 }
-        if (Gear.isGear(r.out)) give(r.out, 1, false, Gear.rollCrafted(rnd, r.out, skillLv(Skill.SURVIVAL))) else give(r.out, r.count)
+        if (Gear.isGear(r.out)) give(r.out, 1, false, Gear.rollCrafted(rnd, r.out, skillLv(Skill.SURVIVAL))) else give(r.out, r.count + (if (hero.calling == Calling.HEARTHWRIGHT && rnd.nextFloat() < 0.3f) 1 else 0))
         // what you make goes into your hand, ready to use
         val slot = (0 until inv.size).firstOrNull { inv.ids[it] == r.out && inv.counts[it] > beforeSlots[it] }
         if (slot != null) { if (slot >= 8) inv.swap(slot, selected); selected = if (slot < 8) slot else selected }
@@ -2530,7 +2539,7 @@ class Game(val seed: Int) {
             val force = j.size > 4 && (j[3] != B.AIR || (cur > 0 && B.def(cur).breakable && !B.def(cur).interact && cur != B.HEARTH))
             if (cur >= 0 && (force || B.def(cur).replaceable || cur == B.AIR || cur == B.LEAVES || cur == B.VIOLET_LEAVES || (j[3] == B.AIR && !B.def(cur).interact && cur != B.HEARTH && B.def(cur).breakable))) {
                 if (force && cur > 0 && B.def(cur).interact) continue
-                world.set(j[0], j[1], j[2], j[3]); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f)
+                world.set(j[0], j[1], j[2], j[3]); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
                 if (B.light[j[3]] > 0) lights.add(pack(j[0], j[1], j[2]))
                 if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(Sfx.PLACE, j[0].toFloat(), j[2].toFloat())
             }
@@ -2661,7 +2670,7 @@ class Game(val seed: Int) {
         val x0 = ax - fw / 2; val z0 = az - fd / 2
         val base = world.surfaceY(ax, az) + 1
         planX = x0; planY = base; planZ = z0
-        if (Settlement.level(this) < p.minLevel) { planWhy = "Needs a ${Settlement.levels[p.minLevel]} (your home is a ${Settlement.levels[max(0, Settlement.level(this))]})."; return }
+        if (p.needsHearth && Settlement.level(this) < p.minLevel) { planWhy = "Needs a ${Settlement.levels[p.minLevel]} (your home is a ${Settlement.levels[max(0, Settlement.level(this))]})."; return }
         if (p.needsHearth) {
             if (!hasHome) { planWhy = "Kindle a Hearth first: buildings belong to a home."; return }
             val d = sqrt(dist2(ax.toFloat(), az.toFloat(), homeX.toFloat(), homeZ.toFloat()))
@@ -2681,7 +2690,7 @@ class Game(val seed: Int) {
             if (x0 < b.x + bw && x0 + fw > b.x && z0 < b.z + bd && z0 + fd > b.z && abs(b.y - base) < 8) { planWhy = "It overlaps your ${b.plan.title.lowercase()}."; return }
         }
         if (!canAfford(p.cost)) { planWhy = "Not enough materials: " + p.cost.filter { have(it.first) < it.second }.joinToString(", ") { "${it.second - have(it.first)} more ${I.name(it.first)}" } + "."; return }
-        planOk = true; planWhy = "Tap Build here. Your people will raise it."
+        planOk = true; planWhy = if (p == Plan.TENT) "Tap Build here. It goes up in moments." else "Tap Build here. Your people will raise it."
     }
 
     fun placePlan() {
