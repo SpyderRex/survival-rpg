@@ -348,7 +348,7 @@ object Atlas {
         tile(T.BRASS); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xB8902A, 0.7f + n(x, y, 165) * 0.25f))
         for ((gx, gy, gr) in listOf(Triple(5, 5, 4), Triple(11, 11, 3))) for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - gx) * (x - gx) + (y - gy) * (y - gy)).toFloat()); val a = kotlin.math.atan2((y - gy).toFloat(), (x - gx).toFloat())
             if (d < gr + 1 && (d < gr || kotlin.math.sin(a * 8) > 0.2f)) set(x, y, rgb(if (d < 1.2f) 0x3A2A10 else 0xE0B84A, 0.75f + n(x, y, 166) * 0.2f)) }
-        tile(T.SKYGLASS); clear(); for (y in 0 until 16) for (x in 0 until 16) { val edge = x == 0 || x == 15 || y == 0 || y == 15; if (edge) set(x, y, rgb(0xB8902A)) else if ((x + y) % 7 == 0) set(x, y, rgb(0xC8F0FF)) }
+        tile(T.SKYGLASS); for (y in 0 until 16) for (x in 0 until 16) { val edge = x == 0 || x == 15 || y == 0 || y == 15; set(x, y, if (edge) rgb(0xB8902A, 0.85f + n(x, y, 170) * 0.2f) else mix(0xE8FCFF, 0x5AB8E0, ((x + 15 - y) / 30f + n(x / 3, y / 3, 171) * 0.25f).coerceIn(0f, 1f)).let { c -> if ((x - y + 32) % 9 == 0) mix(c, 0xFFFFFF, 0.6f) else c }) }
         tile(T.FORGE_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xB8902A, 0.7f + n(x, y, 167) * 0.25f))
         for (y in 6..13) for (x in 3..12) set(x, y, mix(0xEFFFFF, 0x3A7AE0, (kotlin.math.abs(x - 7.5f) / 5f + (13 - y) / 10f).coerceIn(0f, 1f)))
         tile(T.FORGE_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.abs(x - 7.5f) + kotlin.math.abs(y - 7.5f); set(x, y, if (d < 5f) mix(0xEFFFFF, 0x3AB8E0, d / 5f) else rgb(0xB8902A, 0.75f + n(x, y, 168) * 0.2f)) }
