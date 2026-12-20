@@ -1,0 +1,206 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+
+/**
+ * Buildings you can raise, from a lean-to tent to a town hall. Each plan draws itself into
+ * local coordinates: x across (0 until w), z deep (0 until d, the front is z = d-1),
+ * y up from the ground (y = -1 is the floor layer, set into the ground).
+ */
+enum class Plan(
+    val title: String, val desc: String, val w: Int, val d: Int, val h: Int,
+    val cost: List<Pair<Int, Int>>, val minLevel: Int, val housing: Int = 0, val needsHearth: Boolean = true,
+) {
+    TENT("Lean-to Tent", "The smallest shelter: thatch over a bedroll. Can be pitched anywhere, even far from home.", 3, 3, 3,
+        listOf(I.FIBER to 10, I.STICK to 6), 0, 0, false),
+    CABIN("Cabin", "A snug plank cabin with a door, windows, a bed and a chest. Houses two people.", 5, 5, 5,
+        listOf(B.PLANKS to 24, B.LOG to 6, B.THATCH to 12, B.GLASS to 2), 0, 2),
+    FARM("Farm Plot", "Fenced fields of duskwheat around a water channel. Brings grain to the stockpile each day; more with a forager or cook.", 7, 7, 2,
+        listOf(I.STICK to 12, I.DUSKBERRY to 2, I.FIBER to 4), 0),
+    WELL("Well", "Clean water. At home you never go thirsty near a well, and it fills waterskins.", 3, 3, 4,
+        listOf(B.COBBLE to 10, B.PLANKS to 6), 0),
+    LAMP("Lamp Post", "Light for the paths at night.", 1, 1, 4,
+        listOf(I.STICK to 4, B.TORCH to 2, I.IRON to 1), 0),
+    WALL("Wall Section", "Seven blocks of stone wall with battlements.", 7, 1, 4,
+        listOf(B.COBBLE to 24), 0),
+    HOUSE("Timber House", "A proper house with a tiled roof. Houses three.", 7, 5, 6,
+        listOf(B.PLANKS to 30, B.TIMBER to 16, B.ROOF_TILES to 24, B.GLASS to 4), 1, 3),
+    WORKSHOP("Workshop", "A forge, a workbench and a smith's tools. Your smiths and masons make more here. Counts as a Workbench and Furnace.", 7, 5, 5,
+        listOf(B.COBBLE to 24, B.PLANKS to 16, I.IRON to 4), 1),
+    STOREHOUSE("Storehouse", "Shelves and chests: the Hearth stockpile holds 18 more stacks.", 5, 5, 5,
+        listOf(B.PLANKS to 30, B.LOG to 8), 1),
+    WATCHTOWER("Watchtower", "A stone tower with a lookout. Pushes the safe ground around your home 12 paces further.", 3, 3, 9,
+        listOf(B.COBBLE to 30, B.PLANKS to 10, B.LADDER to 6), 1),
+    TAVERN("Tavern", "Food, drink and talk. Travellers hear of it: new people arrive more often, and the cook makes more.", 7, 7, 6,
+        listOf(B.PLANKS to 40, B.LOG to 10, B.ROOF_TILES to 24, B.GLASS to 4), 2),
+    SHRINE("Shrine", "An altar of the Weavers. You can enchant here, and your mystics bless more strongly.", 5, 5, 5,
+        listOf(B.POLISHED_STONE to 20, I.GLIMMER to 6, I.AETHER to 2), 2),
+    MARKET("Market", "Stalls under awnings. A peddler keeps a stall here and trades every day.", 7, 7, 4,
+        listOf(B.PLANKS to 20, B.LOG to 8, B.THATCH to 20), 2),
+    TOWNHALL("Town Hall", "The seat of a true town. Doubles new arrivals, and is needed for a city.", 9, 7, 7,
+        listOf(B.STONE_BRICK to 40, B.POLISHED_STONE to 20, B.ROOF_TILES to 30, B.GLASS to 6), 3);
+
+    fun draw(put: (Int, Int, Int, Int) -> Unit) {
+        val W = w - 1; val D = d - 1
+        fun box(x0: Int, x1: Int, y0: Int, y1: Int, z0: Int, z1: Int, id: Int) { for (y in y0..y1) for (z in z0..z1) for (x in x0..x1) put(x, y, z, id) }
+        fun walls(y0: Int, y1: Int, wall: Int, corner: Int, door: Boolean = true, windows: Int = B.GLASS) {
+            for (y in y0..y1) for (z in 0..D) for (x in 0..W) {
+                val edge = x == 0 || x == W || z == 0 || z == D
+                if (!edge) { put(x, y, z, B.AIR); continue }
+                val isCorner = (x == 0 || x == W) && (z == 0 || z == D)
+                if (door && z == D && x == W / 2 && y <= y0 + 1) { put(x, y, z, B.AIR); continue }
+                val win = y == y0 + 1 && !isCorner && ((z == 0 || z == D) && x % 3 == 1 && x != W / 2 || (x == 0 || x == W) && z % 3 == 2)
+                put(x, y, z, if (isCorner) corner else if (win) windows else wall)
+            }
+            if (door) { put(W / 2, y0, D, B.DOOR); put(W / 2, y0 + 1, D, B.DOOR) }
+        }
+        fun hipRoof(y: Int, id: Int) {
+            var k = 0
+            while (k <= minOf(W, D) / 2) { box(k, W - k, y + k, y + k, k, D - k, id); k++ }
+        }
+        when (this) {
+            TENT -> {
+                box(0, W, 0, 2, 0, D, B.AIR)
+                for (z in 0..D) { put(0, 0, z, B.THATCH); put(W, 0, z, B.THATCH); put(0, 1, z, B.THATCH); put(W, 1, z, B.THATCH); put(1, 2, z, B.THATCH) }
+                put(1, 0, 1, B.BED)
+            }
+            CABIN -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS)
+                walls(0, 2, B.PLANKS, B.LOG)
+                hipRoof(3, B.THATCH)
+                put(1, 0, 1, B.BED); put(3, 0, 1, B.CHEST); put(1, 0, 3, B.LANTERN)
+            }
+            HOUSE -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS)
+                walls(0, 2, B.TIMBER, B.LOG)
+                hipRoof(3, B.ROOF_TILES)
+                put(1, 0, 1, B.BED); put(2, 0, 1, B.BED); put(5, 0, 1, B.BOOKSHELF); put(4, 0, 1, B.CHEST); put(5, 0, 3, B.LANTERN)
+            }
+            FARM -> {
+                box(0, W, 0, 1, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) {
+                    val edge = x == 0 || x == W || z == 0 || z == D
+                    if (edge) { if (!(z == D && x == W / 2)) put(x, 0, z, B.FENCE); put(x, -1, z, B.DIRT); continue }
+                    if (x == W / 2) { put(x, -1, z, B.WATER); continue }
+                    put(x, -1, z, B.FARMLAND); put(x, 0, z, B.CROPS)
+                }
+            }
+            WELL -> {
+                box(0, W, 0, 3, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) { if (x == 1 && z == 1) { put(x, -1, z, B.WATER); put(x, -2, z, B.WATER); put(x, -3, z, B.COBBLE) } else { put(x, -1, z, B.COBBLE); put(x, 0, z, B.COBBLE) } }
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { put(x, 1, z, B.FENCE); put(x, 2, z, B.FENCE) }
+                box(0, W, 3, 3, 0, D, B.PLANKS)
+            }
+            LAMP -> { put(0, 0, 0, B.FENCE); put(0, 1, 0, B.FENCE); put(0, 2, 0, B.FENCE); put(0, 3, 0, B.LANTERN) }
+            WALL -> { for (x in 0..W) { put(x, -1, 0, B.COBBLE); for (y in 0..2) put(x, y, 0, B.STONE_BRICK); if (x % 2 == 0) put(x, 3, 0, B.STONE_BRICK) } }
+            WORKSHOP -> {
+                box(0, W, -1, -1, 0, D, B.COBBLE)
+                walls(0, 2, B.STONE_BRICK, B.LOG, door = false)
+                for (x in 2..4) for (y in 0..1) put(x, y, D, B.AIR)
+                hipRoof(3, B.PLANKS)
+                put(1, 0, 1, B.FURNACE); put(2, 0, 1, B.FURNACE); put(4, 0, 1, B.BENCH); put(5, 0, 1, B.CHEST); put(5, 0, 2, B.LANTERN)
+            }
+            STOREHOUSE -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS)
+                walls(0, 2, B.PLANKS, B.LOG, windows = B.PLANKS)
+                hipRoof(3, B.THATCH)
+                put(1, 0, 1, B.CHEST); put(2, 0, 1, B.CHEST); put(3, 0, 1, B.CHEST); put(1, 1, 1, B.LANTERN)
+            }
+            WATCHTOWER -> {
+                box(0, W, -1, -1, 0, D, B.COBBLE)
+                for (y in 0..5) for (z in 0..D) for (x in 0..W) {
+                    val edge = x == 0 || x == W || z == 0 || z == D
+                    put(x, y, z, if (!edge) B.AIR else if (z == D && x == 1 && y <= 1) B.AIR else B.COBBLE)
+                }
+                for (y in 0..6) put(1, y, 1, B.LADDER)
+                for (z in 0..D) for (x in 0..W) if (!(x == 1 && z == 1)) put(x, 6, z, B.PLANKS)
+                for (z in 0..D) for (x in 0..W) if ((x == 0 || x == W || z == 0 || z == D) && (x + z) % 2 == 0) put(x, 7, z, B.COBBLE)
+                put(0, 8, 0, B.LANTERN)
+            }
+            TAVERN -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS)
+                walls(0, 2, B.TIMBER, B.LOG)
+                hipRoof(3, B.ROOF_TILES)
+                put(1, 0, 1, B.BOOKSHELF); put(5, 0, 1, B.BOOKSHELF); put(3, 0, 1, B.FURNACE)
+                put(2, 0, 3, B.PLANKS); put(4, 0, 3, B.PLANKS); put(2, 0, 4, B.CHEST); put(1, 0, 5, B.LANTERN); put(5, 0, 5, B.LANTERN)
+            }
+            SHRINE -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                box(0, W, 0, 3, 0, D, B.AIR)
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) for (y in 0..2) put(x, y, z, B.POLISHED_STONE)
+                box(0, W, 3, 3, 0, D, B.POLISHED_STONE)
+                put(2, 4, 2, B.POLISHED_STONE)
+                put(2, 0, 2, B.ALTAR_USED); put(1, 0, 1, B.LANTERN); put(3, 0, 3, B.LANTERN)
+            }
+            MARKET -> {
+                box(0, W, 0, 3, 0, D, B.AIR)
+                box(0, W, -1, -1, 0, D, B.COBBLE)
+                for ((sx, sz) in listOf(0 to 0, 4 to 0, 0 to 4, 4 to 4)) {
+                    for ((x, z) in listOf(sx to sz, sx + 2 to sz, sx to sz + 2, sx + 2 to sz + 2)) { put(x, 0, z, B.FENCE); put(x, 1, z, B.FENCE) }
+                    box(sx, sx + 2, 2, 2, sz, sz + 2, B.THATCH)
+                    put(sx + 1, 0, sz + 1, B.CHEST)
+                }
+                put(3, 0, 3, B.LANTERN)
+            }
+            TOWNHALL -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                walls(0, 3, B.STONE_BRICK, B.POLISHED_STONE)
+                put(W / 2 - 1, 0, D, B.DOOR); put(W / 2 - 1, 1, D, B.DOOR)
+                hipRoof(4, B.ROOF_TILES)
+                for (x in 1 until W) if (x % 2 == 1) put(x, 0, 1, B.BOOKSHELF)
+                put(W / 2, 0, 3, B.CHEST); put(1, 2, 3, B.LANTERN); put(W - 1, 2, 3, B.LANTERN); put(W / 2, 2, 1, B.LANTERN)
+            }
+        }
+    }
+
+    /** Rotated world blocks: (x, y, z, id) relative to the footprint's corner. rot turns it by quarter turns. */
+    fun blocks(rot: Int): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        draw { x, y, z, id -> out += rotate(x, z, rot).let { intArrayOf(it.first, y, it.second, id) } }
+        return out
+    }
+
+    fun rotate(x: Int, z: Int, rot: Int): Pair<Int, Int> = when (rot and 3) {
+        0 -> x to z
+        1 -> (d - 1 - z) to x
+        2 -> (w - 1 - x) to (d - 1 - z)
+        else -> z to (w - 1 - x)
+    }
+    fun footW(rot: Int) = if (rot and 1 == 0) w else d
+    fun footD(rot: Int) = if (rot and 1 == 0) d else w
+}
+
+class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {
+    var remaining = 0
+    val done get() = remaining <= 0
+    val cx get() = x + plan.footW(rot) / 2f
+    val cz get() = z + plan.footD(rot) / 2f
+}
+
+object Settlement {
+    val levels = listOf("Camp", "Hamlet", "Village", "Town", "City")
+    private val names1 = listOf("Ember", "Ash", "Thorn", "Lantern", "Hollow", "Stone", "Mist", "Raven", "Gloam", "Bright", "Wolf", "Willow")
+    private val names2 = listOf("hold", "ford", "stead", "wick", "haven", "fall", "mere", "rest", "watch", "gate", "dale", "barrow")
+    fun name(seed: Int) = names1[Math.floorMod(seed, names1.size)] + names2[Math.floorMod(seed / 7, names2.size)]
+
+    /** What the next level needs, as (text, met) lines. */
+    fun requirements(g: Game, level: Int): List<Pair<String, Boolean>> {
+        val pop = g.npcs.size
+        fun n(p: Plan) = g.buildings.count { it.plan == p && it.done }
+        val homes = n(Plan.CABIN) + n(Plan.HOUSE)
+        return when (level) {
+            1 -> listOf("2 people living here" to (pop >= 2), "A cabin or house" to (homes >= 1))
+            2 -> listOf("5 people" to (pop >= 5), "3 cabins or houses" to (homes >= 3), "A farm plot" to (n(Plan.FARM) >= 1), "A well" to (n(Plan.WELL) >= 1))
+            3 -> listOf("10 people" to (pop >= 10), "A workshop" to (n(Plan.WORKSHOP) >= 1), "A storehouse" to (n(Plan.STOREHOUSE) >= 1), "A tavern" to (n(Plan.TAVERN) >= 1), "A watchtower" to (n(Plan.WATCHTOWER) >= 1))
+            4 -> listOf("18 people" to (pop >= 18), "A town hall" to (n(Plan.TOWNHALL) >= 1), "A shrine" to (n(Plan.SHRINE) >= 1), "A market" to (n(Plan.MARKET) >= 1), "3 watchtowers" to (n(Plan.WATCHTOWER) >= 3))
+            else -> emptyList()
+        }
+    }
+
+    fun level(g: Game): Int {
+        if (!g.hasHome) return -1
+        var l = 0
+        while (l < 4 && requirements(g, l + 1).all { it.second }) l++
+        return l
+    }
+}

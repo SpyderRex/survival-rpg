@@ -321,6 +321,12 @@ object Atlas {
         }
         for (y in 5..13) for (x in 4..11) { val w = 4 - (13 - y) / 3; if (kotlin.math.abs(x - 7.5f) <= w) set(x, y, if (y > 10) rgb(0xFFB040) else rgb(0xFF6A20, 0.8f + n(x, y, 100) * 0.3f)) }
         tile(T.HEARTH_TOP); base(0x5A4A3A, 0.15f, 0.2f, 101); for (y in 3..12) for (x in 3..12) set(x, y, rgb(if ((x + y) % 3 == 0) 0xFFB040 else 0xE0501A, 0.8f + n(x, y, 102) * 0.3f))
+        tile(T.FARMLAND); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (y % 4 == 0) rgb(0x3A2614) else rgb(0x5A3A20, 0.8f + n(x, y, 103) * 0.3f))
+        tile(T.CROPS); clear(); for (k in 0 until 7) { val x0 = 1 + k * 2; val h = 9 + (n(k, 1, 104) * 5).toInt()
+            for (y in 15 downTo 15 - h) set(x0, y, rgb(0x8A9A3A, 0.8f + (15 - y) * 0.02f))
+            for (y in 15 - h - 3..15 - h) { set(x0, y, rgb(0xE8C060, 0.85f + n(x0, y, 105) * 0.2f)); set(x0 + 1, y, rgb(0xC8A040, 0.85f)) } }
+        tile(T.FENCE); clear(); for (y in 0 until 16) { set(1, y, rgb(0x8A6438)); set(2, y, rgb(0x6B4A2B)); set(13, y, rgb(0x8A6438)); set(14, y, rgb(0x6B4A2B)) }
+        for (x in 0 until 16) { set(x, 4, rgb(0x9A7448)); set(x, 5, rgb(0x6B4A2B)); set(x, 10, rgb(0x9A7448)); set(x, 11, rgb(0x6B4A2B)) }
         return px
     }
 

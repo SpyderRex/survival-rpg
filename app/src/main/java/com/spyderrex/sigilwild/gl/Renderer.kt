@@ -318,10 +318,27 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // selection outline
         if (g.ray.hit && g.targetMob == null && !g.dead) {
-            lineP.use(); lineP.m4("uViewProj", vp); lineP.v3("uOffset", g.ray.x.toFloat(), g.ray.y.toFloat(), g.ray.z.toFloat())
+            lineP.use(); lineP.m4("uViewProj", vp); lineP.v3("uOffset", g.ray.x.toFloat(), g.ray.y.toFloat(), g.ray.z.toFloat()); lineP.v3("uScale", 1f, 1f, 1f)
             lineP.v4("uColor", 0.05f, 0.05f, 0.06f, 1f)
             glBindBuffer(GL_ARRAY_BUFFER, lineVbo); fa(0, 3, 3, 0, 0)
             glLineWidth(2f); glDrawArrays(GL_LINES, 0, 24); off(1)
+        }
+        // where a held block will land, and a building's footprint while planning
+        if (!g.dead && (g.ghostY > -999 || g.planMode != null)) {
+            lineP.use(); lineP.m4("uViewProj", vp)
+            glBindBuffer(GL_ARRAY_BUFFER, lineVbo); fa(0, 3, 3, 0, 0)
+            val pm = g.planMode
+            if (pm != null) {
+                lineP.v3("uOffset", g.planX.toFloat(), g.planY.toFloat(), g.planZ.toFloat()); lineP.v3("uScale", pm.footW(g.planRot).toFloat(), pm.h.toFloat(), pm.footD(g.planRot).toFloat())
+                if (g.planOk) lineP.v4("uColor", 0.45f, 1f, 0.45f, 1f) else lineP.v4("uColor", 1f, 0.4f, 0.35f, 1f)
+                glLineWidth(3f); glDrawArrays(GL_LINES, 0, 24)
+                lineP.v3("uScale", pm.footW(g.planRot).toFloat(), 0.05f, pm.footD(g.planRot).toFloat()); glDrawArrays(GL_LINES, 0, 24)
+            } else {
+                lineP.v3("uOffset", g.ghostX.toFloat(), g.ghostY.toFloat(), g.ghostZ.toFloat()); lineP.v3("uScale", 1f, 1f, 1f)
+                lineP.v4("uColor", 1f, 0.92f, 0.55f, 1f)
+                glLineWidth(2f); glDrawArrays(GL_LINES, 0, 24)
+            }
+            off(1)
         }
         // translucent: water, ice, seals (far to near)
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)

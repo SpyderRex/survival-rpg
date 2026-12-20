@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, INTRO, PLAY }
-enum class Menu { NONE, PACK, CRAFT, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
+enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)

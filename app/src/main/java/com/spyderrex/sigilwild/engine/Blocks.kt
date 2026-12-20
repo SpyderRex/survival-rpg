@@ -21,7 +21,8 @@ object T {
     const val THATCH = 68; const val STONE_BRICK = 69; const val GRAVEL = 70; const val THATCH_SIDE = 71
     const val CAIRN = 72; const val CAIRN_TOP = 73; const val CRACKED_BRICK = 74; const val URN = 75
     const val ROOF_TILES = 76; const val PALE_PLANKS = 77; const val TIMBER = 78; const val POLISHED = 79; const val BOOKSHELF = 80; const val HEARTH_SIDE = 81; const val HEARTH_TOP = 82
-    const val COUNT = 83
+    const val FARMLAND = 83; const val CROPS = 84; const val FENCE = 85
+    const val COUNT = 86
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -62,8 +63,8 @@ object B {
     const val ALTAR_USED = 51; const val SANDSTONE = 52; const val MUD = 53; const val REED = 54; const val SNOW_GRASS = 55
     const val CAMPFIRE = 56; const val DOOR = 57; const val DOOR_OPEN = 58; const val LADDER = 59; const val THATCH = 60
     const val STONE_BRICK = 61; const val GRAVEL = 62; const val CAIRN = 63; const val CRACKED_BRICK = 64; const val URN = 65
-    const val HEARTH = 66; const val ROOF_TILES = 67; const val PALE_PLANKS = 68; const val TIMBER = 69; const val POLISHED_STONE = 70; const val BOOKSHELF = 71
-    const val COUNT = 72
+    const val HEARTH = 66; const val ROOF_TILES = 67; const val PALE_PLANKS = 68; const val TIMBER = 69; const val POLISHED_STONE = 70; const val BOOKSHELF = 71; const val FARMLAND = 72; const val CROPS = 73; const val FENCE = 74
+    const val COUNT = 75
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -136,6 +137,9 @@ object B {
         d(BlockDef(TIMBER, "Timber Frame", hardness = 1.2f, tool = Tool.AXE, top = T.TIMBER))
         d(BlockDef(POLISHED_STONE, "Polished Stone", hardness = 2.0f, tool = Tool.PICK, tier = 1, top = T.POLISHED))
         d(BlockDef(BOOKSHELF, "Bookshelf", hardness = 1.0f, tool = Tool.AXE, top = T.PLANKS, side = T.BOOKSHELF))
+        d(BlockDef(FARMLAND, "Farmland", hardness = 0.5f, tool = Tool.SHOVEL, top = T.FARMLAND, side = T.DIRT, drop = DIRT))
+        d(BlockDef(CROPS, "Duskwheat", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.CROPS, drop = -1))
+        d(BlockDef(FENCE, "Fence", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.FENCE))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

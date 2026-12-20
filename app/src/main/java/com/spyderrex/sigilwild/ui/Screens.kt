@@ -139,6 +139,7 @@ fun App(vm: GameVM) {
             Menu.PACK -> PackMenu(vm)
             Menu.CRAFT -> CraftMenu(vm)
             Menu.HERO -> HeroMenu(vm)
+            Menu.BUILD -> BuildMenu(vm)
             Menu.SPELLS -> SpellMenu(vm)
             Menu.JOURNAL -> JournalMenu(vm)
             Menu.MAP -> MapMenu(vm)
@@ -231,6 +232,8 @@ private fun PlayLayer(vm: GameVM) {
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
         Hotbar(vm, g, hud, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp))
+        hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 62.dp)) }
+        hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 14.dp))
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
@@ -299,9 +302,9 @@ private fun TopInfo(h: Hud, modifier: Modifier) {
 @Composable
 private fun TopButtons(vm: GameVM, h: Hud, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for ((label, m) in listOf("Pack" to Menu.PACK, "Craft" to Menu.CRAFT, "Hero" to Menu.HERO, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "☰" to Menu.SETTINGS)) {
+        for ((label, m) in listOf("Pack" to Menu.PACK, "Craft" to Menu.CRAFT, "Build" to Menu.BUILD, "Hero" to Menu.HERO, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "☰" to Menu.SETTINGS)) {
             Box {
-                Text(label, color = Bone, fontSize = 13.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(m) }.padding(horizontal = 9.dp, vertical = 7.dp))
+                Text(label, color = Bone, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.openMenu(m) }.padding(horizontal = 8.dp, vertical = 7.dp))
                 if (m == Menu.HERO && h.skillUps > vm.seenSkillUps) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(10.dp).background(Gold, CircleShape))
             }
         }
@@ -409,7 +412,7 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     Box(modifier.size(250.dp, 210.dp)) {
         HoldButton(h.attackLabel, 92, Color(0xFF8A3A2A), Modifier.align(Alignment.BottomEnd), onDown = { g.input.attack = true }, onUp = { g.input.attack = false })
         HoldButton("Jump", 66, Color(0xFF3A5A7A), Modifier.align(Alignment.BottomStart).offset(x = 40.dp), onDown = { g.input.jump = true }, onUp = { g.input.jump = false })
-        HoldButton("Use", 66, Color(0xFF4A6A3A), Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 14.dp), onDown = { g.input.taps.add("use") })
+        HoldButton(h.useLabel, 66, Color(0xFF4A6A3A), Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 14.dp), onDown = { g.input.taps.add("use") })
         val sp = h.spell
         if (sp != null) {
             val col = Color(sp.color)
@@ -527,14 +530,16 @@ private fun PackMenu(vm: GameVM) {
                     Spacer(Modifier.height(6.dp))
                     val s = sel
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (I.isPlaceable(id) || d.kind == Kind.TOOL || d.kind == Kind.FOOD || d.kind == Kind.POTION || d.kind == Kind.VESSEL || id == I.HEARTH_TOKEN) Button(onClick = { vm.post { it.holdInHand(s) }; vm.closeMenu() }) { Text(if (I.isPlaceable(id)) "Place it" else "Hold in hand") }
                         if (d.slot != GSlot.NONE) Button(onClick = { vm.post { it.equipFrom(s) }; sel = -1 }) { Text(if (d.slot == GSlot.WEAPON) "Wield" else "Equip") }
-                        else if (d.kind == Kind.FOOD || d.kind == Kind.POTION) Button(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat") }
+                        if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat", color = Bone) }
                         OutlinedButton(onClick = { swapMode = true }) { Text("Move", color = Bone) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (Gear.isGear(id)) TextButton(onClick = { vm.post { it.salvage(s) }; sel = -1 }) { Text("Salvage") }
                         TextButton(onClick = { vm.post { it.dropSlot(s) }; sel = -1 }) { Text("Discard", color = Color(0xFFD08080)) }
                     }
+                    if (I.isPlaceable(id)) Text("Place it puts it in your hand and closes the pack: aim where it should go (a gold outline shows the spot) and tap Place.", color = Dim, fontSize = 11.sp)
                     if (Gear.isGear(id)) Text("Salvage at a Workbench: " + Gear.salvage(id, g.inv.meta[sel]).joinToString(", ") { (rid, n) -> "$n ${I.name(rid)}" }, color = Dim, fontSize = 11.sp)
                 } else {
                     Text("Your pack", color = Gold, fontWeight = FontWeight.Bold)
@@ -801,68 +806,146 @@ private fun JournalMenu(vm: GameVM) {
     }
 }
 
+/** The world map: everything you have explored, which keeps growing. Drag to pan, pinch to zoom. */
 @Composable
 private fun MapMenu(vm: GameVM) {
     val g = vm.game ?: return
-    val r = 11
-    val bmp = remember(vm.tick / 10) {
-        val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
-        val w = (2 * r + 1) * 16
-        val px = IntArray(w * w) { 0xFF0A0C10.toInt() }
-        for (dz in -r..r) for (dx in -r..r) {
-            val cols = g.mapColors[Chunk.key(pcx + dx, pcz + dz)] ?: continue
-            val ox = (dx + r) * 16; val oz = (dz + r) * 16
-            for (z in 0 until 16) for (x in 0 until 16) px[(oz + z) * w + ox + x] = cols[z * 16 + x]
+    // the explored region, drawn once when the map opens (and refreshed every few seconds)
+    class MapImg(val bmp: androidx.compose.ui.graphics.ImageBitmap, val minX: Int, val minZ: Int, val step: Int, val chunks: Int)
+    val img = remember(vm.tick / 40) {
+        val keys = g.mapColors.keys.toList()
+        if (keys.isEmpty()) null else {
+            var x0 = Int.MAX_VALUE; var x1 = Int.MIN_VALUE; var z0 = Int.MAX_VALUE; var z1 = Int.MIN_VALUE
+            for (k in keys) { val cx = Chunk.keyX(k); val cz = Chunk.keyZ(k); x0 = minOf(x0, cx); x1 = maxOf(x1, cx); z0 = minOf(z0, cz); z1 = maxOf(z1, cz) }
+            val spanC = maxOf(x1 - x0 + 1, z1 - z0 + 1)
+            val step = maxOf(1, (spanC * 16 + 2047) / 2048)          // keep the picture under 2048 pixels
+            val w = (x1 - x0 + 1) * 16 / step; val h = (z1 - z0 + 1) * 16 / step
+            val px = IntArray(w * h) { 0xFF0A0C10.toInt() }
+            for (k in keys) {
+                val cols = g.mapColors[k] ?: continue
+                val ox = (Chunk.keyX(k) - x0) * 16; val oz = (Chunk.keyZ(k) - z0) * 16
+                var z = 0
+                while (z < 16) { var x = 0; while (x < 16) { val tx = (ox + x) / step; val tz = (oz + z) / step; if (tx < w && tz < h) px[tz * w + tx] = cols[z * 16 + x]; x += step }; z += step }
+            }
+            MapImg(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(), x0 * 16, z0 * 16, step, keys.size)
         }
-        Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    FullPanel("Map", onClose = { vm.closeMenu() }) {
+    var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
+    var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view centre from the player, in blocks
+    FullPanel("World Map", onClose = { vm.closeMenu() }) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                Image(bmp, "map", Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+            Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
+                .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val w = (2 * r + 1) * 16f
-                    val s = size.width / w
-                    val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
-                    val ox = (pcx - r) * 16f; val oz = (pcz - r) * 16f
-                    // sanctums you have seen
+                    val cxw = g.player.x + pan.x; val czw = g.player.z + pan.y
+                    fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
+                    if (img != null) {
+                        val o = scr(img.minX.toFloat(), img.minZ.toFloat())
+                        drawImage(img.bmp, dstOffset = IntOffset(o.x.toInt(), o.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((img.bmp.width * img.step * zoom).toInt(), (img.bmp.height * img.step * zoom).toInt()), filterQuality = FilterQuality.None)
+                    }
+                    fun mark(wx: Float, wz: Float, col: Color, r: Float) { val o = scr(wx, wz); if (o.x in -20f..size.width + 20f && o.y in -20f..size.height + 20f) { drawCircle(Color.Black, r + 2.5f, o); drawCircle(col, r, o) } }
+                    // sanctums seen
                     val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
-                    for (dz in -2..2) for (dx in -2..2) {
+                    for (dz in -8..8) for (dx in -8..8) {
                         val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
-                        val k = Chunk.key(Math.floorDiv(sn.shaftX0, 16), Math.floorDiv(sn.shaftZ0, 16))
-                        if (!g.mapColors.containsKey(k)) continue
-                        val c = Offset((sn.shaftX0 + 2 - ox) * s, (sn.shaftZ0 + 2 - oz) * s)
-                        val solved = g.solved.contains(Chunk.key(sn.rx, sn.rz))
-                        drawCircle(Color.Black, 9f, c); drawCircle(if (solved) Gold else Violet, 7f, c)
+                        if (!g.mapColors.containsKey(Chunk.key(Math.floorDiv(sn.shaftX0, 16), Math.floorDiv(sn.shaftZ0, 16)))) continue
+                        mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 7f)
                     }
                     val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
-                    for (dz in -4..4) for (dx in -4..4) {
-                        val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue
-                        if (c.key !in g.cachesKnown) continue
-                        val o = Offset((c.x + 0.5f - ox) * s, (c.z + 0.5f - oz) * s)
-                        drawCircle(Color.Black, 7f, o); drawCircle(if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f, o)
-                    }
-                    val p = Offset((g.player.x - ox) * s, (g.player.z - oz) * s)
-                    val a = g.camYaw
+                    for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
+                    for (b in g.buildings) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
+                    if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 8f)
+                    val p = scr(g.player.x, g.player.z); val a = g.camYaw
                     drawCircle(Color.Black, 9f, p); drawCircle(Color.White, 6f, p)
-                    drawLine(Color.White, p, p + Offset(cos(a) * 18f, sin(a) * 18f), 3f)
+                    drawLine(Color.White, p, p + Offset(cos(a) * 20f, sin(a) * 20f), 3f)
                 }
+                Text("N ↑", color = Bone, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopCenter).padding(4.dp))
             }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("You: ${vm.hud?.coords ?: ""}", color = Bone)
-                Text("North is up.", color = Dim, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("● Violet: a Sanctum still sealed", color = Violet, fontSize = 13.sp)
-                Text("● Gold: a Sanctum you have solved", color = Gold, fontSize = 13.sp)
-                Text("● Orange: a hidden cache you have found", color = Color(0xFFE08A3A), fontSize = 13.sp)
-                Text("● Grey: a cache already emptied", color = Dim, fontSize = 13.sp)
-                Text("Only land you have seen is drawn.", color = Dim, fontSize = 12.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
+                Text("You: ${vm.hud?.coords ?: ""}", color = Bone, fontSize = 13.sp)
+                val explored = img?.chunks ?: 0
+                Text("Explored: ${explored * 256 / 1000}k square paces (${explored} chunks)", color = Dim, fontSize = 11.sp)
+                Text("The map grows as you explore. Drag to look around, pinch to zoom.", color = Dim, fontSize = 11.sp)
+                Spacer(Modifier.height(4.dp))
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
+                Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
+                Spacer(Modifier.height(6.dp))
+                Text("⌂ Orange: your Hearth" + (if (g.hasHome) " (${g.townName()})" else ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
+                Text("■ Tan: your buildings", color = Color(0xFFD8B080), fontSize = 12.sp)
+                Text("● Violet: a sealed Sanctum", color = Violet, fontSize = 12.sp)
+                Text("● Gold: a solved Sanctum", color = Gold, fontSize = 12.sp)
+                Text("● Orange: a cache you have found", color = Color(0xFFE08A3A), fontSize = 12.sp)
+                Text("● Grey: an emptied cache", color = Dim, fontSize = 12.sp)
             }
         }
     }
 }
 
+/** Shown while placing a building: rotate, build, or cancel. */
+@Composable
+private fun PlanBar(vm: GameVM, h: Hud, title: String, modifier: Modifier) {
+    Column(modifier.width(440.dp).background(Color(0xE0121519), RoundedCornerShape(10.dp)).border(1.dp, if (h.planOk) Color(0xFF7AD86A) else Color(0xFFD08080), RoundedCornerShape(10.dp)).padding(8.dp)) {
+        Text("Placing: $title", color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(h.planWhy, color = if (h.planOk) Color(0xFF9AE08A) else Color(0xFFE0A0A0), fontSize = 12.sp, lineHeight = 15.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { vm.post { it.planRot = (it.planRot + 1) % 4 } }) { Text("Rotate", color = Bone) }
+            Button(onClick = { vm.post { it.placePlan() } }, enabled = h.planOk) { Text("Build here") }
+            TextButton(onClick = { vm.post { it.planMode = null } }) { Text("Cancel", color = Color(0xFFD08080)) }
+        }
+    }
+}
+
+/** Blueprints, and the state of your settlement. */
+@Composable
+private fun BuildMenu(vm: GameVM) {
+    val g = vm.game ?: return
+    @Suppress("UNUSED_VARIABLE") val t = vm.tick
+    var tab by remember { mutableIntStateOf(0) }
+    val lvl = com.spyderrex.sigilwild.game.Settlement.level(g)
+    FullPanel(if (g.hasHome) "Build  ·  ${g.townName()}" else "Build", onClose = { vm.closeMenu() }) {
+        Row { for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+        if (tab == 0) {
+            Text("Choose a plan, then aim at the ground: a green outline means it fits. Materials come from your pack and the Hearth stockpile. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(com.spyderrex.sigilwild.game.Plan.entries.toList()) { p ->
+                    val unlocked = lvl >= p.minLevel || (!p.needsHearth)
+                    val afford = g.canAfford(p.cost)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.title + "  ·  ${p.w}×${p.d}" + (if (p.housing > 0) "  ·  houses ${p.housing}" else ""), color = if (unlocked) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(p.desc, color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                for ((id, n) in p.cost) { Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None); Text(" ${g.have(id)}/$n  ", color = if (g.have(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp) }
+                            }
+                            if (!unlocked) Text("Unlocks when your home becomes a ${com.spyderrex.sigilwild.game.Settlement.levels[p.minLevel]}.", color = Gold, fontSize = 11.sp)
+                        }
+                        Button(onClick = { vm.post { it.planMode = p; it.planRot = 0 }; vm.closeMenu() }, enabled = unlocked) { Text("Plan") }
+                    }
+                }
+            }
+        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            if (!g.hasHome) { Text("You have no home yet. Craft a Hearthstone (cobblestone, logs, fiber) and place it where you want your settlement to grow.", color = Bone); return@Column }
+            Text("${g.townName()}, a ${com.spyderrex.sigilwild.game.Settlement.levels[lvl]}", color = Color(0xFFFF9A40), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("People: ${g.npcs.size}  ·  Homes for ${g.housing()}  ·  Safe ground: ${g.safeRadius().toInt()} paces  ·  Building ground: ${g.townRadius().toInt()} paces", color = Bone, fontSize = 13.sp)
+            if (g.housing() > g.npcs.size && lvl >= 1) Text("There is room for more. New people arrive at dawn now and then; a tavern brings them faster.", color = Dim, fontSize = 12.sp)
+            else if (lvl >= 1) Text("Every home is full. Build cabins or houses so more can come.", color = Dim, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            if (lvl < 4) {
+                Text("TO BECOME A ${com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1].uppercase()}", color = Gold, fontSize = 12.sp)
+                for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
+            } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("PEOPLE", color = Gold, fontSize = 12.sp)
+            if (g.npcs.isEmpty()) Text("No one yet. Find survivors in the wild.", color = Dim, fontSize = 12.sp)
+            for (n in g.npcs) Text("· ${n.name}, ${n.trade.title}" + (if (n.following) " (with you)" else ""), color = Bone, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("BUILDINGS", color = Gold, fontSize = 12.sp)
+            if (g.buildings.isEmpty()) Text("None yet. Choose a plan.", color = Dim, fontSize = 12.sp)
+            for (b in g.buildings) Text("· ${b.plan.title}" + (if (!b.done) "  (being built, ${b.remaining} blocks to go)" else ""), color = if (b.done) Bone else Gold, fontSize = 13.sp)
+        }
+    }
+}
 
 @Composable
 private fun SettingsMenu(vm: GameVM) {
@@ -901,6 +984,8 @@ private fun SettingsMenu(vm: GameVM) {
                 Text("Camera distance", color = Bone); Slider(value = vm.camDist, onValueChange = { vm.changeCamDist(it) }, valueRange = 2.5f..7f)
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))
@@ -945,6 +1030,17 @@ Pick a good spot: near water and trees, with room to build. Craft a Hearthstone 
 OTHER PEOPLE
 Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and one can follow you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
 Peddlers trade. Grey Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
+
+BUILDING AND SETTLEMENTS
+Anything you craft goes straight into your hand. A gold outline shows where a block will land; tap Place. In the Pack, "Place it" puts any block or tool in your hand.
+Open Build for plans: tents, cabins, farms, wells, walls, lamp posts, then houses, workshops, storehouses and watchtowers, then taverns, shrines and markets, and a town hall. Choose one, aim at the ground (green outline: it fits), rotate it, and tap Build here. Materials come from your pack and the stockpile; your people raise it block by block, faster the more of them there are.
+Your home grows from a Camp to a Hamlet, Village, Town and City as people and buildings come. Each level unlocks new plans and widens the ground you can build on. When there are empty homes, new people arrive at dawn. Your people work at the buildings that suit them: foragers on the farms, smiths at the workshop, wardens on the towers.
+
+GETTING UNSTUCK
+Jump into a wall to scramble up ledges up to three blocks high. If you are ever trapped, open ☰ and choose "I'm stuck: take me home".
+
+THE WORLD MAP
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom.
 
 DIFFICULTY
 Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.

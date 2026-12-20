@@ -96,6 +96,8 @@ object ItemArt {
                 if (id == I.GLIMMER_RING) { for (y in 0 until 16) for (x in 0 until 16) { val d2 = (x - 7.5f) * (x - 7.5f) + (y - 9f) * (y - 9f); if (d2 in 9f..20f) p(x, y, c(0xC8A850)) }; disc(7.5f, 4.5f, 2.2f, main, c(0xFFFFFF)) }
                 else { line(4, 1, 7, 7, c(0x8A6438)); line(11, 1, 8, 7, c(0x8A6438)); when (id) { I.BONE_CHARM -> { line(6, 8, 9, 13, main, 2); disc(6f, 8f, 1.3f, main); disc(9.5f, 13.5f, 1.3f, main) }; I.HUNTER_TOTEM -> { disc(7.5f, 11f, 3.5f, main, c(0xF0A070)); p(5, 7, main); p(10, 7, main); p(6, 10, DARK); p(9, 10, DARK) }; else -> { for (y in 7..14) for (x in 4..11) { val w = 3.5f - kotlin.math.abs(y - 10.5f) * 0.8f; if (kotlin.math.abs(x - 7.5f) <= w) p(x, y, if ((x + y) % 3 == 0) c(0xD8FFF4) else main) } } } }
             }
+            I.WHEAT -> { for (k in 0 until 3) { line(5 + k * 3, 14, 7 + k * 2, 4, c(0x9A8A3A)); for (y in 2..6) { p(6 + k * 2 + (y % 2), y, main); p(7 + k * 2, y + 1, shade(main, 0.8f)) } } }
+            I.BREAD -> { for (y in 5..12) for (x in 2..13) { val dx = (x - 7.5f) / 6f; val dy = (y - 9f) / 4.2f; if (dx * dx + dy * dy < 1f) p(x, y, shade(main, 0.85f + (9 - y) * 0.05f)) }; for (k in 0..2) line(4 + k * 3, 7, 6 + k * 3, 9, shade(main, 1.3f)) }
             I.HEARTH_TOKEN -> { disc(8f, 8.5f, 5.5f, c(0x8A7A6A), c(0xA89888)); disc(8f, 8.5f, 2.5f, c(0xFF7A20), c(0xFFD060)) }
             else -> disc(8f, 8f, 5f, main)
         }

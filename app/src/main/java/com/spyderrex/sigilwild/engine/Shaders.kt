@@ -203,7 +203,8 @@ void main(){
 layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
 uniform vec3 uOffset;
-void main(){ gl_Position = uViewProj * vec4(aPos * 1.004 - 0.002 + uOffset, 1.0); }
+uniform vec3 uScale;
+void main(){ gl_Position = uViewProj * vec4(aPos * uScale * 1.004 - 0.002 + uOffset, 1.0); }
 """
     val LINE_FS = """
 uniform vec4 uColor;

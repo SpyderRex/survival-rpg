@@ -41,7 +41,7 @@ object I {
     const val AETHER_CLEAVER = 191; const val AETHER_GLAIVE = 192; const val AETHER_BOW = 193; const val HIDE_CAP = 194; const val FUR_HOOD = 195
     const val IRON_HELM = 196; const val AETHER_CIRCLET = 197; const val HIDE_BOOTS = 198; const val FLEET_BOOTS = 199; const val IRON_GREAVES = 200
     const val AETHER_ROBE = 201; const val BUCKLER = 202; const val IRON_SHIELD = 203; const val AETHER_AEGIS = 204; const val BONE_CHARM = 205
-    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209
+    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209; const val WHEAT = 210; const val BREAD = 211
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -131,6 +131,8 @@ object I {
         d(ItemDef(GLIMMER_RING, "Glimmer Ring", Kind.ARMOR, "A ring with a caught light in it.", stack = 1, color = 0xFFFFF0A0, power = 1.15f, manaBonus = 12, slot = Slot.CHARM, gtier = 1))
         d(ItemDef(ECHO_PENDANT, "Echo Pendant", Kind.ARMOR, "Someone's memory, worn close. It keeps you.", stack = 1, color = 0xFF60E8C8, hpBonus = 25, power = 1.15f, slot = Slot.CHARM, gtier = 2))
         d(ItemDef(HEARTH_TOKEN, "Hearth Token", Kind.POTION, "A warm stone with your Hearth's ember in it. Use it to return home in a breath.", stack = 8, color = 0xFFFF9A40))
+        d(ItemDef(WHEAT, "Duskwheat", Kind.MATERIAL, "Grain from your farms. Bake it at a fire.", color = 0xFFE8C060))
+        d(ItemDef(BREAD, "Dark Bread", Kind.FOOD, "Dense, nutty, and it keeps.", color = 0xFF9A6A3A, hunger = 30, heal = 2))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -196,6 +198,8 @@ object Recipes {
         Recipe(I.GLIMMER_RING, 1, listOf(I.IRON to 1, I.GLIMMER to 4), BENCH),
         Recipe(I.FUR_COAT, 1, listOf(I.FUR to 6, I.FIBER to 3), BENCH),
         Recipe(I.COOKED_FISH, 1, listOf(I.RAW_FISH to 1), FIRE),
+        Recipe(I.BREAD, 2, listOf(I.WHEAT to 3), FIRE),
+        Recipe(B.FENCE, 4, listOf(I.STICK to 6), HAND),
         Recipe(I.ROAST_EGG, 1, listOf(I.EGG to 1), FIRE),
         Recipe(B.FURNACE, 1, listOf(B.COBBLE to 8), BENCH),
         Recipe(I.STONE_PICK, 1, listOf(B.COBBLE to 3, I.STICK to 2), BENCH),

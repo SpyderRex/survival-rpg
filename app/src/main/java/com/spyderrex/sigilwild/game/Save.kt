@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 4
+    private const val VERSION = 5
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -54,7 +54,11 @@ object Save {
             o.writeInt(g.difficulty); o.writeBoolean(g.hasHome); o.writeInt(g.homeX); o.writeInt(g.homeY); o.writeInt(g.homeZ); o.writeInt(g.lampNight)
             o.writeInt(g.npcs.size)
             for (n in g.npcs) { o.writeUTF(n.name); o.writeInt(n.trade.ordinal); o.writeInt(n.look); o.writeBoolean(n.hutBuilt); o.writeBoolean(n.following); o.writeInt(n.lastWorkDay); o.writeInt(n.lastServiceDay); o.writeInt(n.talks) }
+            // v5: buildings
+            o.writeInt(g.buildings.size)
+            for (b in g.buildings) { o.writeInt(b.plan.ordinal); o.writeInt(b.x); o.writeInt(b.y); o.writeInt(b.z); o.writeInt(b.rot); o.writeInt(b.remaining) }
         }
+        writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
 
@@ -70,6 +74,46 @@ object Save {
             val m = if (version >= 3) i.readInt() else 0
             if (k < inv.size) { inv.ids[k] = id; inv.counts[k] = c; inv.wear[k] = w; inv.meta[k] = m }
         }
+    }
+
+    private fun readInvSized(i: DataInputStream, version: Int): Inventory {
+        val n = i.readInt()
+        val inv = Inventory(maxOf(18, n))
+        for (k in 0 until n) {
+            val id = i.readShort().toInt(); val c = i.readShort().toInt(); val w = i.readShort().toInt()
+            val m = if (version >= 3) i.readInt() else 0
+            inv.ids[k] = id; inv.counts[k] = c; inv.wear[k] = w; inv.meta[k] = m
+        }
+        return inv
+    }
+
+    /** The explored map, kept beside the save: 16-bit colour per column, gzipped. */
+    private fun writeMap(g: Game, f: File) {
+        try {
+            val tmp = File(f.path + ".tmp")
+            DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp), 1 shl 16))).use { o ->
+                val entries = g.mapColors.entries.toList()
+                o.writeInt(entries.size)
+                for ((k, cols) in entries) {
+                    o.writeLong(k)
+                    for (c in cols) { val r = (c shr 19) and 31; val gg = (c shr 10) and 63; val b = (c shr 3) and 31; o.writeShort((r shl 11) or (gg shl 5) or b) }
+                }
+            }
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        } catch (_: Exception) {}
+    }
+
+    private fun readMap(g: Game, f: File) {
+        if (!f.exists()) return
+        try {
+            DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f), 1 shl 16))).use { i ->
+                repeat(i.readInt()) {
+                    val k = i.readLong(); val cols = IntArray(256)
+                    for (j in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; val r = (v shr 11) and 31; val gg = (v shr 5) and 63; val b = v and 31; cols[j] = (0xFF shl 24) or ((r * 255 / 31) shl 16) or ((gg * 255 / 63) shl 8) or (b * 255 / 31) }
+                    g.mapColors[k] = cols
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     fun read(file: File): Game? {
@@ -92,7 +136,7 @@ object Save {
             repeat(i.readInt()) { g.tablets.add(i.readInt()) }
             repeat(i.readInt()) { val k = i.readLong(); g.tabletBySanctum[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); g.riddlesRead[k] = i.readUTF() }
-            repeat(i.readInt()) { val k = i.readLong(); val inv = Inventory(18); readInv(i, inv, version); g.chests[k] = inv }
+            repeat(i.readInt()) { val k = i.readLong(); g.chests[k] = readInvSized(i, version) }
             repeat(i.readInt()) { g.lights.add(i.readLong()) }
             repeat(i.readInt()) { g.biomesSeen.add(i.readInt()) }
             repeat(i.readInt()) {
@@ -124,6 +168,12 @@ object Save {
                         n.hutBuilt = i.readBoolean(); n.following = i.readBoolean(); n.lastWorkDay = i.readInt(); n.lastServiceDay = i.readInt(); n.talks = i.readInt()
                         g.npcs.add(n)
                     }
+                    if (version >= 5) repeat(i.readInt()) {
+                        val pl = Plan.entries[i.readInt().coerceIn(0, Plan.entries.size - 1)]
+                        val b = Building(pl, i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.remaining = i.readInt()
+                        g.buildings.add(b)
+                        if (b.remaining > 0) g.resumeBuilding(g.buildings.size - 1)
+                    }
                 } else g.difficulty = 1
             } else {
                 g.difficulty = 1
@@ -131,6 +181,7 @@ object Save {
                 g.opened.addAll(g.chests.keys)
             }
             g.refreshGear(); g.applyDifficulty()
+            readMap(g, File(file.path + ".map"))
             g.say("You remember where you were.")
             g
         }
