@@ -151,6 +151,7 @@ fun App(vm: GameVM) {
             Menu.CRAFT -> CraftMenu(vm)
             Menu.HERO -> HeroMenu(vm)
             Menu.BUILD -> BuildMenu(vm)
+            Menu.SHOP -> ShopMenu(vm)
             Menu.SPELLS -> SpellMenu(vm)
             Menu.JOURNAL -> JournalMenu(vm)
             Menu.MAP -> MapMenu(vm)
@@ -330,8 +331,13 @@ private fun Bars(h: Hud, modifier: Modifier) {
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
     h.camp?.let { c ->
-        Column(Modifier.padding(top = 6.dp).width(220.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Column(Modifier.padding(top = 6.dp).width(240.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, lineHeight = 14.sp)
+            if (vm.guideOn) h.guide?.let { st ->
+                Spacer(Modifier.height(3.dp))
+                Text("➜ " + st.text, color = Bone, fontSize = 11.sp, lineHeight = 14.sp)
+                st.button?.let { b -> Text(b, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).background(Color(0xFF5AE0F0), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.doGuide(st) } }.padding(horizontal = 10.dp, vertical = 4.dp)) }
+            }
         }
     }
     val q = h.quest ?: return
@@ -726,7 +732,8 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
         Text("Nearby: " + stations.sorted().joinToString(", ") { Recipes.stationNames[it] } + if (Recipes.BENCH !in stations) "   (build a Workbench for more)" else "", color = Dim, fontSize = 11.sp)
         Spacer(Modifier.height(4.dp))
         val focus = vm.craftStation
-        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab }.sortedWith(compareBy({ if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
+        val want = vm.craftItemFocus
+        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab || it.out == want }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
                 val ok = g.canCraft(r, stations)
@@ -734,7 +741,7 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                 val flash = remember { androidx.compose.animation.core.Animatable(0f) }
                 val scope = rememberCoroutineScope()
                 fun doCraft(n: Int) { vm.audio.click(); vm.post { it.craftMany(r, n) }; scope.launch { flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(600)) } }
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (flash.value > 0.01f) Color(0xFF7AD86A).copy(alpha = flash.value * 0.5f) else if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (flash.value > 0.01f) Color(0xFF7AD86A).copy(alpha = flash.value * 0.5f) else if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (want != 0 && r.out == want) 2.dp else 0.dp, if (want != 0 && r.out == want) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(vm.icon(r.out), null, Modifier.size(30.dp), filterQuality = FilterQuality.None)
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
@@ -1165,6 +1172,55 @@ private fun PlanBar(vm: GameVM, h: Hud, title: String, modifier: Modifier) {
 
 /** Blueprints, and the state of your settlement. */
 @Composable
+private fun ShopMenu(vm: GameVM) {
+    val g = vm.game ?: return
+    @Suppress("UNUSED_VARIABLE") val t = vm.tick
+    var tab by remember { mutableIntStateOf(0) }
+    val lvl = g.shopLevel()
+    FullPanel("Market shop  ·  ${g.inv.count(I.SILVER)} silver", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
+        Row { for ((i, n) in listOf("Buy", "Sell").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+        if (tab == 0) {
+            Text("The shop grows with your settlement: towns, cities and Aether Cities bring finer wares.", color = Dim, fontSize = 11.sp)
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(com.spyderrex.sigilwild.game.Shop.wares) { w ->
+                    val open = w.minLevel <= lvl
+                    val ok = open && g.inv.count(I.SILVER) >= w.price
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(vm.icon(w.id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${I.name(w.id)}" + (if (w.count > 1) " x${w.count}" else ""), color = if (open) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(if (open) "${w.price} silver" else "Sold once your home is a ${com.spyderrex.sigilwild.game.Settlement.levels[w.minLevel]}", color = if (open) Color(0xFFD8DCE4) else Gold, fontSize = 11.sp)
+                        }
+                        Button(onClick = { vm.audio.click(); vm.post { it.buy(w) } }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Buy", fontSize = 12.sp) }
+                    }
+                }
+            }
+        } else {
+            Text("Sell what you don't need. Prices are fair; gear sells by its rarity.", color = Dim, fontSize = 11.sp)
+            val slots = (0 until g.inv.size).filter { g.inv.ids[it] != 0 && g.inv.ids[it] != I.SILVER && com.spyderrex.sigilwild.game.Shop.sellPrice(g.inv.ids[it], g.inv.meta[it]) > 0 }
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(slots) { sl ->
+                    val id = g.inv.ids[sl]; val n = g.inv.counts[sl]; val p = com.spyderrex.sigilwild.game.Shop.sellPrice(id, g.inv.meta[sl])
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(vm.icon(id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${I.name(id)} x$n", color = Bone, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("$p silver each", color = Color(0xFFD8DCE4), fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { vm.audio.click(); vm.post { it.sell(sl, false) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Sell 1", color = Bone, fontSize = 12.sp) }
+                        Spacer(Modifier.width(4.dp))
+                        if (n > 1) Button(onClick = { vm.audio.click(); vm.post { it.sell(sl, true) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("All (${p * n})", fontSize = 12.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BuildMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
@@ -1176,10 +1232,10 @@ private fun BuildMenu(vm: GameVM) {
         if (tab == 0) {
             Text("Choose a plan, then aim at the ground: a green outline means it fits. Materials come from your pack and the Hearth stockpile. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
             LazyColumn(Modifier.fillMaxSize()) {
-                items(com.spyderrex.sigilwild.game.Plan.entries.toList()) { p ->
+                items(com.spyderrex.sigilwild.game.Plan.entries.toList().sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     val unlocked = lvl >= p.minLevel || (!p.needsHearth)
                     val afford = g.canAfford(p.cost)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (p == vm.buildFocus) 2.dp else 0.dp, if (p == vm.buildFocus) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.title + "  ·  ${p.w}×${p.d}" + (if (p.housing > 0) "  ·  houses ${p.housing}" else ""), color = if (unlocked) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(p.desc, color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
@@ -1199,7 +1255,7 @@ private fun BuildMenu(vm: GameVM) {
             if (g.housing() > g.npcs.size && lvl >= 1) Text("There is room for more. New people arrive at dawn now and then; a tavern brings them faster.", color = Dim, fontSize = 12.sp)
             else if (lvl >= 1) Text("Every home is full. Build cabins or houses so more can come.", color = Dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
-            if (lvl < 4) {
+            if (lvl < 5) {
                 Text("TO BECOME A ${com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1].uppercase()}", color = Gold, fontSize = 12.sp)
                 for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
             } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
@@ -1260,6 +1316,7 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Step-by-step guide (the ➜ line on the camp card)", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.guideOn, onCheckedChange = { vm.changeGuide(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colours. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
@@ -1320,8 +1377,23 @@ Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum st
 CATACOMBS AND GUARDIANS
 Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full of Boneguards, Hollows and crawlers, with chests in some rooms. In the deepest hall waits a guardian (the Hollow King, the Matriarch of Bone or the Thornmother). Step out of the ring of light before it slams, and watch for its other tricks. Its chest opens only once it falls. Catacomb walls can be dug through.
 
+THE GUIDE
+Under the orange camp card is a ➜ line: the very next thing to do, worked out for you. Its blue button does the fiddly part: Show me (a pillar of light marks the nearest stones, trees, grass, animals or station), Open Craft (with the right recipe at the top, outlined in blue), Hold it (puts the thing in your hand, ready to place), or Open Build (with the right blueprint first). You can turn it off in Settings.
+
+STONE AND STICKS
+Loose stones and fallen branches lie on the ground everywhere: strike them by hand for cobblestone (and sometimes flint) and sticks. Grey boulders and cliffs need a pickaxe: make a wooden one from planks and sticks.
+
+MARKETS AND SILVER
+Once your home is a village, build a Market: a peddler keeps a shop there. Talk to them and choose Browse the shop. Sell what you don't need for silver, and buy seeds, tools, glass, iron, armour and more. A town, a city and an Aether City each bring finer wares. Markets also put silver into your stockpile every day (twice as much with a Clocktower).
+
+THE AETHER AGE
+A city can raise an Aether Forge Hall. Its forge makes brass, skyglass, aether lenses, aether lamps, clock faces and the Stormbrand. Then come streetlamps, a Clocktower (doubles market income), an Academy (you learn 25% faster) and, for an Aether City, the Aether Spire: nothing hostile walks within its great light.
+
+TIME
+A day lasts twenty minutes and each season ten days. Fair weather lasts most of a day; showers and storms pass in a few minutes.
+
 YOUR CAMP, LEVEL BY LEVEL
-The orange card under your stats is your camp: a list of things to build, level by level. A fire, a bench, a sheltered bed and a chest; then a Hearth, a well, walls and a door; then a fenced garden; then a tanning rack, drying rack and loom; then a smelter, steel and spike traps; then a village. Open the Journal's Camp tab to see every task and its reward.
+The orange card under your stats is your camp: a list of things to build, level by level, from a fire and a lean-to on your first night to a cabin, a garden, neighbours, a market, a town, a city and finally an Aether City. Open the Journal's Camp tab to see every task and its reward.
 
 STATIONS
 Workbench: tools, weapons, furniture. Furnace: iron, glass, bricks. Smelter: more iron from the same ore, and steel (iron and coal) for steel swords and helms. Tanning Rack: hide into leather, and leather armour. Drying Rack: jerky and dried fish that fill you up and never spoil. Loom: cloth from fiber or wool, quilted tunics (very warm), bandages and better beds. Well: tap it to drink your fill and fill every empty waterskin.

@@ -335,6 +335,27 @@ object Atlas {
         tile(T.CROPS); clear(); for (k in 0 until 7) { val x0 = 1 + k * 2; val h = 9 + (n(k, 1, 104) * 5).toInt()
             for (y in 15 downTo 15 - h) set(x0, y, rgb(0x8A9A3A, 0.8f + (15 - y) * 0.02f))
             for (y in 15 - h - 3..15 - h) { set(x0, y, rgb(0xE8C060, 0.85f + n(x0, y, 105) * 0.2f)); set(x0 + 1, y, rgb(0xC8A040, 0.85f)) } }
+        // ground scatter and the Aether Age
+        tile(T.PEBBLES); clear()
+        for (k in 0 until 7) { val cx = 2 + (n(k, 1, 160) * 12).toInt(); val cy = 2 + (n(k, 2, 161) * 12).toInt(); val r = 1.2f + n(k, 3, 162) * 1.6f
+            for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - cx) * (x - cx) + (y - cy) * (y - cy)).toFloat()); if (d < r) set(x, y, rgb(0x8E8C86, 0.7f + (1f - d / r) * 0.35f + n(x, y, 163) * 0.1f)) } }
+        tile(T.BRANCH); clear()
+        for (x in 1..14) { val y = 7 + (x - 7) / 4; set(x, y, rgb(0x6B4A2B)); set(x, y + 1, rgb(0x4E3622)) }
+        for (k in 0..3) { set(4 + k, 6 - k, rgb(0x6B4A2B)); set(10 + k, 9 + k, rgb(0x5A3E26)) }
+        set(5, 3, rgb(0x4A7A2A)); set(6, 3, rgb(0x5A8A3A)); set(13, 12, rgb(0x4A7A2A))
+        tile(T.AETHER_LAMP); for (y in 0 until 16) for (x in 0 until 16) { val edge = x < 2 || x > 13 || y < 2 || y > 13
+            set(x, y, if (edge) rgb(0xB8902A, 0.8f + n(x, y, 164) * 0.3f) else { val d = kotlin.math.sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))); mix(0xEFFFFF, 0x3AB8E0, (d / 7f).coerceIn(0f, 1f)) }) }
+        tile(T.BRASS); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xB8902A, 0.7f + n(x, y, 165) * 0.25f))
+        for ((gx, gy, gr) in listOf(Triple(5, 5, 4), Triple(11, 11, 3))) for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - gx) * (x - gx) + (y - gy) * (y - gy)).toFloat()); val a = kotlin.math.atan2((y - gy).toFloat(), (x - gx).toFloat())
+            if (d < gr + 1 && (d < gr || kotlin.math.sin(a * 8) > 0.2f)) set(x, y, rgb(if (d < 1.2f) 0x3A2A10 else 0xE0B84A, 0.75f + n(x, y, 166) * 0.2f)) }
+        tile(T.SKYGLASS); clear(); for (y in 0 until 16) for (x in 0 until 16) { val edge = x == 0 || x == 15 || y == 0 || y == 15; if (edge) set(x, y, rgb(0xB8902A)) else if ((x + y) % 7 == 0) set(x, y, rgb(0xC8F0FF)) }
+        tile(T.FORGE_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xB8902A, 0.7f + n(x, y, 167) * 0.25f))
+        for (y in 6..13) for (x in 3..12) set(x, y, mix(0xEFFFFF, 0x3A7AE0, (kotlin.math.abs(x - 7.5f) / 5f + (13 - y) / 10f).coerceIn(0f, 1f)))
+        tile(T.FORGE_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.abs(x - 7.5f) + kotlin.math.abs(y - 7.5f); set(x, y, if (d < 5f) mix(0xEFFFFF, 0x3AB8E0, d / 5f) else rgb(0xB8902A, 0.75f + n(x, y, 168) * 0.2f)) }
+        tile(T.CLOCK); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))); set(x, y, if (d < 6.6f) rgb(0xF0E8D0, 0.9f + n(x, y, 169) * 0.1f) else rgb(0xB8902A, 0.8f)) }
+        for (k in 0..4) { set(8, 8 - k, rgb(0x2A2A2A)); set(8 + k / 2, 8, rgb(0x2A2A2A)) }
+        for (a in 0 until 12) { val ang = a * 0.5236f; set((7.5f + kotlin.math.cos(ang) * 5.5f).toInt(), (7.5f + kotlin.math.sin(ang) * 5.5f).toInt(), rgb(0x2A2A2A)) }
+
         // camp stations and gardens
         tile(T.WELL_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))); set(x, y, if (d < 5.2f) rgb(0x2A5A8A, 0.7f + n(x, y, 140) * 0.4f) else rgb(0x8A8A86, 0.75f + n(x, y, 141) * 0.3f)) }
         tile(T.WELL_SIDE); for (y in 0 until 16) for (x in 0 until 16) { val mortar = y % 4 == 3 || (x + (y / 4) * 5) % 8 == 0; set(x, y, if (mortar) rgb(0x4A4A46) else rgb(0x8C8C88, 0.75f + n(x, y, 142) * 0.35f)) }

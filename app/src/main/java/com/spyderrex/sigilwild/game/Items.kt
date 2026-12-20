@@ -44,6 +44,7 @@ object I {
     const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208; const val HEARTH_TOKEN = 209; const val WHEAT = 210; const val BREAD = 211; const val WOOL = 212; const val WOOL_CLOAK = 213; const val BOAT = 214; const val EMBER_GLAND = 215
     const val LEATHER = 216; const val CLOTH = 217; const val JERKY = 218; const val HOE = 219; const val SEEDS = 220; const val EMBERROOT = 221; const val ROAST_ROOT = 222
     const val STEEL = 223; const val LEATHER_VEST = 224; const val LEATHER_HOOD = 225; const val CLOTH_TUNIC = 226; const val STEEL_SWORD = 227; const val DRIED_FISH = 228; const val LEATHER_BOOTS = 229; const val STEEL_HELM = 230
+    const val SILVER = 231; const val BRASS_INGOT = 232; const val STORMBRAND = 233; const val AETHER_LENS = 234
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -154,6 +155,10 @@ object I {
         d(ItemDef(CLOTH_TUNIC, "Quilted Tunic", Kind.ARMOR, "Layers of cloth: very warm, light to wear.", stack = 1, color = 0xFFD8C8A8, armor = 2, warmth = 7, slot = Slot.BODY))
         d(ItemDef(STEEL_SWORD, "Steel Longsword", Kind.WEAPON, "Smelter steel, keen and true.", stack = 1, glyph = "†", color = 0xFFD8E4F0, damage = 17, durability = 700, slot = Slot.WEAPON, wclass = WClass.SWORD))
         d(ItemDef(STEEL_HELM, "Steel Helm", Kind.ARMOR, "A smith's finest helm.", stack = 1, color = 0xFFC8D4E0, armor = 6, slot = Slot.HEAD))
+        d(ItemDef(SILVER, "Silver", Kind.MATERIAL, "Coin of the realm. Markets pay it for your goods and sell their best wares for it.", stack = 9999, glyph = "◎", color = 0xFFD8DCE4))
+        d(ItemDef(BRASS_INGOT, "Brass Ingot", Kind.MATERIAL, "Iron, coal and a breath of glimmer, made at an Aether Forge. The metal of the Aether Age.", glyph = "▬", color = 0xFFE0B84A))
+        d(ItemDef(AETHER_LENS, "Aether Lens", Kind.MATERIAL, "Skyglass ground to focus aether. Lamps, clocks and finer things need it.", glyph = "◉", color = 0xFF7AE0FF))
+        d(ItemDef(STORMBRAND, "Stormbrand", Kind.WEAPON, "Steel and brass around a living spark. Crackles when it strikes.", stack = 1, glyph = "ϟ", color = 0xFF9AE0FF, damage = 24, durability = 1200, slot = Slot.WEAPON, wclass = WClass.SWORD))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -166,8 +171,8 @@ class Recipe(val out: Int, val count: Int, val inputs: List<Pair<Int, Int>>, val
 
 object Recipes {
     const val HAND = 0; const val BENCH = 1; const val FURNACE = 2; const val ALTAR = 3; const val FIRE = 4
-    const val SMELTER = 5; const val TANNING = 6; const val DRYING = 7; const val LOOM = 8
-    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar", "Fire", "Smelter", "Tanning Rack", "Drying Rack", "Loom")
+    const val SMELTER = 5; const val TANNING = 6; const val DRYING = 7; const val LOOM = 8; const val FORGE = 9
+    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar", "Fire", "Smelter", "Tanning Rack", "Drying Rack", "Loom", "Aether Forge")
 
     val all = listOf(
         Recipe(B.PLANKS, 4, listOf(B.LOG to 1)),
@@ -297,5 +302,14 @@ object Recipes {
         Recipe(I.STEEL_SWORD, 1, listOf(I.STEEL to 3, I.LEATHER to 1), BENCH),
         Recipe(I.STEEL_HELM, 1, listOf(I.STEEL to 4, I.LEATHER to 1), BENCH),
         Recipe(I.ROAST_ROOT, 1, listOf(I.EMBERROOT to 1), FIRE),
+        // the Aether Age
+        Recipe(I.BRASS_INGOT, 2, listOf(I.IRON to 2, I.COAL to 1, I.GLIMMER to 1), FORGE),
+        Recipe(B.BRASS, 4, listOf(I.BRASS_INGOT to 2), FORGE),
+        Recipe(B.SKYGLASS, 4, listOf(B.GLASS to 4, I.GLIMMER to 1), FORGE),
+        Recipe(I.AETHER_LENS, 1, listOf(B.SKYGLASS to 1, I.GLIMMER to 1), FORGE),
+        Recipe(B.AETHER_LAMP, 2, listOf(I.BRASS_INGOT to 1, I.AETHER_LENS to 1), FORGE),
+        Recipe(B.CLOCK, 1, listOf(I.BRASS_INGOT to 3, I.AETHER_LENS to 1), FORGE),
+        Recipe(I.STORMBRAND, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.AETHER to 2), FORGE),
+        Recipe(B.AETHER_FORGE, 1, listOf(I.STEEL to 4, I.AETHER to 2, I.GLIMMER to 4, B.STONE_BRICK to 8), BENCH),
     ).filter { it.inputs.isNotEmpty() }
 }

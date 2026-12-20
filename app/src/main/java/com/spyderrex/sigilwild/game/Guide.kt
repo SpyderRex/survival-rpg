@@ -1,0 +1,159 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+import kotlin.math.floor
+import kotlin.math.sqrt
+
+/**
+ * "What do I do next?" Works out one concrete step toward the current camp task: what to gather and where,
+ * what to craft and at which station, what to hold and where to place it, which blueprint to build.
+ * Every step has a button that does the fiddly part for you: points the way, opens the right menu,
+ * or puts the right thing in your hand.
+ */
+object Guide {
+    const val NONE = 0; const val GO = 1; const val CRAFT = 2; const val HOLD = 3; const val BUILD = 4; const val MENU_HERO = 5
+    class Step(val text: String, val button: String?, val kind: Int, val x: Float = 0f, val z: Float = 0f, val item: Int = 0, val station: Int = -1, val plan: Plan? = null, val name: String = "")
+
+    sealed class Goal {
+        class Place(val id: Int) : Goal()
+        class Have(val id: Int, val n: Int) : Goal()
+        class Build(val plan: Plan) : Goal()
+        object Hearth : Goal()
+        object Till : Goal()
+        object Plant : Goal()
+        object Harvest : Goal()
+        object Tame : Goal()
+        class Text(val text: String) : Goal()
+    }
+
+    /** What to do next for a goal. */
+    fun step(g: Game, goal: Goal): Step = when (goal) {
+        is Goal.Place -> place(g, goal.id)
+        is Goal.Have -> have(g, goal.id, goal.n, 0) ?: Step("You have enough ${I.name(goal.id)}.", null, NONE)
+        is Goal.Hearth -> if (g.hasHome) Step("Your Hearth burns.", null, NONE) else place(g, B.HEARTH, "A Hearth makes this place home: your people gather there and your stockpile lives there. Hold the Hearthstone, aim at flat ground where you want your town, and tap Use.")
+        is Goal.Build -> build(g, goal.plan)
+        is Goal.Till -> if (g.inv.count(I.HOE) == 0) have(g, I.HOE, 1, 0)!! else Step("Hold the Hoe, aim at grass or dirt and tap Till. Make a few rows.", "Hold the Hoe", HOLD, item = I.HOE)
+        is Goal.Plant -> {
+            val seed = if (g.inv.count(I.SEEDS) > 0) I.SEEDS else if (g.inv.count(I.EMBERROOT) > 0) I.EMBERROOT else 0
+            if (seed == 0) have(g, I.SEEDS, 2, 0)!! else Step("Hold the ${I.name(seed)}, aim at your farmland and tap Plant.", "Hold ${I.name(seed)}", HOLD, item = seed)
+        }
+        is Goal.Harvest -> {
+            val ripe = find(g, intArrayOf(B.CROPS, B.ROOTS), 48)
+            if (ripe != null) Step("Ripe crops are waiting. Strike them to harvest; wheat gives seeds back.", "Show me", GO, ripe.first, ripe.second, name = "ripe crops")
+            else Step("Your crops are still growing (about half a day; faster with rain or water close by). Plant more while you wait.", null, NONE)
+        }
+        is Goal.Tame -> {
+            val m = g.mobs.filter { !it.tame && !it.dead && (it.type == MobType.CAT || it.type == MobType.DOG) }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }
+            val food = if (m?.type == MobType.CAT) "fish" else "meat"
+            if (m != null) Step("A ${m.type.title.lowercase()} is nearby. Hold some $food, walk up to it and tap Feed (it may take a few tries).", "Show me", GO, m.x, m.z, name = m.type.title)
+            else Step("Wild cats and stray hounds roam meadows and forests. Carry fish (cats) or meat (hounds) and look around.", null, NONE)
+        }
+        is Goal.Text -> Step(goal.text, null, NONE)
+    }
+
+    private fun place(g: Game, id: Int, how: String? = null): Step {
+        if (g.inv.count(id) > 0) return Step(how ?: "Hold the ${I.name(id)}, aim at the ground where you want it and tap Use.", "Hold it", HOLD, item = id)
+        return have(g, id, 1, 0) ?: Step("Hold the ${I.name(id)} and place it.", "Hold it", HOLD, item = id)
+    }
+
+    private fun build(g: Game, p: Plan): Step {
+        if (p.needsHearth && !g.hasHome) return step(g, Goal.Hearth)
+        if (g.buildings.any { it.plan == p && !it.done }) return Step("Your ${p.title} is going up. Stay close; it builds itself from your stockpile.", null, NONE)
+        for ((id, n) in p.cost) { val st = have(g, id, n, 0, useStock = true); if (st != null) return Step("For a ${p.title}: " + st.text.replaceFirstChar { it.lowercase() }, st.button, st.kind, st.x, st.z, st.item, st.station, st.plan, st.name) }
+        return Step("You have everything for a ${p.title}. Open Build, choose it, aim at flat ground and tap Build.", "Open Build", BUILD, plan = p)
+    }
+
+    /** null when you already have n; otherwise the next step toward having them. */
+    fun have(g: Game, id: Int, n: Int, depth: Int, useStock: Boolean = false): Step? {
+        val got = if (useStock) g.have(id) else g.inv.count(id)
+        if (got >= n) return null
+        val need = n - got
+        // raw things are gathered, never crafted; sticks come from fallen branches when any lie near
+        if (id in RAW) return gather(g, id, need)
+        if (id == I.STICK && find(g, intArrayOf(B.FALLEN_BRANCH), 24) != null) return gather(g, id, need)
+        // can it be made?
+        val r = Recipes.all.filter { it.out == id && it.needSigil < 0 }.minByOrNull { if (it.station == Recipes.HAND) 0 else 1 }
+        if (r != null && depth < 4) {
+            val times = (need + r.count - 1) / r.count
+            for ((iid, k) in r.inputs) { val s = have(g, iid, k * times, depth + 1); if (s != null) return s }
+            val near = g.stationsNear()
+            if (r.station !in near) {
+                val sb = stationBlock(r.station)
+                if (sb != 0) {
+                    g.marks.entries.filter { it.value == sb }.map { Game.unpack(it.key) }.minByOrNull { (x, _, z) -> g.dist2(x.toFloat(), z.toFloat(), g.player.x, g.player.z) }?.let { (x, _, z) ->
+                        return Step("${I.name(id)} is made at a ${Recipes.stationNames[r.station]}. Go to yours.", "Show me", GO, x + 0.5f, z + 0.5f, name = Recipes.stationNames[r.station])
+                    }
+                    return Step("${I.name(id)} is made at a ${Recipes.stationNames[r.station]}, and you need one nearby. ", null, NONE).let { place(g, sb).let { p -> Step("First, a ${Recipes.stationNames[r.station]}: " + p.text.replaceFirstChar { c -> c.lowercase() }, p.button, p.kind, p.x, p.z, p.item, p.station, p.plan, p.name) } }
+                }
+            }
+            return Step("Craft ${if (times * r.count > 1) "${times * r.count} " else "a "}${I.name(id)}${if (r.station != Recipes.HAND) " at the ${Recipes.stationNames[r.station]}" else ""}: " + r.inputs.joinToString(", ") { (iid, k) -> "${k * times} ${I.name(iid)}" } + ".", "Open Craft", CRAFT, item = id, station = r.station)
+        }
+        // something to gather
+        return gather(g, id, need)
+    }
+
+    private val RAW = setOf(B.COBBLE, B.LOG, B.PALE_LOG, I.FIBER, I.FLINT, B.SAND, B.CLAY, B.GRAVEL, B.DIRT, I.COAL, B.IRON_ORE, I.HIDE, I.RAW_MEAT, I.FUR, I.WOOL, I.FEATHER, I.BONE, I.RAW_FISH, I.DUSKBERRY, I.GLIMMER, I.AETHER)
+
+    private fun stationBlock(st: Int) = when (st) { Recipes.BENCH -> B.BENCH; Recipes.FURNACE -> B.FURNACE; Recipes.FIRE -> B.CAMPFIRE; Recipes.SMELTER -> B.SMELTER; Recipes.TANNING -> B.TANNING_RACK; Recipes.DRYING -> B.DRYING_RACK; Recipes.LOOM -> B.LOOM; Recipes.FORGE -> B.AETHER_FORGE; else -> 0 }
+
+    private class Source(val blocks: IntArray, val mobs: List<MobType>, val text: String)
+    private fun sourceOf(g: Game, id: Int): Source = when (id) {
+        B.COBBLE -> if (g.hasPick()) Source(intArrayOf(B.LOOSE_STONES, B.STONE), emptyList(), "Pick up loose stones lying on the ground, or mine grey stone with your pick")
+                    else Source(intArrayOf(B.LOOSE_STONES), emptyList(), "Loose stones lie on the ground everywhere: walk up and strike them by hand. (A pickaxe lets you mine solid stone.)")
+        B.LOG, B.PALE_LOG -> Source(intArrayOf(B.LOG, B.PALE_LOG), emptyList(), "Chop a tree trunk: hold strike on it. An axe is faster")
+        I.STICK -> Source(intArrayOf(B.FALLEN_BRANCH), emptyList(), "Fallen branches lie under the trees: strike them for sticks. (Or craft sticks from planks.)")
+        I.FIBER -> Source(intArrayOf(B.TALL_GRASS, B.REED), emptyList(), "Strike tall grass or reeds for fiber")
+        I.FLINT -> Source(intArrayOf(B.LOOSE_STONES, B.GRAVEL), emptyList(), "Flint turns up in loose stones and gravel")
+        B.SAND -> Source(intArrayOf(B.SAND), emptyList(), "Dig sand on beaches, riverbeds and deserts")
+        B.CLAY -> Source(intArrayOf(B.CLAY), emptyList(), "Clay lies in riverbeds and marshes")
+        B.GRAVEL -> Source(intArrayOf(B.GRAVEL), emptyList(), "Gravel lies in riverbeds and on hills")
+        B.DIRT -> Source(intArrayOf(B.DIRT, B.GRASS), emptyList(), "Dig any grass or dirt")
+        I.COAL -> Source(intArrayOf(B.COAL_ORE), emptyList(), "Coal shows as black-flecked stone in cliffs and caves. Mine it with a pick")
+        B.IRON_ORE -> Source(intArrayOf(B.IRON_ORE), emptyList(), "Iron ore is rusty-flecked stone, deeper down. You need a stone pick")
+        I.DUSKBERRY -> Source(intArrayOf(B.BERRY_BUSH), emptyList(), "Pick duskberries from bushes in the grass")
+        I.WHEAT -> Source(intArrayOf(B.CROPS), emptyList(), "Harvest ripe duskwheat")
+        I.HIDE, I.RAW_MEAT -> Source(intArrayOf(), listOf(MobType.BOAR, MobType.ELK, MobType.RABBIT, MobType.RAM), "Hunt animals for hide and meat")
+        I.FUR -> Source(intArrayOf(), listOf(MobType.FOX, MobType.BEAR), "Foxes and bears give fur")
+        I.WOOL -> Source(intArrayOf(), listOf(MobType.RAM), "Rams in the Blossom Vale and meadows give wool")
+        I.FEATHER -> Source(intArrayOf(), listOf(MobType.DUSKFOWL, MobType.HERON), "Birds give feathers")
+        I.BONE -> Source(intArrayOf(), listOf(MobType.HOLLOW), "Hollows drop bones (at night, or in Catacombs)")
+        I.RAW_FISH -> Source(intArrayOf(), listOf(MobType.FISH), "Fish swim in rivers and ponds: use a rod, or strike them from the bank")
+        I.GLIMMER, I.AETHER -> Source(intArrayOf(B.AETHER_ORE), emptyList(), "Found in Sanctums, Catacombs and caches, and as glowing ore deep down. Markets sell it too")
+        I.SILVER -> Source(intArrayOf(), emptyList(), "Sell goods at a market for silver; markets also pay a little every day into your stockpile")
+        else -> Source(intArrayOf(), emptyList(), "Find ${I.name(id)}: ${I.def(id).desc}")
+    }
+
+    private fun gather(g: Game, id: Int, need: Int): Step {
+        val src = sourceOf(g, id)
+        val label = "Gather $need ${I.name(id)}. ${src.text}."
+        if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }
+        if (src.mobs.isNotEmpty()) g.mobs.filter { !it.dead && !it.tame && it.type in src.mobs }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }?.let { return Step(label, "Show me", GO, it.x, it.z, name = it.type.title) }
+        return Step(label + (if (src.blocks.isNotEmpty() || src.mobs.isNotEmpty()) " None close by: explore a little." else ""), null, NONE)
+    }
+
+    private val cache = HashMap<String, Pair<Long, Pair<Float, Float>?>>()
+    /** The nearest of these blocks, searched in rings out to r blocks, near your height. */
+    fun find(g: Game, ids: IntArray, r: Int): Pair<Float, Float>? {
+        val key = ids.joinToString(",") + "@" + (floor(g.player.x / 8)).toInt() + "," + (floor(g.player.z / 8)).toInt()
+        val now = System.currentTimeMillis()
+        cache[key]?.let { c ->
+            val hit = c.second
+            // still there? (you may have just picked it up)
+            val valid = hit == null || run { val x = floor(hit.first).toInt(); val z = floor(hit.second).toInt(); val top = g.world.surfaceY(x, z); (top - 12..top + 6).any { y -> g.world.get(x, y, z) in ids } }
+            if (now - c.first < 4000 && valid) return hit
+        }
+        val px = floor(g.player.x).toInt(); val py = floor(g.player.y).toInt(); val pz = floor(g.player.z).toInt()
+        var best: Pair<Float, Float>? = null
+        loop@ for (ring in 0..r) {
+            for (dz in -ring..ring) for (dx in -ring..ring) {
+                if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dz)) != ring) continue
+                val x = px + dx; val z = pz + dz
+                if (!g.world.ready(x, z)) continue
+                val top = g.world.surfaceY(x, z)
+                for (y in maxOf(1, minOf(py, top) - 10)..minOf(maxOf(py, top) + 6, 94)) if (g.world.get(x, y, z) in ids) { best = (x + 0.5f) to (z + 0.5f); break@loop }
+            }
+        }
+        cache[key] = now to best
+        return best
+    }
+}

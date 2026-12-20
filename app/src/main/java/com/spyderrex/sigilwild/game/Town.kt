@@ -14,7 +14,7 @@ enum class Plan(
     TENT("Lean-to Tent", "The smallest shelter: thatch over a bedroll. Can be pitched anywhere, even far from home.", 3, 3, 3,
         listOf(I.FIBER to 10, I.STICK to 6), 0, 0, false),
     CABIN("Cabin", "A snug plank cabin with a door, windows, a bed and a chest. Houses two people.", 5, 5, 5,
-        listOf(B.PLANKS to 24, B.LOG to 6, B.THATCH to 12, B.GLASS to 2), 0, 2),
+        listOf(B.PLANKS to 24, B.LOG to 6, B.THATCH to 12), 0, 2),
     FARM("Farm Plot", "Fenced fields of duskwheat around a water channel. Brings grain to the stockpile each day; more with a forager or cook.", 7, 7, 2,
         listOf(I.STICK to 12, I.DUSKBERRY to 2, I.FIBER to 4), 0),
     WELL("Well", "Clean water. At home you never go thirsty near a well, and it fills waterskins.", 3, 3, 4,
@@ -42,7 +42,17 @@ enum class Plan(
     PATH("Road", "Seven paces of gravel road, three wide, with a lamp at one end. Join them up to link your buildings.", 3, 7, 4,
         listOf(B.GRAVEL to 14, I.STICK to 3), 0),
     PALISADE("Palisade", "A wall of sharpened logs, cheap and quick.", 5, 1, 3,
-        listOf(B.LOG to 10), 0);
+        listOf(B.LOG to 10), 0),
+    SKYLAMP("Aether Streetlamp", "A brass post crowned with a lamp of living aether. Bright as day, and the Hollows hate it.", 1, 1, 5,
+        listOf(I.BRASS_INGOT to 2, B.AETHER_LAMP to 1), 4),
+    ACADEMY("Academy", "Scholars of thread and aether. Everyone in town learns faster: you gain more experience, and your mystics study the Weave.", 9, 7, 8,
+        listOf(B.STONE_BRICK to 50, B.BOOKSHELF to 8, B.SKYGLASS to 12, B.ROOF_TILES to 30), 4),
+    CLOCKTOWER("Clocktower", "A tower of brass and stone with an aether clock. Markets and traders come on time: the market earns twice as much.", 5, 5, 14,
+        listOf(B.STONE_BRICK to 60, B.BRASS to 12, B.CLOCK to 4, B.AETHER_LAMP to 2), 4),
+    FORGEHALL("Aether Forge Hall", "A hall around an Aether Forge: brass, skyglass, aether lamps and stormbrands are made here.", 7, 7, 6,
+        listOf(B.STONE_BRICK to 40, B.BRASS to 8, B.SKYGLASS to 8, I.STEEL to 4, I.AETHER to 2), 3),
+    SPIRE("Aether Spire", "A needle of skyglass and brass that drinks the sky. The heart of an Aether City: the whole town glows, and nothing hostile walks within its light.", 5, 5, 22,
+        listOf(B.STONE_BRICK to 80, B.BRASS to 30, B.SKYGLASS to 40, B.AETHER_LAMP to 6, I.AETHER to 8), 5);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -148,6 +158,46 @@ enum class Plan(
             }
             PATH -> { for (z in 0..D) for (x in 0..W) { put(x, -1, z, B.GRAVEL); put(x, 0, z, B.AIR); put(x, 1, z, B.AIR) }; put(0, 0, 0, B.FENCE); put(0, 1, 0, B.FENCE); put(0, 2, 0, B.LANTERN) }
             PALISADE -> { for (x in 0..W) { put(x, -1, 0, B.DIRT); put(x, 0, 0, B.LOG); put(x, 1, 0, B.LOG); if (x % 2 == 0) put(x, 2, 0, B.FENCE) } }
+            SKYLAMP -> { put(0, 0, 0, B.BRASS); for (y in 1..3) put(0, y, 0, B.FENCE); put(0, 4, 0, B.AETHER_LAMP) }
+            ACADEMY -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                walls(0, 4, B.STONE_BRICK, B.POLISHED_STONE, windows = B.SKYGLASS)
+                hipRoof(5, B.ROOF_TILES)
+                for (x in 1 until W) if (x % 2 == 1) { put(x, 0, 1, B.BOOKSHELF); put(x, 1, 1, B.BOOKSHELF) }
+                put(W / 2, 0, 3, B.BENCH); put(1, 3, 3, B.AETHER_LAMP); put(W - 1, 3, 3, B.AETHER_LAMP)
+            }
+            CLOCKTOWER -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                for (y in 0..10) for (z in 0..D) for (x in 0..W) {
+                    val edge = x == 0 || x == W || z == 0 || z == D
+                    val corner = (x == 0 || x == W) && (z == 0 || z == D)
+                    put(x, y, z, if (!edge) (if (x == W / 2 && z == W / 2) B.LADDER else B.AIR) else if (z == D && x == W / 2 && y <= 1) B.AIR else if (corner) B.BRASS else B.STONE_BRICK)
+                }
+                for ((x, z) in listOf(W / 2 to 0, W / 2 to D, 0 to D / 2, W to D / 2)) { put(x, 8, z, B.CLOCK) }
+                put(W / 2, 0, D, B.DOOR); put(W / 2, 1, D, B.DOOR)
+                box(0, W, 11, 11, 0, D, B.BRASS)
+                hipRoof(12, B.ROOF_TILES)
+                put(W / 2, 11, D / 2, B.AETHER_LAMP)
+            }
+            FORGEHALL -> {
+                box(0, W, -1, -1, 0, D, B.STONE_BRICK)
+                walls(0, 3, B.STONE_BRICK, B.BRASS, door = false, windows = B.SKYGLASS)
+                for (x in 2..4) for (y in 0..1) put(x, y, D, B.AIR)
+                hipRoof(4, B.BRASS)
+                put(W / 2, 0, 2, B.AETHER_FORGE); put(1, 0, 1, B.BENCH); put(W - 1, 0, 1, B.CHEST); put(1, 2, 1, B.AETHER_LAMP); put(W - 1, 2, 1, B.AETHER_LAMP)
+            }
+            SPIRE -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                for (y in 0..20) for (z in 0..D) for (x in 0..W) {
+                    val r = maxOf(kotlin.math.abs(x - W / 2), kotlin.math.abs(z - D / 2))
+                    val rad = if (y < 6) 2 else if (y < 14) 1 else 0
+                    val id = if (r > rad) B.AIR else if (r == rad) (if (y % 4 == 3) B.BRASS else B.SKYGLASS) else if (y < 6 && x == W / 2 && z == D / 2) B.LADDER else B.AIR
+                    put(x, y, z, id)
+                }
+                put(W / 2, 0, D, B.AIR); put(W / 2, 1, D, B.AIR)
+                put(W / 2, 21, D / 2, B.AETHER_LAMP)
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { put(x, 0, z, B.BRASS); put(x, 1, z, B.AETHER_LAMP) }
+            }
             TOWNHALL -> {
                 box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
                 walls(0, 3, B.STONE_BRICK, B.POLISHED_STONE)
@@ -184,7 +234,7 @@ class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int)
 }
 
 object Settlement {
-    val levels = listOf("Camp", "Hamlet", "Village", "Town", "City")
+    val levels = listOf("Camp", "Hamlet", "Village", "Town", "City", "Aether City")
     private val names1 = listOf("Ember", "Ash", "Thorn", "Lantern", "Hollow", "Stone", "Mist", "Raven", "Gloam", "Bright", "Wolf", "Willow")
     private val names2 = listOf("hold", "ford", "stead", "wick", "haven", "fall", "mere", "rest", "watch", "gate", "dale", "barrow")
     fun name(seed: Int) = names1[Math.floorMod(seed, names1.size)] + names2[Math.floorMod(seed / 7, names2.size)]
@@ -199,6 +249,7 @@ object Settlement {
             2 -> listOf("5 people" to (pop >= 5), "3 cabins or houses" to (homes >= 3), "A farm plot" to (n(Plan.FARM) >= 1), "A well" to (n(Plan.WELL) >= 1))
             3 -> listOf("10 people" to (pop >= 10), "A workshop" to (n(Plan.WORKSHOP) >= 1), "A storehouse" to (n(Plan.STOREHOUSE) >= 1), "A tavern" to (n(Plan.TAVERN) >= 1), "A watchtower" to (n(Plan.WATCHTOWER) >= 1))
             4 -> listOf("18 people" to (pop >= 18), "A town hall" to (n(Plan.TOWNHALL) >= 1), "A shrine" to (n(Plan.SHRINE) >= 1), "A market" to (n(Plan.MARKET) >= 1), "3 watchtowers" to (n(Plan.WATCHTOWER) >= 3))
+            5 -> listOf("28 people" to (pop >= 28), "An Aether Forge Hall" to (n(Plan.FORGEHALL) >= 1), "An academy" to (n(Plan.ACADEMY) >= 1), "A clocktower" to (n(Plan.CLOCKTOWER) >= 1), "6 aether streetlamps" to (n(Plan.SKYLAMP) >= 6))
             else -> emptyList()
         }
     }
@@ -206,7 +257,7 @@ object Settlement {
     fun level(g: Game): Int {
         if (!g.hasHome) return -1
         var l = 0
-        while (l < 4 && requirements(g, l + 1).all { it.second }) l++
+        while (l < 5 && requirements(g, l + 1).all { it.second }) l++
         return l
     }
 }

@@ -55,7 +55,7 @@ object Weather {
 }
 object Seasons {
     val names = listOf("Spring", "Summer", "Autumn", "Winter")
-    const val DAYS = 6
+    const val DAYS = 10
 }
 class PopScreen(val fx: Float, val fy: Float, val text: String, val color: Int, val alpha: Float)
 
@@ -93,7 +93,7 @@ class Hud(
     val attackLabel: String, val targetChampion: Boolean, val skillUps: Int,
     val talk: String?, val homeText: String?, val targetFrac: Float,
     val useLabel: String, val planTitle: String?, val planOk: Boolean, val planWhy: String, val townText: String?,
-    val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null,
+    val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null,
 )
 
 class Game(val seed: Int) {
@@ -195,13 +195,15 @@ class Game(val seed: Int) {
         weatherT -= dt
         if (weatherT <= 0f) {
             val r = rnd.nextFloat()
-            weather = when (season) {
-                0 -> when { r < 0.45f -> Weather.CLEAR; r < 0.75f -> Weather.RAIN; r < 0.85f -> Weather.STORM; else -> Weather.FOG }
-                1 -> when { r < 0.65f -> Weather.CLEAR; r < 0.8f -> Weather.RAIN; r < 0.95f -> Weather.STORM; else -> Weather.FOG }
-                2 -> when { r < 0.4f -> Weather.CLEAR; r < 0.65f -> Weather.RAIN; r < 0.75f -> Weather.STORM; else -> Weather.FOG }
-                else -> when { r < 0.4f -> Weather.CLEAR; r < 0.8f -> Weather.SNOW; else -> Weather.FOG }
+            val was = weather
+            weather = if (was != Weather.CLEAR && rnd.nextFloat() < 0.85f) Weather.CLEAR else when (season) {
+                0 -> when { r < 0.62f -> Weather.CLEAR; r < 0.85f -> Weather.RAIN; r < 0.92f -> Weather.STORM; else -> Weather.FOG }
+                1 -> when { r < 0.78f -> Weather.CLEAR; r < 0.88f -> Weather.RAIN; r < 0.96f -> Weather.STORM; else -> Weather.FOG }
+                2 -> when { r < 0.6f -> Weather.CLEAR; r < 0.8f -> Weather.RAIN; r < 0.86f -> Weather.STORM; else -> Weather.FOG }
+                else -> when { r < 0.6f -> Weather.CLEAR; r < 0.88f -> Weather.SNOW; else -> Weather.FOG }
             }
-            weatherT = 120f + rnd.nextFloat() * 240f
+            // long, settled spells: fair weather lasts most of a day, a shower or storm a few minutes
+            weatherT = if (weather == Weather.CLEAR) 900f + rnd.nextFloat() * 1200f else 240f + rnd.nextFloat() * 300f
             val local = localWeather()
             if (local != Weather.CLEAR) say(when (local) { Weather.RAIN -> "Rain begins to fall."; Weather.STORM -> "A storm rolls in. Thunder mutters in the hills."; Weather.SNOW -> "Snow drifts down."; else -> "A fog creeps over the land." })
         }
@@ -273,7 +275,7 @@ class Game(val seed: Int) {
     }
     fun tip(key: String, text: String) { if (tipsOn && tipsShown.add(key)) tipNow = text }
     fun townName() = Settlement.name(seed + homeX * 31 + homeZ)
-    fun safeRadius() = 30f + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done }
+    fun safeRadius() = 30f + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done } + (if (buildings.any { it.plan == Plan.SPIRE && it.done }) 60f else 0f)
     fun townRadius() = 48f + 16f * max(0, Settlement.level(this)) + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done }
     fun housing() = 2 + buildings.filter { it.done }.sumOf { it.plan.housing }
     fun have(id: Int) = inv.count(id) + (if (hasHome) stockpile.count(id) else 0)
@@ -327,7 +329,7 @@ class Game(val seed: Int) {
     // ---- world state
     var time = 0.04f               // 0 sunrise, .25 noon, .5 sunset, .75 midnight
     var day = 1
-    val dayLength = 720f
+    val dayLength = 1200f
     val mobs = CopyOnWriteArrayList<Mob>()
     val projectiles = ArrayList<Projectile>()
     val particles = ArrayList<Particle>()
@@ -605,7 +607,7 @@ class Game(val seed: Int) {
         if (discoverTimer <= 0f) { discoverTimer = 1f; discoverCaches() }
         // ---- quests, fishing, campfire embers, sanctum discovery
         questTimer -= dt
-        if (questTimer <= 0f) { questTimer = 0.5f; checkQuests(); checkCamp(); checkTown(); hints(); seasonNews() }
+        if (questTimer <= 0f) { questTimer = 0.5f; checkQuests(); checkCamp(); checkTown(); hints(); seasonNews(); guideT -= 1; if (guideT <= 0) { guideT = 3; guideNow = guideStep() } }
         if (fishT > 0f) {
             fishT -= dt
             if (rnd.nextFloat() < dt * 3) particles.add(Particle(fishX, fishY + 0.95f, fishZ, 0f, 0.6f, 0f, 0.5f, 0xFFE8F4FF.toInt(), 0.05f, 0f))
@@ -642,7 +644,8 @@ class Game(val seed: Int) {
         return a + d * k.coerceAtMost(1f)
     }
 
-    private fun dist2(ax: Float, az: Float, bx: Float, bz: Float) = (ax - bx) * (ax - bx) + (az - bz) * (az - bz)
+    fun hasPick() = (0 until inv.size).any { I.def(inv.ids[it]).tool == com.spyderrex.sigilwild.engine.Tool.PICK }
+    fun dist2(ax: Float, az: Float, bx: Float, bz: Float) = (ax - bx) * (ax - bx) + (az - bz) * (az - bz)
 
     fun updateCamera() {
         // pulled back, the view tips down toward the land below
@@ -778,7 +781,8 @@ class Game(val seed: Int) {
         say(if (hasHome) "You wake by your Hearth. For a little while, nothing will touch you." else "You wake again. For a little while, nothing will touch you.")
     }
 
-    fun gainXp(n: Int) {
+    fun gainXp(n0: Int) {
+        val n = if (buildings.any { it.plan == Plan.ACADEMY && it.done }) (n0 * 1.25f).toInt().coerceAtLeast(n0) else n0
         xp += n
         while (xp >= level * 12) { xp -= level * 12; level++; say("Attunement deepens. Level $level: more health and will."); hp = maxHp.toFloat(); mana = maxMana.toFloat(); sound(Sfx.LEVEL) }
     }
@@ -994,6 +998,8 @@ class Game(val seed: Int) {
             B.BERRY_BUSH -> give(I.DUSKBERRY, 2 + rnd.nextInt(2) + (if (perk(Skill.SURVIVAL, 5)) 1 else 0), true)
             B.URN -> breakUrn(x, y, z)
             B.CROPS -> { give(I.WHEAT, 1 + rnd.nextInt(2), true); give(I.SEEDS, 1 + rnd.nextInt(2)); bump("harvest") }
+            B.LOOSE_STONES -> { give(B.COBBLE, 1 + (if (rnd.nextFloat() < 0.5f) 1 else 0), true); if (rnd.nextFloat() < 0.25f) give(I.FLINT, 1); bump("stones") }
+            B.FALLEN_BRANCH -> { give(I.STICK, 2 + rnd.nextInt(2), true); if (rnd.nextFloat() < 0.3f) give(I.FIBER, 1) }
             B.ROOTS -> { give(I.EMBERROOT, 2 + rnd.nextInt(2), true); bump("harvest") }
             B.SPROUT_WHEAT -> give(I.SEEDS, 1)
             B.SPROUT_ROOT -> give(I.EMBERROOT, 1)
@@ -1220,7 +1226,7 @@ class Game(val seed: Int) {
             B.HEARTH -> hearthDialog(x, y, z)
             B.WELL -> useWell()
             B.GATE, B.GATE_OPEN -> toggleGate(x, y, z, id)
-            B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM -> { craftStation = when (id) { B.SMELTER -> Recipes.SMELTER; B.TANNING_RACK -> Recipes.TANNING; B.DRYING_RACK -> Recipes.DRYING; else -> Recipes.LOOM }; post { openCraft = true } }
+            B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> { craftStation = when (id) { B.SMELTER -> Recipes.SMELTER; B.TANNING_RACK -> Recipes.TANNING; B.DRYING_RACK -> Recipes.DRYING; B.AETHER_FORGE -> Recipes.FORGE; else -> Recipes.LOOM }; post { openCraft = true } }
             B.DOOR, B.DOOR_OPEN -> {
                 val to = if (id == B.DOOR) B.DOOR_OPEN else B.DOOR
                 if (to == B.DOOR && overlaps(player, x, y, z)) return
@@ -1507,7 +1513,7 @@ class Game(val seed: Int) {
     val waypoints = CopyOnWriteArrayList<Waypoint>()
     @Volatile var pinName = "Pin"
     var needsMarkScan = false
-    private val MARKED = intArrayOf(B.BED, B.BENCH, B.FURNACE, B.CHEST, B.CAMPFIRE, B.HEARTH, B.WELL, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM)
+    private val MARKED = intArrayOf(B.BED, B.BENCH, B.FURNACE, B.CHEST, B.CAMPFIRE, B.HEARTH, B.WELL, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE)
 
     fun markName(id: Int) = when (id) { B.BED -> "Bedroll"; B.BENCH -> "Workbench"; B.FURNACE -> "Furnace"; B.CHEST -> "Chest"; B.CAMPFIRE -> "Campfire"; B.HEARTH -> "Hearthstone"; else -> B.def(id).name }
     fun markIcon(id: Int) = when (id) { B.BED -> "▬"; B.BENCH -> "⚒"; B.FURNACE -> "▲"; B.CHEST -> "▣"; B.CAMPFIRE -> "✶"; B.HEARTH -> "⌂"; B.WELL -> "◎"; B.SMELTER -> "♨"; else -> "⚒" }
@@ -1719,53 +1725,78 @@ class Game(val seed: Int) {
     }
 
     // ======== camp: building tasks, level by level ========
-    class CampTask(val text: String, val target: Int, val progress: (Game) -> Int)
+    class CampTask(val text: String, val target: Int, val goal: Guide.Goal, val progress: (Game) -> Int)
     class CampLevel(val title: String, val intro: String, val tasks: List<CampTask>, val reward: List<Pair<Int, Int>>, val xp: Int)
     @Volatile var campLevel = 0
     private fun placedOrHas(id: Int) = minOf(1, stat("place_$id") + marks.values.count { it == id })
-    private fun shelteredBed(): Int {
-        for ((k, id) in marks) if (id == B.BED) { val (x, y, z) = unpack(k); for (dy in 2..5) { val o = world.get(x, y + dy, z); if (o > 0 && B.opaque[o]) return 1 } }
-        return 0
-    }
+    private fun built(p: Plan) = buildings.count { it.plan == p && it.done }
+    private fun lvl() = Settlement.level(this)
     val campLevels: List<CampLevel> = listOf(
-        CampLevel("A Fire in the Wild", "Night comes fast. Before anything else: a fire for warmth, a bench to work at, somewhere dry to sleep, and a chest for what you carry.", listOf(
-            CampTask("Build and place a Campfire", 1) { it.placedOrHas(B.CAMPFIRE) },
-            CampTask("Place a Workbench", 1) { it.placedOrHas(B.BENCH) },
-            CampTask("Place a Bedroll under a roof", 1) { it.shelteredBed() },
-            CampTask("Place a Chest", 1) { it.placedOrHas(B.CHEST) },
-        ), listOf(I.COOKED_MEAT to 3, B.TORCH to 6), 10),
-        CampLevel("Hearth and Water", "A camp becomes a home when it has a Hearth, water close by, and walls with a way in.", listOf(
-            CampTask("Kindle a Hearth", 1) { if (it.hasHome) 1 else 0 },
-            CampTask("Build a Well", 1) { it.placedOrHas(B.WELL) },
-            CampTask("Place building blocks (walls, floor, roof)", 40) { it.stat("build") },
-            CampTask("Place a Door or Gate", 1) { minOf(1, it.stat("place_${B.DOOR}") + it.stat("place_${B.GATE}")) },
-        ), listOf(I.HOE to 1, I.SEEDS to 8, I.EMBERROOT to 4), 15),
+        CampLevel("A Roof Over Your Head", "Night comes fast. Gather loose stones and fallen branches, light a fire, pitch a lean-to and set up a bench to work at.", listOf(
+            CampTask("Gather stone (loose stones on the ground)", 5, Guide.Goal.Have(B.COBBLE, 5)) { maxOf(it.stat("stones"), it.inv.count(B.COBBLE)) },
+            CampTask("Build and place a Campfire", 1, Guide.Goal.Place(B.CAMPFIRE)) { it.placedOrHas(B.CAMPFIRE) },
+            CampTask("Pitch a Lean-to Tent (Build menu)", 1, Guide.Goal.Build(Plan.TENT)) { minOf(1, it.built(Plan.TENT) + it.stat("built_TENT")) },
+            CampTask("Place a Workbench", 1, Guide.Goal.Place(B.BENCH)) { it.placedOrHas(B.BENCH) },
+        ), listOf(I.COOKED_MEAT to 3, B.TORCH to 6, I.WOOD_PICK to 1), 10),
+        CampLevel("Hearth and Home", "A Hearth turns a camp into a home: it keeps your stockpile, draws people to you, and lets you build real buildings.", listOf(
+            CampTask("Kindle a Hearth", 1, Guide.Goal.Hearth) { if (it.hasHome) 1 else 0 },
+            CampTask("Place a Chest", 1, Guide.Goal.Place(B.CHEST)) { it.placedOrHas(B.CHEST) },
+            CampTask("Build a Cabin (Build menu)", 1, Guide.Goal.Build(Plan.CABIN)) { minOf(1, it.built(Plan.CABIN) + it.built(Plan.HOUSE)) },
+            CampTask("Dig a Well", 1, Guide.Goal.Build(Plan.WELL)) { minOf(1, it.built(Plan.WELL) + it.placedOrHas(B.WELL)) },
+        ), listOf(I.HOE to 1, I.SEEDS to 8, I.EMBERROOT to 4, B.GLASS to 4), 15),
         CampLevel("The Garden", "Hunting feeds you today; a garden feeds you every day. Fence it, or the beasts will trample it.", listOf(
-            CampTask("Till farmland with a Hoe", 6) { it.stat("till") },
-            CampTask("Plant seeds or emberroot", 6) { it.stat("plant") },
-            CampTask("Harvest ripe crops", 6) { it.stat("harvest") },
-            CampTask("Place Fences", 12) { it.stat("place_${B.FENCE}") },
+            CampTask("Till farmland with a Hoe", 6, Guide.Goal.Till) { it.stat("till") },
+            CampTask("Plant seeds or emberroot", 6, Guide.Goal.Plant) { it.stat("plant") },
+            CampTask("Harvest ripe crops", 6, Guide.Goal.Harvest) { it.stat("harvest") },
+            CampTask("Place Fences", 12, Guide.Goal.Place(B.FENCE)) { it.stat("place_${B.FENCE}") },
         ), listOf(B.GATE to 2, I.BREAD to 4), 15),
+        CampLevel("Neighbours", "You are not the last. Survivors wander the land; welcome them, give them homes and work, and your camp becomes a hamlet.", listOf(
+            CampTask("Welcome a survivor (talk to one)", 1, Guide.Goal.Text("Survivors (people in plain clothes) wander the land, and new people come to a Hearth that has room. Talk to one and invite them home.")) { minOf(1, it.npcs.size) },
+            CampTask("Reach Hamlet: 2 people and a cabin", 1, Guide.Goal.Build(Plan.CABIN)) { if (it.lvl() >= 1) 1 else 0 },
+            CampTask("Build a Farm Plot", 1, Guide.Goal.Build(Plan.FARM)) { it.built(Plan.FARM) },
+            CampTask("Place a Door or Gate", 1, Guide.Goal.Place(B.GATE)) { minOf(1, it.stat("place_${B.DOOR}") + it.stat("place_${B.GATE}")) },
+        ), listOf(I.HEAL_DRAUGHT to 2, B.LANTERN to 2), 20),
         CampLevel("The Craftsman's Yard", "Raw hide rots and fiber frays. Build a tanning rack, a drying rack and a loom, and turn them into something better.", listOf(
-            CampTask("Place a Tanning Rack", 1) { it.placedOrHas(B.TANNING_RACK) },
-            CampTask("Place a Drying Rack", 1) { it.placedOrHas(B.DRYING_RACK) },
-            CampTask("Place a Loom", 1) { it.placedOrHas(B.LOOM) },
-            CampTask("Make leather armour or a quilted tunic", 1) { minOf(1, it.stat("craft_${I.LEATHER_VEST}") + it.stat("craft_${I.LEATHER_HOOD}") + it.stat("craft_${I.LEATHER_BOOTS}") + it.stat("craft_${I.CLOTH_TUNIC}")) },
-            CampTask("Dry meat or fish", 2) { it.stat("craft_${I.JERKY}") + it.stat("craft_${I.DRIED_FISH}") },
+            CampTask("Place a Tanning Rack", 1, Guide.Goal.Place(B.TANNING_RACK)) { it.placedOrHas(B.TANNING_RACK) },
+            CampTask("Place a Drying Rack", 1, Guide.Goal.Place(B.DRYING_RACK)) { it.placedOrHas(B.DRYING_RACK) },
+            CampTask("Place a Loom", 1, Guide.Goal.Place(B.LOOM)) { it.placedOrHas(B.LOOM) },
+            CampTask("Make leather armour or a quilted tunic", 1, Guide.Goal.Have(I.LEATHER_VEST, 1)) { minOf(1, it.stat("craft_${I.LEATHER_VEST}") + it.stat("craft_${I.LEATHER_HOOD}") + it.stat("craft_${I.LEATHER_BOOTS}") + it.stat("craft_${I.CLOTH_TUNIC}")) },
         ), listOf(I.LEATHER to 4, I.CLOTH to 4, I.HEAL_DRAUGHT to 1), 20),
-        CampLevel("Fire and Iron", "With a smelter you can make steel, and with steel no Hollow will trouble you. Guard the walls with spikes.", listOf(
-            CampTask("Smelt an Iron Ingot", 1) { it.stat("craft_${I.IRON}") },
-            CampTask("Build a Smelter", 1) { it.placedOrHas(B.SMELTER) },
-            CampTask("Make a Steel Ingot", 2) { it.stat("craft_${I.STEEL}") },
-            CampTask("Lay Spike Traps", 4) { it.stat("place_${B.SPIKES}") },
-            CampTask("Tame a cat or hound", 1) { minOf(1, it.stat("tame")) },
+        CampLevel("Fire and Iron", "With a smelter you can make steel, and with steel no Hollow will trouble you. Guard the walls with spikes, and find a companion.", listOf(
+            CampTask("Build a Smelter", 1, Guide.Goal.Place(B.SMELTER)) { it.placedOrHas(B.SMELTER) },
+            CampTask("Make Steel Ingots", 2, Guide.Goal.Have(I.STEEL, 2)) { it.stat("craft_${I.STEEL}") },
+            CampTask("Lay Spike Traps", 4, Guide.Goal.Place(B.SPIKES)) { it.stat("place_${B.SPIKES}") },
+            CampTask("Tame a cat or hound", 1, Guide.Goal.Tame) { minOf(1, it.stat("tame")) },
         ), listOf(I.STEEL to 2, I.IRON to 4, I.GLIMMER to 3), 30),
-        CampLevel("A Village Rises", "Your camp draws others. Give them work, walls and roads, and let it grow.", listOf(
-            CampTask("Reach settlement level 2", 2) { Settlement.level(it).coerceAtLeast(0) },
-            CampTask("Finish settlement buildings", 4) { it.buildings.count { b -> b.done } },
-            CampTask("Lay roads or a palisade", 3) { it.buildings.count { b -> b.done && (b.plan == Plan.PATH || b.plan == Plan.PALISADE) } },
-            CampTask("Harvest crops", 30) { it.stat("harvest") },
-        ), listOf(I.STEEL to 4, I.AETHER to 2, I.HEARTH_TOKEN to 3), 40),
+        CampLevel("Village and Market", "With five people, homes, a farm and a well, your hamlet becomes a village. Then raise a market: a peddler will keep a shop there.", listOf(
+            CampTask("Reach Village (see Settlement)", 1, Guide.Goal.Build(Plan.CABIN)) { if (it.lvl() >= 2) 1 else 0 },
+            CampTask("Build a Market", 1, Guide.Goal.Build(Plan.MARKET)) { it.built(Plan.MARKET) },
+            CampTask("Sell goods at the market shop", 10, Guide.Goal.Text("Talk to the peddler at your market and choose Browse the shop. Sell what you don't need for silver.")) { it.stat("sold") },
+            CampTask("Lay roads", 3, Guide.Goal.Build(Plan.PATH)) { it.built(Plan.PATH) },
+        ), listOf(I.SILVER to 50, B.STONE_BRICK to 32), 40),
+        CampLevel("A Town", "Workshops, a tavern and a watchtower: a village becomes a town, and the shop sells steel.", listOf(
+            CampTask("Build a Workshop", 1, Guide.Goal.Build(Plan.WORKSHOP)) { it.built(Plan.WORKSHOP) },
+            CampTask("Build a Tavern", 1, Guide.Goal.Build(Plan.TAVERN)) { it.built(Plan.TAVERN) },
+            CampTask("Build a Watchtower", 1, Guide.Goal.Build(Plan.WATCHTOWER)) { it.built(Plan.WATCHTOWER) },
+            CampTask("Reach Town (see Settlement)", 1, Guide.Goal.Build(Plan.STOREHOUSE)) { if (it.lvl() >= 3) 1 else 0 },
+        ), listOf(I.SILVER to 120, I.AETHER to 2), 60),
+        CampLevel("A City", "A town hall, a shrine and walls with towers: the town becomes a city, and the market fills with wonders.", listOf(
+            CampTask("Build a Town Hall", 1, Guide.Goal.Build(Plan.TOWNHALL)) { it.built(Plan.TOWNHALL) },
+            CampTask("Build a Shrine", 1, Guide.Goal.Build(Plan.SHRINE)) { it.built(Plan.SHRINE) },
+            CampTask("Build 3 Watchtowers", 3, Guide.Goal.Build(Plan.WATCHTOWER)) { it.built(Plan.WATCHTOWER) },
+            CampTask("Reach City (see Settlement)", 1, Guide.Goal.Build(Plan.HOUSE)) { if (it.lvl() >= 4) 1 else 0 },
+        ), listOf(I.SILVER to 250, I.AETHER to 4, I.GLIMMER to 8), 80),
+        CampLevel("The Aether Age", "Brass and skyglass, lamps of living aether: the old magic and new craft become one. Build a Forge Hall and light the streets.", listOf(
+            CampTask("Build an Aether Forge Hall", 1, Guide.Goal.Build(Plan.FORGEHALL)) { it.built(Plan.FORGEHALL) },
+            CampTask("Make Brass Ingots", 4, Guide.Goal.Have(I.BRASS_INGOT, 4)) { it.stat("craft_${I.BRASS_INGOT}") * 2 },
+            CampTask("Raise Aether Streetlamps", 6, Guide.Goal.Build(Plan.SKYLAMP)) { it.built(Plan.SKYLAMP) },
+            CampTask("Build a Clocktower", 1, Guide.Goal.Build(Plan.CLOCKTOWER)) { it.built(Plan.CLOCKTOWER) },
+            CampTask("Build an Academy", 1, Guide.Goal.Build(Plan.ACADEMY)) { it.built(Plan.ACADEMY) },
+        ), listOf(I.SILVER to 400, I.STORMBRAND to 1), 120),
+        CampLevel("Aether City", "Twenty-eight souls and a Spire of skyglass that drinks the sky. After this, the world is yours: build on.", listOf(
+            CampTask("Reach Aether City (see Settlement)", 1, Guide.Goal.Build(Plan.SKYLAMP)) { if (it.lvl() >= 5) 1 else 0 },
+            CampTask("Raise the Aether Spire", 1, Guide.Goal.Build(Plan.SPIRE)) { it.built(Plan.SPIRE) },
+        ), listOf(I.SILVER to 1000, I.AETHER to 10), 200),
     )
     fun campCurrent(): CampLevel? = campLevels.getOrNull(campLevel)
 
@@ -1778,6 +1809,60 @@ class Game(val seed: Int) {
             sound(Sfx.LEVEL)
             say("Camp level ${campLevel}: \"${c.title}\" complete!" + (campCurrent()?.let { " Next: ${it.title}." } ?: " Your camp is complete. The world is yours to build."))
         }
+    }
+
+    /** The next concrete step toward the first unfinished camp task. */
+    fun guideStep(): Guide.Step? {
+        val c = campCurrent() ?: return null
+        val t = c.tasks.firstOrNull { it.progress(this) < it.target } ?: return null
+        return runCatching { Guide.step(this, t.goal) }.getOrNull()
+    }
+
+    /** Do what a guide step's button says. */
+    fun doGuide(st: Guide.Step) {
+        guideT = 0
+        when (st.kind) {
+            Guide.GO -> guideTo(st.name.ifEmpty { "there" }, st.x, st.z)
+            Guide.HOLD -> holdItem(st.item)
+            Guide.CRAFT -> { craftStation = st.station.coerceAtLeast(0); craftFocus = st.item; openCraft = true }
+            Guide.BUILD -> { buildFocus = st.plan; openBuild = true }
+        }
+    }
+    @Volatile var openBuild = false
+    @Volatile var guideNow: Guide.Step? = null
+    private var guideT = 0
+    @Volatile var craftFocus = 0
+    @Volatile var buildFocus: Plan? = null
+
+    /** Put an item from the pack into your hand (the selected hotbar slot). */
+    fun holdItem(id: Int) {
+        val from = (0 until inv.size).firstOrNull { inv.ids[it] == id } ?: return
+        if (from < 8) { selected = from; return }
+        val to = (0 until 8).firstOrNull { inv.ids[it] == 0 } ?: selected
+        val ti = inv.ids[to]; val tc = inv.counts[to]; val tm = inv.meta[to]; val tw = inv.wear[to]
+        inv.ids[to] = inv.ids[from]; inv.counts[to] = inv.counts[from]; inv.meta[to] = inv.meta[from]; inv.wear[to] = inv.wear[from]
+        inv.ids[from] = ti; inv.counts[from] = tc; inv.meta[from] = tm; inv.wear[from] = tw
+        selected = to
+        say("You take the ${I.name(id).lowercase()} in hand.")
+    }
+
+    // ---- the market shop
+    @Volatile var openShop = false
+    fun shopLevel() = max(2, Settlement.level(this))
+    fun buy(w: Shop.Ware): Boolean {
+        if (inv.count(I.SILVER) < w.price) { say("You need ${w.price} silver."); return false }
+        inv.remove(I.SILVER, w.price)
+        if (Gear.isGear(w.id)) give(w.id, 1, false, Gear.rollCrafted(rnd, w.id, 15)) else give(w.id, w.count)
+        sound(Sfx.COINS); bump("bought")
+        return true
+    }
+    fun sell(slot: Int, all: Boolean) {
+        val id = inv.ids[slot]; if (id == 0 || id == I.SILVER) return
+        val p = Shop.sellPrice(id, inv.meta[slot]); if (p <= 0) { say("The shop won't buy that."); return }
+        val n = if (all) inv.counts[slot] else 1
+        repeat(n) { inv.takeFrom(slot) }
+        give(I.SILVER, p * n)
+        sound(Sfx.COINS); bump("sold", n)
     }
 
     /** One line for the tracker: the first unfinished camp task. */
@@ -2340,7 +2425,7 @@ class Game(val seed: Int) {
         val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
         for (dy in -2..3) for (dz in -4..4) for (dx in -4..4) when (world.get(px + dx, py + dy, pz + dz)) {
             B.BENCH -> out.add(Recipes.BENCH); B.FURNACE -> { out.add(Recipes.FURNACE); out.add(Recipes.FIRE) }; B.CAMPFIRE -> out.add(Recipes.FIRE); B.ALTAR_USED, B.ALTAR -> out.add(Recipes.ALTAR)
-            B.SMELTER -> { out.add(Recipes.SMELTER); out.add(Recipes.FURNACE); out.add(Recipes.FIRE) }; B.TANNING_RACK -> out.add(Recipes.TANNING); B.DRYING_RACK -> out.add(Recipes.DRYING); B.LOOM -> out.add(Recipes.LOOM)
+            B.SMELTER -> { out.add(Recipes.SMELTER); out.add(Recipes.FURNACE); out.add(Recipes.FIRE) }; B.AETHER_FORGE -> { out.add(Recipes.FORGE); out.add(Recipes.SMELTER); out.add(Recipes.FURNACE) }; B.TANNING_RACK -> out.add(Recipes.TANNING); B.DRYING_RACK -> out.add(Recipes.DRYING); B.LOOM -> out.add(Recipes.LOOM)
         }
         return out
     }
@@ -2521,6 +2606,7 @@ class Game(val seed: Int) {
                 g.peddlerDialog(m, n)
             }
         }
+        if (buildings.any { it.plan == Plan.MARKET && it.done && dist2(it.cx, it.cz, m.x, m.z) < 400f }) opts.add(0, "Browse the shop" to { g -> g.dialog = null; g.openShop = true })
         opts += "That's all" to { g -> g.dialog = null }
         dialog = Dialog("${n.name}, a peddler", "A pack taller than they are, hung with pots and charms.\n\n\"Trade, friend? Fair prices, and no questions about where anything came from.\"", opts, 0xFFE8C46A)
     }
@@ -2738,6 +2824,9 @@ class Game(val seed: Int) {
             for (bl in b.plan.blocks(b.rot)) if (bl[3] == B.CROPS) buildJobs.add(intArrayOf(b.x + bl[0], b.y + bl[1], b.z + bl[2], B.CROPS))
         }
         if (buildings.any { it.plan == Plan.SHRINE && it.done }) stockpile.add(I.GLIMMER, 1)
+        // markets bring in silver every day; a clocktower keeps the traders coming
+        val markets = buildings.count { it.plan == Plan.MARKET && it.done }
+        if (markets > 0) { val k = (npcs.size * 2 + markets * 8) * (if (buildings.any { it.plan == Plan.CLOCKTOWER && it.done }) 2 else 1); stockpile.add(I.SILVER, k); say("The market brings $k silver into the stockpile.") }
         // a peddler keeps a stall at the market
         buildings.firstOrNull { it.plan == Plan.MARKET && it.done }?.let { mk ->
             if (mobs.none { it.type == MobType.PEDDLER && dist2(it.x, it.z, mk.cx, mk.cz) < 400f } && world.ready(mk.cx.toInt(), mk.cz.toInt()))
@@ -2778,7 +2867,7 @@ class Game(val seed: Int) {
         }
         if (hotbarItem() == I.BOAT && ray.water) return "Launch"
         if (hotbarItem() != I.BOAT && nearestBoat(2.2f) != null && !(ray.hit && B.def(ray.block).interact)) return "Board"
-        if (ray.hit && B.def(ray.block).interact) return when (ray.block) { B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw water"; B.HEARTH -> "Hearth"; B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM -> "Craft"; B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; else -> "Touch" }
+        if (ray.hit && B.def(ray.block).interact) return when (ray.block) { B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw water"; B.HEARTH -> "Hearth"; B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> "Craft"; B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; else -> "Touch" }
         val held = hotbarItem(); val d = I.def(held)
         if (held == I.HEARTH_TOKEN) return "Home"
         if (ray.water) { if (held == I.SKIN_EMPTY) return "Fill"; if (held == I.ROD) return "Fish"; if (d.kind != Kind.BLOCK) return "Drink" }
@@ -2991,7 +3080,7 @@ class Game(val seed: Int) {
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
             tipNow,
             dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
-            campLine(),
+            campLine(), guideNow,
         )
     }
 

@@ -281,6 +281,22 @@ class WorldGen(val seed: Int) {
             val wx = x0 + x; val wz = z0 + z
             val r = Noise.hash(wx, 3, wz, seed + 81)
             val bio = biomes[z * 16 + x]
+            // loose stones, fallen branches and the odd boulder: something to build with from the first minute
+            if (top == B.GRASS || top == B.SNOW_GRASS || top == B.DIRT || top == B.SAND || top == B.GRAVEL || top == B.ASH || top == B.MYCEL) {
+                val r2 = Noise.hash(wx, 5, wz, seed + 85)
+                val stoneRate = when (bio) { Biome.PEAKS, Biome.TUNDRA, Biome.ASHLANDS -> 0.03f; Biome.DESERT -> 0.012f; else -> 0.014f }
+                if (r2 < stoneRate) { c.setRaw(x, h + 1, z, B.LOOSE_STONES); continue }
+                val branchRate = when (bio) { Biome.FOREST, Biome.WEIRDWOOD, Biome.BLOSSOM, Biome.FUNGAL -> 0.02f; Biome.DESERT, Biome.ASHLANDS -> 0f; else -> 0.007f }
+                if (r2 < stoneRate + branchRate) { c.setRaw(x, h + 1, z, B.FALLEN_BRANCH); continue }
+                if (r2 > 0.9985f && x in 1..14 && z in 1..14 && top != B.SAND) {
+                    // a little boulder of grey stone, softened by moss
+                    c.setRaw(x, h + 1, z, B.STONE)
+                    if (r > 0.5f) c.setRaw(x + 1, h + 1, z, B.STONE)
+                    if (r > 0.3f) c.setRaw(x, h + 1, z + 1, B.STONE)
+                    if (r > 0.75f) c.setRaw(x, h + 2, z, B.STONE)
+                    continue
+                }
+            }
             val plant = when {
                 top == B.SAND && bio == Biome.DESERT -> if (r < 0.006f) B.CACTUS else -1
                 top == B.MUD || (bio == Biome.MARSH && top == B.GRASS) -> if (r < 0.16f) B.REED else if (r < 0.17f) B.MOONBLOOM else -1

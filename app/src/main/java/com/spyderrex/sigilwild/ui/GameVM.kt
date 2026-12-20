@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, CREATE, INTRO, PLAY }
-enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
+enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)
@@ -51,6 +51,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var dialog by mutableStateOf<com.spyderrex.sigilwild.game.Dialog?>(null)
     var craftStation by mutableIntStateOf(-1)
     var tipsOn by mutableStateOf(prefs.getBoolean("tips", true))
+    var guideOn by mutableStateOf(prefs.getBoolean("guide", true))
+    fun changeGuide(v: Boolean) { guideOn = v; prefs.edit().putBoolean("guide", v).apply() }
     var newDifficulty by mutableIntStateOf(prefs.getInt("newdiff", 1))
     var musicVol by mutableFloatStateOf(prefs.getFloat("music", 0.55f))
     var sfxVol by mutableFloatStateOf(prefs.getFloat("sfx", 0.8f))
@@ -100,7 +102,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val g = game ?: continue
                 hud = g.hud
                 tick++
-                if (g.openCraft) { g.openCraft = false; craftTab = 0; craftStation = g.craftStation; g.craftStation = -1; openMenu(Menu.CRAFT) }
+                if (g.openCraft) { g.openCraft = false; craftTab = 0; craftStation = g.craftStation; g.craftStation = -1; craftItemFocus = g.craftFocus; g.craftFocus = 0; openMenu(Menu.CRAFT) }
+                if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
+                if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
                 g.tipsOn = tipsOn
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { chestOpen = true; g.paused = true }
                 g.reading?.let { reading = it; g.reading = null; g.paused = true }
@@ -118,6 +122,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- character
     var pendingHero = com.spyderrex.sigilwild.game.Hero()
     var createForExisting = false
+    var craftItemFocus by mutableIntStateOf(0)
+    var buildFocus by mutableStateOf<com.spyderrex.sigilwild.game.Plan?>(null)
     var lookOnly = false
     fun startLookEdit() { val g = game ?: return; pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; lookOnly = true; menu = Menu.NONE; g.paused = true; screen = Screen.CREATE }
     fun startCreate() { pendingHero = com.spyderrex.sigilwild.game.Hero(); createForExisting = false; lookOnly = false; screen = Screen.CREATE }
