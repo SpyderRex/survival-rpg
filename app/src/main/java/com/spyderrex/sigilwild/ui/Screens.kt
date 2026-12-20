@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -835,7 +836,7 @@ private fun MapMenu(vm: GameVM) {
     FullPanel("World Map", onClose = { vm.closeMenu() }) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
-                .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }) {
+                .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }) {
                 Canvas(Modifier.fillMaxSize()) {
                     val cxw = g.player.x + pan.x; val czw = g.player.z + pan.y
                     fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
