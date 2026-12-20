@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
@@ -217,8 +219,25 @@ private fun PlayLayer(vm: GameVM) {
     val hud = vm.hud ?: return
     Box(Modifier.fillMaxSize()) {
         // look pad: drag anywhere that isn't a control
+        // one finger looks around; two fingers pinch the camera in and out (out to a high overhead view)
         Box(Modifier.fillMaxSize().pointerInput(g) {
-            detectDragGestures { change, amount -> change.consume(); g.input.look(amount.x, amount.y) }
+            awaitEachGesture {
+                awaitFirstDown()
+                var pinched = false
+                do {
+                    val ev = awaitPointerEvent()
+                    val down = ev.changes.filter { it.pressed }
+                    if (down.size >= 2) {
+                        pinched = true
+                        val z = ev.calculateZoom()
+                        if (z != 1f) vm.pinchZoom(z)
+                        ev.changes.forEach { it.consume() }
+                    } else if (down.size == 1 && !pinched) {
+                        val c = down[0]; val d = c.positionChange()
+                        if (d != Offset.Zero) { g.input.look(d.x, d.y); c.consume() }
+                    }
+                } while (ev.changes.any { it.pressed })
+            }
         })
         if (hud.loading) {
             Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) { Text("The land is being woven around you...", color = Dim, fontFamily = FontFamily.Serif) }
@@ -236,6 +255,10 @@ private fun PlayLayer(vm: GameVM) {
             TopButtons(vm, hud, Modifier)
             Spacer(Modifier.height(6.dp))
             Minimap(vm, g, hud)
+            if (vm.camZoom > 0.02f) {
+                Spacer(Modifier.height(4.dp))
+                Text("◎ Near view", color = Gold, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(10.dp)).clickable { vm.setZoom(0f) }.padding(horizontal = 10.dp, vertical = 5.dp))
+            }
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
@@ -416,6 +439,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
         Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     val under = g.underground
+    val near = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).filter { it.kind == Game.PlaceKind.STATION || it.kind == Game.PlaceKind.BUILDING || it.kind == Game.PlaceKind.BOAT || it.kind == Game.PlaceKind.MARK || it.kind == Game.PlaceKind.CATACOMB } }
     val ubmp = if (under) remember(vm.tick / 3) { undergroundBitmap(g, 20) } else null
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(108.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, if (under) Color(0xAA7AE07A) else Color(0x88E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(2.dp)) {
@@ -436,7 +460,8 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 for (dz in -1..1) for (dx in -1..1) { val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue; mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
                 val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
-                if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 4.5f)
+                for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
+                if (g.hasHome) { val ho = Offset((g.homeX + 0.5f - ox) * s + shift.x, (g.homeZ + 0.5f - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(g.homeX + 0.5f - g.player.x, g.homeZ + 0.5f - g.player.z, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
                 if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
                 for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
@@ -951,12 +976,22 @@ private fun MapMenu(vm: GameVM) {
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view centre from the player, in blocks
     if (g.underground) { UndergroundMapMenu(vm, g); return }
+    val places = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - g.player.x) * (it.x - g.player.x) + (it.z - g.player.z) * (it.z - g.player.z) } }
+    var selected by remember { mutableStateOf<Game.Place?>(null) }
+    val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
     FullPanel("World Map", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
                 .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { o -> val wx = g.player.x + pan.x + (o.x - size.width / 2) / zoom; val wz = g.player.z + pan.y + (o.y - size.height / 2) / zoom; vm.post { it.hasPin = true; it.pinX = wx; it.pinZ = wz; it.say("Pin placed. Its direction shows under the minimap.") } }) }) {
+                .pointerInput(Unit) { detectTapGestures(
+                    onTap = { o ->
+                        // tap an icon to pick that place
+                        var best: Game.Place? = null; var bd = (28.dp.toPx()) * (28.dp.toPx())
+                        for (pl in places) { val sx = (pl.x - g.player.x - pan.x) * zoom + size.width / 2 - o.x; val sz = (pl.z - g.player.z - pan.y) * zoom + size.height / 2 - o.y; val d = sx * sx + sz * sz; if (d < bd) { bd = d; best = pl } }
+                        selected = best
+                    },
+                    onLongPress = { o -> val wx = g.player.x + pan.x + (o.x - size.width / 2) / zoom; val wz = g.player.z + pan.y + (o.y - size.height / 2) / zoom; vm.post { it.guideTo("your pin", wx, wz) } }) }) {
                 Canvas(Modifier.fillMaxSize()) {
                     val cxw = g.player.x + pan.x; val czw = g.player.z + pan.y
                     fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
@@ -975,8 +1010,24 @@ private fun MapMenu(vm: GameVM) {
                     val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                     for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
                     for (b in g.buildings) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
-                    if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 8f)
-                    if (g.hasPin) mark(g.pinX, g.pinZ, Color(0xFF5AE0F0), 7f)
+                    // everything you built or found, with its name when there's room
+                    val nc = drawContext.canvas.nativeCanvas
+                    for (pl in places) {
+                        val o = scr(pl.x, pl.z)
+                        if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue
+                        val big = pl.kind == Game.PlaceKind.HOME || pl.kind == Game.PlaceKind.MARK || pl === selected
+                        val rr = if (big) 11f else 8.5f
+                        drawCircle(Color.Black, rr + 2.5f, o); drawCircle(Color(pl.color), rr, o)
+                        paint.color = android.graphics.Color.BLACK; paint.textSize = rr * 1.5f
+                        nc.drawText(pl.icon, o.x, o.y + rr * 0.52f, paint)
+                        if (big || zoom >= 1.4f) {
+                            paint.textSize = 26f; paint.color = android.graphics.Color.BLACK
+                            nc.drawText(pl.name, o.x + 1.5f, o.y + rr + 25.5f, paint)
+                            paint.color = pl.color.toInt(); nc.drawText(pl.name, o.x, o.y + rr + 24f, paint)
+                        }
+                    }
+                    selected?.let { val o = scr(it.x, it.z); drawCircle(Color.White, 17f, o, style = Stroke(3f)) }
+                    if (g.hasPin) { val o = scr(g.pinX, g.pinZ); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFF5AE0F0), 6.5f, o); drawLine(Color(0x885AE0F0), scr(g.player.x, g.player.z), o, 3f) }
                     val p = scr(g.player.x, g.player.z); val a = g.camYaw
                     drawCircle(Color.Black, 9f, p); drawCircle(Color.White, 6f, p)
                     drawLine(Color.White, p, p + Offset(cos(a) * 20f, sin(a) * 20f), 3f)
@@ -988,8 +1039,35 @@ private fun MapMenu(vm: GameVM) {
                 Text("You: ${vm.hud?.coords ?: ""}", color = Bone, fontSize = 13.sp)
                 val explored = img?.chunks ?: 0
                 Text("Explored: ${explored * 256 / 1000}k square paces (${explored} chunks)", color = Dim, fontSize = 11.sp)
-                Text("The map grows as you explore. Drag to look around, pinch to zoom. Press and hold anywhere to drop a pin.", color = Dim, fontSize = 11.sp)
-                if (g.hasPin) OutlinedButton(onClick = { vm.post { it.hasPin = false } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Remove pin", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
+                Text("The map grows as you explore. Drag to look around, pinch to zoom. Tap an icon to pick a place; press and hold anywhere to be guided there.", color = Dim, fontSize = 11.sp)
+                selected?.let { pl ->
+                    Spacer(Modifier.height(4.dp))
+                    Column(Modifier.fillMaxWidth().background(Color(0x33FFFFFF), RoundedCornerShape(6.dp)).padding(6.dp)) {
+                        Text("${pl.icon} ${pl.name}", color = Color(pl.color), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("${kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()}m ${g.dirName(pl.x - g.player.x, pl.z - g.player.z)} of you", color = Bone, fontSize = 12.sp)
+                        Row {
+                            Button(onClick = { vm.post { it.guideTo(pl.name, pl.x, pl.z) }; vm.closeMenu() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Guide me", fontSize = 12.sp) }
+                            if (pl.kind == Game.PlaceKind.MARK) { Spacer(Modifier.width(4.dp)); OutlinedButton(onClick = { val i = pl.ref.toInt(); vm.post { it.waypoints.getOrNull(i)?.let { w -> it.waypoints.remove(w) } }; selected = null }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Remove", color = Bone, fontSize = 12.sp) } }
+                        }
+                    }
+                }
+                if (g.hasPin) OutlinedButton(onClick = { vm.post { it.hasPin = false } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Stop guiding (${g.pinName})", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
+                OutlinedButton(onClick = { vm.post { it.markHere() } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("◆ Mark this spot", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
+                Spacer(Modifier.height(6.dp))
+                Text("PLACES (nearest first)", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (places.isEmpty()) Text("Nothing yet. What you build (beds, workbenches, chests, campfires, your Hearth and its buildings), your boats, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
+                for (pl in places.take(40)) {
+                    val d = kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()
+                    Row(Modifier.fillMaxWidth().clickable { selected = pl; pan = Offset(pl.x - g.player.x, pl.z - g.player.z) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pl.icon, color = Color(pl.color), fontSize = 14.sp, modifier = Modifier.width(20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(pl.name, color = Bone, fontSize = 12.sp, maxLines = 1)
+                            Text("${d}m ${g.dirName(pl.x - g.player.x, pl.z - g.player.z)}", color = Dim, fontSize = 10.sp)
+                        }
+                        Text("Go", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.clickable { vm.post { it.guideTo(pl.name, pl.x, pl.z) }; vm.closeMenu() }.padding(6.dp))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(4.dp))
                 Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
                 Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
@@ -1226,8 +1304,11 @@ Once your home is a Hamlet, raiders may come at dusk. You'll hear drums. Your wa
 CRAFTING STATIONS
 Tap Use on a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
-THE WORLD MAP
-Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Press and hold to drop a pin; its distance shows under the minimap, and an arrow points to it. A gold arrow points to your current quest.
+THE WORLD MAP AND FINDING YOUR WAY
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Everything you build (your Hearth, beds, workbenches, furnaces, chests, campfires, settlement buildings), your boats, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
+
+THE CAMERA
+Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Settings still chooses first or third person for the close view.
 
 UNDERGROUND MAPS
 Below ground the minimap turns into a floor plan of the passages you have walked (it says BELOW). Green marks the way out, and an arrow on the edge points to it; the distance shows under the minimap. Ladders are yellow, chests orange. Tap it for the full underground map. Back on the surface, the world map returns.
@@ -1239,6 +1320,7 @@ SHELTER
 Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Ladders let you climb: push forward or hold Jump.
 
 SURVIVAL
+You start with a stone blade, hide cap, coat and boots, a buckler, a bow with arrows, a knife, torches, a campfire and some food. Rain and night only make you chilly; real cold comes in the snow, high peaks, icy water and winter, and a roof over your head halves it. On Peaceful and Gentle, hunger, thirst and cold can weaken you but never kill you.
 Watch your life, food, water, warmth and will. Drink by aiming at water and tapping Use, or carry a waterskin. Cook meat at a furnace. Cold lands and nights chill you; stand near a torch to warm up. A bedroll sets where you wake if you fall, and lets you sleep through the night.
 
 THE NIGHT

@@ -63,6 +63,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var lookSpeed by mutableFloatStateOf(prefs.getFloat("look", 1f))
     var firstPerson by mutableStateOf(prefs.getBoolean("fp", false))
     var camDist by mutableFloatStateOf(prefs.getFloat("camdist", 4.2f))
+    var camZoom by mutableFloatStateOf(prefs.getFloat("camzoom", 0f))
 
     val atlas: IntArray = Atlas.build()
     private val icons = HashMap<Int, ImageBitmap>()
@@ -110,7 +111,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTo(g: Game) {
-        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist
+        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom
     }
 
     // ---------------------------------------------------------------- title
@@ -192,6 +193,17 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun changeBrightness(b: Float) { brightness = b; settings.brightness = b; prefs.edit().putFloat("bright", b).apply() }
     fun changeLook(v: Float) { lookSpeed = v; game?.lookSpeed = v; prefs.edit().putFloat("look", v).apply() }
     fun changeFirstPerson(v: Boolean) { firstPerson = v; game?.firstPerson = v; prefs.edit().putBoolean("fp", v).apply() }
+    /** Pinching in pulls the camera back, up to a high overhead view; pinching out brings it close again. */
+    fun pinchZoom(scale: Float) {
+        if (scale <= 0f) return
+        val z = (camZoom + (1f / scale - 1f) * 0.85f).coerceIn(0f, 1f)
+        setZoom(if (z < 0.015f) 0f else z)
+    }
+    fun setZoom(z: Float) {
+        val old = camZoom
+        camZoom = z; game?.camZoom = z
+        if ((old == 0f) != (z == 0f) || kotlin.math.abs(old - z) > 0.08f || z == 1f) prefs.edit().putFloat("camzoom", z).apply()
+    }
     fun changeCamDist(v: Float) { camDist = v; game?.camDist = v; prefs.edit().putFloat("camdist", v).apply() }
 
     override fun onCleared() { game?.world?.shutdown(); audio.release() }

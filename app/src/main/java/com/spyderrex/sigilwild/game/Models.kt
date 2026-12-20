@@ -54,11 +54,28 @@ object Models {
         out = o
         o.clear()
         val p = g.player
-        if (!g.firstPerson && !g.dead) {
+        if (!g.fpView && !g.dead) {
             begin(p.x, p.y, p.z, p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, 0f, 1f)
             player(g)
+            // from high up, a bright marker shows where you are
+            if (g.camZoom > 0.25f) {
+                val k = 0.4f + g.camZoom * 1.4f; val wl = light; light = 1f
+                box(0f, 2.4f + k, 0f, 0.18f * k, 0.18f * k, 0.18f * k, 0.785f, 0xFFE8A0L, 1f)
+                box(0f, 2.4f + k, 0f, 0.42f * k, 0.03f, 0.42f * k, 0f, 0xFFFFFFL, 1f)
+                light = wl
+            }
         }
         drops(g, camX, camZ)
+        // pillars of light over the place you're heading for, and over your Hearth
+        fun beam(x: Float, z: Float, col: Long, w: Float) {
+            val dx = x - camX; val dz = z - camZ
+            val d2 = dx * dx + dz * dz
+            if (d2 > 150f * 150f || d2 < 9f) return
+            begin(x, p.y - 12f, z, 0f, 1f, 0f, 0f, 1f)
+            box(0f, 30f, 0f, w, 30f, w, 0f, col, 1f)
+        }
+        if (g.hasPin) beam(g.pinX, g.pinZ, 0x5AE0F0L, 0.12f)
+        if (g.hasHome && !(g.hasPin && kotlin.math.abs(g.pinX - g.homeX - 0.5f) < 1f && kotlin.math.abs(g.pinZ - g.homeZ - 0.5f) < 1f)) beam(g.homeX + 0.5f, g.homeZ + 0.5f, 0xFF9A40L, 0.07f)
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue

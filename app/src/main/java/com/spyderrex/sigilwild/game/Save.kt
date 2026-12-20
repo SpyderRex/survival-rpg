@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 8
+    private const val VERSION = 9
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -68,6 +68,10 @@ object Save {
             val bl = g.boats.toList()
             o.writeInt(bl.size); for (b in bl) { o.writeFloat(b.x); o.writeFloat(b.y); o.writeFloat(b.z); o.writeFloat(b.yaw) }
             o.writeInt(bl.indexOf(g.riding))
+            // v9: places you built and marked
+            o.writeInt(g.marks.size); for ((k, v) in g.marks) { o.writeLong(k); o.writeInt(v) }
+            val wl = g.waypoints.toList(); o.writeInt(wl.size); for (w in wl) { o.writeUTF(w.name); o.writeFloat(w.x); o.writeFloat(w.y); o.writeFloat(w.z) }
+            o.writeUTF(g.pinName); o.writeFloat(g.camZoom)
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -198,6 +202,11 @@ object Save {
                         repeat(i.readInt()) { g.boats.add(Game.Boat(i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat())) }
                         val ri = i.readInt(); g.riding = g.boats.getOrNull(ri)
                     }
+                    if (version >= 9) {
+                        repeat(i.readInt()) { g.marks[i.readLong()] = i.readInt() }
+                        repeat(i.readInt()) { g.waypoints.add(Game.Waypoint(i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat())) }
+                        g.pinName = i.readUTF(); i.readFloat()
+                    } else g.needsMarkScan = true
                 } else g.difficulty = 1
             } else {
                 g.difficulty = 1

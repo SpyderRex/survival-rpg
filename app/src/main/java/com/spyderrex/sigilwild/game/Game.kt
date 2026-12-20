@@ -78,6 +78,7 @@ object Difficulty {
     val hp = floatArrayOf(0.5f, 0.75f, 1f, 1.35f)
     val dmg = floatArrayOf(0.4f, 0.55f, 1f, 1.4f)
     val drain = floatArrayOf(0.5f, 0.7f, 1f, 1.15f)
+    val chill = floatArrayOf(0.15f, 0.3f, 0.5f, 0.8f)
     val hostileCap = intArrayOf(0, 4, 7, 10)
 }
 
@@ -312,6 +313,12 @@ class Game(val seed: Int) {
     var camYaw = 0f; var camPitch = -0.25f
     @Volatile var camDist = 4.2f
     @Volatile var firstPerson = false
+    /** 0 = your chosen view; up to 1 = pulled far back, looking down on the land. Pinch to change. */
+    @Volatile var camZoom = 0f
+    /** How far the camera actually sits behind you this frame (for fog and the far plane). */
+    @Volatile var camBack = 0f
+    val fpView get() = firstPerson && camZoom < 0.02f
+    val zoomDist get() = camDist + camZoom * camZoom * 42f
     @Volatile var lookSpeed = 1f
     val camPos = FloatArray(3); val camDir = FloatArray(3)
 
@@ -329,6 +336,7 @@ class Game(val seed: Int) {
     val tabletBySanctum = ConcurrentHashMap<Long, Int>()
     val riddlesRead = ConcurrentHashMap<Long, String>()
     val chests = ConcurrentHashMap<Long, Inventory>()
+    private var gearPity = 0
     val lights = ConcurrentHashMap.newKeySet<Long>()     // player-placed light sources
     val biomesSeen = ConcurrentHashMap.newKeySet<Int>()
     val messages = CopyOnWriteArrayList<Message>()
@@ -379,6 +387,17 @@ class Game(val seed: Int) {
         camYaw = atan2((s.shaftZ0 + 2.5f) - player.z, (s.shaftX0 + 2.5f) - player.x)
         player.yaw = camYaw
         inv.add(I.SKIN_FULL, 1); inv.add(I.DUSKBERRY, 4)
+        // a traveller's bundle: enough to survive the first nights
+        val sr = Random(seed)
+        equip[Slot.WEAPON] = I.STONE_SWORD; equipMeta[Slot.WEAPON] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        equip[Slot.HEAD] = I.HIDE_CAP; equipMeta[Slot.HEAD] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        equip[Slot.BODY] = I.HIDE_ARMOR; equipMeta[Slot.BODY] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        equip[Slot.FEET] = I.HIDE_BOOTS; equipMeta[Slot.FEET] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        equip[Slot.SHIELD] = I.BUCKLER; equipMeta[Slot.SHIELD] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        inv.add(I.BOW, 1, Gear.pack(0, 0, 0, sr.nextInt(256))); inv.add(I.ARROW, 16); inv.add(I.FLINT_KNIFE, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
+        inv.add(B.TORCH, 8); inv.add(B.CAMPFIRE, 1); inv.add(I.COOKED_FISH, 3)
+        refreshGear()
+        say("Beside you lies a traveller's bundle: a stone blade, hide gear, a bow, torches and a campfire. Open Pack and Character to see it.")
         say("You wake by a cold hearth. Your chest holds a single thread of light.")
         say("Something old waits beneath the mossy pillars ahead.")
     }
@@ -500,9 +519,9 @@ class Game(val seed: Int) {
         } else rideBoat(dt, wantX, wantZ, mag)
         if (mag > 0.05f) {
             player.walkPhase += sqrt(player.vx * player.vx + player.vz * player.vz) * dt * 2.6f
-            if (!firstPerson) player.yaw = turnToward(player.yaw, atan2(player.vz, player.vx), dt * 12f)
+            if (!fpView) player.yaw = turnToward(player.yaw, atan2(player.vz, player.vx), dt * 12f)
         }
-        if (firstPerson) player.yaw = camYaw
+        if (fpView) player.yaw = camYaw
         if (player.y < -10) { player.y = world.surfaceY(floor(player.x).toInt(), floor(player.z).toInt()) + 2f; player.vy = 0f }
 
         updateCamera()
@@ -548,6 +567,7 @@ class Game(val seed: Int) {
         people(dt)
         stepWeather(dt)
         stepChimes(dt)
+        if (needsMarkScan) scanMarks()
         explore(dt)
         dungeons(dt)
         raids(dt)
@@ -604,23 +624,29 @@ class Game(val seed: Int) {
     private fun dist2(ax: Float, az: Float, bx: Float, bz: Float) = (ax - bx) * (ax - bx) + (az - bz) * (az - bz)
 
     fun updateCamera() {
-        val cp = cos(camPitch)
-        camDir[0] = cos(camYaw) * cp; camDir[1] = sin(camPitch); camDir[2] = sin(camYaw) * cp
+        // pulled back, the view tips down toward the land below
+        val zk = camZoom.coerceIn(0f, 1f); val tilt = (zk * 1.6f).coerceAtMost(1f).let { it * it * (3 - 2 * it) }
+        val pitch = camPitch + (min(camPitch, -1.2f) - camPitch) * tilt
+        val cp = cos(pitch)
+        camDir[0] = cos(camYaw) * cp; camDir[1] = sin(pitch); camDir[2] = sin(camYaw) * cp
         val ex = player.x; val ey = player.y + 1.62f; val ez = player.z
-        if (firstPerson) { camPos[0] = ex; camPos[1] = ey; camPos[2] = ez; return }
+        if (fpView) { camPos[0] = ex; camPos[1] = ey; camPos[2] = ez; camBack = 0f; return }
         // over the right shoulder, pulled in by walls
-        val rx = -sin(camYaw) * 0.55f; val rz = cos(camYaw) * 0.55f
+        val sh = 0.55f * (1f - tilt)
+        val rx = -sin(camYaw) * sh; val rz = cos(camYaw) * sh
         val tx = ex + rx; val ty = ey + 0.15f; val tz = ez + rz
         var d = 0.3f
-        val maxD = camDist
+        val maxD = zoomDist
         while (d < maxD) {
             val px = tx - camDir[0] * d; val py = ty - camDir[1] * d; val pz = tz - camDir[2] * d
             val id = world.get(floor(px).toInt(), floor(py).toInt(), floor(pz).toInt())
-            if (id < 0 || B.opaque[id] || B.solid[id]) { d -= 0.25f; break }
-            d += 0.2f
+            // far out, leaves and roofs don't pull the camera in (they'd hide everything)
+            if (id < 0 || ((zk < 0.3f || underground) && (B.opaque[id] || B.solid[id]))) { d -= 0.25f; break }
+            d += if (d > 8f) 0.6f else 0.2f
         }
         d = d.coerceIn(0.3f, maxD)
         camPos[0] = tx - camDir[0] * d; camPos[1] = ty - camDir[1] * d; camPos[2] = tz - camDir[2] * d
+        camBack = d
     }
 
     // ================================================================= survival
@@ -636,17 +662,25 @@ class Game(val seed: Int) {
         var cold = (if (bio == Biome.TUNDRA) 1.2f else 0f) + (if (bio == Biome.PEAKS && player.y > 60) 1f else 0f) + (if (isNight) 0.5f else 0f) + (if (player.inWater) 1.2f else 0f) +
             (if (season == 3 && bio != Biome.DESERT && bio != Biome.ASHLANDS) 0.7f else 0f) + (if (wet && (lw == Weather.RAIN || lw == Weather.STORM)) 0.5f else 0f) + (if (wet && lw == Weather.SNOW) 0.8f else 0f) - (if (season == 1) 0.3f else 0f)
         if (bio == Biome.ASHLANDS) cold = -1f
+        // shelter cuts the chill; the land is gentler in the first days
+        val harsh = bio == Biome.TUNDRA || (bio == Biome.PEAKS && player.y > 60) || season == 3 || player.inWater
+        if (cold > 0f) cold *= Difficulty.chill[difficulty] * (if (!exposed) 0.35f else 1f) * (if (day <= 3) 0.6f else 1f)
+        val floor = when { harsh -> 0f; day <= 3 || difficulty <= 1 -> 45f; else -> 25f }   // rain and night only make you chilly
         if (wet && (lw == Weather.RAIN || lw == Weather.STORM)) thirst = min(100f, thirst + dt * 0.25f)
         val nearFire = nearLight(5) || blessT > 0f
         val coat = gs.warmth * 0.15f
-        val delta = if (nearFire) 3f else if (cold > 0f) -cold * 0.9f + coat else if (cold < 0f) 1.5f else 0.6f
-        warmth = (warmth + delta * dt).coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
+        val delta = if (nearFire) 4f else if (cold > 0f) -cold * 0.9f + coat else if (cold < 0f) 1.5f else 1.2f
+        val w0 = warmth
+        warmth = (warmth + delta * dt).coerceAtMost(100f)
+        if (warmth < floor && delta < 0f) warmth = minOf(w0, warmth.coerceAtLeast(floor))
+        warmth = warmth.coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
         // breath
         if (player.headInWater) { air -= dt; if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
         // starving, parched, freezing
         var starve = 0f
-        if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.7f
-        if (starve > 0f) hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold")
+        if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.35f
+        // on Peaceful and Gentle, hunger, thirst and cold wear you down but never kill you
+        if (starve > 0f) { if (difficulty <= 1 && hp - starve * dt < maxHp * 0.15f) { if (hp > maxHp * 0.15f) hp = maxHp * 0.15f; tip("lowhp", "You are weak from hunger, thirst or cold. Eat, drink, and get warm by a fire or torch.") } else hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold") }
         else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)))
         if (hasHome && thirst < 100f) for (b in buildings) if (b.plan == Plan.WELL && b.done && dist2(player.x, player.z, b.cx, b.cz) < 30f * 30f) { thirst = min(100f, thirst + dt * 2f); break }
         if (blessT > 0f) { blessT -= dt; hp = min(maxHp.toFloat(), hp + dt * 1.2f) }
@@ -728,14 +762,14 @@ class Game(val seed: Int) {
 
     // ================================================================= aiming, mining, combat
     private fun aim() {
-        Raycast.cast(world, camPos[0], camPos[1], camPos[2], camDir[0], camDir[1], camDir[2], (if (firstPerson) 0f else camDist) + 5.5f, ray)
+        Raycast.cast(world, camPos[0], camPos[1], camPos[2], camDir[0], camDir[1], camDir[2], (if (fpView) 0f else camBack) + 5.5f, ray)
         if (ray.hit) {
             val ex = player.x - (ray.x + 0.5f); val ey = player.y + 1.6f - (ray.y + 0.5f); val ez = player.z - (ray.z + 0.5f)
             if (ex * ex + ey * ey + ez * ez > 6.2f * 6.2f) ray.hit = false
         }
         // creatures along the same ray
         targetMob = null
-        var best = if (ray.hit) ray.dist else (if (firstPerson) 0f else camDist) + 4.5f
+        var best = if (ray.hit) ray.dist else (if (fpView) 0f else camBack) + 4.5f
         talkMob = null
         for (m in mobs) {
             if (m.dead) continue
@@ -917,7 +951,7 @@ class Game(val seed: Int) {
         val id = world.get(x, y, z)
         if (id <= 0) return
         if (!world.set(x, y, z, B.AIR)) return
-        lights.remove(pack(x, y, z))
+        lights.remove(pack(x, y, z)); marks.remove(pack(x, y, z))
         sound(if (id == B.URN) Sfx.URN else Sfx.BREAK, x + 0.5f, z + 0.5f)
         if (id == B.HEARTH && hasHome && x == homeX && y == homeY && z == homeZ) { hasHome = false; say("Your Hearth goes cold. Your people will wait for a new one.") }
         chips(x + 0.5f, y + 0.5f, z + 0.5f, id, 10)
@@ -1047,12 +1081,14 @@ class Game(val seed: Int) {
             m.type == MobType.CUTTER -> 0.25f
             m.type == MobType.BONEGUARD -> 0.15f
             m.raider -> 0.12f
-            m.type.hostile -> 0.07f + m.level * 0.01f
+            m.type.hostile -> 0.14f + m.level * 0.015f
             m.type == MobType.BEAR -> 0.12f
             m.type == MobType.BOAR || m.type == MobType.FROSTWOLF -> 0.04f
             else -> 0f
         }
-        if (rnd.nextFloat() < gearChance) {
+        if (gearChance > 0f && m.type.hostile) gearPity++
+        if (rnd.nextFloat() < gearChance || (m.type.hostile && gearPity >= 5)) {
+            gearPity = 0
             val (gid, gm) = Gear.loot(rnd, tier + (if (m.champion) 1 else 0), if (m.champion) 1 else 0, if (m.champion) 2 else 0)
             dropAt(m.x, m.y + 0.5f, m.z, gid, 1, gm)
         }
@@ -1128,6 +1164,7 @@ class Game(val seed: Int) {
                 world.set(px, py + 1, pz, B.DOOR)
             }
             if (world.set(px, py, pz, held)) {
+                trackPlaced(px, py, pz, held)
                 bump("place_$held")
                 sound(Sfx.PLACE, px + 0.5f, pz + 0.5f)
                 if (held == B.HEARTH) setHome(px, py, pz)
@@ -1424,6 +1461,75 @@ class Game(val seed: Int) {
         return true
     }
 
+    // ---- places: what you have built and found, for the maps and for finding your way
+    class Place(val name: String, val icon: String, val x: Float, val z: Float, val color: Long, val kind: Int, val ref: Long = 0L)
+    class Waypoint(var name: String, val x: Float, val y: Float, val z: Float)
+    object PlaceKind { const val HOME = 0; const val STATION = 1; const val BUILDING = 2; const val BOAT = 3; const val SANCTUM = 4; const val CATACOMB = 5; const val CACHE = 6; const val MARK = 7 }
+    /** Things you placed that are worth finding again: beds, benches, furnaces, chests, campfires, hearths. */
+    val marks = ConcurrentHashMap<Long, Int>()
+    val waypoints = CopyOnWriteArrayList<Waypoint>()
+    @Volatile var pinName = "Pin"
+    var needsMarkScan = false
+    private val MARKED = intArrayOf(B.BED, B.BENCH, B.FURNACE, B.CHEST, B.CAMPFIRE, B.HEARTH)
+
+    fun markName(id: Int) = when (id) { B.BED -> "Bedroll"; B.BENCH -> "Workbench"; B.FURNACE -> "Furnace"; B.CHEST -> "Chest"; B.CAMPFIRE -> "Campfire"; B.HEARTH -> "Hearthstone"; else -> B.def(id).name }
+    fun markIcon(id: Int) = when (id) { B.BED -> "▬"; B.BENCH -> "⚒"; B.FURNACE -> "▲"; B.CHEST -> "▣"; B.CAMPFIRE -> "✶"; B.HEARTH -> "⌂"; else -> "•" }
+
+    fun places(): List<Place> {
+        val out = ArrayList<Place>()
+        if (hasHome) out.add(Place("Your Hearth" + (if (buildings.isNotEmpty()) " (${townName()})" else ""), "⌂", homeX + 0.5f, homeZ + 0.5f, 0xFFFF9A40, PlaceKind.HOME))
+        for (w in waypoints) out.add(Place(w.name, "◆", w.x, w.z, 0xFF5AE0F0, PlaceKind.MARK, waypoints.indexOf(w).toLong()))
+        for ((k, id) in marks) {
+            val (x, _, z) = unpack(k)
+            if (id == B.HEARTH && hasHome && x == homeX && z == homeZ) continue
+            out.add(Place(markName(id), markIcon(id), x + 0.5f, z + 0.5f, 0xFFE8D2A0, PlaceKind.STATION, k))
+        }
+        for (b in buildings) out.add(Place(b.plan.title + (if (b.done) "" else " (building)"), "■", b.cx, b.cz, 0xFFD8B080, PlaceKind.BUILDING))
+        for (b in boats) if (b !== riding) out.add(Place("Your boat", "⛵", b.x, b.z, 0xFF9AC8E8, PlaceKind.BOAT))
+        val rx = Sanctum.regionOf(player.x.toInt()); val rz = Sanctum.regionOf(player.z.toInt())
+        for (dz in -8..8) for (dx in -8..8) {
+            val s = Sanctum.of(seed, rx + dx, rz + dz) ?: continue
+            if (!mapColors.containsKey(Chunk.key(Math.floorDiv(s.shaftX0, 16), Math.floorDiv(s.shaftZ0, 16)))) continue
+            val done = solved.contains(Chunk.key(s.rx, s.rz))
+            out.add(Place("Sanctum" + (if (done) " (solved)" else ": " + Sanctum.puzzleNames[s.puzzle]), "✦", s.shaftX0 + 2.5f, s.shaftZ0 + 2.5f, if (done) 0xFFE8C46A else 0xFFB07AE0, PlaceKind.SANCTUM))
+        }
+        val drx = com.spyderrex.sigilwild.engine.Dungeon.regionOf(player.x.toInt()); val drz = com.spyderrex.sigilwild.engine.Dungeon.regionOf(player.z.toInt())
+        for (dz in -6..6) for (dx in -6..6) {
+            val d = com.spyderrex.sigilwild.engine.Dungeon.of(seed, drx + dx, drz + dz, world.gen) ?: continue
+            if (!mapColors.containsKey(Chunk.key(Math.floorDiv(d.ex, 16), Math.floorDiv(d.ez, 16)))) continue
+            val down = d.key in bossesDown
+            out.add(Place("Catacomb" + (if (down) " (cleared)" else " of ${d.bossName}"), "☗", d.ex + 0.5f, d.ez + 0.5f, if (down) 0xFF9A9AA0 else 0xFFE05A5A, PlaceKind.CATACOMB))
+        }
+        val ccx = Math.floorDiv(player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(player.z.toInt(), Caches.CELL)
+        for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in cachesKnown && !opened.contains(pack(c.x, c.y, c.z))) out.add(Place(c.name + " (unopened)", "✚", c.x + 0.5f, c.z + 0.5f, 0xFFE08A3A, PlaceKind.CACHE)) }
+        return out
+    }
+
+    fun guideTo(name: String, x: Float, z: Float) {
+        hasPin = true; pinX = x; pinZ = z; pinName = name
+        say("Guiding you to $name. Follow the blue arrow by the minimap and the pillar of light.")
+        tip("guide", "A blue pillar of light now stands over $name, and the line under the minimap tells you how far and which way. Open the map and tap Stop guiding to clear it.")
+    }
+
+    fun markHere(): Waypoint {
+        val w = Waypoint("Marker ${waypoints.size + 1}", player.x, player.y, player.z)
+        waypoints.add(w); say("You mark this spot on your map as ${w.name}.")
+        return w
+    }
+
+    private fun trackPlaced(x: Int, y: Int, z: Int, id: Int) { if (id in MARKED) marks[pack(x, y, z)] = id }
+
+    /** Old saves didn't keep a list of placed things: look around the Hearth once and find them. */
+    private fun scanMarks() {
+        if (!needsMarkScan || !hasHome) { needsMarkScan = false; return }
+        if (!world.readyAround(homeX + 0.5f, homeZ + 0.5f, 2)) return
+        needsMarkScan = false
+        for (z in homeZ - 48..homeZ + 48) for (x in homeX - 48..homeX + 48) for (y in homeY - 16..homeY + 24) {
+            val id = world.get(x, y, z)
+            if (id in MARKED && !(id == B.CHEST && Caches.at(world.gen, x, y, z) != null)) marks[pack(x, y, z)] = id
+        }
+    }
+
     private fun readTablet(s: Sanctum?) {
         if (s == null) return
         val k = skey(s)
@@ -1548,7 +1654,7 @@ class Game(val seed: Int) {
         val p = power * (1f + (rank - 1) * 0.25f)
         when (sg) {
             Sigil.LUMEN -> { wispT = 120f + 60f * rank; say("A wisp of light kindles at your shoulder.") }
-            Sigil.KINDLE -> projectiles.add(Projectile(camPos[0] + camDir[0] * (if (firstPerson) 0.6f else camDist), camPos[1] + camDir[1] * (if (firstPerson) 0.6f else camDist), camPos[2] + camDir[2] * (if (firstPerson) 0.6f else camDist), camDir[0] * 24f, camDir[1] * 24f, camDir[2] * 24f, (12 * p).toInt(), sg.color))
+            Sigil.KINDLE -> projectiles.add(Projectile(camPos[0] + camDir[0] * (if (fpView) 0.6f else camBack), camPos[1] + camDir[1] * (if (fpView) 0.6f else camBack), camPos[2] + camDir[2] * (if (fpView) 0.6f else camBack), camDir[0] * 24f, camDir[1] * 24f, camDir[2] * 24f, (12 * p).toInt(), sg.color))
             Sigil.MEND -> { hp = min(maxHp.toFloat(), hp + 25f * p); hunger = min(100f, hunger + 6f) }
             Sigil.STRIDE -> { player.vx = camDir[0] * 15f * min(p, 1.6f); player.vz = camDir[2] * 15f * min(p, 1.6f); player.vy = 7.5f; player.onGround = false }
             Sigil.ROOT -> if (!rootBridge(rank)) { say("Point at the ground or a wall."); return }
@@ -2597,8 +2703,8 @@ class Game(val seed: Int) {
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
             talkMob?.let { "Tap Use to talk to ${it.title}" },
             if (underground && exitName != null) { val d = sqrt(dist2(player.x, player.z, exitX, exitZ)); if (d < 2.5f) "$exitName: here, climb!" else "$exitName ${d.toInt()}m ${dirName(exitX - player.x, exitZ - player.z)}" }
-            else if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}") + (if (hasPin) "  ◆ ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
-            else if (hasPin) "◆ Pin ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
+            else if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}") + (if (hasPin) "  ◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
+            else if (hasPin) "◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
             useLabel(), planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> " · building ${b.plan.title.lowercase()}" } ?: "") else null,

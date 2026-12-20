@@ -229,7 +229,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         // ---- camera
         val aspect = vw.toFloat() / vh
         val fovy = (settings.fov * PI / 180f).toFloat() / aspect.coerceAtLeast(1f) * 1.25f
-        val proj = perspective(fovy.coerceIn(0.7f, 1.3f), aspect, 0.08f, settings.radius * 16f + 24f)
+        val proj = perspective(fovy.coerceIn(0.7f, 1.3f), aspect, 0.08f, settings.radius * 16f + 24f + g.camBack)
         val cp = g.camPos; val cd = g.camDir
         val view = lookAt(cp[0], cp[1], cp[2], cp[0] + cd[0], cp[1] + cd[1], cp[2] + cd[2])
         mul(proj, view, vp)
@@ -268,8 +268,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
         val weatherFog = when (g.weather) { com.spyderrex.sigilwild.game.Weather.FOG -> 0.75f; com.spyderrex.sigilwild.game.Weather.STORM -> 0.5f; com.spyderrex.sigilwild.game.Weather.SNOW -> 0.45f; com.spyderrex.sigilwild.game.Weather.RAIN -> 0.3f; else -> 0f } * wa
-        val fogEnd = if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog)
-        val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f
+        val fogEnd = if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog) + g.camBack * 0.85f
+        val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f + g.camBack * 0.3f
 
         // ---- dynamic lights (nearest four)
         var dn = 0
