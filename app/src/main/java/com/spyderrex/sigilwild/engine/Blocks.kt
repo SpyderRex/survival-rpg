@@ -17,7 +17,9 @@ object T {
     const val PLATE = 53; const val PALE_LOG = 54; const val PALE_LOG_TOP = 55; const val VIOLET_LEAVES = 56
     const val PEDESTAL = 57; const val PEDESTAL_EMPTY = 58; const val TABLET = 59; const val ALTAR_USED = 60
     const val SANDSTONE = 61; const val MUD = 62; const val REED = 63
-    const val COUNT = 64
+    const val CAMPFIRE = 64; const val DOOR = 65; const val DOOR_OPEN = 66; const val LADDER = 67
+    const val THATCH = 68; const val STONE_BRICK = 69; const val GRAVEL = 70; const val THATCH_SIDE = 71
+    const val COUNT = 72
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -56,7 +58,9 @@ object B {
     const val LANTERN = 42; const val MOSSY = 43; const val BED = 44; const val PLATE = 45; const val PALE_LOG = 46
     const val VIOLET_LEAVES = 47; const val PEDESTAL = 48; const val PEDESTAL_EMPTY = 49; const val TABLET = 50
     const val ALTAR_USED = 51; const val SANDSTONE = 52; const val MUD = 53; const val REED = 54; const val SNOW_GRASS = 55
-    const val COUNT = 56
+    const val CAMPFIRE = 56; const val DOOR = 57; const val DOOR_OPEN = 58; const val LADDER = 59; const val THATCH = 60
+    const val STONE_BRICK = 61; const val GRAVEL = 62
+    const val COUNT = 63
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -113,6 +117,13 @@ object B {
         d(BlockDef(SANDSTONE, "Sandstone", hardness = 1.2f, tool = Tool.PICK, tier = 1, top = T.SANDSTONE))
         d(BlockDef(MUD, "Mud", hardness = 0.5f, tool = Tool.SHOVEL, top = T.MUD))
         d(BlockDef(REED, "Reed", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.REED, drop = 133, replaceable = true))
+        d(BlockDef(CAMPFIRE, "Campfire", shape = Shape.CROSS, solid = false, opaque = false, light = 13, hardness = 0.4f, top = T.CAMPFIRE, interact = true))
+        d(BlockDef(DOOR, "Door", opaque = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR, interact = true))
+        d(BlockDef(DOOR_OPEN, "Open Door", solid = false, opaque = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR_OPEN, drop = DOOR, interact = true))
+        d(BlockDef(LADDER, "Ladder", solid = false, opaque = false, hardness = 0.4f, tool = Tool.AXE, top = T.LADDER))
+        d(BlockDef(THATCH, "Thatch", hardness = 0.4f, top = T.THATCH, side = T.THATCH_SIDE))
+        d(BlockDef(STONE_BRICK, "Stone Bricks", hardness = 2.0f, tool = Tool.PICK, tier = 1, top = T.STONE_BRICK))
+        d(BlockDef(GRAVEL, "Gravel", hardness = 0.6f, tool = Tool.SHOVEL, top = T.GRAVEL))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

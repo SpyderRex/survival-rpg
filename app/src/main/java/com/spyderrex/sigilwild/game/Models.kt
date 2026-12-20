@@ -71,6 +71,15 @@ object Models {
                 MobType.WARDEN -> warden(m)
                 MobType.FROSTWOLF -> wolf(m)
                 MobType.WISP -> wisp(g, m)
+                MobType.RABBIT -> hare(m)
+                MobType.BOAR -> boar(m)
+                MobType.DUSKFOWL -> fowl(m)
+                MobType.BEAR -> bear(m)
+                MobType.ELK -> elk(m)
+                MobType.SKINK -> skink(m)
+                MobType.TOAD -> toad(m)
+                MobType.FOX -> fox(m)
+                MobType.MOTH -> moth(g, m)
             }
         }
     }
@@ -208,6 +217,124 @@ object Models {
         box(0.64f, 0.78f, -0.06f, 0.01f, 0.02f, 0.02f, 0f, 0x6AC8FFL, 1f)
         box(0.64f, 0.78f, 0.06f, 0.01f, 0.02f, 0.02f, 0f, 0x6AC8FFL, 1f)
         box(-0.5f, 0.7f, 0f, 0.18f, 0.04f, 0.04f, -0.5f + sw * 0.2f, fur)
+    }
+
+    private fun quad(m: Mob, legLen: Float, fx: Float, fz: Float, legW: Float, legCol: Long, rate: Float = 2.6f, amp: Float = 0.6f) {
+        val sw = sin(m.walkPhase * rate) * amp
+        for ((x, z, ph) in listOf(Triple(fx, -fz, 1f), Triple(fx, fz, -1f), Triple(-fx, -fz, -1f), Triple(-fx, fz, 1f))) limb(x, legLen, z, legLen, legW, legW, sw * ph, legCol)
+    }
+
+    private fun hare(m: Mob) {
+        val hop = abs(sin(m.walkPhase * 3f)) * 0.15f
+        val fur = 0xA89070L
+        box(0f, 0.22f + hop, 0f, 0.2f, 0.12f, 0.12f, 0f, fur)
+        box(0.2f, 0.33f + hop, 0f, 0.08f, 0.08f, 0.08f, 0f, fur)
+        box(0.17f, 0.48f + hop, -0.04f, 0.02f, 0.1f, 0.025f, -0.2f, 0xC8B090L)
+        box(0.17f, 0.48f + hop, 0.04f, 0.02f, 0.1f, 0.025f, -0.2f, 0xC8B090L)
+        box(-0.21f, 0.26f + hop, 0f, 0.04f, 0.04f, 0.04f, 0f, 0xF0E8E0L)
+        box(0.1f, 0.06f + hop * 0.5f, -0.07f, 0.06f, 0.06f, 0.03f, 0f, fur); box(0.1f, 0.06f + hop * 0.5f, 0.07f, 0.06f, 0.06f, 0.03f, 0f, fur)
+        box(-0.12f, 0.08f, -0.08f, 0.09f, 0.07f, 0.04f, 0f, fur); box(-0.12f, 0.08f, 0.08f, 0.09f, 0.07f, 0.04f, 0f, fur)
+        box(0.28f, 0.36f + hop, -0.04f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L); box(0.28f, 0.36f + hop, 0.04f, 0.005f, 0.015f, 0.015f, 0f, 0x101010L)
+    }
+
+    private fun boar(m: Mob) {
+        val hide = 0x4A3A30L
+        quad(m, 0.42f, 0.25f, 0.15f, 0.06f, 0x3A2E26L, 3f)
+        box(0f, 0.55f, 0f, 0.42f, 0.18f, 0.2f, 0f, hide)
+        box(-0.05f, 0.74f, 0f, 0.36f, 0.04f, 0.05f, 0f, 0x2A201AL)        // bristles
+        box(0.45f, 0.5f, 0f, 0.14f, 0.13f, 0.14f, 0f, hide)
+        box(0.6f, 0.45f, 0f, 0.05f, 0.07f, 0.08f, 0f, 0x8A6A5AL)
+        box(0.58f, 0.4f, -0.1f, 0.03f, 0.06f, 0.015f, 0.6f, 0xE8DCC0L); box(0.58f, 0.4f, 0.1f, 0.03f, 0.06f, 0.015f, 0.6f, 0xE8DCC0L)
+        box(0.55f, 0.58f, -0.07f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF3A2AL else 0x101010L, if (m.aggro) 1f else 0f)
+        box(0.55f, 0.58f, 0.07f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF3A2AL else 0x101010L, if (m.aggro) 1f else 0f)
+    }
+
+    private fun fowl(m: Mob) {
+        val sw = sin(m.walkPhase * 4f) * 0.6f
+        val body = 0x5A5068L
+        limb(0f, 0.25f, -0.06f, 0.25f, 0.02f, 0.02f, sw, 0xD8A040L); limb(0f, 0.25f, 0.06f, 0.25f, 0.02f, 0.02f, -sw, 0xD8A040L)
+        box(0f, 0.35f, 0f, 0.17f, 0.12f, 0.12f, 0f, body)
+        box(-0.2f, 0.43f, 0f, 0.06f, 0.1f, 0.08f, -0.6f, 0x3A3448L)      // tail
+        box(0.15f, 0.52f, 0f, 0.07f, 0.07f, 0.06f, 0f, body)
+        box(0.24f, 0.5f, 0f, 0.04f, 0.02f, 0.02f, 0f, 0xE8B040L)
+        box(0.15f, 0.61f, 0f, 0.04f, 0.03f, 0.015f, 0f, 0xD04040L)        // comb
+        box(0.2f, 0.54f, -0.05f, 0.005f, 0.012f, 0.012f, 0f, 0x101010L); box(0.2f, 0.54f, 0.05f, 0.005f, 0.012f, 0.012f, 0f, 0x101010L)
+    }
+
+    private fun bear(m: Mob) {
+        val fur = 0x5A4A42L
+        quad(m, 0.55f, 0.35f, 0.24f, 0.11f, 0x4A3C34L, 2f, 0.5f)
+        box(0f, 0.85f, 0f, 0.6f, 0.33f, 0.36f, 0f, fur)
+        box(-0.05f, 1.15f, 0f, 0.35f, 0.08f, 0.3f, 0f, 0x6A5A50L)        // ashen hump
+        box(0.65f, 0.95f, 0f, 0.22f, 0.21f, 0.22f, 0f, fur)
+        box(0.86f, 0.88f, 0f, 0.08f, 0.09f, 0.1f, 0f, 0x8A7A6AL)
+        box(0.6f, 1.18f, -0.15f, 0.05f, 0.05f, 0.04f, 0f, fur); box(0.6f, 1.18f, 0.15f, 0.05f, 0.05f, 0.04f, 0f, fur)
+        box(0.86f, 1.02f, -0.09f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF6A2AL else 0x101010L, if (m.aggro) 1f else 0f)
+        box(0.86f, 1.02f, 0.09f, 0.005f, 0.02f, 0.02f, 0f, if (m.aggro) 0xFF6A2AL else 0x101010L, if (m.aggro) 1f else 0f)
+    }
+
+    private fun elk(m: Mob) {
+        val hide = 0x8A8478L
+        quad(m, 0.85f, 0.32f, 0.16f, 0.06f, 0x5A564EL, 2.4f, 0.55f)
+        box(0f, 1.05f, 0f, 0.5f, 0.22f, 0.22f, 0f, hide)
+        box(0.42f, 1.3f, 0f, 0.1f, 0.25f, 0.1f, -0.5f, hide)              // neck
+        box(0.62f, 1.5f, 0f, 0.17f, 0.1f, 0.1f, 0f, hide)
+        for (side in listOf(-1f, 1f)) {
+            box(0.55f, 1.75f, side * 0.15f, 0.025f, 0.18f, 0.025f, -0.3f, 0xD8CCB0L)
+            box(0.5f, 1.88f, side * 0.28f, 0.12f, 0.02f, 0.025f, 0f, 0xD8CCB0L)
+            box(0.65f, 1.85f, side * 0.25f, 0.02f, 0.07f, 0.02f, 0f, 0xD8CCB0L)
+        }
+        box(0.75f, 1.55f, -0.07f, 0.005f, 0.02f, 0.02f, 0f, 0x101010L); box(0.75f, 1.55f, 0.07f, 0.005f, 0.02f, 0.02f, 0f, 0x101010L)
+        box(-0.5f, 1.12f, 0f, 0.04f, 0.07f, 0.04f, 0f, 0xE8E0D0L)
+    }
+
+    private fun skink(m: Mob) {
+        val t = m.walkPhase * 4f
+        val scale = 0xC8A060L
+        box(0f, 0.14f, 0f, 0.26f, 0.07f, 0.1f, 0f, scale)
+        box(0.3f, 0.15f, 0f, 0.09f, 0.06f, 0.07f, 0f, 0xB89050L)
+        box(-0.38f, 0.12f, sin(t) * 0.05f, 0.16f, 0.03f, 0.03f, 0f, scale)
+        for ((x, z) in listOf(0.15f to -0.13f, 0.15f to 0.13f, -0.15f to -0.13f, -0.15f to 0.13f)) box(x + sin(t + x * 10) * 0.03f, 0.06f, z, 0.03f, 0.05f, 0.05f, 0f, 0xA88040L)
+        box(0.38f, 0.18f, -0.05f, 0.005f, 0.012f, 0.012f, 0f, 0x101010L); box(0.38f, 0.18f, 0.05f, 0.005f, 0.012f, 0.012f, 0f, 0x101010L)
+        box(-0.05f, 0.21f, 0f, 0.2f, 0.01f, 0.03f, 0f, 0x8A5A30L)
+    }
+
+    private fun toad(m: Mob) {
+        val hop = abs(sin(m.walkPhase * 2.5f)) * 0.12f
+        val skin = 0x4A6A3AL
+        box(0f, 0.16f + hop, 0f, 0.2f, 0.12f, 0.2f, 0f, skin)
+        box(0.06f, 0.26f + hop, 0f, 0.1f, 0.03f, 0.16f, 0f, 0x6A8A4AL)
+        box(0.12f, 0.3f + hop, -0.1f, 0.04f, 0.04f, 0.04f, 0f, 0xE8D040L); box(0.12f, 0.3f + hop, 0.1f, 0.04f, 0.04f, 0.04f, 0f, 0xE8D040L)
+        box(0.15f, 0.31f + hop, -0.1f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L); box(0.15f, 0.31f + hop, 0.1f, 0.01f, 0.02f, 0.02f, 0f, 0x101010L)
+        box(-0.1f, 0.05f, -0.2f, 0.12f, 0.05f, 0.05f, 0f, skin); box(-0.1f, 0.05f, 0.2f, 0.12f, 0.05f, 0.05f, 0f, skin)
+        box(0.13f, 0.05f, -0.15f, 0.05f, 0.05f, 0.04f, 0f, skin); box(0.13f, 0.05f, 0.15f, 0.05f, 0.05f, 0.04f, 0f, skin)
+        if (sin(m.hoverPhase + System.nanoTime() / 4e8f) > 0.9f) box(0.15f, 0.1f + hop, 0f, 0.05f, 0.05f, 0.08f, 0f, 0x8AAA6AL)  // throat sac
+    }
+
+    private fun fox(m: Mob) {
+        val fur = 0xD8743AL
+        quad(m, 0.3f, 0.2f, 0.1f, 0.04f, 0x3A2A22L, 3.2f)
+        box(0f, 0.4f, 0f, 0.28f, 0.11f, 0.11f, 0f, fur)
+        box(0.32f, 0.47f, 0f, 0.1f, 0.09f, 0.09f, 0f, fur)
+        box(0.45f, 0.43f, 0f, 0.06f, 0.04f, 0.04f, 0f, 0xE8E0D0L)
+        box(0.3f, 0.6f, -0.05f, 0.025f, 0.05f, 0.025f, 0f, fur); box(0.3f, 0.6f, 0.05f, 0.025f, 0.05f, 0.025f, 0f, fur)
+        box(-0.42f, 0.45f, 0f, 0.18f, 0.07f, 0.07f, 0.35f, fur)
+        box(-0.58f, 0.52f, 0f, 0.05f, 0.05f, 0.05f, 0f, 0xF0E8E0L)
+        box(0.42f, 0.5f, -0.045f, 0.005f, 0.014f, 0.014f, 0f, 0x101010L); box(0.42f, 0.5f, 0.045f, 0.005f, 0.014f, 0.014f, 0f, 0x101010L)
+    }
+
+    private fun moth(g: Game, m: Mob) {
+        val t = System.nanoTime() / 1e9f + m.hoverPhase
+        val flap = sin(t * 18f) * 0.7f
+        val l = light; light = max(light, 0.6f)
+        box(0f, 0.2f, 0f, 0.12f, 0.05f, 0.05f, 0f, 0x8A7A6AL)
+        val wr = 0.2f
+        // wings rise and fall as two plates either side
+        box(0.02f, 0.2f + sin(flap) * 0.1f, -wr, 0.12f, 0.01f, 0.18f, 0f, 0xD8C8A0L)
+        box(0.02f, 0.2f + sin(flap) * 0.1f, wr, 0.12f, 0.01f, 0.18f, 0f, 0xD8C8A0L)
+        box(-0.1f, 0.2f, 0f, 0.04f, 0.04f, 0.04f, 0f, 0xFFE080L, 1f)      // the lantern glow on its tail
+        light = l
+        if (sin(t * 5f) > 0.97f && g.particles.size < 500) g.particles.add(Particle(m.x, m.y + 0.2f, m.z, 0f, -0.3f, 0f, 0.9f, 0xFFFFE080.toInt(), 0.04f, 0.2f, true))
     }
 
     private fun wisp(g: Game, m: Mob) {

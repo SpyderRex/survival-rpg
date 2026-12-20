@@ -85,7 +85,7 @@ class WorldGen(val seed: Int) {
         if (steep >= 4 && bio != Biome.DESERT) return B.STONE
         return when (bio) {
             Biome.DESERT -> B.SAND
-            Biome.SHORE -> if (h < Chunk.SEA - 3) B.CLAY else B.SAND
+            Biome.SHORE -> if (h < Chunk.SEA - 3) (if ((h * 7 + steep) % 3 == 0) B.GRAVEL else B.CLAY) else B.SAND
             Biome.TUNDRA -> B.SNOW_GRASS
             Biome.PEAKS -> if (h > 70) B.SNOW else B.STONE
             Biome.MARSH -> if (h <= Chunk.SEA) B.MUD else B.GRASS
@@ -149,10 +149,11 @@ class WorldGen(val seed: Int) {
                     y < 22 && r < (if (weird) 0.004f else 0.0016f) -> B.AETHER_ORE
                     y < 44 && r < 0.008f -> B.IRON_ORE
                     r < 0.02f -> B.COAL_ORE
+                    y > 18 -> B.GRAVEL
                     else -> -1
                 }
                 if (ore < 0) continue
-                val size = if (ore == B.COAL_ORE) 5 else if (ore == B.IRON_ORE) 4 else 3
+                val size = if (ore == B.GRAVEL) 7 else if (ore == B.COAL_ORE) 5 else if (ore == B.IRON_ORE) 4 else 3
                 var px = x; var py = y; var pz = z
                 for (k in 0 until size) {
                     if (px in 0..15 && pz in 0..15 && py in 1 until Chunk.H && c.get(px, py, pz) == B.STONE) c.setRaw(px, py, pz, ore)
@@ -248,7 +249,7 @@ class WorldGen(val seed: Int) {
             val r = abs(dx) + abs(dz) + (if (dy > 0) dy * 2 else 0)
             if (r <= 3 && !(abs(dx) == 2 && abs(dz) == 2 && Noise.hash(x + dx, yy, z + dz, seed) < 0.6f)) put(c, x + dx, yy, z + dz, B.LEAVES, false)
         }
-        put(c, x, y + trunk + 2, z, B.LEAVES, false)
+        put(c, x, y + trunk + 1, z, B.LEAVES, false)
         for (k in 0 until trunk + 1) put(c, x, y + k, z, B.LOG, true)
     }
 

@@ -70,6 +70,17 @@ object ItemArt {
             I.ASH_WAND, I.AETHER_STAFF -> { line(3, 14, 11, 4, if (id == I.ASH_WAND) c(0xD8D2E6) else c(0x9B7FD0), 2); disc(12f, 3.5f, 2.4f, if (id == I.ASH_WAND) c(0xFFF0A0) else c(0x7AE0FF), c(0xFFFFFF)) }
             I.HIDE_ARMOR, I.IRON_ARMOR -> { for (y in 2..14) for (x in 2..13) { val arm = y < 7 && (x < 5 || x > 10); val body = x in 4..11; if ((arm || body) && !(y < 4 && x in 6..9)) p(x, y, shade(main, 0.8f + Noise.hash(x, y, 9) * 0.25f)) } }
             I.CHART -> { for (y in 3..12) for (x in 2..13) p(x, y, c(0xE8DCB8)); line(4, 10, 8, 6, c(0x8A2E2E)); line(8, 6, 11, 8, c(0x8A2E2E)); disc(11.5f, 7.5f, 1.4f, c(0xD04040)); for (x in 2..13) { p(x, 3, c(0xB8A880)); p(x, 12, c(0xB8A880)) } }
+            I.FLINT -> { for (y in 4..13) for (x in 4..12) if (x - 4 >= (13 - y) / 3 && 12 - x >= (y - 4) / 3) p(x, y, if (x + y < 14) c(0x7A7A88) else main) }
+            I.FEATHER -> { line(4, 13, 11, 3, c(0xC8C0B0)); for (i in 0 until 8) { line(5 + i, 11 - i, 3 + i, 9 - i, main); line(6 + i, 12 - i, 8 + i, 12 - i, shade(main, 0.85f)) } }
+            I.ARROW -> { line(3, 13, 12, 4, WOOD); p(12, 3, c(0x5A5A66)); p(13, 3, c(0x5A5A66)); p(12, 2, c(0x5A5A66)); p(13, 4, c(0x5A5A66)); line(2, 12, 4, 14, c(0xE8E0D0)); line(3, 11, 5, 13, c(0xE8E0D0)) }
+            I.RAW_FISH, I.COOKED_FISH -> { for (y in 5..11) for (x in 2..11) { val dy = (y - 8f) / 3.2f; val dx = (x - 6.5f) / 5f; if (dx * dx + dy * dy < 1) p(x, y, shade(main, 0.85f + (11 - y) * 0.04f)) }; for (y in 5..11) if (kotlin.math.abs(y - 8) <= (13 - 11)) { p(12, y, main); p(13, y, main) }; p(4, 7, DARK) }
+            I.EGG, I.ROAST_EGG -> { for (y in 3..13) for (x in 4..11) { val dx = (x - 7.5f) / 4f; val dy = (y - 8.5f) / 5.2f; if (dx * dx + dy * dy < 1) p(x, y, if (dx + dy < -0.6f) c(0xFFFFFF) else shade(main, 0.9f + Noise.hash(x, y, 3) * 0.15f)) } }
+            I.FUR -> { for (y in 3..13) for (x in 2..13) if (Noise.hash(x, y, 11) > 0.1f && !((x == 2 || x == 13) && (y == 3 || y == 13))) p(x, y, shade(main, 0.75f + Noise.hash(x, y, 12) * 0.4f)) }
+            I.TUSK -> { for (i in 0 until 10) { val x = 3 + i; val y = 12 - (i * i) / 10; p(x, y, main); p(x, y + 1, shade(main, 0.8f)) } }
+            I.BOW -> { for (i in 0..12) { val y = 2 + i; val x = 5 + ((6 - kotlin.math.abs(i - 6)) * 5) / 6; p(x, y, main); p(x + 1, y, shade(main, 0.8f)) }; line(5, 2, 5, 14, c(0xE8E0D0)) }
+            I.ROD -> { line(3, 14, 12, 2, WOOD, 1); line(12, 2, 13, 10, c(0xD8D8D8)); p(13, 11, c(0xD04040)) }
+            I.FUR_COAT -> { for (y in 2..14) for (x in 2..13) { val arm = y < 7 && (x < 5 || x > 10); val body = x in 4..11; if ((arm || body) && !(y < 4 && x in 6..9)) p(x, y, shade(main, 0.7f + Noise.hash(x, y, 13) * 0.4f)) }; for (x in 3..12) p(x, 2, c(0xD8C8B0)) }
+            I.SPEAR -> { line(3, 14, 11, 4, WOOD, 1); for ((dx, dy) in listOf(11 to 4, 12 to 3, 13 to 2, 12 to 2, 13 to 3, 11 to 3)) p(dx, dy, main); p(10, 6, c(0x9ACB6A)) }
             else -> disc(8f, 8f, 5f, main)
         }
         // dark outline for readability

@@ -1,0 +1,114 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Biome
+import com.spyderrex.sigilwild.engine.Sanctum
+import kotlin.random.Random
+
+/** One step of the main questline. progress() returns how far along it is, out of target. */
+class QuestDef(
+    val title: String,
+    val text: String,
+    val goal: String,
+    val target: Int,
+    val progress: (Game) -> Int,
+    val reward: List<Pair<Int, Int>> = emptyList(),
+    val xp: Int = 4,
+    val pointer: ((Game) -> FloatArray?)? = null,
+)
+
+/** A daily Hearth task, measured from the moment it was given. */
+class Task(val title: String, val key: String, val target: Int, val start: Int, val xp: Int, val rewardId: Int, val rewardN: Int) {
+    var done = false
+}
+
+object Quests {
+    private fun homeShaft(g: Game): FloatArray? = Sanctum.of(g.seed, 0, 0)?.let { floatArrayOf(it.shaftX0 + 2.5f, it.shaftZ0 + 2.5f) }
+
+    private fun nearestUnsolved(g: Game): FloatArray? {
+        val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
+        var best: FloatArray? = null; var bd = Float.MAX_VALUE
+        for (dz in -3..3) for (dx in -3..3) {
+            val s = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
+            if (g.solved.contains(com.spyderrex.sigilwild.engine.Chunk.key(s.rx, s.rz))) continue
+            val x = s.shaftX0 + 2.5f; val z = s.shaftZ0 + 2.5f
+            val d = (x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)
+            if (d < bd) { bd = d; best = floatArrayOf(x, z) }
+        }
+        return best
+    }
+
+    val main: List<QuestDef> = listOf(
+        QuestDef("The First Thread", "You have nothing but your hands. Trees give wood, and wood gives everything else.", "Gather logs: aim at a trunk and hold Strike", 4,
+            { it.stat("gather_${B.LOG}") + it.stat("gather_${B.PALE_LOG}") }, listOf(I.DUSKBERRY to 3), 3),
+        QuestDef("Hands of a Maker", "Open Craft. A log makes four planks; four planks make a Workbench. Place it with Use and stand near it to craft more.", "Craft a Workbench", 1,
+            { it.stat("craft_${B.BENCH}") }, listOf(I.STICK to 4), 3),
+        QuestDef("A Better Grip", "Stone cannot be broken by hand. Make a pick.", "Craft a Wooden Pick", 1,
+            { it.stat("craft_${I.WOOD_PICK}") }, listOf(I.BANDAGE to 2), 3),
+        QuestDef("Bones of the Earth", "Stone lies under the soil and in every cliff. Mine it with your pick.", "Gather cobblestone", 8,
+            { it.stat("gather_${B.COBBLE}") }, listOf(B.TORCH to 4), 3),
+        QuestDef("Stone and Edge", "At your Workbench, make a stone pick and a stone axe. Axes fell trees fast; stone picks break iron ore.", "Craft a Stone Pick and a Stone Axe", 2,
+            { minOf(1, it.stat("craft_${I.STONE_PICK}")) + minOf(1, it.stat("craft_${I.STONE_AXE}")) }, listOf(I.BOW to 1, I.ARROW to 10), 5),
+        QuestDef("A Fire Against the Dark", "Fire keeps you warm, cooks your food, and the Hollows hate its light. Sticks and cobblestone make a campfire.", "Build and place a Campfire", 1,
+            { it.stat("place_${B.CAMPFIRE}") }, listOf(I.RAW_MEAT to 1), 4),
+        QuestDef("The Hunt", "Hares, fowl, elk, boar and stranger things roam the wild. A bow from your last task helps: hold Strike with it in hand to shoot.", "Hunt an animal", 1,
+            { it.stat("kill_animal") }, listOf(I.FIBER to 6), 4),
+        QuestDef("Cooked, Not Raw", "Raw meat sickens. Stand by your campfire, open Craft, and cook.", "Cook food at a fire", 1,
+            { it.stat("cook") }, listOf(I.FEATHER to 4, I.FLINT to 2), 4),
+        QuestDef("Somewhere to Sleep", "A bedroll of fiber and planks. Where it lies, you wake if you fall, and you can sleep through the night.", "Craft and place a Bedroll", 1,
+            { it.stat("place_${B.BED}") }, listOf(B.THATCH to 8), 4),
+        QuestDef("Walls and a Roof", "Build a shelter: planks, logs, cobblestone, thatch or bricks. Make a Door at your Workbench.", "Place building blocks", 24,
+            { it.stat("build") }, listOf(B.CHEST to 1, B.DOOR to 1), 6),
+        QuestDef("Water Carrier", "Hide from a hunt and fiber make a waterskin. Aim at water and tap Use to fill it.", "Fill a Waterskin", 1,
+            { it.stat("fill_skin") }, listOf(I.HEAL_DRAUGHT to 1), 4),
+        QuestDef("The Mossy Pillars", "Near where you woke stands a ring of mossy pillars. A spiral stair goes down into the dark. Bring torches.", "Enter the Sanctum below the pillars", 1,
+            { it.stat("enter_sanctum") }, listOf(I.GLIMMER to 2), 5, ::homeShaft),
+        QuestDef("Words in Stone", "At the labyrinth's heart, a tablet tells how the seal can be broken.", "Read the tablet in the heart chamber", 1,
+            { it.tablets.size }, listOf(I.MANA_TONIC to 1), 4, ::homeShaft),
+        QuestDef("The First Sigil", "Solve the chamber's puzzle. The seal will unweave, and the altar will give you a Sigil.", "Claim a Sigil from the altar", 1,
+            { it.ranks.count { r -> r > 0 } }, listOf(I.GLIMMER to 3), 8, ::homeShaft),
+        QuestDef("Speak the Weave", "Choose your spell in the Spellbook, then tap the spell button. Spells cost will.", "Cast a spell", 1,
+            { it.stat("cast") }, listOf(I.AETHER to 1), 4),
+        QuestDef("Iron Will", "Iron ore (orange flecks in stone) needs a stone pick. Smelt it with coal at a Furnace, made from eight cobblestone.", "Smelt an Iron Ingot", 1,
+            { it.stat("craft_${I.IRON}") }, listOf(I.IRON to 3), 6),
+        QuestDef("Tempered", "Iron tools break aether veins and last far longer.", "Craft an iron pick or iron sword", 1,
+            { minOf(1, it.stat("craft_${I.IRON_PICK}") + it.stat("craft_${I.IRON_SWORD}")) }, listOf(I.STEW to 2), 6),
+        QuestDef("Three Nights", "The nights are long. Survive them.", "Live to see the fourth day", 4,
+            { it.day.coerceAtMost(4) }, listOf(I.HEAL_DRAUGHT to 2), 6),
+        QuestDef("Deeper Halls", "Every region may hide a Sanctum. Far Sight, or a Wayfinder's Chart, points the way.", "Solve Sanctums", 3,
+            { it.solved.size }, listOf(I.AETHER to 3), 12, ::nearestUnsolved),
+        QuestDef("The Strange Wood", "Somewhere the trees grow pale and the leaves turn violet. Wisps gather there at night.", "Walk in the Weirdwood", 1,
+            { if (it.biomesSeen.contains(Biome.WEIRDWOOD)) 1 else 0 }, listOf(I.GLIMMER to 4), 6),
+        QuestDef("Hunter's Respect", "Learn the wild by its creatures.", "Hunt different kinds of animal", 5,
+            { g -> MobType.entries.count { t -> t.animal && g.stat("kill_${t.name}") > 0 } }, listOf(I.FUR_COAT to 1), 8),
+        QuestDef("Five Sigils", "Half the Loom remembers you now.", "Know five Sigils", 5,
+            { it.ranks.count { r -> r > 0 } }, listOf(I.AETHER to 5), 12, ::nearestUnsolved),
+        QuestDef("A Conductor", "Paleheart wood and aether, focused into a wand. Spells grow stronger and cheaper.", "Craft a Paleheart Wand or Aether Staff", 1,
+            { minOf(1, it.stat("craft_${I.ASH_WAND}") + it.stat("craft_${I.AETHER_STAFF}")) }, listOf(I.ECHO to 1), 8),
+        QuestDef("All Nine", "Gather every Sigil of the Loom, and decide what kind of thread you are.", "Know all nine Sigils", 9,
+            { it.ranks.count { r -> r > 0 } }, listOf(I.GLIMMER to 10), 20, ::nearestUnsolved),
+    )
+
+    const val FINALE = "The Loom goes on weaving, and so do you. The land is endless; so are its Sanctums, and every one deepens your Sigils. Build, wander, and remember."
+
+    private val huntable = listOf(MobType.RABBIT, MobType.DUSKFOWL, MobType.MOSSBACK, MobType.BOAR, MobType.ELK, MobType.FOX, MobType.SKINK, MobType.TOAD)
+
+    fun dailyTasks(g: Game, r: Random): List<Task> {
+        val out = ArrayList<Task>()
+        val kinds = (0 until 7).shuffled(r).take(3)
+        for (k in kinds) {
+            val (title, key, target) = when (k) {
+                0 -> { val t = huntable.random(r); val n = 2 + r.nextInt(3); Triple("Hunt $n ${t.title}${if (n > 1) "s" else ""}", "kill_${t.name}", n) }
+                1 -> { val (id, n) = listOf(B.LOG to 16, B.COBBLE to 24, I.FIBER to 12, I.DUSKBERRY to 8, I.COAL to 8, B.IRON_ORE to 6, B.MOONBLOOM to 3, I.FLINT to 4, B.SAND to 16).random(r); Triple("Gather $n ${I.name(id)}", "gather_$id", n) }
+                2 -> { val n = 2 + r.nextInt(3); Triple("Catch $n fish", "fish", n) }
+                3 -> { val n = 3 + r.nextInt(4); Triple("Slay $n Hollows", "kill_${MobType.HOLLOW.name}", n) }
+                4 -> { val n = 20 + r.nextInt(3) * 10; Triple("Place $n building blocks", "build", n) }
+                5 -> { val n = 4 + r.nextInt(5); Triple("Light $n torches", "place_${B.TORCH}", n) }
+                else -> { val n = 2 + r.nextInt(3); Triple("Cook $n meals", "cook", n) }
+            }
+            val reward = listOf(I.HEAL_DRAUGHT to 1, I.GLIMMER to 2, I.IRON to 3, I.ARROW to 12, I.STEW to 1, I.AETHER to 1, B.TORCH to 8, I.MANA_TONIC to 1, I.COAL to 6).random(r)
+            out += Task(title, key, target, g.stat(key), 5 + r.nextInt(6), reward.first, reward.second)
+        }
+        return out
+    }
+}

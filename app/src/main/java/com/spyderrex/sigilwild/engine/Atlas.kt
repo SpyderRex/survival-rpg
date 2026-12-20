@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 object Atlas {
     const val TILE = 16
     const val COLS = 16
-    const val ROWS = 4
+    const val ROWS = 5
     const val W = TILE * COLS
     const val H = TILE * ROWS
 
@@ -243,6 +243,29 @@ object Atlas {
         tile(T.CACTUS_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (x == 0 || x == 15) 0 else rgb(0x3E8A3A, 0.8f + (if (x % 4 == 1) 0.25f else 0f) + n(x, y, 76) * 0.1f))
         for (k in 0 until 8) set(1 + (n(k, 0, 77) * 14).toInt(), (n(k, 1, 77) * 16).toInt(), rgb(0xE8E0B0))
         tile(T.CACTUS_TOP); base(0x4E9A44, 0.15f, 0.2f, 78); border(rgb(0x2E6A2A))
+        // ---- survival builds
+        tile(T.CAMPFIRE); clear()
+        for (k in 0 until 4) { val y = 13 + (k % 2); for (x in 1..14) if ((x + k * 3) % 7 != 0) set(x, y - (if (k > 1) 1 else 0), rgb(0x6B4A2B, 0.8f + n(x, k, 79) * 0.3f)) }
+        for (y in 4..12) for (x in 4..11) {
+            val w = (12 - y) * 0.45f + 1f; val cx = 7.5f + sin(y * 0.9f) * 0.8f
+            if (abs(x - cx) < w) set(x, y, mix(0xFFF0A0, 0xFF5A1A, ((cx - x).let { abs(it) } / w + (12 - y) / 16f).coerceIn(0f, 1f)))
+        }
+        for (x in 3..12) set(x, 15, rgb(0x3A3A3E))
+        tile(T.DOOR); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8A6438, 0.82f + n(x / 4, y, 80) * 0.22f))
+        border(rgb(0x4A3218)); for (y in 0 until 16) set(7, y, rgb(0x5A3E24)); set(12, 8, rgb(0xC8A850)); set(12, 9, rgb(0xC8A850))
+        for (x in 2..13) { set(x, 4, rgb(0x5A3E24)); set(x, 11, rgb(0x5A3E24)) }
+        tile(T.DOOR_OPEN); clear(); for (y in 0 until 16) { set(0, y, rgb(0x5A3E24)); set(1, y, rgb(0x6B4A2B)); set(15, y, rgb(0x5A3E24)) }
+        for (x in 0 until 16) set(x, 0, rgb(0x5A3E24))
+        tile(T.LADDER); clear(); for (y in 0 until 16) { set(2, y, rgb(0x8A6438)); set(3, y, rgb(0x6B4A2B)); set(12, y, rgb(0x8A6438)); set(13, y, rgb(0x6B4A2B)) }
+        for (r in 0 until 4) for (x in 2..13) set(x, 2 + r * 4, rgb(0x9A7448, 0.9f + n(x, r, 81) * 0.15f))
+        tile(T.THATCH); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xC8A858, 0.72f + sn(x * 0.35f, y * 1.4f, 82) * 0.45f))
+        tile(T.THATCH_SIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xB89848, 0.7f + sn(x * 1.4f, y * 0.3f, 83) * 0.45f + (if (y % 5 == 4) -0.2f else 0f)))
+        tile(T.STONE_BRICK); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = if (row % 2 == 0) 0 else 4
+            val mortar = y % 4 == 3 || (x + off) % 8 == 7
+            set(x, y, if (mortar) rgb(0x4A4A50) else rgb(0x8A8A90, 0.85f + n(x / 2, y / 2, 84) * 0.25f))
+        }
+        tile(T.GRAVEL); base(0x8A8480, 0.3f, 0.2f, 85); speck(0x5A5450, 0.2f, 86, 2); speck(0xB0AAA4, 0.1f, 87)
         return px
     }
 

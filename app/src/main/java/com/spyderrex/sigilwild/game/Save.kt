@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -40,6 +40,11 @@ object Save {
                 o.writeLong(key); o.writeInt(m.size)
                 for ((i, b) in m) { o.writeInt(i); o.writeByte(b.toInt()) }
             }
+            // v2: quests and counters
+            o.writeInt(g.questIndex); o.writeInt(g.taskDay); o.writeInt(g.tasksDone)
+            o.writeInt(g.stats.size); for ((k, v) in g.stats) { o.writeUTF(k); o.writeInt(v) }
+            o.writeInt(g.tasks.size)
+            for (t in g.tasks) { o.writeUTF(t.title); o.writeUTF(t.key); o.writeInt(t.target); o.writeInt(t.start); o.writeInt(t.xp); o.writeInt(t.rewardId); o.writeInt(t.rewardN); o.writeBoolean(t.done) }
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
@@ -61,7 +66,8 @@ object Save {
         if (!file.exists()) return null
         return DataInputStream(BufferedInputStream(FileInputStream(file), 1 shl 16)).use { i ->
             if (i.readInt() != MAGIC) return null
-            if (i.readInt() != VERSION) return null
+            val version = i.readInt()
+            if (version < 1 || version > VERSION) return null
             val g = Game(i.readInt())
             g.time = i.readFloat(); g.day = i.readInt()
             val p = g.player
@@ -84,6 +90,17 @@ object Save {
                 val m = ConcurrentHashMap<Int, Byte>(n * 2)
                 repeat(n) { val idx = i.readInt(); m[idx] = i.readByte() }
                 g.world.edits[key] = m
+            }
+            if (version >= 2) {
+                g.questIndex = i.readInt(); g.taskDay = i.readInt(); g.tasksDone = i.readInt()
+                repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
+                repeat(i.readInt()) {
+                    val t = Task(i.readUTF(), i.readUTF(), i.readInt(), i.readInt(), i.readInt(), i.readInt(), i.readInt())
+                    t.done = i.readBoolean(); g.tasks.add(t)
+                }
+            } else {
+                // an older world: count what has clearly been done so early quests don't ask again
+                if (g.ranks.any { it > 0 }) g.questIndex = 14
             }
             g.say("You remember where you were.")
             g

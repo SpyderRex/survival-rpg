@@ -66,13 +66,23 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
     fun distTo(o: Body): Float { val dx = o.x - x; val dy = o.y - y; val dz = o.z - z; return sqrt(dx * dx + dy * dy + dz * dz) }
 }
 
-enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: Float, val hostile: Boolean, val halfW: Float, val height: Float) {
-    MOSSBACK("Mossback", 22, 0, 2.6f, false, 0.45f, 1.1f),
-    HOLLOW("Hollow", 30, 8, 3.1f, true, 0.3f, 1.9f),
-    CRAWLER("Crawler", 18, 6, 4.4f, true, 0.55f, 0.7f),
-    WARDEN("Sanctum Warden", 70, 13, 2.8f, true, 0.45f, 2.3f),
+enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: Float, val hostile: Boolean, val halfW: Float, val height: Float,
+                   val neutral: Boolean = false, val skittish: Boolean = false, val flier: Boolean = false, val animal: Boolean = true) {
+    MOSSBACK("Mossback", 22, 0, 2.6f, false, 0.45f, 1.1f, skittish = true),
+    HOLLOW("Hollow", 30, 8, 3.1f, true, 0.3f, 1.9f, animal = false),
+    CRAWLER("Crawler", 18, 6, 4.4f, true, 0.55f, 0.7f, animal = false),
+    WARDEN("Sanctum Warden", 70, 13, 2.8f, true, 0.45f, 2.3f, animal = false),
     FROSTWOLF("Frostwolf", 26, 7, 4.6f, true, 0.4f, 0.9f),
-    WISP("Wisp", 4, 0, 1.6f, false, 0.2f, 0.4f),
+    WISP("Wisp", 4, 0, 1.6f, false, 0.2f, 0.4f, flier = true, animal = false),
+    RABBIT("Hare", 6, 0, 5.2f, false, 0.2f, 0.45f, skittish = true),
+    BOAR("Boar", 30, 7, 4.0f, false, 0.4f, 0.85f, neutral = true),
+    DUSKFOWL("Duskfowl", 8, 0, 3.0f, false, 0.22f, 0.6f, skittish = true),
+    BEAR("Ashen Bear", 60, 12, 3.6f, false, 0.6f, 1.4f, neutral = true),
+    ELK("Greyhorn Elk", 34, 0, 4.4f, false, 0.5f, 1.6f, skittish = true),
+    SKINK("Duneskink", 10, 0, 4.8f, false, 0.28f, 0.35f, skittish = true),
+    TOAD("Bog Toad", 8, 0, 2.2f, false, 0.25f, 0.4f),
+    FOX("Ember Fox", 12, 0, 5.4f, false, 0.25f, 0.55f, skittish = true),
+    MOTH("Lantern Moth", 6, 0, 2.0f, false, 0.25f, 0.4f, flier = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) : Body(x, y, z, type.halfW, type.height) {
@@ -101,7 +111,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
         val dx = p.x - x; val dz = p.z - z
         val dist = sqrt(dx * dx + dz * dz)
         var wantX = 0f; var wantZ = 0f; var speed = type.speed
-        if (type == MobType.WISP) {
+        if (type.flier) {
             // drift, bob, flee a little when the player is close
             wanderT -= dt
             if (wanderT <= 0) { wanderYaw = rnd.nextFloat() * 6.283f; wanderT = 2f + rnd.nextFloat() * 3f }
@@ -117,8 +127,12 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
             yaw = atan2(vz, vx)
             return 0
         }
-        if (type.hostile) {
-            val sees = dist < (if (daylight < 0.3f) 22f else 14f) && abs(p.y - y) < 8f
+        // bears grow angry when you come too close
+        if (type == MobType.BEAR && dist < 4.5f) aggro = true
+        // skittish animals bolt when you run at them
+        if (type.skittish && dist < 7f && (p.vx * p.vx + p.vz * p.vz) > 12f) flee = maxOf(flee, 2.5f)
+        if (type.hostile || (type.neutral && aggro)) {
+            val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) && abs(p.y - y) < 8f
             if (sees) aggro = true
             if (dist > 40f) aggro = false
             if (wardActive) {

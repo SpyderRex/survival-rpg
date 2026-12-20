@@ -30,6 +30,9 @@ object I {
     const val STONE_SWORD = 168; const val IRON_SWORD = 169; const val AETHER_BLADE = 170
     const val ASH_WAND = 171; const val AETHER_STAFF = 172; const val HIDE_ARMOR = 173; const val IRON_ARMOR = 174; const val WOOD_SWORD = 175
     const val CHART = 176
+    const val FLINT = 148; const val FEATHER = 149; const val ARROW = 150; const val RAW_FISH = 151; const val COOKED_FISH = 152
+    const val EGG = 153; const val FUR = 154; const val ROAST_EGG = 155; const val TUSK = 156
+    const val BOW = 177; const val ROD = 178; const val FUR_COAT = 179; const val SPEAR = 180
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -73,6 +76,19 @@ object I {
         d(ItemDef(AETHER_STAFF, "Aether Staff", Kind.WAND, "A conductor of the Weave itself.", stack = 1, glyph = "⚚", color = 0xFF7AE0FF, power = 1.8f))
         d(ItemDef(HIDE_ARMOR, "Hide Coat", Kind.ARMOR, "Warm and tough.", stack = 1, glyph = "♜", color = 0xFFA07A50, armor = 3, warmth = 3))
         d(ItemDef(IRON_ARMOR, "Iron Mail", Kind.ARMOR, "Heavy, cold, and very welcome.", stack = 1, glyph = "♜", color = 0xFFD8D0C8, armor = 7, warmth = 0))
+        d(ItemDef(FLINT, "Flint", Kind.MATERIAL, "Sharp, from gravel. For arrowheads and spears.", color = 0xFF4A4A55))
+        d(ItemDef(FEATHER, "Feather", Kind.MATERIAL, "From a duskfowl. Fletches arrows.", color = 0xFFE8E0D0))
+        d(ItemDef(ARROW, "Arrow", Kind.MATERIAL, "Shot from a bow. Carried in your pack.", color = 0xFFB08A5A))
+        d(ItemDef(RAW_FISH, "Raw Fish", Kind.FOOD, "Cook it first if you can.", color = 0xFF8AB0C8, hunger = 10, heal = -1))
+        d(ItemDef(COOKED_FISH, "Grilled Fish", Kind.FOOD, "Flaky and smoky.", color = 0xFFC89A60, hunger = 30, heal = 3))
+        d(ItemDef(EGG, "Duskfowl Egg", Kind.FOOD, "Speckled grey. Better roasted.", color = 0xFFD8D0C0, hunger = 6, stack = 16))
+        d(ItemDef(ROAST_EGG, "Roasted Egg", Kind.FOOD, "Warm and filling.", color = 0xFFF0D080, hunger = 18, heal = 2, stack = 16))
+        d(ItemDef(FUR, "Thick Fur", Kind.MATERIAL, "From bears, foxes and frostwolves. Very warm.", color = 0xFF8A6A50))
+        d(ItemDef(TUSK, "Boar Tusk", Kind.MATERIAL, "Curved ivory. Makes a fine spear tip.", color = 0xFFE8DCC0))
+        d(ItemDef(BOW, "Hunting Bow", Kind.WEAPON, "Hold Strike to shoot arrows at where you aim.", stack = 1, color = 0xFF8A6438, damage = 2, durability = 250))
+        d(ItemDef(ROD, "Fishing Rod", Kind.TOOL, "Aim at water and tap Use to cast. Wait for a bite.", stack = 1, color = 0xFFB08A5A, durability = 120))
+        d(ItemDef(FUR_COAT, "Fur Coat", Kind.ARMOR, "Keeps the cold out entirely.", stack = 1, color = 0xFF8A6A50, armor = 4, warmth = 7))
+        d(ItemDef(SPEAR, "Tusk Spear", Kind.WEAPON, "Long reach, hits hard. A hunter's weapon.", stack = 1, color = 0xFFE8DCC0, damage = 11, durability = 220))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -84,8 +100,8 @@ object I {
 class Recipe(val out: Int, val count: Int, val inputs: List<Pair<Int, Int>>, val station: Int = 0, val needSigil: Int = -1)
 
 object Recipes {
-    const val HAND = 0; const val BENCH = 1; const val FURNACE = 2; const val ALTAR = 3
-    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar")
+    const val HAND = 0; const val BENCH = 1; const val FURNACE = 2; const val ALTAR = 3; const val FIRE = 4
+    val stationNames = listOf("By hand", "Workbench", "Furnace", "Altar", "Fire")
 
     val all = listOf(
         Recipe(B.PLANKS, 4, listOf(B.LOG to 1)),
@@ -97,10 +113,23 @@ object Recipes {
         Recipe(I.WOOD_PICK, 1, listOf(B.PLANKS to 3, I.STICK to 2)),
         Recipe(I.WOOD_SWORD, 1, listOf(B.PLANKS to 2, I.STICK to 1)),
         Recipe(I.BANDAGE, 2, listOf(I.FIBER to 3)),
-        Recipe(I.DUSKBERRY, 0, emptyList()),   // placeholder removed below
+        Recipe(B.CAMPFIRE, 1, listOf(I.STICK to 3, B.COBBLE to 3)),
+        Recipe(B.CAMPFIRE, 1, listOf(B.LOG to 2, I.STICK to 2)),
+        Recipe(B.THATCH, 2, listOf(I.FIBER to 4)),
+        Recipe(B.LADDER, 3, listOf(I.STICK to 7)),
+        Recipe(I.BOW, 1, listOf(I.STICK to 3, I.FIBER to 3)),
+        Recipe(I.ARROW, 4, listOf(I.STICK to 1, I.FLINT to 1, I.FEATHER to 1)),
+        Recipe(I.ARROW, 2, listOf(I.STICK to 1, I.FLINT to 1)),
+        Recipe(I.ROD, 1, listOf(I.STICK to 3, I.FIBER to 2)),
         Recipe(I.SKIN_EMPTY, 1, listOf(I.HIDE to 2, I.FIBER to 2)),
         Recipe(B.BED, 1, listOf(I.FIBER to 6, B.PLANKS to 3)),
         Recipe(B.CHEST, 1, listOf(B.PLANKS to 8), BENCH),
+        Recipe(B.DOOR, 1, listOf(B.PLANKS to 6), BENCH),
+        Recipe(B.STONE_BRICK, 4, listOf(B.COBBLE to 4), BENCH),
+        Recipe(I.SPEAR, 1, listOf(I.STICK to 2, I.TUSK to 1, I.FIBER to 2), BENCH),
+        Recipe(I.FUR_COAT, 1, listOf(I.FUR to 6, I.FIBER to 3), BENCH),
+        Recipe(I.COOKED_FISH, 1, listOf(I.RAW_FISH to 1), FIRE),
+        Recipe(I.ROAST_EGG, 1, listOf(I.EGG to 1), FIRE),
         Recipe(B.FURNACE, 1, listOf(B.COBBLE to 8), BENCH),
         Recipe(I.STONE_PICK, 1, listOf(B.COBBLE to 3, I.STICK to 2), BENCH),
         Recipe(I.STONE_AXE, 1, listOf(B.COBBLE to 3, I.STICK to 2), BENCH),
@@ -119,9 +148,9 @@ object Recipes {
         Recipe(I.IRON, 2, listOf(B.IRON_ORE to 2, I.COAL to 1), FURNACE),
         Recipe(B.GLASS, 2, listOf(B.SAND to 2, I.COAL to 1), FURNACE),
         Recipe(I.VIAL, 3, listOf(B.GLASS to 1), FURNACE),
-        Recipe(I.COOKED_MEAT, 1, listOf(I.RAW_MEAT to 1, I.STICK to 1), FURNACE),
-        Recipe(I.ROAST_CAP, 1, listOf(B.MUSHROOM to 2, I.STICK to 1), FURNACE),
-        Recipe(I.STEW, 1, listOf(I.COOKED_MEAT to 1, I.DUSKBERRY to 2, B.MUSHROOM to 1), FURNACE),
+        Recipe(I.COOKED_MEAT, 1, listOf(I.RAW_MEAT to 1), FIRE),
+        Recipe(I.ROAST_CAP, 1, listOf(B.MUSHROOM to 2), FIRE),
+        Recipe(I.STEW, 1, listOf(I.COOKED_MEAT to 1, I.DUSKBERRY to 2, B.MUSHROOM to 1), FIRE),
         Recipe(I.HEAL_DRAUGHT, 1, listOf(B.FLOWER_RED to 2, I.DUSKBERRY to 2, I.VIAL to 1), BENCH),
         Recipe(I.MANA_TONIC, 1, listOf(B.MOONBLOOM to 2, I.GLIMMER to 1, I.VIAL to 1), BENCH),
         Recipe(I.ASH_WAND, 1, listOf(B.PALE_LOG to 1, I.GLIMMER to 2, I.AETHER to 1), BENCH),

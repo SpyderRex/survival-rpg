@@ -200,10 +200,13 @@ private fun PlayLayer(vm: GameVM) {
             return@Box
         }
         Crosshair(hud)
-        Bars(hud, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp))
+        Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
+            Bars(hud, Modifier)
+            QuestTracker(vm, hud)
+        }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp))
         TopButtons(vm, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp))
-        Messages(hud, Modifier.align(Alignment.CenterStart).padding(start = 10.dp, top = 40.dp))
+        Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
         Hotbar(vm, g, hud, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp))
         ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 14.dp))
@@ -251,6 +254,17 @@ private fun Bars(h: Hud, modifier: Modifier) {
 }
 
 @Composable
+private fun QuestTracker(vm: GameVM, h: Hud) {
+    val q = h.quest ?: return
+    Column(Modifier.padding(top = 6.dp).width(220.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(8.dp)) {
+        Text(q, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        h.questGoal?.let { Text(it, color = Bone, fontSize = 11.sp, lineHeight = 14.sp) }
+        h.questPointer?.let { Text("◆ $it", color = Violet, fontSize = 11.sp) }
+        if (h.tasks.isNotEmpty()) Text("${h.tasks.size} Hearth task${if (h.tasks.size > 1) "s" else ""} today", color = Dim, fontSize = 10.sp)
+    }
+}
+
+@Composable
 private fun TopInfo(h: Hud, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("${h.place}  ·  ${h.timeText}", color = Bone, fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
@@ -261,7 +275,7 @@ private fun TopInfo(h: Hud, modifier: Modifier) {
 @Composable
 private fun TopButtons(vm: GameVM, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        for ((label, m) in listOf("Pack" to Menu.PACK, "Spells" to Menu.SPELLS, "Journal" to Menu.JOURNAL, "Map" to Menu.MAP, "☰" to Menu.SETTINGS)) {
+        for ((label, m) in listOf("Craft" to Menu.PACK, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "Map" to Menu.MAP, "☰" to Menu.SETTINGS)) {
             Text(label, color = Bone, fontSize = 13.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(m) }.padding(horizontal = 10.dp, vertical = 7.dp))
         }
     }
@@ -369,7 +383,7 @@ private fun PackMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var sel by remember { mutableIntStateOf(-1) }
-    FullPanel("Pack & Crafting", onClose = { vm.closeMenu() }) {
+    FullPanel("Craft & Pack", onClose = { vm.closeMenu() }) {
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(390.dp)) {
                 Text("Tap a slot, then another to swap. The top row is your hotbar.", color = Dim, fontSize = 11.sp)
@@ -468,12 +482,33 @@ private fun JournalMenu(vm: GameVM) {
     val g = vm.game ?: return
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
-        Row { for ((i, n) in listOf("Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row { for ((i, n) in listOf("Quests", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
-                0 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                0 -> {
+                    val q = g.currentQuest()
+                    if (q != null) {
+                        Text("MAIN QUEST ${g.questIndex + 1} of ${com.spyderrex.sigilwild.game.Quests.main.size}", color = Dim, fontSize = 11.sp)
+                        Text(q.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif)
+                        Text(q.text, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
+                        Text("${q.goal}: ${q.progress(g).coerceAtMost(q.target)} / ${q.target}", color = Aether, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                        if (q.reward.isNotEmpty()) Text("Reward: " + q.reward.joinToString(", ") { (id, n) -> "$n ${I.name(id)}" }, color = Dim, fontSize = 12.sp)
+                    } else Text(com.spyderrex.sigilwild.game.Quests.FINALE, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Text("HEARTH TASKS (new each dawn)", color = Gold, fontSize = 13.sp)
+                    if (g.tasks.isEmpty()) Text("None yet.", color = Dim)
+                    for (t in g.tasks) {
+                        val prog = (g.stat(t.key) - t.start).coerceIn(0, t.target)
+                        Text((if (t.done) "✓ " else "· ") + "${t.title}  ($prog/${t.target})  —  reward: ${t.rewardN} ${I.name(t.rewardId)}", color = if (t.done) Dim else Bone, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp))
+                    }
+                    Text("Tasks completed: ${g.tasksDone}", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Text("COMPLETED", color = Gold, fontSize = 13.sp)
+                    for (i in (g.questIndex - 1).coerceAtMost(com.spyderrex.sigilwild.game.Quests.main.size - 1) downTo 0) Text("✓ ${com.spyderrex.sigilwild.game.Quests.main[i].title}", color = Dim, fontSize = 13.sp)
+                }
+                1 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                1 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                2 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
@@ -590,6 +625,15 @@ Left thumb stick: walk (push all the way to run). Drag anywhere on the right to 
 GATHERING AND BUILDING
 Aim with the centre cross. Hold Strike/Mine to break blocks or hit creatures. Tap Use to place the block in your hand, open things, eat, drink, or pick things up. Pick a hotbar slot along the bottom.
 Punch trees for logs. Logs make planks, planks make sticks and a Workbench. A Workbench unlocks tools; a Furnace (from cobblestone) smelts ore, cooks food and makes glass. Coal and sticks make torches.
+
+QUESTS
+The tracker at the top left shows your current quest; tap it for the full Journal. The main quests walk you from your first tree to the Sanctums and all nine Sigils. Each dawn brings three Hearth tasks with rewards.
+
+HUNTING AND FOOD
+Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: aim at water and tap Use, then wait. Cook at a campfire or furnace.
+
+SHELTER
+Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Ladders let you climb: push forward or hold Jump.
 
 SURVIVAL
 Watch your life, food, water, warmth and will. Drink by aiming at water and tapping Use, or carry a waterskin. Cook meat at a furnace. Cold lands and nights chill you; stand near a torch to warm up. A bedroll sets where you wake if you fall, and lets you sleep through the night.

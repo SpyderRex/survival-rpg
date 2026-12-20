@@ -36,7 +36,7 @@ class Input {
     val taps = ConcurrentLinkedQueue<String>()
 }
 
-class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long) { var life = 2.5f; var dead = false }
+class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false) { var life = 2.5f; var dead = false }
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
 class Glow(val x: Float, val y: Float, val z: Float, var life: Float, val r: Float, val g: Float, val b: Float, val radius: Float)
 class Message(val text: String, val at: Long)
@@ -48,6 +48,7 @@ class Hud(
     val selected: Int, val spell: Sigil?, val spellReady: Float, val dead: Boolean, val loading: Boolean,
     val sight: String?, val chart: String?, val level: Int, val xpFrac: Float, val underwater: Boolean, val daylight: Float,
     val messages: List<String>, val coords: String,
+    val quest: String?, val questGoal: String?, val questPointer: String?, val tasks: List<String>,
 )
 
 class Game(val seed: Int) {
@@ -108,6 +109,19 @@ class Game(val seed: Int) {
     @Volatile var hud: Hud? = null
     @Volatile var saveRequested = false
     @Volatile var introSeen = false
+
+    // quests and counters
+    val stats = ConcurrentHashMap<String, Int>()
+    @Volatile var questIndex = 0
+    val tasks = CopyOnWriteArrayList<Task>()
+    var taskDay = 0
+    var tasksDone = 0
+    fun stat(k: String) = stats[k] ?: 0
+    fun bump(k: String, n: Int = 1) { stats.merge(k, n, Int::plus) }
+    private var questTimer = 0f
+    // fishing
+    var fishT = 0f; var fishX = 0f; var fishY = 0f; var fishZ = 0f
+    private var emberTimer = 0f
 
     // targeting
     val ray = RayHit()
@@ -193,7 +207,11 @@ class Game(val seed: Int) {
         val accel = if (player.onGround) 14f else 4f
         player.vx += ((if (mag > 0.05f) wantX else 0f) - player.vx) * (accel * dt).coerceAtMost(1f)
         player.vz += ((if (mag > 0.05f) wantZ else 0f) - player.vz) * (accel * dt).coerceAtMost(1f)
-        if (player.inWater) {
+        val onLadder = world.get(floor(player.x).toInt(), floor(player.y + 0.2f).toInt(), floor(player.z).toInt()) == B.LADDER ||
+            world.get(floor(player.x).toInt(), floor(player.y + 1.2f).toInt(), floor(player.z).toInt()) == B.LADDER
+        if (onLadder) {
+            player.vy = if (input.jump || my > 0.3f) 3.2f else if (my < -0.3f) -2.5f else -0.6f
+        } else if (player.inWater) {
             player.vy += ((if (input.jump) 3.5f else -1.5f) - player.vy) * (dt * 4f).coerceAtMost(1f)
         } else {
             player.vy -= 28f * dt
@@ -240,6 +258,26 @@ class Game(val seed: Int) {
         // ---- projectiles, particles, glows
         stepProjectiles(dt)
         stepParticles(dt)
+        // ---- quests, fishing, campfire embers, sanctum discovery
+        questTimer -= dt
+        if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }
+        if (fishT > 0f) {
+            fishT -= dt
+            if (rnd.nextFloat() < dt * 3) particles.add(Particle(fishX, fishY + 0.95f, fishZ, 0f, 0.6f, 0f, 0.5f, 0xFFE8F4FF.toInt(), 0.05f, 0f))
+            if (dist2(player.x, player.z, fishX, fishZ) > 100f) { fishT = 0f; say("You reel in your line.") }
+            else if (fishT <= 0f) landFish()
+        }
+        emberTimer -= dt
+        if (emberTimer <= 0f) {
+            emberTimer = 0.12f
+            for (k in lights) {
+                val (lx, ly, lz) = unpack(k)
+                if (abs(lx - player.x) > 24 || abs(lz - player.z) > 24) continue
+                if (world.get(lx, ly, lz) != B.CAMPFIRE) continue
+                particles.add(Particle(lx + 0.3f + rnd.nextFloat() * 0.4f, ly + 0.5f, lz + 0.3f + rnd.nextFloat() * 0.4f, rnd.nextFloat() * 0.4f - 0.2f, 1.5f + rnd.nextFloat(), rnd.nextFloat() * 0.4f - 0.2f, 1.2f, if (rnd.nextBoolean()) 0xFFFFB040.toInt() else 0xFFFF6A20.toInt(), 0.06f, -0.4f, true))
+            }
+        }
+        if (stat("enter_sanctum") == 0) Sanctum.near(seed, floor(player.x).toInt(), floor(player.z).toInt())?.let { if (player.y < Sanctum.FY + 6) { bump("enter_sanctum"); say("You step into the labyrinth. The air smells of old stone and older magic.") } }
         // ---- plates in labyrinths
         val feet = world.get(floor(player.x).toInt(), floor(player.y + 0.05f).toInt(), floor(player.z).toInt())
         if (feet == B.PLATE) triggerPlate(floor(player.x).toInt(), floor(player.y + 0.05f).toInt(), floor(player.z).toInt())
@@ -355,7 +393,7 @@ class Game(val seed: Int) {
         for (m in mobs) {
             if (m.dead) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (t in 0f..best && m.distTo(player) < 5f) { best = t; targetMob = m }
+            if (t in 0f..best && m.distTo(player) < (if (hotbarItem() == I.SPEAR) 6.5f else 5f)) { best = t; targetMob = m }
         }
     }
 
@@ -374,6 +412,23 @@ class Game(val seed: Int) {
     }
 
     private fun attackOrMine(dt: Float) {
+        // a bow shoots where you aim
+        if (hotbarItem() == I.BOW) {
+            mineT = 0f
+            if (attackCd <= 0f) {
+                attackCd = 0.75f
+                if (!inv.remove(I.ARROW, 1)) { say("You have no arrows. Make them from sticks and flint."); attackCd = 1.5f; return }
+                val sx = player.x - sin(camYaw) * 0.3f; val sy = player.y + 1.5f; val sz = player.z + cos(camYaw) * 0.3f
+                // aim at the point the crosshair looks at
+                val aimD = if (ray.hit) ray.dist else 30f
+                val tx = camPos[0] + camDir[0] * aimD; val ty = camPos[1] + camDir[1] * aimD; val tz = camPos[2] + camDir[2] * aimD
+                var dx = tx - sx; var dy = ty - sy; var dz = tz - sz
+                val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f); dx /= l; dy /= l; dz /= l
+                projectiles.add(Projectile(sx, sy, sz, dx * 32f, dy * 32f + 1.2f, dz * 32f, 10 + level, 0xFFB08A5A, arrow = true))
+                wearTool(1)
+            }
+            return
+        }
         val m = targetMob
         if (m != null) {
             mineT = 0f
@@ -384,7 +439,7 @@ class Game(val seed: Int) {
                 m.hp -= dmg; m.hurt = 0.3f
                 val kx = m.x - player.x; val kz = m.z - player.z; val kl = sqrt(kx * kx + kz * kz) + 0.01f
                 m.vx += kx / kl * 6f; m.vz += kz / kl * 6f; m.vy = 4f
-                m.aggro = true; m.flee = 4f
+                m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
                 for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
                 wearTool(1)
                 if (m.hp <= 0) kill(m)
@@ -427,19 +482,23 @@ class Game(val seed: Int) {
         chests.remove(pack(x, y, z))?.let { c -> for (i in 0 until c.size) if (c.counts[i] > 0) give(c.ids[i], c.counts[i]) }
         if (!drop) { say("Too hard. You need a better pick."); return }
         val d = B.def(id)
+        // the other half of a door comes away too
+        if (id == B.DOOR || id == B.DOOR_OPEN) for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, B.AIR) }
         when (id) {
+            B.GRAVEL -> if (rnd.nextFloat() < 0.3f) give(I.FLINT, 1, true) else give(B.GRAVEL, 1, true)
             B.LEAVES, B.VIOLET_LEAVES -> { if (rnd.nextFloat() < 0.12f) give(I.STICK, 1); if (id == B.VIOLET_LEAVES && rnd.nextFloat() < 0.05f) give(I.GLIMMER, 1) }
-            B.TALL_GRASS, B.REED -> if (rnd.nextFloat() < 0.6f) give(I.FIBER, 1)
-            B.BERRY_BUSH -> give(I.DUSKBERRY, 2 + rnd.nextInt(2))
-            B.MOONBLOOM -> { give(B.MOONBLOOM, 1); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1) }
-            B.AETHER_ORE -> give(I.AETHER, 1 + if (rnd.nextFloat() < 0.3f) 1 else 0)
-            else -> if (d.drop >= 0) give(d.drop, 1)
+            B.TALL_GRASS, B.REED -> if (rnd.nextFloat() < 0.6f) give(I.FIBER, 1, true)
+            B.BERRY_BUSH -> give(I.DUSKBERRY, 2 + rnd.nextInt(2), true)
+            B.MOONBLOOM -> { give(B.MOONBLOOM, 1, true); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1) }
+            B.AETHER_ORE -> give(I.AETHER, 1 + if (rnd.nextFloat() < 0.3f) 1 else 0, true)
+            else -> if (d.drop >= 0) give(d.drop, 1, true)
         }
         // water flows into the hole from beside or above
         for ((dx, dy, dz) in listOf(Triple(1, 0, 0), Triple(-1, 0, 0), Triple(0, 0, 1), Triple(0, 0, -1), Triple(0, 1, 0))) if (world.get(x + dx, y + dy, z + dz) == B.WATER) { world.set(x, y, z, B.WATER); break }
     }
 
-    fun give(id: Int, n: Int) {
+    fun give(id: Int, n: Int, gathered: Boolean = false) {
+        if (gathered) bump("gather_$id", n)
         val left = inv.add(id, n)
         if (left < n) say("+${n - left} ${I.name(id)}")
         if (left > 0) say("Your pack is full.")
@@ -452,9 +511,20 @@ class Game(val seed: Int) {
             MobType.HOLLOW -> { give(I.BONE, 1); if (rnd.nextFloat() < 0.35f) give(I.GLIMMER, 1); gainXp(2) }
             MobType.CRAWLER -> { give(I.FIBER, 2); if (rnd.nextFloat() < 0.25f) give(I.GLIMMER, 1); gainXp(2) }
             MobType.WARDEN -> { give(I.GLIMMER, 2); give(I.AETHER, 1 + rnd.nextInt(2)); gainXp(6); say("The Warden comes apart like old cloth.") }
-            MobType.FROSTWOLF -> { give(I.HIDE, 1); give(I.RAW_MEAT, 1); gainXp(2) }
+            MobType.FROSTWOLF -> { give(I.FUR, 1); give(I.RAW_MEAT, 1); gainXp(2) }
             MobType.WISP -> { give(I.GLIMMER, 1); gainXp(1) }
+            MobType.RABBIT -> { give(I.RAW_MEAT, 1); if (rnd.nextFloat() < 0.5f) give(I.FUR, 1); gainXp(1) }
+            MobType.BOAR -> { give(I.RAW_MEAT, 2); give(I.HIDE, 1); if (rnd.nextFloat() < 0.6f) give(I.TUSK, 1); gainXp(3) }
+            MobType.DUSKFOWL -> { give(I.RAW_MEAT, 1); give(I.FEATHER, 2 + rnd.nextInt(2)); if (rnd.nextFloat() < 0.4f) give(I.EGG, 1); gainXp(1) }
+            MobType.BEAR -> { give(I.RAW_MEAT, 3); give(I.FUR, 2 + rnd.nextInt(2)); give(I.BONE, 1); gainXp(6); say("The great bear falls. You will eat well.") }
+            MobType.ELK -> { give(I.RAW_MEAT, 3); give(I.HIDE, 2); give(I.BONE, 1); gainXp(3) }
+            MobType.SKINK -> { give(I.RAW_MEAT, 1); give(I.HIDE, 1); gainXp(1) }
+            MobType.TOAD -> { give(I.RAW_MEAT, 1); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1); gainXp(1) }
+            MobType.FOX -> { give(I.FUR, 1 + rnd.nextInt(2)); gainXp(2) }
+            MobType.MOTH -> { give(I.GLIMMER, 1 + rnd.nextInt(2)); gainXp(1) }
         }
+        bump("kill_${m.type.name}")
+        if (m.type.animal) bump("kill_animal")
         for (i in 0 until 14) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.9f, if (m.type == MobType.WISP) 0xFFFFF0A0.toInt() else 0xFF8A7AA0.toInt(), 0.1f, 2f, m.type == MobType.WISP))
     }
 
@@ -471,7 +541,14 @@ class Game(val seed: Int) {
         if (ray.hit && B.def(ray.block).interact) { interact(ray.x, ray.y, ray.z, ray.block); return }
         // drinking or filling from water
         if (ray.water && (!ray.hit || ray.dist > 0f)) {
-            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); say("You fill the waterskin."); return }
+            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); say("You fill the waterskin."); return }
+            if (held == I.ROD) {
+                if (fishT > 0f) { fishT = 0f; say("You reel in your line."); return }
+                fishX = ray.wx + 0.5f; fishY = ray.wy.toFloat(); fishZ = ray.wz + 0.5f
+                fishT = 3f + rnd.nextFloat() * 6f
+                say("You cast your line. Wait for a bite...")
+                return
+            }
             if (hd.kind != Kind.BLOCK) { thirst = min(100f, thirst + 25f); say("You drink. Cold, and a little sweet."); return }
         }
         // consumables
@@ -497,7 +574,14 @@ class Game(val seed: Int) {
                 for (m in mobs) if (!m.dead && overlaps(m, px, py, pz)) return
             }
             if (held == B.TORCH || held == B.BED) { val below = world.get(px, py - 1, pz); if (below < 0 || !B.solid[below]) { say("It needs solid ground beneath."); return } }
+            if (held == B.DOOR) {
+                val up = world.get(px, py + 1, pz)
+                if (up < 0 || !B.def(up).replaceable) { say("A door needs two blocks of space."); return }
+                world.set(px, py + 1, pz, B.DOOR)
+            }
             if (world.set(px, py, pz, held)) {
+                bump("place_$held")
+                if (held in BUILD_BLOCKS) bump("build")
                 inv.takeFrom(selected)
                 if (B.light[held] > 0) lights.add(pack(px, py, pz))
                 chips(px + 0.5f, py + 0.5f, pz + 0.5f, held, 4)
@@ -511,7 +595,13 @@ class Game(val seed: Int) {
     private fun interact(x: Int, y: Int, z: Int, id: Int) {
         val s = Sanctum.near(seed, x, z)
         when (id) {
-            B.BENCH, B.FURNACE -> post { openCraft = true }
+            B.BENCH, B.FURNACE, B.CAMPFIRE -> post { openCraft = true }
+            B.DOOR, B.DOOR_OPEN -> {
+                val to = if (id == B.DOOR) B.DOOR_OPEN else B.DOOR
+                if (to == B.DOOR && overlaps(player, x, y, z)) return
+                world.set(x, y, z, to)
+                for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }
+            }
             B.CHEST -> {
                 val k = pack(x, y, z)
                 if (!chests.containsKey(k)) chests[k] = if (s != null) loot(s, x, y, z) else Inventory(18)
@@ -675,6 +765,7 @@ class Game(val seed: Int) {
             Sigil.UNMAKE -> if (!unmake(rank)) { say("Point at something to unmake."); return }
         }
         mana -= cost
+        bump("cast")
         spellCd = sg.cooldown
         for (i in 0 until 14) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(player.x + cos(a) * 0.5f, player.y + 1.2f, player.z + sin(a) * 0.5f, cos(a) * 1.5f, rnd.nextFloat() * 2f, sin(a) * 1.5f, 0.8f, col, 0.09f, -1f, true)) }
     }
@@ -799,16 +890,24 @@ class Game(val seed: Int) {
             val t = if (bio == Biome.TUNDRA && rnd.nextFloat() < 0.5f) MobType.FROSTWOLF else MobType.HOLLOW
             mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere()))
             if (bio == Biome.WEIRDWOOD || rnd.nextFloat() < 0.15f) if (calm < 8) mobs.add(Mob(MobType.WISP, x + 0.5f, y + 2f, z + 0.5f))
+            if (rnd.nextFloat() < 0.2f && calm < 8) mobs.add(Mob(MobType.MOTH, x + 0.5f, y + 2f, z + 0.5f))
         } else {
-            if (calm >= 7) return
+            if (calm >= 9) return
+            val r = rnd.nextFloat()
             val t = when (bio) {
-                Biome.TUNDRA -> if (rnd.nextFloat() < 0.25f) MobType.FROSTWOLF else MobType.MOSSBACK
-                Biome.DESERT, Biome.PEAKS, Biome.SHORE -> return
-                Biome.WEIRDWOOD -> if (rnd.nextFloat() < 0.4f) MobType.WISP else MobType.MOSSBACK
-                else -> MobType.MOSSBACK
+                Biome.TUNDRA -> when { r < 0.2f -> MobType.FROSTWOLF; r < 0.45f -> MobType.ELK; r < 0.7f -> MobType.RABBIT; r < 0.82f -> MobType.BEAR; else -> MobType.FOX }
+                Biome.DESERT -> if (r < 0.8f) MobType.SKINK else MobType.RABBIT
+                Biome.PEAKS -> if (r < 0.6f) MobType.ELK else MobType.RABBIT
+                Biome.SHORE -> if (r < 0.6f) MobType.DUSKFOWL else MobType.TOAD
+                Biome.MARSH -> when { r < 0.45f -> MobType.TOAD; r < 0.8f -> MobType.DUSKFOWL; else -> MobType.BOAR }
+                Biome.WEIRDWOOD -> when { r < 0.3f -> MobType.WISP; r < 0.55f -> MobType.MOSSBACK; r < 0.75f -> MobType.FOX; else -> MobType.MOTH }
+                Biome.FOREST -> when { r < 0.25f -> MobType.MOSSBACK; r < 0.45f -> MobType.BOAR; r < 0.6f -> MobType.FOX; r < 0.78f -> MobType.RABBIT; r < 0.9f -> MobType.DUSKFOWL; else -> MobType.BEAR }
+                else -> when { r < 0.3f -> MobType.RABBIT; r < 0.55f -> MobType.DUSKFOWL; r < 0.75f -> MobType.MOSSBACK; r < 0.9f -> MobType.ELK; else -> MobType.BOAR }
             }
             if (t.hostile && hostiles >= 4) return
-            mobs.add(Mob(t, x + 0.5f, y.toFloat() + (if (t == MobType.WISP) 2f else 0f), z + 0.5f))
+            mobs.add(Mob(t, x + 0.5f, y.toFloat() + (if (t.flier) 2f else 0f), z + 0.5f))
+            // herds and flocks
+            if (t == MobType.ELK || t == MobType.DUSKFOWL || t == MobType.RABBIT) repeat(rnd.nextInt(3)) { mobs.add(Mob(t, x + 0.5f + rnd.nextFloat() * 3 - 1.5f, y.toFloat() + 0.5f, z + 0.5f + rnd.nextFloat() * 3 - 1.5f)) }
         }
     }
 
@@ -842,19 +941,22 @@ class Game(val seed: Int) {
         while (it.hasNext()) {
             val p = it.next()
             p.life -= dt
+            if (p.arrow) p.vy -= 9f * dt
             val steps = 4
             for (s in 0 until steps) {
                 p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.z += p.vz * dt / steps
                 val id = world.get(floor(p.x).toInt(), floor(p.y).toInt(), floor(p.z).toInt())
                 if (id < 0 || B.solid[id]) { p.dead = true; break }
                 for (m in mobs) if (!m.dead && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
-                    m.hp -= p.damage * (if (m.type == MobType.HOLLOW) 2 else 1); m.hurt = 0.3f; m.aggro = true; m.flee = 3f
+                    m.hp -= p.damage * (if (m.type == MobType.HOLLOW && !p.arrow) 2 else 1); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f
+                    if (p.arrow) { m.vx += p.vx * 0.12f; m.vz += p.vz * 0.12f }
                     if (m.hp <= 0) kill(m)
                     p.dead = true; break
                 }
                 if (p.dead) break
             }
-            if (rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
+            if (!p.arrow && rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
+            if (p.arrow && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.PLANKS, 3); it.remove(); continue }
             if (p.dead || p.life <= 0) {
                 glows.add(Glow(p.x, p.y, p.z, 6f, 1f, 0.55f, 0.2f, 7f))
                 for (i in 0 until 12) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 6 - 3, rnd.nextFloat() * 5, rnd.nextFloat() * 6 - 3, 0.6f, 0xFFFFB050.toInt(), 0.1f, 4f, true))
@@ -936,7 +1038,7 @@ class Game(val seed: Int) {
         val out = HashSet<Int>(); out.add(Recipes.HAND)
         val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
         for (dy in -2..3) for (dz in -4..4) for (dx in -4..4) when (world.get(px + dx, py + dy, pz + dz)) {
-            B.BENCH -> out.add(Recipes.BENCH); B.FURNACE -> out.add(Recipes.FURNACE); B.ALTAR_USED, B.ALTAR -> out.add(Recipes.ALTAR)
+            B.BENCH -> out.add(Recipes.BENCH); B.FURNACE -> { out.add(Recipes.FURNACE); out.add(Recipes.FIRE) }; B.CAMPFIRE -> out.add(Recipes.FIRE); B.ALTAR_USED, B.ALTAR -> out.add(Recipes.ALTAR)
         }
         return out
     }
@@ -948,7 +1050,46 @@ class Game(val seed: Int) {
         if (!canCraft(r, st)) return
         for ((id, n) in r.inputs) inv.remove(id, n)
         give(r.out, r.count)
+        bump("craft_${r.out}", r.count)
+        if (r.station == Recipes.FIRE) bump("cook")
         gainXp(if (r.station == Recipes.HAND) 0 else 1)
+    }
+
+    // ================================================================= quests & fishing
+    fun currentQuest(): QuestDef? = Quests.main.getOrNull(questIndex)
+
+    private fun checkQuests() {
+        val q = currentQuest()
+        if (q != null && q.progress(this) >= q.target) {
+            for ((id, n) in q.reward) give(id, n)
+            gainXp(q.xp)
+            say("Quest complete: ${q.title}.")
+            questIndex++
+            currentQuest()?.let { say("New quest: ${it.title}. ${it.goal}.") } ?: say(Quests.FINALE)
+            saveRequested = true
+        }
+        if (taskDay != day) {
+            taskDay = day
+            tasks.clear(); tasks.addAll(Quests.dailyTasks(this, rnd))
+            if (day > 1 || questIndex > 2) say("New Hearth tasks for day $day. See the Journal.")
+        }
+        for (t in tasks) if (!t.done && stat(t.key) - t.start >= t.target) {
+            t.done = true; tasksDone++
+            give(t.rewardId, t.rewardN); gainXp(t.xp)
+            say("Task done: ${t.title}.")
+        }
+    }
+
+    private fun landFish() {
+        val r = rnd.nextFloat()
+        when {
+            r < 0.72f -> { give(I.RAW_FISH, 1); bump("fish"); say("A fish! Silver and thrashing.") }
+            r < 0.82f -> { give(listOf(I.FIBER, I.BONE, I.STICK).random(rnd), 1); say("You reel in something that is not a fish.") }
+            r < 0.9f -> { give(listOf(I.GLIMMER, I.AETHER, I.FLINT).random(rnd), 1); say("Something glints on the hook!") }
+            else -> say("It got away.")
+        }
+        wearTool(1)
+        for (i in 0 until 10) particles.add(Particle(fishX, fishY + 0.9f, fishZ, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.6f, 0xFFB8D8FF.toInt(), 0.06f))
     }
 
     // ================================================================= hud
@@ -967,6 +1108,9 @@ class Game(val seed: Int) {
             if (spell >= 0) (1f - spellCd / Sigil.entries[spell].cooldown).coerceIn(0f, 1f) else 0f, dead, !started,
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text }, "${floor(player.x).toInt()}, ${floor(player.y).toInt()}, ${floor(player.z).toInt()}",
+            currentQuest()?.title, currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
+            currentQuest()?.pointer?.invoke(this)?.let { pt -> "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" },
+            tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
         )
     }
 
@@ -979,6 +1123,7 @@ class Game(val seed: Int) {
     }
 
     companion object {
+        val BUILD_BLOCKS = setOf(B.PLANKS, B.LOG, B.PALE_LOG, B.COBBLE, B.STONE_BRICK, B.BRICK, B.THATCH, B.GLASS, B.SANDSTONE, B.DOOR, B.STONE, B.DIRT, B.CLAY, B.LANTERN, B.LADDER)
         fun pack(x: Int, y: Int, z: Int): Long = ((x.toLong() and 0x3FFFFFF) shl 38) or ((y.toLong() and 0xFFF) shl 26) or (z.toLong() and 0x3FFFFFF)
         fun unpack(k: Long): Triple<Int, Int, Int> {
             var x = ((k shr 38) and 0x3FFFFFF).toInt(); if (x and 0x2000000 != 0) x = x or 0xFC000000.toInt()
