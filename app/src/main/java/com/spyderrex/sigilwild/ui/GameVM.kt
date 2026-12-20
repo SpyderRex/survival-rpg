@@ -49,6 +49,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var crashReport by mutableStateOf(CrashLog.read())
     var craftTab by mutableIntStateOf(0)
     var dialog by mutableStateOf<com.spyderrex.sigilwild.game.Dialog?>(null)
+    var craftStation by mutableIntStateOf(-1)
+    var tipsOn by mutableStateOf(prefs.getBoolean("tips", true))
     var newDifficulty by mutableIntStateOf(prefs.getInt("newdiff", 1))
     var musicVol by mutableFloatStateOf(prefs.getFloat("music", 0.55f))
     var sfxVol by mutableFloatStateOf(prefs.getFloat("sfx", 0.8f))
@@ -92,7 +94,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val g = game ?: continue
                 hud = g.hud
                 tick++
-                if (g.openCraft) { g.openCraft = false; craftTab = 0; openMenu(Menu.CRAFT) }
+                if (g.openCraft) { g.openCraft = false; craftTab = 0; craftStation = g.craftStation; g.craftStation = -1; openMenu(Menu.CRAFT) }
+                g.tipsOn = tipsOn
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { chestOpen = true; g.paused = true }
                 g.reading?.let { reading = it; g.reading = null; g.paused = true }
                 val d = g.dialog
@@ -169,6 +172,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
     fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> opt.second(g); g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }
+    fun changeTips(v: Boolean) { tipsOn = v; prefs.edit().putBoolean("tips", v).apply(); game?.tipsOn = v; if (!v) game?.tipNow = null }
     fun changeMusic(v: Float) { musicVol = v; audio.musicVol = v; prefs.edit().putFloat("music", v).apply() }
     fun changeSfx(v: Float) { sfxVol = v; audio.sfxVol = v; prefs.edit().putFloat("sfx", v).apply() }
     fun changeNewDifficulty(d: Int) { newDifficulty = d; prefs.edit().putInt("newdiff", d).apply() }

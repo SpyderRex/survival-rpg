@@ -223,11 +223,15 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             if (edge) {
                 // doorway east into the corridor
                 if (lx == 4 && lz == 2 && y in FY..FY + 2) return B.AIR
+                // lanterns up the walls, so you can always see the way up
+                if (lx == 2 && (lz == 0 || lz == 4) && y in FY + 1 until top && (y - FY) % 4 == 1) return B.LANTERN
                 if (y > top) return if ((lx == 0 || lx == 4) && (lz == 0 || lz == 4) && y <= top + 2) B.MOSSY else if ((lx == 0 || lx == 4) && (lz == 0 || lz == 4) && y == top + 3) B.LANTERN else -1
                 return if (y == top && (lx + lz) % 2 == 0) B.MOSSY else B.ANCIENT
             }
             if (lx == 2 && lz == 2) return if (y <= top) B.ANCIENT else -1   // central pillar
             if (y == FY - 1) return B.ANCIENT_FLOOR
+            // a ladder straight up the west side: the quick way out
+            if (lx == 1 && lz == 2) return if (y <= top) B.LADDER else B.AIR
             val ring = ringIndex(lx, lz)
             // step k sits on ring cell k%8 at height FY-1+k
             var k = ring
@@ -307,6 +311,9 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         }
         return B.AIR
     }
+
+    /** True inside the stairwell's 5x5 footprint (or its corridor). */
+    fun inShaft(x: Int, z: Int) = (x in shaftX0..shaftX0 + 4 && z in shaftZ0..shaftZ0 + 4)
 
     private fun ringIndex(lx: Int, lz: Int): Int {
         // inner ring of the 5x5 shaft, starting at the east-middle cell (next to the door) and going round

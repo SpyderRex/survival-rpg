@@ -67,7 +67,7 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
 }
 
 enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: Float, val hostile: Boolean, val halfW: Float, val height: Float,
-                   val neutral: Boolean = false, val skittish: Boolean = false, val flier: Boolean = false, val animal: Boolean = true, val person: Boolean = false) {
+                   val neutral: Boolean = false, val skittish: Boolean = false, val flier: Boolean = false, val animal: Boolean = true, val person: Boolean = false, val boss: Boolean = false) {
     MOSSBACK("Mossback", 22, 0, 2.6f, false, 0.45f, 1.1f, skittish = true),
     HOLLOW("Hollow", 30, 8, 3.1f, true, 0.3f, 1.9f, animal = false),
     CRAWLER("Crawler", 18, 6, 4.4f, true, 0.55f, 0.7f, animal = false),
@@ -88,6 +88,10 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     PILGRIM("Grey Pilgrim", 80, 0, 1.8f, false, 0.3f, 1.95f, animal = false, person = true),
     LAMPLIGHTER("The Lamplighter", 999, 0, 1.2f, false, 0.25f, 1.6f, flier = true, animal = false, person = true),
     CUTTER("Thread-Cutter", 42, 9, 3.9f, true, 0.3f, 1.8f, animal = false),
+    BONEGUARD("Boneguard", 50, 10, 3.5f, true, 0.3f, 1.9f, animal = false),
+    HOLLOW_KING("The Hollow King", 520, 16, 3.0f, true, 0.6f, 3.2f, animal = false, boss = true),
+    BONE_MATRIARCH("Matriarch of Bone", 440, 13, 2.7f, true, 0.55f, 3.0f, animal = false, boss = true),
+    THORN_MOTHER("The Thornmother", 480, 14, 2.4f, true, 0.7f, 2.6f, animal = false, boss = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
@@ -96,6 +100,9 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var npc: Npc? = null
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var allyCd = 0f
     var barkT = 0f
+    var raider = false; var archer = false
+    var skillA = 3f; var skillB = 6f; var slamT = -1f
+    var homeX = 0f; var homeZ = 0f
     var burnT = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
     val title: String get() = npc?.name ?: baseTitle
     private val baseTitle: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
@@ -169,7 +176,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= 1.6f
         }
         // people with somewhere to be
-        if (hasGoal && !type.hostile) {
+        if (hasGoal && (!type.hostile || (raider && !aggro))) {
             val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
             if (gd > 1.6f) { wantX = gx / gd; wantZ = gz / gd; if (gd > 6f) speed *= 1.5f } else { wantX = 0f; wantZ = 0f }
         }

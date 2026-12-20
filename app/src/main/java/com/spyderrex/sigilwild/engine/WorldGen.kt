@@ -79,6 +79,7 @@ class WorldGen(val seed: Int) {
         placeFlora(c, heights, biomes)
         placeTrees(c)
         placeCaches(c)
+        placeDungeons(c)
         c.recomputeHeights()
     }
 
@@ -232,6 +233,19 @@ class WorldGen(val seed: Int) {
                 Biome.WEIRDWOOD -> paleTree(c, tx, h + 1, tz, kind)
                 Biome.TUNDRA -> pineTree(c, tx, h + 1, tz, kind)
                 else -> oakTree(c, tx, h + 1, tz, kind)
+            }
+        }
+    }
+
+    private fun placeDungeons(c: Chunk) {
+        val rx = Dungeon.regionOf(c.cx * 16); val rz = Dungeon.regionOf(c.cz * 16)
+        for (dz in -1..0) for (dx in -1..0) {
+            val d = Dungeon.of(seed, rx + dx, rz + dz, this) ?: continue
+            if (!d.touches(c.cx, c.cz)) continue
+            for (lz in 0 until 16) for (lx in 0 until 16) {
+                val x = c.cx * 16 + lx; val z = c.cz * 16 + lz
+                if (!d.contains(x, z)) continue
+                for (y in Dungeon.FY - 1..minOf(Chunk.H - 1, d.surface + 6)) { val id = d.blockAt(x, y, z); if (id >= 0) c.setRaw(lx, y, lz, id) }
             }
         }
     }

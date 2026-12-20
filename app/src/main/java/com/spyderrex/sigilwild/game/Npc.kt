@@ -17,7 +17,7 @@ enum class Trade(val title: String, val desc: String) {
 /** A person (or something like one) in the world, with a name and a mind of their own. */
 class Npc(
     val name: String,
-    val trade: Trade,
+    var trade: Trade,
     val look: Int,
     var wantId: Int, var wantN: Int,
     var recruited: Boolean = false,

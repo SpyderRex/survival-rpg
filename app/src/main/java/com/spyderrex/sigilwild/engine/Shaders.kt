@@ -81,7 +81,7 @@ void main(){
   vec3 sky = uSunLight * s;
   float b = pow(vBlk, 1.35);
   vec3 torch = vec3(1.0, 0.76, 0.48) * b * 1.15;
-  vec3 L = max(sky, torch) + vec3(0.03, 0.032, 0.045) + dynLight(vWP);
+  vec3 L = max(sky, torch) + vec3(0.07, 0.072, 0.09) + dynLight(vWP);
   vec3 c = t.rgb * L * vShade * uBright;
   fragColor = vec4(fogged(c, vWP), uTrans > 0.5 ? t.a : 1.0);
 }

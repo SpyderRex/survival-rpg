@@ -38,7 +38,11 @@ enum class Plan(
     MARKET("Market", "Stalls under awnings. A peddler keeps a stall here and trades every day.", 7, 7, 4,
         listOf(B.PLANKS to 20, B.LOG to 8, B.THATCH to 20), 2),
     TOWNHALL("Town Hall", "The seat of a true town. Doubles new arrivals, and is needed for a city.", 9, 7, 7,
-        listOf(B.STONE_BRICK to 40, B.POLISHED_STONE to 20, B.ROOF_TILES to 30, B.GLASS to 6), 3);
+        listOf(B.STONE_BRICK to 40, B.POLISHED_STONE to 20, B.ROOF_TILES to 30, B.GLASS to 6), 3),
+    PATH("Road", "Seven paces of gravel road, three wide, with a lamp at one end. Join them up to link your buildings.", 3, 7, 4,
+        listOf(B.GRAVEL to 14, I.STICK to 3), 0),
+    PALISADE("Palisade", "A wall of sharpened logs, cheap and quick.", 5, 1, 3,
+        listOf(B.LOG to 10), 0);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -142,6 +146,8 @@ enum class Plan(
                 }
                 put(3, 0, 3, B.LANTERN)
             }
+            PATH -> { for (z in 0..D) for (x in 0..W) { put(x, -1, z, B.GRAVEL); put(x, 0, z, B.AIR); put(x, 1, z, B.AIR) }; put(0, 0, 0, B.FENCE); put(0, 1, 0, B.FENCE); put(0, 2, 0, B.LANTERN) }
+            PALISADE -> { for (x in 0..W) { put(x, -1, 0, B.DIRT); put(x, 0, 0, B.LOG); put(x, 1, 0, B.LOG); if (x % 2 == 0) put(x, 2, 0, B.FENCE) } }
             TOWNHALL -> {
                 box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
                 walls(0, 3, B.STONE_BRICK, B.POLISHED_STONE)

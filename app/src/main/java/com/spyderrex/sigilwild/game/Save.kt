@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 5
+    private const val VERSION = 6
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -57,6 +57,10 @@ object Save {
             // v5: buildings
             o.writeInt(g.buildings.size)
             for (b in g.buildings) { o.writeInt(b.plan.ordinal); o.writeInt(b.x); o.writeInt(b.y); o.writeInt(b.z); o.writeInt(b.rot); o.writeInt(b.remaining) }
+            // v6: guardians slain, tips seen, raids
+            o.writeInt(g.bossesDown.size); for (k in g.bossesDown) o.writeLong(k)
+            o.writeInt(g.tipsShown.size); for (t in g.tipsShown) o.writeUTF(t)
+            o.writeInt(g.raidsWon)
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -173,6 +177,11 @@ object Save {
                         val b = Building(pl, i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.remaining = i.readInt()
                         g.buildings.add(b)
                         if (b.remaining > 0) g.resumeBuilding(g.buildings.size - 1)
+                    }
+                    if (version >= 6) {
+                        repeat(i.readInt()) { g.bossesDown.add(i.readLong()) }
+                        repeat(i.readInt()) { g.tipsShown.add(i.readUTF()) }
+                        g.raidsWon = i.readInt()
                     }
                 } else g.difficulty = 1
             } else {

@@ -63,11 +63,15 @@ object Models {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
-            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.champion) 1.25f else 1f)
+            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
             begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
             when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
                 MobType.HOLLOW -> hollow(m)
+                MobType.HOLLOW_KING -> { hollow(m); val wl = light; light = 1f; for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.16f, 1.98f, sin(a) * 0.16f, 0.035f, 0.08f, 0.035f, 0f, 0xD8B040L, 0.6f) }; light = wl }
+                MobType.BONEGUARD -> skeleton(m, false)
+                MobType.BONE_MATRIARCH -> skeleton(m, true)
+                MobType.THORN_MOTHER -> { mossback(m); val wl = light; light = 1f; for (k in 0 until 6) { val a = k * 1.047f; box(cos(a) * 0.5f, 1.0f + (k % 2) * 0.15f, sin(a) * 0.5f, 0.03f, 0.22f, 0.03f, a, 0x9A2A3AL, 0.5f) }; light = wl }
                 MobType.CRAWLER -> crawler(m)
                 MobType.WARDEN -> warden(m)
                 MobType.FROSTWOLF -> wolf(m)
@@ -123,7 +127,27 @@ object Models {
             val d = sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
             if (d < 12f) l = max(l, (1f - d / 12f) * 1.0f)
         }
-        return l.coerceIn(0.08f, 1.15f)
+        // lanterns and fires the world was built with (Catacombs, Sanctums, towns): looked up nearby, remembered briefly
+        if (y < surf + 3) l = max(l, worldLight(g, floor(x).toInt(), floor(y).toInt(), floor(z).toInt()))
+        return l.coerceIn(0.12f, 1.15f)
+    }
+
+    private val lightCache = HashMap<Long, Float>()
+    private var lightCacheAt = 0L
+    private fun worldLight(g: Game, x: Int, y: Int, z: Int): Float {
+        val now = System.nanoTime()
+        if (now - lightCacheAt > 1_000_000_000L) { lightCache.clear(); lightCacheAt = now }
+        val key = Game.pack(x shr 1, y shr 1, z shr 1)
+        lightCache[key]?.let { return it }
+        var best = 0f
+        for (dy in -2..3) for (dz in -6..6) for (dx in -6..6) {
+            val id = g.world.get(x + dx, y + dy, z + dz)
+            if (id <= 0 || B.light[id] == 0) continue
+            val d = sqrt((dx * dx + dy * dy + dz * dz).toFloat())
+            best = max(best, (B.light[id] / 15f) * (1.1f - d / 11f))
+        }
+        lightCache[key] = best
+        return best
     }
 
     private fun player(g: Game) {
@@ -209,6 +233,31 @@ object Models {
             box(-0.3f + cos(t * 1.7f) * 0.2f, 2.05f + sin(t * 2.3f) * 0.12f, -0.45f, 0.07f, 0.07f, 0.07f, t * 3f, 0xFFF4C0L, 1f)
             light = wl
         }
+    }
+
+    /** The walking dead of the Catacombs; the Matriarch is the same frame, grown huge and crowned in light. */
+    private fun skeleton(m: Mob, queen: Boolean) {
+        val sw = sin(m.walkPhase * 2.2f) * min(0.7f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.2f)
+        val bone = 0xE0D8C4L; val dark = 0x5A5448L
+        val reach = m.attackAnim * 1.4f
+        limb(0f, 0.8f, -0.11f, 0.8f, 0.05f, 0.05f, sw, bone)
+        limb(0f, 0.8f, 0.11f, 0.8f, 0.05f, 0.05f, -sw, bone)
+        box(0f, 0.85f, 0f, 0.08f, 0.06f, 0.16f, 0f, bone)                                   // hips
+        box(0f, 1.15f, 0f, 0.04f, 0.28f, 0.04f, 0f, bone)                                   // spine
+        for (k in 0 until 3) box(0.02f, 1.08f + k * 0.12f, 0f, 0.1f, 0.025f, 0.2f, 0f, bone) // ribs
+        if (!queen) box(-0.02f, 1.2f, 0f, 0.12f, 0.2f, 0.22f, 0f, 0x4A3A2AL)               // rotted tabard
+        limb(0f, 1.42f, -0.28f, 0.68f, 0.04f, 0.04f, -sw * 0.8f, bone)
+        limb(0f, 1.42f, 0.28f, 0.68f, 0.04f, 0.04f, sw * 0.8f - reach, bone)
+        box(0.02f, 1.66f, 0f, 0.15f, 0.16f, 0.15f, 0f, bone)
+        val wl = light; light = 1f
+        box(0.17f, 1.68f, -0.06f, 0.01f, 0.03f, 0.03f, 0f, if (queen) 0xC07AFFL else 0x7AE0FFL, 1f)
+        box(0.17f, 1.68f, 0.06f, 0.01f, 0.03f, 0.03f, 0f, if (queen) 0xC07AFFL else 0x7AE0FFL, 1f)
+        if (queen) for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.14f, 1.88f, sin(a) * 0.14f, 0.025f, 0.09f, 0.025f, 0f, 0xC07AFFL, 0.8f) }
+        light = wl
+        box(0.16f, 1.58f, 0f, 0.01f, 0.03f, 0.08f, 0f, dark)
+        // a rusted blade
+        val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a)
+        if (!queen) box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.045f, a - 0.6f, 0x8A6A50L)
     }
 
     private fun mossback(m: Mob) {

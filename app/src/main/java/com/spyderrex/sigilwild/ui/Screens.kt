@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -53,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -63,6 +66,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -96,6 +100,7 @@ import com.spyderrex.sigilwild.game.Recipes
 import com.spyderrex.sigilwild.game.Sigil
 import com.spyderrex.sigilwild.gl.GameView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -234,6 +239,20 @@ private fun PlayLayer(vm: GameVM) {
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
         Hotbar(vm, g, hud, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp))
         hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 62.dp)) }
+        Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            hud.bossName?.let { bn ->
+                Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Box(Modifier.width(260.dp).height(9.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).border(1.dp, Color(0x88E05AFF), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(hud.bossFrac.coerceIn(0f, 1f)).background(Color(0xFFB03A6A), RoundedCornerShape(4.dp))) }
+            }
+            hud.areaText?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+            hud.tip?.let { tp ->
+                Row(Modifier.padding(top = 6.dp).widthIn(max = 460.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("✦ ", color = Gold, fontSize = 16.sp)
+                    Text(tp, color = Bone, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.post { it.tipNow = null } }) { Text("Got it") }
+                }
+            }
+        }
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 14.dp))
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
@@ -305,7 +324,7 @@ private fun TopButtons(vm: GameVM, h: Hud, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((label, m) in listOf("Pack" to Menu.PACK, "Craft" to Menu.CRAFT, "Build" to Menu.BUILD, "Hero" to Menu.HERO, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "☰" to Menu.SETTINGS)) {
             Box {
-                Text(label, color = Bone, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.openMenu(m) }.padding(horizontal = 8.dp, vertical = 7.dp))
+                Text(label, color = Bone, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); if (m == Menu.CRAFT) vm.craftStation = -1; vm.openMenu(m) }.padding(horizontal = 8.dp, vertical = 7.dp))
                 if (m == Menu.HERO && h.skillUps > vm.seenSkillUps) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(10.dp).background(Gold, CircleShape))
             }
         }
@@ -441,10 +460,19 @@ private fun Slot(vm: GameVM, inv: Inventory, i: Int, size: Int, selected: Boolea
 
 @Composable
 private fun ItemBox(vm: GameVM, id: Int, n: Int, meta: Int, wear: Int, size: Int, selected: Boolean = false, placeholder: String = "", onClick: () -> Unit) {
+    @Suppress("UNUSED_VARIABLE") val live = vm.tick
+    // flash when something arrives in this slot
+    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+    val last = remember { intArrayOf(n, id) }
+    LaunchedEffect(id, n) {
+        val grew = id != 0 && (n > last[0] || id != last[1])
+        last[0] = n; last[1] = id
+        if (grew) { flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(650)) }
+    }
     val gear = id != 0 && Gear.isGear(id)
     val rc = if (gear) Color(Rarity.colors[Gear.rarity(meta)]) else Color(0x44FFFFFF)
     val border = if (selected) Gold else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.9f) else Color(0x44FFFFFF)
-    Box(Modifier.size(size.dp).background(if (selected) Color(0x88E8C46A) else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.16f) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected || (gear && Gear.rarity(meta) > 0)) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).graphicsLayer { val f = flash.value; scaleX = 1f + f * 0.18f; scaleY = 1f + f * 0.18f }.background(if (flash.value > 0.01f) Gold.copy(alpha = 0.25f + flash.value * 0.5f) else if (selected) Color(0x88E8C46A) else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.16f) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected || (gear && Gear.rarity(meta) > 0)) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
         if (id != 0) {
             Image(vm.icon(id), I.name(id), modifier = Modifier.size((size * 0.72f).dp), filterQuality = FilterQuality.None)
             if (n > 1) Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp))
@@ -503,6 +531,7 @@ private fun PackMenu(vm: GameVM) {
     var sel by remember { mutableIntStateOf(-1) }
     var swapMode by remember { mutableStateOf(false) }
     FullPanel("Pack", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(392.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -575,7 +604,9 @@ private fun craftCategory(id: Int): Int {
 private fun CraftMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
-    FullPanel("Craft", onClose = { vm.closeMenu() }) {
+    val st = vm.craftStation
+    FullPanel(if (st >= 0) "Crafting at the ${Recipes.stationNames[st]}" else "Craft", onClose = { vm.craftStation = -1; vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in craftTabs.withIndex()) Text(n, color = if (vm.craftTab == i) Gold else Dim, fontWeight = if (vm.craftTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp, modifier = Modifier.clickable { vm.craftTab = i }.padding(horizontal = 9.dp, vertical = 6.dp)) }
         CraftList(vm, g, Modifier.fillMaxSize(), vm.craftTab)
     }
@@ -587,12 +618,16 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
     Column(modifier) {
         Text("Nearby: " + stations.sorted().joinToString(", ") { Recipes.stationNames[it] } + if (Recipes.BENCH !in stations) "   (build a Workbench for more)" else "", color = Dim, fontSize = 11.sp)
         Spacer(Modifier.height(4.dp))
-        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab }.sortedWith(compareBy({ !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
+        val focus = vm.craftStation
+        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab }.sortedWith(compareBy({ if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
                 val ok = g.canCraft(r, stations)
                 val here = r.station in stations
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).clickable(enabled = ok) { vm.post { it.craft(r) } }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+                val scope = rememberCoroutineScope()
+                fun doCraft(n: Int) { vm.audio.click(); vm.post { it.craftMany(r, n) }; scope.launch { flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(600)) } }
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (flash.value > 0.01f) Color(0xFF7AD86A).copy(alpha = flash.value * 0.5f) else if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(vm.icon(r.out), null, Modifier.size(30.dp), filterQuality = FilterQuality.None)
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
@@ -603,9 +638,12 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                                 Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
                                 Text(" ${g.inv.count(id)}/$n  ", color = if (g.inv.count(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
                             }
-                            if (!here) Text(Recipes.stationNames[r.station], color = Gold, fontSize = 11.sp)
+                            if (!here) Text("needs a " + Recipes.stationNames[r.station], color = Gold, fontSize = 11.sp)
                         }
                     }
+                    Button(onClick = { doCraft(1) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
+                    Spacer(Modifier.width(4.dp))
+                    OutlinedButton(onClick = { doCraft(5) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("×5", fontSize = 12.sp, color = Bone) }
                 }
             }
         }
@@ -620,6 +658,7 @@ private fun HeroMenu(vm: GameVM) {
     var slot by remember { mutableIntStateOf(GSlot.WEAPON) }
     LaunchedEffect(Unit) { vm.seenSkillUps = g.skillUps }
     FullPanel("Hero  ·  level ${g.level}", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Equipment", "Skills").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
         if (tab == 0) Row(Modifier.fillMaxSize()) {
             // the paper doll
@@ -738,6 +777,7 @@ private fun SpellMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     FullPanel("Spellbook", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Text("Sigils are won from the altars at the heart of each Sanctum. Tap a known sigil to ready it.", color = Dim, fontSize = 12.sp)
         LazyColumn(Modifier.fillMaxSize()) {
             items(Sigil.entries.toList()) { s ->
@@ -764,6 +804,7 @@ private fun JournalMenu(vm: GameVM) {
     val g = vm.game ?: return
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Quests", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
@@ -834,6 +875,7 @@ private fun MapMenu(vm: GameVM) {
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view centre from the player, in blocks
     FullPanel("World Map", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
                 .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }) {
@@ -905,6 +947,7 @@ private fun BuildMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
     val lvl = com.spyderrex.sigilwild.game.Settlement.level(g)
     FullPanel(if (g.hasHome) "Build  ·  ${g.townName()}" else "Build", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
         if (tab == 0) {
             Text("Choose a plan, then aim at the ground: a green outline means it fits. Materials come from your pack and the Hearth stockpile. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
@@ -939,7 +982,11 @@ private fun BuildMenu(vm: GameVM) {
             Spacer(Modifier.height(8.dp))
             Text("PEOPLE", color = Gold, fontSize = 12.sp)
             if (g.npcs.isEmpty()) Text("No one yet. Find survivors in the wild.", color = Dim, fontSize = 12.sp)
-            for (n in g.npcs) Text("· ${n.name}, ${n.trade.title}" + (if (n.following) " (with you)" else ""), color = Bone, fontSize = 13.sp)
+            if (g.npcs.isNotEmpty()) Text("Tap a job to change it. People work at the building that suits their job.", color = Dim, fontSize = 11.sp)
+            for (n in g.npcs) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
+                Text("· ${n.name}" + (if (n.following) " (with you)" else ""), color = Bone, fontSize = 13.sp, modifier = Modifier.width(200.dp))
+                Text(n.trade.title + "  ▸", color = Gold, fontSize = 13.sp, modifier = Modifier.background(Color(0x22E8C46A), RoundedCornerShape(6.dp)).clickable { vm.audio.click(); vm.post { val e = com.spyderrex.sigilwild.game.Trade.entries; n.trade = e[(n.trade.ordinal + 1) % e.size] } }.padding(horizontal = 8.dp, vertical = 3.dp))
+            }
             Spacer(Modifier.height(8.dp))
             Text("BUILDINGS", color = Gold, fontSize = 12.sp)
             if (g.buildings.isEmpty()) Text("None yet. Choose a plan.", color = Dim, fontSize = 12.sp)
@@ -953,6 +1000,7 @@ private fun SettingsMenu(vm: GameVM) {
     var fps by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { while (true) { fps = "%.0f fps  ·  render scale %.0f%%".format(vm.settings.fps, vm.settings.scaleNow * 100); delay(500) } }
     FullPanel("Settings", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Text("View distance: ${vm.radius} chunks", color = Bone)
@@ -987,6 +1035,7 @@ private fun SettingsMenu(vm: GameVM) {
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))
@@ -1038,7 +1087,16 @@ Open Build for plans: tents, cabins, farms, wells, walls, lamp posts, then house
 Your home grows from a Camp to a Hamlet, Village, Town and City as people and buildings come. Each level unlocks new plans and widens the ground you can build on. When there are empty homes, new people arrive at dawn. Your people work at the buildings that suit them: foragers on the farms, smiths at the workshop, wardens on the towers.
 
 GETTING UNSTUCK
-Jump into a wall to scramble up ledges up to three blocks high. If you are ever trapped, open ☰ and choose "I'm stuck: take me home".
+Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum stairwell has a lit ladder straight up its west side: push into it to climb. If you are ever trapped, open ☰ and choose "I'm stuck: take me home". When you fall, you wake by your Hearth (never in the place you died), and nothing can touch you for a few seconds.
+
+CATACOMBS AND GUARDIANS
+Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full of Boneguards, Hollows and crawlers, with chests in some rooms. In the deepest hall waits a guardian (the Hollow King, the Matriarch of Bone or the Thornmother). Step out of the ring of light before it slams, and watch for its other tricks. Its chest opens only once it falls. Catacomb walls can be dug through.
+
+RAIDS
+Once your home is a Hamlet, raiders may come at dusk. You'll hear drums. Your wardens and companion fight beside you; break the raid to win its spoils.
+
+CRAFTING STATIONS
+Tap Use on a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP
 Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom.
@@ -1068,6 +1126,7 @@ Open the Spellbook to choose a spell, then tap its button. Spells cost will, whi
 @Composable
 private fun HelpMenu(vm: GameVM) {
     FullPanel("How to play", onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Column(Modifier.verticalScroll(rememberScrollState())) { Text(HELP, color = Bone, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Serif) }
     }
 }
@@ -1079,9 +1138,10 @@ private fun ChestOverlay(vm: GameVM) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     val c = g.chests[g.openChest] ?: return
     FullPanel("Chest", onClose = { vm.closeChest() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Tap a stack to move it across.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Button(onClick = { vm.post { it.chestTakeAll() } }) { Text("Take all") }
+            Button(onClick = { vm.audio.click(); vm.post { it.chestTakeAll() } }, enabled = (0 until c.size).any { c.counts[it] > 0 }) { Text(if ((0 until c.size).any { c.counts[it] > 0 }) "Take all" else "Empty") }
         }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Column {
