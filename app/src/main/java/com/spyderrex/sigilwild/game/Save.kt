@@ -206,7 +206,7 @@ object Save {
                         repeat(i.readInt()) { g.marks[i.readLong()] = i.readInt() }
                         repeat(i.readInt()) { g.waypoints.add(Game.Waypoint(i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat())) }
                         g.pinName = i.readUTF(); i.readFloat()
-                    } else g.needsMarkScan = true
+                    } else { g.needsMarkScan = true; g.giveStarterKit() }
                 } else g.difficulty = 1
             } else {
                 g.difficulty = 1

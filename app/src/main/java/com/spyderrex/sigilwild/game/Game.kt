@@ -387,19 +387,23 @@ class Game(val seed: Int) {
         camYaw = atan2((s.shaftZ0 + 2.5f) - player.z, (s.shaftX0 + 2.5f) - player.x)
         player.yaw = camYaw
         inv.add(I.SKIN_FULL, 1); inv.add(I.DUSKBERRY, 4)
-        // a traveller's bundle: enough to survive the first nights
+        giveStarterKit()
+        say("You wake by a cold hearth. Your chest holds a single thread of light.")
+        say("Something old waits beneath the mossy pillars ahead.")
+    }
+
+    /** A traveller's bundle: enough to survive the first nights. Old saves get one too. */
+    fun giveStarterKit() {
         val sr = Random(seed)
-        equip[Slot.WEAPON] = I.STONE_SWORD; equipMeta[Slot.WEAPON] = Gear.pack(0, 0, 0, sr.nextInt(256))
-        equip[Slot.HEAD] = I.HIDE_CAP; equipMeta[Slot.HEAD] = Gear.pack(0, 0, 0, sr.nextInt(256))
-        equip[Slot.BODY] = I.HIDE_ARMOR; equipMeta[Slot.BODY] = Gear.pack(0, 0, 0, sr.nextInt(256))
-        equip[Slot.FEET] = I.HIDE_BOOTS; equipMeta[Slot.FEET] = Gear.pack(0, 0, 0, sr.nextInt(256))
-        equip[Slot.SHIELD] = I.BUCKLER; equipMeta[Slot.SHIELD] = Gear.pack(0, 0, 0, sr.nextInt(256))
+        if (equip[Slot.WEAPON] == 0) { equip[Slot.WEAPON] = I.STONE_SWORD; equipMeta[Slot.WEAPON] = Gear.pack(0, 0, 0, sr.nextInt(256)) } else inv.add(I.STONE_SWORD, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
+        if (equip[Slot.HEAD] == 0) { equip[Slot.HEAD] = I.HIDE_CAP; equipMeta[Slot.HEAD] = Gear.pack(0, 0, 0, sr.nextInt(256)) } else inv.add(I.HIDE_CAP, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
+        if (equip[Slot.BODY] == 0) { equip[Slot.BODY] = I.HIDE_ARMOR; equipMeta[Slot.BODY] = Gear.pack(0, 0, 0, sr.nextInt(256)) } else inv.add(I.HIDE_ARMOR, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
+        if (equip[Slot.FEET] == 0) { equip[Slot.FEET] = I.HIDE_BOOTS; equipMeta[Slot.FEET] = Gear.pack(0, 0, 0, sr.nextInt(256)) } else inv.add(I.HIDE_BOOTS, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
+        if (equip[Slot.SHIELD] == 0) { equip[Slot.SHIELD] = I.BUCKLER; equipMeta[Slot.SHIELD] = Gear.pack(0, 0, 0, sr.nextInt(256)) } else inv.add(I.BUCKLER, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
         inv.add(I.BOW, 1, Gear.pack(0, 0, 0, sr.nextInt(256))); inv.add(I.ARROW, 16); inv.add(I.FLINT_KNIFE, 1, Gear.pack(0, 0, 0, sr.nextInt(256)))
         inv.add(B.TORCH, 8); inv.add(B.CAMPFIRE, 1); inv.add(I.COOKED_FISH, 3)
         refreshGear()
         say("Beside you lies a traveller's bundle: a stone blade, hide gear, a bow, torches and a campfire. Open Pack and Character to see it.")
-        say("You wake by a cold hearth. Your chest holds a single thread of light.")
-        say("Something old waits beneath the mossy pillars ahead.")
     }
 
     fun say(t: String) { messages.add(Message(t, System.currentTimeMillis())); while (messages.size > 6) messages.removeAt(0) }
