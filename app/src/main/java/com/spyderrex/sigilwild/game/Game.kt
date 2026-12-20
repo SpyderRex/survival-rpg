@@ -153,6 +153,36 @@ class Game(val seed: Int) {
     @Volatile var tipsOn = true
     @Volatile var craftStation = -1
     private var lastDeathX = 0f; private var lastDeathZ = 0f; private var deathsHere = 0
+    // ---- the underground map and pins
+    val explored = ConcurrentHashMap.newKeySet<Long>()
+    @Volatile var underground = false
+    @Volatile var exitX = 0f; @Volatile var exitZ = 0f; @Volatile var exitName: String? = null
+    @Volatile var questTarget: FloatArray? = null
+    @Volatile var hasPin = false; @Volatile var pinX = 0f; @Volatile var pinZ = 0f
+    private var exploreTimer = 0f
+    fun exploredKey(x: Int, y: Int, z: Int) = pack(x shr 1, y shr 2, z shr 1)
+    fun isExplored(x: Int, y: Int, z: Int) = explored.contains(exploredKey(x, y, z))
+
+    /** Remembers the passages around you underground, and where the way out is. */
+    private fun explore(dt: Float) {
+        exploreTimer -= dt
+        if (exploreTimer > 0f) return
+        exploreTimer = 0.25f
+        val px = floor(player.x).toInt(); val py = floor(player.y + 0.1f).toInt(); val pz = floor(player.z).toInt()
+        val dg = com.spyderrex.sigilwild.engine.Dungeon.at(seed, px, pz, world.gen)?.takeIf { it.inside(player.x, player.y, player.z) || (player.y < it.surface - 3 && abs(px - it.ex) <= 3 && abs(pz - it.ez) <= 3) }
+        val sn = Sanctum.near(seed, px, pz)?.takeIf { player.y < Sanctum.FY + 6 }
+        underground = dg != null || sn != null || player.y < world.surfaceY(px, pz) - 4
+        when {
+            dg != null -> { exitX = dg.ex + 0.5f; exitZ = dg.ez + 0.5f; exitName = "Exit ladder" }
+            sn != null -> { exitX = sn.shaftX0 + 1.5f; exitZ = sn.shaftZ0 + 2.5f; exitName = "Ladder up" }
+            else -> exitName = null
+        }
+        if (!underground) return
+        if (explored.size > 400_000) explored.clear()
+        for (dz in -7..7) for (dx in -7..7) if (dx * dx + dz * dz <= 49) {
+            explored.add(exploredKey(px + dx, py, pz + dz))
+        }
+    }
     fun tip(key: String, text: String) { if (tipsOn && tipsShown.add(key)) tipNow = text }
     fun townName() = Settlement.name(seed + homeX * 31 + homeZ)
     fun safeRadius() = 30f + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done }
@@ -427,6 +457,7 @@ class Game(val seed: Int) {
         stepDrops(dt)
         for (pp in pops) { pp.t += dt; pp.y += dt * 0.9f; if (pp.t > 1.1f) pops.remove(pp) }
         people(dt)
+        explore(dt)
         dungeons(dt)
         raids(dt)
         if (graceT > 0f) graceT -= dt
@@ -1643,6 +1674,9 @@ class Game(val seed: Int) {
     /** Takes everything from the open chest that fits. */
     fun chestTakeAll() { val c = chests[openChest] ?: return; for (i in 0 until c.size) if (c.counts[i] > 0) chestMove(true, i) }
 
+    /** Puts everything from the pack (not the hotbar) into the open chest. */
+    fun chestStoreAll() { if (chests[openChest] == null) return; for (i in 8 until inv.size) if (inv.counts[i] > 0) chestMove(false, i) }
+
     // ================================================================= crafting
     fun stationsNear(): Set<Int> {
         val out = HashSet<Int>(); out.add(Recipes.HAND)
@@ -2264,11 +2298,13 @@ class Game(val seed: Int) {
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text }, "${floor(player.x).toInt()}, ${floor(player.y).toInt()}, ${floor(player.z).toInt()}",
             currentQuest()?.title, currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
-            currentQuest()?.pointer?.invoke(this)?.let { pt -> "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" },
+            currentQuest()?.pointer?.invoke(this)?.let { pt -> questTarget = pt; "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" } ?: run { questTarget = null; null },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
             talkMob?.let { "Tap Use to talk to ${it.title}" },
-            if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}" } else if (blessT > 0f) "Blessed by lamplight" else null,
+            if (underground && exitName != null) { val d = sqrt(dist2(player.x, player.z, exitX, exitZ)); if (d < 2.5f) "$exitName: here, climb!" else "$exitName ${d.toInt()}m ${dirName(exitX - player.x, exitZ - player.z)}" }
+            else if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}") + (if (hasPin) "  ◆ ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
+            else if (hasPin) "◆ Pin ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
             useLabel(), planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> " · building ${b.plan.title.lowercase()}" } ?: "") else null,

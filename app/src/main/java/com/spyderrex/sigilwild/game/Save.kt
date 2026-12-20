@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 6
+    private const val VERSION = 7
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -61,6 +61,9 @@ object Save {
             o.writeInt(g.bossesDown.size); for (k in g.bossesDown) o.writeLong(k)
             o.writeInt(g.tipsShown.size); for (t in g.tipsShown) o.writeUTF(t)
             o.writeInt(g.raidsWon)
+            // v7: the underground map, and your pin
+            o.writeInt(g.explored.size); for (k in g.explored) o.writeLong(k)
+            o.writeBoolean(g.hasPin); o.writeFloat(g.pinX); o.writeFloat(g.pinZ)
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -182,6 +185,10 @@ object Save {
                         repeat(i.readInt()) { g.bossesDown.add(i.readLong()) }
                         repeat(i.readInt()) { g.tipsShown.add(i.readUTF()) }
                         g.raidsWon = i.readInt()
+                    }
+                    if (version >= 7) {
+                        repeat(i.readInt()) { g.explored.add(i.readLong()) }
+                        g.hasPin = i.readBoolean(); g.pinX = i.readFloat(); g.pinZ = i.readFloat()
                     }
                 } else g.difficulty = 1
             } else {

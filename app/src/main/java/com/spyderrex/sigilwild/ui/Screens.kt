@@ -331,6 +331,73 @@ private fun TopButtons(vm: GameVM, h: Hud, modifier: Modifier) {
     }
 }
 
+/** A floor plan of the passages around you underground: only what you have explored. */
+private fun undergroundBitmap(g: Game, r: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val px = floor(g.player.x).toInt(); val pz = floor(g.player.z).toInt(); val fy = floor(g.player.y + 0.1f).toInt()
+    val w = 2 * r + 1
+    val out = IntArray(w * w)
+    val w0 = g.world
+    for (dz in -r..r) for (dx in -r..r) {
+        val x = px + dx; val z = pz + dz
+        var c = 0xFF050608.toInt()
+        // look at your level, and a step up or down, so stairs and slopes still read
+        var found = false
+        for (oy in intArrayOf(0, 1, -1, 2, -2)) {
+            val y = fy + oy
+            if (!g.isExplored(x, y, z)) continue
+            val feet = w0.get(x, y, z); val head = w0.get(x, y + 1, z); val floorB = w0.get(x, y - 1, z)
+            if (feet < 0) break
+            val open = !B.solid[feet] && head >= 0 && !B.solid[head]
+            c = when {
+                feet == B.LADDER || head == B.LADDER -> 0xFFF0D060.toInt()
+                feet == B.CHEST -> 0xFFE08A3A.toInt()
+                feet == B.URN -> 0xFFB0663C.toInt()
+                feet == B.WATER -> 0xFF3A6AB0.toInt()
+                head == B.LANTERN || feet == B.LANTERN -> 0xFFFFE8A0.toInt()
+                open && floorB >= 0 && !B.solid[floorB] && floorB != B.WATER -> 0xFF2A2420.toInt()      // a drop
+                open -> { val shade = 0x8A - abs(oy) * 18; (0xFF shl 24) or (shade shl 16) or ((shade - 10) shl 8) or (shade - 26) }
+                else -> if (oy == 0) 0xFF3E3832.toInt() else continue
+            }
+            found = true; break
+        }
+        if (!found && c == 0xFF050608.toInt()) c = 0xFF050608.toInt()
+        out[(dz + r) * w + (dx + r)] = c
+    }
+    return Bitmap.createBitmap(out, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** Points along the edge of a map toward something off it. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeArrow(dx: Float, dz: Float, col: Color) {
+    val c = Offset(size.width / 2, size.height / 2); val a = atan2(dz, dx)
+    val r = size.width / 2 - 8f
+    val tip = c + Offset(cos(a) * r, sin(a) * r)
+    val l = c + Offset(cos(a + 0.12f) * (r - 12f), sin(a + 0.12f) * (r - 12f)); val rr = c + Offset(cos(a - 0.12f) * (r - 12f), sin(a - 0.12f) * (r - 12f))
+    val path = androidx.compose.ui.graphics.Path().apply { moveTo(tip.x, tip.y); lineTo(l.x, l.y); lineTo(rr.x, rr.y); close() }
+    drawPath(path, Color.Black, style = Stroke(5f)); drawPath(path, col)
+}
+
+/** The underground map: you in the middle, north up, the way out marked. */
+@Composable
+private fun UndergroundMapCanvas(g: Game, bmp: androidx.compose.ui.graphics.ImageBitmap, r: Int, modifier: Modifier, zoom: Float = 1f, pan: Offset = Offset.Zero) {
+    Canvas(modifier.clipToBounds()) {
+        val s = size.width / (2 * r + 1) * zoom
+        val o = Offset(size.width / 2 - (r + 0.5f) * s - pan.x * s, size.height / 2 - (r + 0.5f) * s - pan.y * s)
+        drawImage(bmp, dstOffset = IntOffset(o.x.toInt(), o.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize(((2 * r + 1) * s).toInt(), ((2 * r + 1) * s).toInt()), filterQuality = FilterQuality.None)
+        val pcx = size.width / 2 - pan.x * s; val pcz = size.height / 2 - pan.y * s
+        fun at(wx: Float, wz: Float) = Offset(pcx + (wx - g.player.x) * s, pcz + (wz - g.player.z) * s)
+        g.exitName?.let {
+            val e = at(g.exitX, g.exitZ)
+            if (e.x in 0f..size.width && e.y in 0f..size.height) { drawCircle(Color.Black, 9f, e); drawCircle(Color(0xFF7AE07A), 6.5f, e); drawLine(Color.Black, e + Offset(0f, 4f), e - Offset(0f, 4f), 2.5f) }
+            else edgeArrow(g.exitX - g.player.x, g.exitZ - g.player.z, Color(0xFF7AE07A))
+        }
+        g.dungeon?.let { d -> val (bx, bz) = d.roomCentre(d.bossI, d.bossJ); if (g.isExplored(bx.toInt(), com.spyderrex.sigilwild.engine.Dungeon.FY, bz.toInt()) && d.key !in g.bossesDown) { val b = at(bx, bz); drawCircle(Color.Black, 8f, b); drawCircle(Color(0xFFE05AFF), 5.5f, b) } }
+        for (m in g.mobs) if (!m.dead && m.type.hostile && kotlin.math.abs(m.y - g.player.y) < 4f) { val p = at(m.x, m.z); if (p.x in 0f..size.width && p.y in 0f..size.height) drawCircle(if (m.type.boss || m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), 3f, p) }
+        val c = Offset(pcx, pcz); val a = g.camYaw
+        drawCircle(Color.Black, 6f, c); drawCircle(Color.White, 4f, c)
+        drawLine(Color.White, c, c + Offset(cos(a) * 12f, sin(a) * 12f), 2.5f)
+    }
+}
+
 /** A small map of the land around you; tap it for the big one. */
 @Composable
 private fun Minimap(vm: GameVM, g: Game, h: Hud) {
@@ -346,9 +413,12 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
         }
         Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
+    val under = g.underground
+    val ubmp = if (under) remember(vm.tick / 3) { undergroundBitmap(g, 20) } else null
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(108.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(2.dp)) {
-            Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        Box(Modifier.size(108.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, if (under) Color(0xAA7AE07A) else Color(0x88E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(2.dp)) {
+            if (under && ubmp != null) UndergroundMapCanvas(g, ubmp, 20, Modifier.fillMaxSize())
+            else Canvas(Modifier.fillMaxSize().clipToBounds()) {
                 val w = (2 * r + 1) * 16f
                 val s = size.width / 72f          // show 72 blocks across, centred on you
                 val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
@@ -365,6 +435,8 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
                 if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 4.5f)
+                g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
+                if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
                 for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
                 for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x, m.z, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
                 val c = Offset(size.width / 2, size.height / 2); val a = g.camYaw
@@ -372,10 +444,10 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 drawLine(Color.White, c, c + Offset(cos(a) * 12f, sin(a) * 12f), 2.5f)
                 drawLine(Color(0x66FFFFFF), Offset(size.width / 2, 2f), Offset(size.width / 2, 9f), 2f)
             }
-            Text("N", color = Bone, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).offset(y = 8.dp))
+            Text(if (under) "BELOW" else "N", color = if (under) Color(0xFF7AE07A) else Bone, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).offset(y = if (under) 1.dp else 8.dp))
         }
         Text(h.place, color = Bone, fontSize = 11.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 2.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
-        h.homeText?.let { Text("⌂ $it", color = Color(0xFFFF9A40), fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp)) }
+        h.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp)) }
         Text(h.timeText, color = Dim, fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
     }
 }
@@ -454,6 +526,8 @@ private fun Hotbar(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
 
 @Composable
 private fun Slot(vm: GameVM, inv: Inventory, i: Int, size: Int, selected: Boolean = false, onClick: () -> Unit) {
+    // read the tick here so this slot redraws as its contents change (the inventory object itself never changes)
+    @Suppress("UNUSED_VARIABLE") val live = vm.tick
     val id = inv.ids[i]; val n = inv.counts[i]
     ItemBox(vm, if (n > 0) id else 0, n, inv.meta[i], inv.wear[i], size, selected, onClick = onClick)
 }
@@ -874,11 +948,13 @@ private fun MapMenu(vm: GameVM) {
     }
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view centre from the player, in blocks
+    if (g.underground) { UndergroundMapMenu(vm, g); return }
     FullPanel("World Map", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
-                .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }) {
+                .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.15f, 8f); pan -= p / zoom } }
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { o -> val wx = g.player.x + pan.x + (o.x - size.width / 2) / zoom; val wz = g.player.z + pan.y + (o.y - size.height / 2) / zoom; vm.post { it.hasPin = true; it.pinX = wx; it.pinZ = wz; it.say("Pin placed. Its direction shows under the minimap.") } }) }) {
                 Canvas(Modifier.fillMaxSize()) {
                     val cxw = g.player.x + pan.x; val czw = g.player.z + pan.y
                     fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
@@ -898,6 +974,7 @@ private fun MapMenu(vm: GameVM) {
                     for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
                     for (b in g.buildings) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     if (g.hasHome) mark(g.homeX + 0.5f, g.homeZ + 0.5f, Color(0xFFFF9A40), 8f)
+                    if (g.hasPin) mark(g.pinX, g.pinZ, Color(0xFF5AE0F0), 7f)
                     val p = scr(g.player.x, g.player.z); val a = g.camYaw
                     drawCircle(Color.Black, 9f, p); drawCircle(Color.White, 6f, p)
                     drawLine(Color.White, p, p + Offset(cos(a) * 20f, sin(a) * 20f), 3f)
@@ -909,7 +986,8 @@ private fun MapMenu(vm: GameVM) {
                 Text("You: ${vm.hud?.coords ?: ""}", color = Bone, fontSize = 13.sp)
                 val explored = img?.chunks ?: 0
                 Text("Explored: ${explored * 256 / 1000}k square paces (${explored} chunks)", color = Dim, fontSize = 11.sp)
-                Text("The map grows as you explore. Drag to look around, pinch to zoom.", color = Dim, fontSize = 11.sp)
+                Text("The map grows as you explore. Drag to look around, pinch to zoom. Press and hold anywhere to drop a pin.", color = Dim, fontSize = 11.sp)
+                if (g.hasPin) OutlinedButton(onClick = { vm.post { it.hasPin = false } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Remove pin", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
                 Spacer(Modifier.height(4.dp))
                 Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
                 Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
@@ -920,6 +998,42 @@ private fun MapMenu(vm: GameVM) {
                 Text("● Gold: a solved Sanctum", color = Gold, fontSize = 12.sp)
                 Text("● Orange: a cache you have found", color = Color(0xFFE08A3A), fontSize = 12.sp)
                 Text("● Grey: an emptied cache", color = Dim, fontSize = 12.sp)
+                Text("◆ Cyan: your pin", color = Color(0xFF5AE0F0), fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/** Below ground the map shows the passages you have walked, and the way out. */
+@Composable
+private fun UndergroundMapMenu(vm: GameVM, g: Game) {
+    val r = 56
+    val bmp = remember(vm.tick / 10) { undergroundBitmap(g, r) }
+    var zoom by remember { mutableStateOf(1.6f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val title = g.dungeon?.let { "Catacomb map" } ?: if (g.exitName != null) "Sanctum map" else "Cave map"
+    FullPanel(title, onClose = { vm.closeMenu() }) {
+        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
+                .pointerInput(Unit) { detectTransformGestures { _, p, z, _ -> zoom = (zoom * z).coerceIn(0.6f, 6f); pan -= p / (zoom * 3f) } }) {
+                UndergroundMapCanvas(g, bmp, r, Modifier.fillMaxSize(), zoom, pan)
+                Text("N ↑", color = Bone, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopCenter).padding(4.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.width(210.dp).verticalScroll(rememberScrollState())) {
+                g.exitName?.let { Text("$it: ${vm.hud?.homeText ?: ""}", color = Color(0xFF7AE07A), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                Text("This map shows the level you're standing on, and only the passages you have seen. It switches back to the world map when you return to the surface.", color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); for ((n, zv) in listOf("−" to 0.7f, "+" to 1.4f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.6f, 6f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
+                Spacer(Modifier.height(6.dp))
+                Text("● Green: the way out (an arrow points to it from the edge)", color = Color(0xFF7AE07A), fontSize = 12.sp)
+                Text("■ Yellow: ladders", color = Color(0xFFF0D060), fontSize = 12.sp)
+                Text("■ Orange: chests", color = Color(0xFFE08A3A), fontSize = 12.sp)
+                Text("■ Pale: lanterns", color = Color(0xFFFFE8A0), fontSize = 12.sp)
+                Text("■ Dark: a drop", color = Color(0xFF8A7A6A), fontSize = 12.sp)
+                Text("● Violet: a guardian or champion", color = Color(0xFFE05AFF), fontSize = 12.sp)
+                Text("● Red: enemies near your level", color = Color(0xFFD9473F), fontSize = 12.sp)
             }
         }
     }
@@ -1099,7 +1213,10 @@ CRAFTING STATIONS
 Tap Use on a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP
-Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom.
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Press and hold to drop a pin; its distance shows under the minimap, and an arrow points to it. A gold arrow points to your current quest.
+
+UNDERGROUND MAPS
+Below ground the minimap turns into a floor plan of the passages you have walked (it says BELOW). Green marks the way out, and an arrow on the edge points to it; the distance shows under the minimap. Ladders are yellow, chests orange. Tap it for the full underground map. Back on the surface, the world map returns.
 
 DIFFICULTY
 Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.
@@ -1140,7 +1257,9 @@ private fun ChestOverlay(vm: GameVM) {
     FullPanel("Chest", onClose = { vm.closeChest() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tap a stack to move it across.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("Tap a stack to move it across. Store all keeps your hotbar.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { vm.audio.click(); vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
+            Spacer(Modifier.width(6.dp))
             Button(onClick = { vm.audio.click(); vm.post { it.chestTakeAll() } }, enabled = (0 until c.size).any { c.counts[it] > 0 }) { Text(if ((0 until c.size).any { c.counts[it] > 0 }) "Take all" else "Empty") }
         }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
