@@ -418,7 +418,7 @@ private fun Hotbar(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
 @Composable
 private fun Slot(vm: GameVM, inv: Inventory, i: Int, size: Int, selected: Boolean = false, onClick: () -> Unit) {
     val id = inv.ids[i]; val n = inv.counts[i]
-    ItemBox(vm, if (n > 0) id else 0, n, inv.meta[i], inv.wear[i], size, selected, onClick)
+    ItemBox(vm, if (n > 0) id else 0, n, inv.meta[i], inv.wear[i], size, selected, onClick = onClick)
 }
 
 @Composable
