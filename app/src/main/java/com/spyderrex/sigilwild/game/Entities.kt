@@ -85,9 +85,11 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     MOTH("Lantern Moth", 6, 0, 2.0f, false, 0.25f, 0.4f, flier = true),
 }
 
-class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) : Body(x, y, z, type.halfW, type.height) {
+class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    val maxHp = type.hp + level * 15
+    val maxHp = (type.hp + level * 15) * (if (champion) 3 else 1)
+    var burnT = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
+    val title: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
     var hp = maxHp
     var attackCd = 0f
     var hurt = 0f
@@ -99,18 +101,22 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
     var aggro = false
     var attackAnim = 0f
 
-    companion object { var nextId = 1 }
+    companion object {
+        var nextId = 1
+        @Volatile var tracker = false
+        val CHAMPION_NAMES = listOf("Dread", "Ancient", "Grim", "Blighted", "Ravenous", "Thrice-Woken", "Hollow-Crowned", "Feral", "Ashen", "Wailing")
+    }
 
-    val damage get() = type.damage + level * 3
+    val damage get() = ((type.damage + level * 3) * (if (champion) 1.5f else 1f)).toInt()
 
     /** One AI + physics step. Returns damage dealt to the player this step. */
     fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float): Int {
         if (dead) { deathT += dt; return 0 }
-        attackCd -= dt; hurt -= dt; flee -= dt; attackAnim = (attackAnim - dt * 3f).coerceAtLeast(0f)
+        attackCd -= dt; hurt -= dt; flee -= dt; attackAnim = (attackAnim - dt * 3f).coerceAtLeast(0f); slowT -= dt
         var dealt = 0
         val dx = p.x - x; val dz = p.z - z
         val dist = sqrt(dx * dx + dz * dz)
-        var wantX = 0f; var wantZ = 0f; var speed = type.speed
+        var wantX = 0f; var wantZ = 0f; var speed = type.speed * (if (slowT > 0f) 0.45f else 1f) * (if (champion) 1.1f else 1f)
         if (type.flier) {
             // drift, bob, flee a little when the player is close
             wanderT -= dt
@@ -130,7 +136,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
         // bears grow angry when you come too close
         if (type == MobType.BEAR && dist < 4.5f) aggro = true
         // skittish animals bolt when you run at them
-        if (type.skittish && dist < 7f && (p.vx * p.vx + p.vz * p.vz) > 12f) flee = maxOf(flee, 2.5f)
+        if (type.skittish && dist < (if (tracker) 4.5f else 7f) && (p.vx * p.vx + p.vz * p.vz) > (if (tracker) 22f else 12f)) flee = maxOf(flee, 2.5f)
         if (type.hostile || (type.neutral && aggro)) {
             val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) && abs(p.y - y) < 8f
             if (sees) aggro = true
@@ -142,7 +148,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
             }
             if (aggro && wantX == 0f && wantZ == 0f) {
                 wantX = dx / (dist + 0.01f); wantZ = dz / (dist + 0.01f)
-                if (dist < 1.2f + type.halfW && abs(p.y - y) < 1.8f) {
+                if (dist < 1.2f + halfW && abs(p.y - y) < 1.8f + (if (champion) 0.5f else 0f)) {
                     wantX = 0f; wantZ = 0f
                     if (attackCd <= 0f) { attackCd = 1.1f; dealt = damage; attackAnim = 1f }
                 }
@@ -165,7 +171,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0) :
         if (sp > 0.2f) yaw = atan2(vz, vx)
         walkPhase += sp * dt * 3f
         // hollows burn away in sunlight on the surface
-        if (type == MobType.HOLLOW && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
+        if (type == MobType.HOLLOW && !champion && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
         return dealt
     }
 }

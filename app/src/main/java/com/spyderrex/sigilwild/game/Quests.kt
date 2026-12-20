@@ -38,6 +38,9 @@ object Quests {
         return best
     }
 
+    private fun nearestCache(g: Game): FloatArray? =
+        com.spyderrex.sigilwild.engine.Caches.near(g.world.gen, g.player.x, g.player.z, 2) { it.key in g.cachesKnown && !g.opened.contains(Game.pack(it.x, it.y, it.z)) }?.let { floatArrayOf(it.x + 0.5f, it.z + 0.5f) }
+
     val main: List<QuestDef> = listOf(
         QuestDef("The First Thread", "You have nothing but your hands. Trees give wood, and wood gives everything else.", "Gather logs: aim at a trunk and hold Strike", 4,
             { it.stat("gather_${B.LOG}") + it.stat("gather_${B.PALE_LOG}") }, listOf(I.DUSKBERRY to 3), 3),
@@ -73,8 +76,14 @@ object Quests {
             { it.stat("craft_${I.IRON}") }, listOf(I.IRON to 3), 6),
         QuestDef("Tempered", "Iron tools break aether veins and last far longer.", "Craft an iron pick or iron sword", 1,
             { minOf(1, it.stat("craft_${I.IRON_PICK}") + it.stat("craft_${I.IRON_SWORD}")) }, listOf(I.STEW to 2), 6),
+        QuestDef("Arms and Armour", "Open Hero to see what you wear. Craft or find a weapon, a shield and a helm, and tap them in your Pack to equip them. Creatures and caches carry better.", "Equip gear in three slots", 3,
+            { g -> g.equip.count { it != 0 } }, listOf(I.HIDE_BOOTS to 1), 6),
         QuestDef("Three Nights", "The nights are long. Survive them.", "Live to see the fourth day", 4,
             { it.day.coerceAtMost(4) }, listOf(I.HEAL_DRAUGHT to 2), 6),
+        QuestDef("Buried Things", "Old travellers hid their hoards: abandoned camps, broken watchtowers, and waycairns of stacked stone with something buried beneath. Far Sight reveals the nearest.", "Open hidden caches", 2,
+            { it.stat("cache") }, listOf(I.CHART to 1), 8, ::nearestCache),
+        QuestDef("The Smith's Art", "At a Workbench, open Hero, choose a piece of gear and Reinforce it. Every level makes it stronger, and repairs it.", "Reinforce a piece of gear", 1,
+            { it.stat("reinforce") }, listOf(I.IRON to 4), 6),
         QuestDef("Deeper Halls", "Every region may hide a Sanctum. Far Sight, or a Wayfinder's Chart, points the way.", "Solve Sanctums", 3,
             { it.solved.size }, listOf(I.AETHER to 3), 12, ::nearestUnsolved),
         QuestDef("The Strange Wood", "Somewhere the trees grow pale and the leaves turn violet. Wisps gather there at night.", "Walk in the Weirdwood", 1,
@@ -85,6 +94,8 @@ object Quests {
             { it.ranks.count { r -> r > 0 } }, listOf(I.AETHER to 5), 12, ::nearestUnsolved),
         QuestDef("A Conductor", "Paleheart wood and aether, focused into a wand. Spells grow stronger and cheaper.", "Craft a Paleheart Wand or Aether Staff", 1,
             { minOf(1, it.stat("craft_${I.ASH_WAND}") + it.stat("craft_${I.AETHER_STAFF}")) }, listOf(I.ECHO to 1), 8),
+        QuestDef("A Name Worth Fearing", "Some of the unravelled remember who they were, and hate it. Champions glow with violet fire, hit hard and carry fine things. They walk from the second night on.", "Slay a champion", 1,
+            { it.stat("champion") }, listOf(I.HEAL_DRAUGHT to 3), 14),
         QuestDef("All Nine", "Gather every Sigil of the Loom, and decide what kind of thread you are.", "Know all nine Sigils", 9,
             { it.ranks.count { r -> r > 0 } }, listOf(I.GLIMMER to 10), 20, ::nearestUnsolved),
     )
@@ -95,7 +106,7 @@ object Quests {
 
     fun dailyTasks(g: Game, r: Random): List<Task> {
         val out = ArrayList<Task>()
-        val kinds = (0 until 7).shuffled(r).take(3)
+        val kinds = (0 until 9).shuffled(r).take(3)
         for (k in kinds) {
             val (title, key, target) = when (k) {
                 0 -> { val t = huntable.random(r); val n = 2 + r.nextInt(3); Triple("Hunt $n ${t.title}${if (n > 1) "s" else ""}", "kill_${t.name}", n) }
@@ -104,6 +115,8 @@ object Quests {
                 3 -> { val n = 3 + r.nextInt(4); Triple("Slay $n Hollows", "kill_${MobType.HOLLOW.name}", n) }
                 4 -> { val n = 20 + r.nextInt(3) * 10; Triple("Place $n building blocks", "build", n) }
                 5 -> { val n = 4 + r.nextInt(5); Triple("Light $n torches", "place_${B.TORCH}", n) }
+                7 -> Triple("Open a hidden cache", "cache", 1)
+                8 -> { val n = 3 + r.nextInt(3); Triple("Break $n old urns", "urn", n) }
                 else -> { val n = 2 + r.nextInt(3); Triple("Cook $n meals", "cook", n) }
             }
             val reward = listOf(I.HEAL_DRAUGHT to 1, I.GLIMMER to 2, I.IRON to 3, I.ARROW to 12, I.STEW to 1, I.AETHER to 1, B.TORCH to 8, I.MANA_TONIC to 1, I.COAL to 6).random(r)

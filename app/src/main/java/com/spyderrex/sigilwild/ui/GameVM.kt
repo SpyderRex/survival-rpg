@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, INTRO, PLAY }
-enum class Menu { NONE, PACK, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
+enum class Menu { NONE, PACK, CRAFT, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)
@@ -48,6 +48,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null)
     var crashReport by mutableStateOf(CrashLog.read())
     var craftTab by mutableIntStateOf(0)
+    var seenSkillUps by mutableIntStateOf(0)
 
     var radius by mutableIntStateOf(prefs.getInt("radius", 4))
     var quality by mutableIntStateOf(prefs.getInt("quality", 0))
@@ -72,7 +73,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val g = game ?: continue
                 hud = g.hud
                 tick++
-                if (g.openCraft) { g.openCraft = false; craftTab = 0; openMenu(Menu.PACK) }
+                if (g.openCraft) { g.openCraft = false; craftTab = 0; openMenu(Menu.CRAFT) }
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { chestOpen = true; g.paused = true }
                 g.reading?.let { reading = it; g.reading = null; g.paused = true }
                 if (g.saveRequested) { g.saveRequested = false; save() }

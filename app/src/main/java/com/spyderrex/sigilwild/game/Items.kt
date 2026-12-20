@@ -18,6 +18,8 @@ class ItemDef(
     val hunger: Int = 0, val thirst: Int = 0, val heal: Int = 0, val mana: Int = 0,
     val tool: Int = Tool.NONE, val tier: Int = 0, val speed: Float = 1f,
     val damage: Int = 0, val durability: Int = 0, val power: Float = 1f, val armor: Int = 0, val warmth: Int = 0,
+    val slot: Int = Slot.NONE, val wclass: Int = 0, val block: Float = 0f, val move: Float = 0f,
+    val hpBonus: Int = 0, val manaBonus: Int = 0, val vsAnimal: Float = 0f, val vsHollow: Float = 0f, val gtier: Int = 0,
 )
 
 object I {
@@ -33,6 +35,13 @@ object I {
     const val FLINT = 148; const val FEATHER = 149; const val ARROW = 150; const val RAW_FISH = 151; const val COOKED_FISH = 152
     const val EGG = 153; const val FUR = 154; const val ROAST_EGG = 155; const val TUSK = 156
     const val BOW = 177; const val ROD = 178; const val FUR_COAT = 179; const val SPEAR = 180
+    // gear
+    const val FLINT_KNIFE = 181; const val BONE_CLUB = 182; const val EMBER_ROD = 183; const val IRON_DAGGER = 184; const val IRON_MACE = 185
+    const val IRON_BATTLEAXE = 186; const val IRON_SPEAR = 187; const val HORNBOW = 188; const val AETHER_DAGGER = 189; const val STARFALL_MAUL = 190
+    const val AETHER_CLEAVER = 191; const val AETHER_GLAIVE = 192; const val AETHER_BOW = 193; const val HIDE_CAP = 194; const val FUR_HOOD = 195
+    const val IRON_HELM = 196; const val AETHER_CIRCLET = 197; const val HIDE_BOOTS = 198; const val FLEET_BOOTS = 199; const val IRON_GREAVES = 200
+    const val AETHER_ROBE = 201; const val BUCKLER = 202; const val IRON_SHIELD = 203; const val AETHER_AEGIS = 204; const val BONE_CHARM = 205
+    const val HUNTER_TOTEM = 206; const val GLIMMER_RING = 207; const val ECHO_PENDANT = 208
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -68,14 +77,14 @@ object I {
         d(ItemDef(IRON_AXE, "Iron Axe", Kind.TOOL, "Fells trees quickly.", stack = 1, glyph = "⚒", color = 0xFFE8E0D8, tool = Tool.AXE, tier = 2, speed = 5.5f, damage = 8, durability = 400))
         d(ItemDef(STONE_SHOVEL, "Stone Shovel", Kind.TOOL, "Digs soil and sand.", stack = 1, glyph = "♠", color = 0xFF9A9AA0, tool = Tool.SHOVEL, tier = 1, speed = 3.5f, damage = 3, durability = 140))
         d(ItemDef(IRON_SHOVEL, "Iron Shovel", Kind.TOOL, "Digs soil and sand quickly.", stack = 1, glyph = "♠", color = 0xFFE8E0D8, tool = Tool.SHOVEL, tier = 2, speed = 5.5f, damage = 4, durability = 400))
-        d(ItemDef(WOOD_SWORD, "Wooden Club", Kind.WEAPON, "Better than fists.", stack = 1, glyph = "†", color = 0xFFB08A5A, damage = 6, durability = 60))
-        d(ItemDef(STONE_SWORD, "Stone Blade", Kind.WEAPON, "Crude, but it bites.", stack = 1, glyph = "†", color = 0xFF9A9AA0, damage = 9, durability = 140))
-        d(ItemDef(IRON_SWORD, "Iron Sword", Kind.WEAPON, "Good steel for bad nights.", stack = 1, glyph = "†", color = 0xFFE8E0D8, damage = 14, durability = 400))
-        d(ItemDef(AETHER_BLADE, "Aether Blade", Kind.WEAPON, "It cuts the dark itself.", stack = 1, glyph = "†", color = 0xFF7AE0FF, damage = 22, durability = 1200))
-        d(ItemDef(ASH_WAND, "Paleheart Wand", Kind.WAND, "Focuses the sigils. Spells are stronger and cost less.", stack = 1, glyph = "⚚", color = 0xFFD8D2E6, power = 1.35f))
-        d(ItemDef(AETHER_STAFF, "Aether Staff", Kind.WAND, "A conductor of the Weave itself.", stack = 1, glyph = "⚚", color = 0xFF7AE0FF, power = 1.8f))
-        d(ItemDef(HIDE_ARMOR, "Hide Coat", Kind.ARMOR, "Warm and tough.", stack = 1, glyph = "♜", color = 0xFFA07A50, armor = 3, warmth = 3))
-        d(ItemDef(IRON_ARMOR, "Iron Mail", Kind.ARMOR, "Heavy, cold, and very welcome.", stack = 1, glyph = "♜", color = 0xFFD8D0C8, armor = 7, warmth = 0))
+        d(ItemDef(WOOD_SWORD, "Wooden Club", Kind.WEAPON, "Better than fists.", stack = 1, glyph = "†", color = 0xFFB08A5A, damage = 7, durability = 90, slot = Slot.WEAPON, wclass = WClass.MACE))
+        d(ItemDef(STONE_SWORD, "Stone Blade", Kind.WEAPON, "Crude, but it bites.", stack = 1, glyph = "†", color = 0xFF9A9AA0, damage = 8, durability = 180, slot = Slot.WEAPON, wclass = WClass.SWORD))
+        d(ItemDef(IRON_SWORD, "Iron Sword", Kind.WEAPON, "Good steel for bad nights.", stack = 1, glyph = "†", color = 0xFFE8E0D8, damage = 13, durability = 500, slot = Slot.WEAPON, wclass = WClass.SWORD, gtier = 1))
+        d(ItemDef(AETHER_BLADE, "Aether Blade", Kind.WEAPON, "It cuts the dark itself.", stack = 1, glyph = "†", color = 0xFF7AE0FF, damage = 21, durability = 1500, slot = Slot.WEAPON, wclass = WClass.SWORD, gtier = 2))
+        d(ItemDef(ASH_WAND, "Paleheart Wand", Kind.WAND, "Shoots bolts of will. Spells are stronger and cost less.", stack = 1, glyph = "⚚", color = 0xFFD8D2E6, power = 1.35f, damage = 9, durability = 600, slot = Slot.WEAPON, wclass = WClass.WAND, gtier = 1))
+        d(ItemDef(AETHER_STAFF, "Aether Staff", Kind.WAND, "A conductor of the Weave itself.", stack = 1, glyph = "⚚", color = 0xFF7AE0FF, power = 1.8f, damage = 16, durability = 1600, slot = Slot.WEAPON, wclass = WClass.WAND, gtier = 2))
+        d(ItemDef(HIDE_ARMOR, "Hide Coat", Kind.ARMOR, "Warm and tough.", stack = 1, glyph = "♜", color = 0xFFA07A50, armor = 3, warmth = 3, slot = Slot.BODY))
+        d(ItemDef(IRON_ARMOR, "Iron Mail", Kind.ARMOR, "Heavy, cold, and very welcome.", stack = 1, glyph = "♜", color = 0xFFD8D0C8, armor = 7, warmth = 0, move = -0.03f, slot = Slot.BODY, gtier = 1))
         d(ItemDef(FLINT, "Flint", Kind.MATERIAL, "Sharp, from gravel. For arrowheads and spears.", color = 0xFF4A4A55))
         d(ItemDef(FEATHER, "Feather", Kind.MATERIAL, "From a duskfowl. Fletches arrows.", color = 0xFFE8E0D0))
         d(ItemDef(ARROW, "Arrow", Kind.MATERIAL, "Shot from a bow. Carried in your pack.", color = 0xFFB08A5A))
@@ -85,10 +94,42 @@ object I {
         d(ItemDef(ROAST_EGG, "Roasted Egg", Kind.FOOD, "Warm and filling.", color = 0xFFF0D080, hunger = 18, heal = 2, stack = 16))
         d(ItemDef(FUR, "Thick Fur", Kind.MATERIAL, "From bears, foxes and frostwolves. Very warm.", color = 0xFF8A6A50))
         d(ItemDef(TUSK, "Boar Tusk", Kind.MATERIAL, "Curved ivory. Makes a fine spear tip.", color = 0xFFE8DCC0))
-        d(ItemDef(BOW, "Hunting Bow", Kind.WEAPON, "Hold Strike to shoot arrows at where you aim.", stack = 1, color = 0xFF8A6438, damage = 2, durability = 250))
+        d(ItemDef(BOW, "Hunting Bow", Kind.WEAPON, "Shoots arrows where you aim. Needs arrows in your pack.", stack = 1, color = 0xFF8A6438, damage = 10, durability = 300, slot = Slot.WEAPON, wclass = WClass.BOW))
         d(ItemDef(ROD, "Fishing Rod", Kind.TOOL, "Aim at water and tap Use to cast. Wait for a bite.", stack = 1, color = 0xFFB08A5A, durability = 120))
-        d(ItemDef(FUR_COAT, "Fur Coat", Kind.ARMOR, "Keeps the cold out entirely.", stack = 1, color = 0xFF8A6A50, armor = 4, warmth = 7))
-        d(ItemDef(SPEAR, "Tusk Spear", Kind.WEAPON, "Long reach, hits hard. A hunter's weapon.", stack = 1, color = 0xFFE8DCC0, damage = 11, durability = 220))
+        d(ItemDef(FUR_COAT, "Fur Coat", Kind.ARMOR, "Keeps the cold out entirely.", stack = 1, color = 0xFF8A6A50, armor = 4, warmth = 7, slot = Slot.BODY))
+        d(ItemDef(SPEAR, "Tusk Spear", Kind.WEAPON, "Long reach. A hunter's weapon.", stack = 1, color = 0xFFE8DCC0, damage = 10, durability = 260, slot = Slot.WEAPON, wclass = WClass.SPEAR, vsAnimal = 0.15f))
+        // ---- weapons
+        d(ItemDef(FLINT_KNIFE, "Flint Knife", Kind.WEAPON, "Quick and nasty. Skins game cleanly.", stack = 1, color = 0xFF6A6A78, damage = 5, durability = 160, slot = Slot.WEAPON, wclass = WClass.DAGGER, vsAnimal = 0.2f))
+        d(ItemDef(BONE_CLUB, "Bone Club", Kind.WEAPON, "Heavy, knobbled, and grim.", stack = 1, color = 0xFFE8E0C8, damage = 11, durability = 200, slot = Slot.WEAPON, wclass = WClass.MACE, vsHollow = 0.15f))
+        d(ItemDef(EMBER_ROD, "Ember Rod", Kind.WAND, "A stick with a caught spark of glimmer. Shoots weak bolts of will.", stack = 1, color = 0xFFFFB060, damage = 5, power = 1.12f, durability = 250, slot = Slot.WEAPON, wclass = WClass.WAND))
+        d(ItemDef(IRON_DAGGER, "Iron Dirk", Kind.WEAPON, "Fast as thought.", stack = 1, color = 0xFFE8E0D8, damage = 9, durability = 450, slot = Slot.WEAPON, wclass = WClass.DAGGER, gtier = 1))
+        d(ItemDef(IRON_MACE, "Iron Mace", Kind.WEAPON, "Dents Warden plate. Knocks foes flying.", stack = 1, color = 0xFFC8C8D0, damage = 19, durability = 550, slot = Slot.WEAPON, wclass = WClass.MACE, gtier = 1))
+        d(ItemDef(IRON_BATTLEAXE, "Iron Battleaxe", Kind.WEAPON, "A war-axe, not a woodsman's tool.", stack = 1, color = 0xFFD8D0C8, damage = 16, durability = 500, slot = Slot.WEAPON, wclass = WClass.AXE, gtier = 1))
+        d(ItemDef(IRON_SPEAR, "Iron Pike", Kind.WEAPON, "Keeps death at arm's length and then some.", stack = 1, color = 0xFFE8E0D8, damage = 14, durability = 500, slot = Slot.WEAPON, wclass = WClass.SPEAR, gtier = 1))
+        d(ItemDef(HORNBOW, "Greyhorn Bow", Kind.WEAPON, "Elk horn and sinew. Hits much harder.", stack = 1, color = 0xFFD8CCB0, damage = 15, durability = 600, slot = Slot.WEAPON, wclass = WClass.BOW, gtier = 1))
+        d(ItemDef(AETHER_DAGGER, "Aether Fang", Kind.WEAPON, "It slips between moments.", stack = 1, color = 0xFF7AE0FF, damage = 15, durability = 1400, slot = Slot.WEAPON, wclass = WClass.DAGGER, gtier = 2))
+        d(ItemDef(STARFALL_MAUL, "Starfall Maul", Kind.WEAPON, "A head of fallen star-iron. The ground remembers each blow.", stack = 1, color = 0xFF9A8AE0, damage = 31, durability = 1600, slot = Slot.WEAPON, wclass = WClass.MACE, gtier = 2))
+        d(ItemDef(AETHER_CLEAVER, "Aether Cleaver", Kind.WEAPON, "It hums as it falls.", stack = 1, color = 0xFF7AE0FF, damage = 26, durability = 1500, slot = Slot.WEAPON, wclass = WClass.AXE, gtier = 2))
+        d(ItemDef(AETHER_GLAIVE, "Aether Glaive", Kind.WEAPON, "A blade on a long shaft of paleheart.", stack = 1, color = 0xFF7AE0FF, damage = 23, durability = 1500, slot = Slot.WEAPON, wclass = WClass.SPEAR, gtier = 2))
+        d(ItemDef(AETHER_BOW, "Aether Longbow", Kind.WEAPON, "Its string is a thread of the Loom.", stack = 1, color = 0xFF7AE0FF, damage = 22, durability = 1600, slot = Slot.WEAPON, wclass = WClass.BOW, gtier = 2))
+        // ---- helmets, boots, armour
+        d(ItemDef(HIDE_CAP, "Hide Cap", Kind.ARMOR, "Better than nothing between you and a claw.", stack = 1, color = 0xFFA07A50, armor = 1, warmth = 1, slot = Slot.HEAD))
+        d(ItemDef(FUR_HOOD, "Fur Hood", Kind.ARMOR, "Warm ears.", stack = 1, color = 0xFF8A6A50, armor = 1, warmth = 3, slot = Slot.HEAD))
+        d(ItemDef(IRON_HELM, "Iron Helm", Kind.ARMOR, "A bucket with ambitions.", stack = 1, color = 0xFFD8D0C8, armor = 3, slot = Slot.HEAD, gtier = 1))
+        d(ItemDef(AETHER_CIRCLET, "Aether Circlet", Kind.ARMOR, "A thin band that sings against the skull.", stack = 1, color = 0xFF7AE0FF, armor = 2, power = 1.2f, manaBonus = 15, slot = Slot.HEAD, gtier = 2))
+        d(ItemDef(HIDE_BOOTS, "Hide Boots", Kind.ARMOR, "Soft-soled. Quieter steps.", stack = 1, color = 0xFF8A6440, armor = 1, move = 0.03f, warmth = 1, slot = Slot.FEET))
+        d(ItemDef(FLEET_BOOTS, "Windstep Boots", Kind.ARMOR, "Feathered at the heel. You run like a hare.", stack = 1, color = 0xFFD8D0C0, armor = 1, move = 0.12f, slot = Slot.FEET, gtier = 1))
+        d(ItemDef(IRON_GREAVES, "Iron Greaves", Kind.ARMOR, "Shin-guards and boots of iron.", stack = 1, color = 0xFFC8C8D0, armor = 3, move = -0.02f, slot = Slot.FEET, gtier = 1))
+        d(ItemDef(AETHER_ROBE, "Weaver's Robe", Kind.ARMOR, "Light as breath, threaded with aether.", stack = 1, color = 0xFF6A5AB0, armor = 5, warmth = 3, power = 1.3f, manaBonus = 20, slot = Slot.BODY, gtier = 2))
+        // ---- shields
+        d(ItemDef(BUCKLER, "Plank Buckler", Kind.ARMOR, "A small round shield. Blocks some blows outright.", stack = 1, color = 0xFF9A7448, armor = 1, block = 0.16f, slot = Slot.SHIELD))
+        d(ItemDef(IRON_SHIELD, "Iron Shield", Kind.ARMOR, "Heavy and true.", stack = 1, color = 0xFFC8C8D0, armor = 2, block = 0.26f, slot = Slot.SHIELD, gtier = 1))
+        d(ItemDef(AETHER_AEGIS, "Aether Aegis", Kind.ARMOR, "Blows slide off it like rain off glass.", stack = 1, color = 0xFF7AE0FF, armor = 3, block = 0.34f, slot = Slot.SHIELD, gtier = 2))
+        // ---- charms
+        d(ItemDef(BONE_CHARM, "Bone Charm", Kind.ARMOR, "Knucklebones on a cord. Hardier, somehow.", stack = 1, color = 0xFFE8E0C8, hpBonus = 12, slot = Slot.CHARM))
+        d(ItemDef(HUNTER_TOTEM, "Hunter's Totem", Kind.ARMOR, "A carved fox. The wild seems to forgive you.", stack = 1, color = 0xFFD07040, vsAnimal = 0.25f, move = 0.03f, slot = Slot.CHARM))
+        d(ItemDef(GLIMMER_RING, "Glimmer Ring", Kind.ARMOR, "A ring with a caught light in it.", stack = 1, color = 0xFFFFF0A0, power = 1.15f, manaBonus = 12, slot = Slot.CHARM, gtier = 1))
+        d(ItemDef(ECHO_PENDANT, "Echo Pendant", Kind.ARMOR, "Someone's memory, worn close. It keeps you.", stack = 1, color = 0xFF60E8C8, hpBonus = 25, power = 1.15f, slot = Slot.CHARM, gtier = 2))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
@@ -127,6 +168,24 @@ object Recipes {
         Recipe(B.DOOR, 1, listOf(B.PLANKS to 6), BENCH),
         Recipe(B.STONE_BRICK, 4, listOf(B.COBBLE to 4), BENCH),
         Recipe(I.SPEAR, 1, listOf(I.STICK to 2, I.TUSK to 1, I.FIBER to 2), BENCH),
+        Recipe(I.FLINT_KNIFE, 1, listOf(I.FLINT to 2, I.STICK to 1, I.FIBER to 1)),
+        Recipe(I.BONE_CLUB, 1, listOf(I.BONE to 4, I.STICK to 1, I.FIBER to 2), BENCH),
+        Recipe(I.EMBER_ROD, 1, listOf(I.STICK to 2, I.GLIMMER to 2, I.FIBER to 1), BENCH),
+        Recipe(I.HIDE_CAP, 1, listOf(I.HIDE to 2, I.FIBER to 2), BENCH),
+        Recipe(I.HIDE_BOOTS, 1, listOf(I.HIDE to 2, I.FIBER to 2), BENCH),
+        Recipe(I.FUR_HOOD, 1, listOf(I.FUR to 3, I.FIBER to 2), BENCH),
+        Recipe(I.BUCKLER, 1, listOf(B.PLANKS to 5, I.HIDE to 1), BENCH),
+        Recipe(I.BONE_CHARM, 1, listOf(I.BONE to 3, I.FIBER to 2), BENCH),
+        Recipe(I.HUNTER_TOTEM, 1, listOf(I.FUR to 2, I.TUSK to 1, I.FEATHER to 3), BENCH),
+        Recipe(I.IRON_DAGGER, 1, listOf(I.IRON to 2, I.HIDE to 1), BENCH),
+        Recipe(I.IRON_MACE, 1, listOf(I.IRON to 4, I.STICK to 2), BENCH),
+        Recipe(I.IRON_BATTLEAXE, 1, listOf(I.IRON to 4, I.STICK to 2, I.HIDE to 1), BENCH),
+        Recipe(I.IRON_SPEAR, 1, listOf(I.IRON to 3, I.STICK to 3), BENCH),
+        Recipe(I.HORNBOW, 1, listOf(I.BONE to 3, I.STICK to 2, I.FIBER to 4, I.IRON to 1), BENCH),
+        Recipe(I.IRON_HELM, 1, listOf(I.IRON to 4), BENCH),
+        Recipe(I.IRON_GREAVES, 1, listOf(I.IRON to 4, I.HIDE to 1), BENCH),
+        Recipe(I.IRON_SHIELD, 1, listOf(I.IRON to 5, B.PLANKS to 2), BENCH),
+        Recipe(I.GLIMMER_RING, 1, listOf(I.IRON to 1, I.GLIMMER to 4), BENCH),
         Recipe(I.FUR_COAT, 1, listOf(I.FUR to 6, I.FIBER to 3), BENCH),
         Recipe(I.COOKED_FISH, 1, listOf(I.RAW_FISH to 1), FIRE),
         Recipe(I.ROAST_EGG, 1, listOf(I.EGG to 1), FIRE),
@@ -157,6 +216,15 @@ object Recipes {
         Recipe(I.AETHER_PICK, 1, listOf(I.AETHER to 3, I.IRON to 2, I.STICK to 2), BENCH),
         Recipe(I.AETHER_BLADE, 1, listOf(I.AETHER to 4, I.IRON to 1, I.STICK to 1), BENCH),
         Recipe(I.AETHER_STAFF, 1, listOf(B.PALE_LOG to 2, I.AETHER to 5, I.GLIMMER to 4, I.ECHO to 1), ALTAR),
+        Recipe(I.AETHER_DAGGER, 1, listOf(I.AETHER to 3, I.IRON to 1, I.HIDE to 1), ALTAR),
+        Recipe(I.STARFALL_MAUL, 1, listOf(I.AETHER to 5, I.IRON to 4, B.PALE_LOG to 1), ALTAR),
+        Recipe(I.AETHER_CLEAVER, 1, listOf(I.AETHER to 5, I.IRON to 2, B.PALE_LOG to 1), ALTAR),
+        Recipe(I.AETHER_GLAIVE, 1, listOf(I.AETHER to 4, B.PALE_LOG to 2), ALTAR),
+        Recipe(I.AETHER_BOW, 1, listOf(I.AETHER to 4, B.PALE_LOG to 2, I.FIBER to 6), ALTAR),
+        Recipe(I.AETHER_CIRCLET, 1, listOf(I.AETHER to 3, I.GLIMMER to 4), ALTAR),
+        Recipe(I.AETHER_ROBE, 1, listOf(I.AETHER to 4, I.FUR to 4, I.GLIMMER to 4), ALTAR),
+        Recipe(I.AETHER_AEGIS, 1, listOf(I.AETHER to 5, I.IRON to 3), ALTAR),
+        Recipe(I.ECHO_PENDANT, 1, listOf(I.ECHO to 1, I.GLIMMER to 3, I.IRON to 1), ALTAR),
         Recipe(I.CHART, 1, listOf(I.ECHO to 1, I.HIDE to 1, I.GLIMMER to 2), ALTAR),
         Recipe(B.MOONBLOOM, 1, listOf(I.GLIMMER to 2, B.FLOWER_RED to 1), ALTAR),
     ).filter { it.inputs.isNotEmpty() }

@@ -19,7 +19,8 @@ object T {
     const val SANDSTONE = 61; const val MUD = 62; const val REED = 63
     const val CAMPFIRE = 64; const val DOOR = 65; const val DOOR_OPEN = 66; const val LADDER = 67
     const val THATCH = 68; const val STONE_BRICK = 69; const val GRAVEL = 70; const val THATCH_SIDE = 71
-    const val COUNT = 72
+    const val CAIRN = 72; const val CAIRN_TOP = 73; const val CRACKED_BRICK = 74; const val URN = 75
+    const val COUNT = 76
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -59,8 +60,8 @@ object B {
     const val VIOLET_LEAVES = 47; const val PEDESTAL = 48; const val PEDESTAL_EMPTY = 49; const val TABLET = 50
     const val ALTAR_USED = 51; const val SANDSTONE = 52; const val MUD = 53; const val REED = 54; const val SNOW_GRASS = 55
     const val CAMPFIRE = 56; const val DOOR = 57; const val DOOR_OPEN = 58; const val LADDER = 59; const val THATCH = 60
-    const val STONE_BRICK = 61; const val GRAVEL = 62
-    const val COUNT = 63
+    const val STONE_BRICK = 61; const val GRAVEL = 62; const val CAIRN = 63; const val CRACKED_BRICK = 64; const val URN = 65
+    const val COUNT = 66
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -124,6 +125,9 @@ object B {
         d(BlockDef(THATCH, "Thatch", hardness = 0.4f, top = T.THATCH, side = T.THATCH_SIDE))
         d(BlockDef(STONE_BRICK, "Stone Bricks", hardness = 2.0f, tool = Tool.PICK, tier = 1, top = T.STONE_BRICK))
         d(BlockDef(GRAVEL, "Gravel", hardness = 0.6f, tool = Tool.SHOVEL, top = T.GRAVEL))
+        d(BlockDef(CAIRN, "Waycairn", hardness = 1.8f, tool = Tool.PICK, tier = 1, top = T.CAIRN_TOP, side = T.CAIRN, drop = COBBLE))
+        d(BlockDef(CRACKED_BRICK, "Cracked Bricks", hardness = 1.4f, tool = Tool.PICK, tier = 1, top = T.CRACKED_BRICK, drop = COBBLE))
+        d(BlockDef(URN, "Old Urn", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.15f, top = T.URN, drop = -1))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

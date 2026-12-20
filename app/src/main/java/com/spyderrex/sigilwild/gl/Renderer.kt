@@ -260,7 +260,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (g.wispT > 0f) light(p.x, p.y + 2.1f, p.z, 11f, 1.0f, 0.92f, 0.7f)
         val held = g.hotbarItem()
         if (held == B.TORCH || held == B.LANTERN) light(p.x, p.y + 1.3f, p.z, 9f, 1.0f, 0.72f, 0.4f)
-        for (pr in g.projectiles) light(pr.x, pr.y, pr.z, 6f, 1f, 0.55f, 0.2f)
+        for (pr in g.projectiles) if (!pr.arrow) { if (pr.src == com.spyderrex.sigilwild.game.WClass.WAND) light(pr.x, pr.y, pr.z, 5f, 0.75f, 0.55f, 1f) else light(pr.x, pr.y, pr.z, 6f, 1f, 0.55f, 0.2f) }
+        for (d in g.drops) if (com.spyderrex.sigilwild.game.Gear.isGear(d.id) && com.spyderrex.sigilwild.game.Gear.rarity(d.meta) >= 3) { val c = com.spyderrex.sigilwild.game.Rarity.colors[com.spyderrex.sigilwild.game.Gear.rarity(d.meta)]; light(d.x, d.y + 0.6f, d.z, 4f, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f) }
         for (gl in g.glows) light(gl.x, gl.y, gl.z, gl.radius * min(1f, gl.life), gl.r, gl.g, gl.b)
 
         // ---- render scene into the scaled buffer

@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -76,7 +77,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.spyderrex.sigilwild.engine.Biome
 import com.spyderrex.sigilwild.engine.Chunk
 import com.spyderrex.sigilwild.engine.Sanctum
+import com.spyderrex.sigilwild.engine.Caches
+import com.spyderrex.sigilwild.game.Affix
 import com.spyderrex.sigilwild.game.Game
+import com.spyderrex.sigilwild.game.Gear
+import com.spyderrex.sigilwild.game.Rarity
+import com.spyderrex.sigilwild.game.Skill
+import com.spyderrex.sigilwild.game.Slot as GSlot
+import com.spyderrex.sigilwild.game.WClass
 import com.spyderrex.sigilwild.game.Hud
 import com.spyderrex.sigilwild.game.I
 import com.spyderrex.sigilwild.game.Inventory
@@ -128,6 +136,8 @@ fun App(vm: GameVM) {
         }
         when (vm.menu) {
             Menu.PACK -> PackMenu(vm)
+            Menu.CRAFT -> CraftMenu(vm)
+            Menu.HERO -> HeroMenu(vm)
             Menu.SPELLS -> SpellMenu(vm)
             Menu.JOURNAL -> JournalMenu(vm)
             Menu.MAP -> MapMenu(vm)
@@ -204,8 +214,12 @@ private fun PlayLayer(vm: GameVM) {
             Bars(hud, Modifier)
             QuestTracker(vm, hud)
         }
-        TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp))
-        TopButtons(vm, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp))
+        TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
+        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End) {
+            TopButtons(vm, hud, Modifier)
+            Spacer(Modifier.height(6.dp))
+            Minimap(vm, g, hud)
+        }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
         Hotbar(vm, g, hud, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp))
@@ -267,17 +281,65 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
 @Composable
 private fun TopInfo(h: Hud, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("${h.place}  ·  ${h.timeText}", color = Bone, fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
         (h.sight ?: h.chart)?.let { Text(it, color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
     }
 }
 
 @Composable
-private fun TopButtons(vm: GameVM, modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        for ((label, m) in listOf("Craft" to Menu.PACK, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "Map" to Menu.MAP, "☰" to Menu.SETTINGS)) {
-            Text(label, color = Bone, fontSize = 13.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(m) }.padding(horizontal = 10.dp, vertical = 7.dp))
+private fun TopButtons(vm: GameVM, h: Hud, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((label, m) in listOf("Pack" to Menu.PACK, "Craft" to Menu.CRAFT, "Hero" to Menu.HERO, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "☰" to Menu.SETTINGS)) {
+            Box {
+                Text(label, color = Bone, fontSize = 13.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(m) }.padding(horizontal = 9.dp, vertical = 7.dp))
+                if (m == Menu.HERO && h.skillUps > vm.seenSkillUps) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(10.dp).background(Gold, CircleShape))
+            }
         }
+    }
+}
+
+/** A small map of the land around you; tap it for the big one. */
+@Composable
+private fun Minimap(vm: GameVM, g: Game, h: Hud) {
+    val r = 3   // chunks each way
+    val bmp = remember(vm.tick / 5) {
+        val w = (2 * r + 1) * 16
+        val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
+        val px = IntArray(w * w) { 0xFF0A0C10.toInt() }
+        for (dz in -r..r) for (dx in -r..r) {
+            val cols = g.mapColors[Chunk.key(pcx + dx, pcz + dz)] ?: continue
+            val ox = (dx + r) * 16; val oz = (dz + r) * 16
+            for (z in 0 until 16) for (x in 0 until 16) px[(oz + z) * w + ox + x] = cols[z * 16 + x]
+        }
+        Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(108.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(2.dp)) {
+            Canvas(Modifier.fillMaxSize().clipToBounds()) {
+                val w = (2 * r + 1) * 16f
+                val s = size.width / 72f          // show 72 blocks across, centred on you
+                val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
+                val ox = (pcx - r) * 16f; val oz = (pcz - r) * 16f
+                val cx = (g.player.x - ox) * s; val cz = (g.player.z - oz) * s
+                val shift = Offset(size.width / 2 - cx, size.height / 2 - cz)
+                drawImage(bmp, dstOffset = IntOffset(shift.x.toInt(), shift.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((w * s).toInt(), (w * s).toInt()), filterQuality = FilterQuality.None)
+                fun mark(wx: Float, wz: Float, col: Color, rad: Float) {
+                    val o = Offset((wx - ox) * s + shift.x, (wz - oz) * s + shift.y)
+                    if (o.x in 0f..size.width && o.y in 0f..size.height) { drawCircle(Color.Black, rad + 2f, o); drawCircle(col, rad, o) }
+                }
+                val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
+                for (dz in -1..1) for (dx in -1..1) { val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue; mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
+                val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
+                for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
+                for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x, m.z, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
+                val c = Offset(size.width / 2, size.height / 2); val a = g.camYaw
+                drawCircle(Color.Black, 6f, c); drawCircle(Color.White, 4f, c)
+                drawLine(Color.White, c, c + Offset(cos(a) * 12f, sin(a) * 12f), 2.5f)
+                drawLine(Color(0x66FFFFFF), Offset(size.width / 2, 2f), Offset(size.width / 2, 9f), 2f)
+            }
+            Text("N", color = Bone, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).offset(y = 8.dp))
+        }
+        Text(h.place, color = Bone, fontSize = 11.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 2.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+        Text(h.timeText, color = Dim, fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
     }
 }
 
@@ -331,7 +393,7 @@ private fun HoldButton(label: String, size: Int, color: Color, modifier: Modifie
 @Composable
 private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     Box(modifier.size(250.dp, 210.dp)) {
-        HoldButton("Strike\nMine", 92, Color(0xFF8A3A2A), Modifier.align(Alignment.BottomEnd), onDown = { g.input.attack = true }, onUp = { g.input.attack = false })
+        HoldButton(h.attackLabel, 92, Color(0xFF8A3A2A), Modifier.align(Alignment.BottomEnd), onDown = { g.input.attack = true }, onUp = { g.input.attack = false })
         HoldButton("Jump", 66, Color(0xFF3A5A7A), Modifier.align(Alignment.BottomStart).offset(x = 40.dp), onDown = { g.input.jump = true }, onUp = { g.input.jump = false })
         HoldButton("Use", 66, Color(0xFF4A6A3A), Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 14.dp), onDown = { g.input.taps.add("use") })
         val sp = h.spell
@@ -356,14 +418,52 @@ private fun Hotbar(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
 @Composable
 private fun Slot(vm: GameVM, inv: Inventory, i: Int, size: Int, selected: Boolean = false, onClick: () -> Unit) {
     val id = inv.ids[i]; val n = inv.counts[i]
-    Box(Modifier.size(size.dp).background(if (selected) Color(0x88E8C46A) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected) 2.dp else 1.dp, if (selected) Gold else Color(0x44FFFFFF), RoundedCornerShape(6.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
-        if (n > 0 && id != 0) {
+    ItemBox(vm, if (n > 0) id else 0, n, inv.meta[i], inv.wear[i], size, selected, onClick)
+}
+
+@Composable
+private fun ItemBox(vm: GameVM, id: Int, n: Int, meta: Int, wear: Int, size: Int, selected: Boolean = false, placeholder: String = "", onClick: () -> Unit) {
+    val gear = id != 0 && Gear.isGear(id)
+    val rc = if (gear) Color(Rarity.colors[Gear.rarity(meta)]) else Color(0x44FFFFFF)
+    val border = if (selected) Gold else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.9f) else Color(0x44FFFFFF)
+    Box(Modifier.size(size.dp).background(if (selected) Color(0x88E8C46A) else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.16f) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected || (gear && Gear.rarity(meta) > 0)) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        if (id != 0) {
             Image(vm.icon(id), I.name(id), modifier = Modifier.size((size * 0.72f).dp), filterQuality = FilterQuality.None)
             if (n > 1) Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp))
-            val d = I.def(id)
-            if (d.durability > 0 && inv.wear[i] > 0) Box(Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 3.dp).width(((size - 10) * (1f - inv.wear[i] / d.durability.toFloat())).dp).height(2.dp).background(Color(0xFF6AE06A)))
-        }
+            if (gear && Gear.upgrade(meta) > 0) Text("+${Gear.upgrade(meta)}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp))
+            if (gear && Gear.affix(meta) != 0) Text("✦", color = Aether, fontSize = 8.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp))
+            val dur = Gear.durability(id, meta)
+            if (dur > 0 && wear > 0) Box(Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 3.dp).width(((size - 10) * (1f - wear / dur.toFloat()).coerceIn(0f, 1f)).dp).height(2.dp).background(if (wear > dur * 0.8f) Color(0xFFE06A4A) else Color(0xFF6AE06A)))
+        } else if (placeholder.isNotEmpty()) Text(placeholder, color = Color(0x55FFFFFF), fontSize = 10.sp, textAlign = TextAlign.Center)
     }
+}
+
+/** Name, rarity and stats for a piece of gear (or any item). */
+@Composable
+private fun ItemDetail(g: Game, id: Int, meta: Int, wear: Int, compare: Boolean = true) {
+    val d = I.def(id)
+    val gear = Gear.isGear(id)
+    Text(if (gear) Gear.name(id, meta) else d.name, color = if (gear) Color(Rarity.colors[Gear.rarity(meta)]) else Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    if (gear) {
+        for (line in Gear.describe(id, meta)) Text(line, color = if (line.startsWith("✦")) Aether else Bone, fontSize = 12.sp, lineHeight = 15.sp)
+        val dur = Gear.durability(id, meta)
+        if (dur > 0) Text("Durability ${dur - wear} / $dur", color = if (wear > dur * 0.8f) Color(0xFFE06A4A) else Dim, fontSize = 11.sp)
+        if (compare) {
+            val k = d.slot
+            val eq = g.equip[k]
+            if (eq != 0) {
+                val delta = Gear.score(id, meta) - Gear.score(eq, g.equipMeta[k])
+                Text(if (delta >= 0) "▲ better than your ${I.name(eq)} (+${delta.toInt()})" else "▼ worse than your ${I.name(eq)} (${delta.toInt()})", color = if (delta >= 0) Color(0xFF7AD86A) else Color(0xFFD08080), fontSize = 11.sp)
+            } else Text("Nothing worn in this slot.", color = Color(0xFF7AD86A), fontSize = 11.sp)
+        }
+    } else {
+        val extra = buildList {
+            if (d.damage > 0) add("Damage ${d.damage}"); if (d.tier > 0) add("Tier ${d.tier}")
+            if (d.hunger > 0) add("Food +${d.hunger}"); if (d.thirst > 0) add("Water +${d.thirst}"); if (d.heal > 0) add("Heals ${d.heal}"); if (d.mana > 0) add("Will +${d.mana}")
+        }
+        if (extra.isNotEmpty()) Text(extra.joinToString("  ·  "), color = Bone, fontSize = 12.sp)
+    }
+    if (d.desc.isNotEmpty()) Text(d.desc, color = Dim, fontSize = 11.sp, fontStyle = FontStyle.Italic, lineHeight = 14.sp)
 }
 
 // ===================================================================== menus
@@ -383,51 +483,91 @@ private fun PackMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var sel by remember { mutableIntStateOf(-1) }
-    FullPanel("Craft & Pack", onClose = { vm.closeMenu() }) {
+    var swapMode by remember { mutableStateOf(false) }
+    FullPanel("Pack", onClose = { vm.closeMenu() }) {
         Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(390.dp)) {
-                Text("Tap a slot, then another to swap. The top row is your hotbar.", color = Dim, fontSize = 11.sp)
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.width(392.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (swapMode) "Tap where to move it." else "Tap an item to inspect it. The top row is your hotbar.", color = if (swapMode) Gold else Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.post { it.sortPack() }; sel = -1 }) { Text("Sort", fontSize = 12.sp) }
+                }
                 for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     for (c in 0 until 8) { val i = row * 8 + c
-                        Slot(vm, g.inv, i, 44, selected = sel == i) { if (sel < 0) sel = i else if (sel == i) sel = -1 else { val a = sel; vm.post { it.inv.swap(a, i) }; sel = -1 } }
+                        Slot(vm, g.inv, i, 45, selected = sel == i) {
+                            if (swapMode && sel >= 0 && sel != i) { val a = sel; vm.post { it.inv.swap(a, i) }; sel = -1; swapMode = false }
+                            else if (sel == i) { sel = -1; swapMode = false } else sel = i
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Worn: ", color = Dim, fontSize = 12.sp)
-                    if (g.armor != 0) { Image(vm.icon(g.armor), null, Modifier.size(28.dp), filterQuality = FilterQuality.None); Text(" ${I.name(g.armor)}", color = Bone, fontSize = 12.sp); TextButton(onClick = { vm.post { it.unequip() } }) { Text("Take off") } }
-                    else Text("nothing", color = Dim, fontSize = 12.sp)
-                }
-                if (sel >= 0 && g.inv.counts[sel] > 0) {
-                    val d = I.def(g.inv.ids[sel])
-                    Text(d.name, color = Gold, fontWeight = FontWeight.Bold)
-                    if (d.desc.isNotEmpty()) Text(d.desc, color = Dim, fontSize = 12.sp)
-                    val extra = buildList {
-                        if (d.damage > 0) add("Damage ${d.damage}"); if (d.tier > 0) add("Tier ${d.tier}")
-                        if (d.hunger > 0) add("Food +${d.hunger}"); if (d.thirst > 0) add("Water +${d.thirst}"); if (d.heal > 0) add("Heals ${d.heal}"); if (d.mana > 0) add("Will +${d.mana}")
-                        if (d.armor > 0) add("Armour ${d.armor}"); if (d.power > 1f) add("Spell power x${d.power}")
-                    }
-                    if (extra.isNotEmpty()) Text(extra.joinToString("  ·  "), color = Bone, fontSize = 12.sp)
-                    Row {
-                        if (d.kind == Kind.FOOD || d.kind == Kind.POTION || d.kind == Kind.ARMOR) { val s = sel; TextButton(onClick = { vm.post { it.useFromPack(s) }; sel = -1 }) { Text(if (d.kind == Kind.ARMOR) "Wear" else "Consume") } }
-                        val s = sel; TextButton(onClick = { vm.post { it.dropSlot(s) }; sel = -1 }) { Text("Discard", color = Color(0xFFD08080)) }
-                    }
+                Text("Equipped", color = Gold, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (k in 0 until GSlot.COUNT) ItemBox(vm, g.equip[k], 1, g.equipMeta[k], g.equipWear[k], 40, placeholder = GSlot.names[k]) { vm.openMenu(Menu.HERO) }
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            CraftList(vm, g, Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                if (sel >= 0 && g.inv.counts[sel] > 0) {
+                    val id = g.inv.ids[sel]; val d = I.def(id)
+                    ItemDetail(g, id, g.inv.meta[sel], g.inv.wear[sel])
+                    Spacer(Modifier.height(6.dp))
+                    val s = sel
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (d.slot != GSlot.NONE) Button(onClick = { vm.post { it.equipFrom(s) }; sel = -1 }) { Text(if (d.slot == GSlot.WEAPON) "Wield" else "Equip") }
+                        else if (d.kind == Kind.FOOD || d.kind == Kind.POTION) Button(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat") }
+                        OutlinedButton(onClick = { swapMode = true }) { Text("Move", color = Bone) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (Gear.isGear(id)) TextButton(onClick = { vm.post { it.salvage(s) }; sel = -1 }) { Text("Salvage") }
+                        TextButton(onClick = { vm.post { it.dropSlot(s) }; sel = -1 }) { Text("Discard", color = Color(0xFFD08080)) }
+                    }
+                    if (Gear.isGear(id)) Text("Salvage at a Workbench: " + Gear.salvage(id, g.inv.meta[sel]).joinToString(", ") { (rid, n) -> "$n ${I.name(rid)}" }, color = Dim, fontSize = 11.sp)
+                } else {
+                    Text("Your pack", color = Gold, fontWeight = FontWeight.Bold)
+                    Text("Weapons, armour, shields and charms have a rarity, shown by their border:", color = Dim, fontSize = 12.sp)
+                    Row { for (r in 0 until 5) Text(Rarity.names[r] + "  ", color = Color(Rarity.colors[r]), fontSize = 12.sp) }
+                    Text("✦ marks a magical trait. +N is how far it has been reinforced.", color = Dim, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Tap gear and Equip it, or open Hero to see everything you wear, reinforce it and enchant it.", color = Dim, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("${g.inv.free()} empty slots", color = Bone, fontSize = 12.sp)
+                }
+            }
         }
     }
 }
 
+private val craftTabs = listOf("All", "Weapons", "Armour", "Tools", "Food", "Building", "Magic")
+private fun craftCategory(id: Int): Int {
+    val d = I.def(id)
+    return when {
+        d.slot == GSlot.WEAPON || id == I.ARROW -> 1
+        d.slot != GSlot.NONE -> 2
+        d.kind == Kind.TOOL -> 3
+        d.kind == Kind.FOOD || d.kind == Kind.POTION -> 4
+        d.kind == Kind.BLOCK -> 5
+        id == I.CHART || id == com.spyderrex.sigilwild.engine.B.MOONBLOOM || d.kind == Kind.WAND -> 6
+        else -> 3
+    }
+}
+
 @Composable
-private fun CraftList(vm: GameVM, g: Game, modifier: Modifier) {
+private fun CraftMenu(vm: GameVM) {
+    val g = vm.game ?: return
+    @Suppress("UNUSED_VARIABLE") val t = vm.tick
+    FullPanel("Craft", onClose = { vm.closeMenu() }) {
+        Row { for ((i, n) in craftTabs.withIndex()) Text(n, color = if (vm.craftTab == i) Gold else Dim, fontWeight = if (vm.craftTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp, modifier = Modifier.clickable { vm.craftTab = i }.padding(horizontal = 9.dp, vertical = 6.dp)) }
+        CraftList(vm, g, Modifier.fillMaxSize(), vm.craftTab)
+    }
+}
+
+@Composable
+private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
     val stations = remember(vm.tick / 10) { g.stationsNear() }
     Column(modifier) {
         Text("Nearby: " + stations.sorted().joinToString(", ") { Recipes.stationNames[it] } + if (Recipes.BENCH !in stations) "   (build a Workbench for more)" else "", color = Dim, fontSize = 11.sp)
         Spacer(Modifier.height(4.dp))
-        val list = Recipes.all.sortedWith(compareBy({ !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
+        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab }.sortedWith(compareBy({ !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
                 val ok = g.canCraft(r, stations)
@@ -437,6 +577,7 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier) {
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
                         Text("${I.name(r.out)}" + (if (r.count > 1) " x${r.count}" else ""), color = if (ok) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        if (Gear.isGear(r.out)) Text(Gear.describe(r.out, 0).drop(1).take(2).joinToString("  ·  "), color = Dim, fontSize = 10.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             for ((id, n) in r.inputs) {
                                 Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
@@ -447,6 +588,127 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeroMenu(vm: GameVM) {
+    val g = vm.game ?: return
+    @Suppress("UNUSED_VARIABLE") val t = vm.tick
+    var tab by remember { mutableIntStateOf(0) }
+    var slot by remember { mutableIntStateOf(GSlot.WEAPON) }
+    LaunchedEffect(Unit) { vm.seenSkillUps = g.skillUps }
+    FullPanel("Hero  ·  level ${g.level}", onClose = { vm.closeMenu() }) {
+        Row { for ((i, n) in listOf("Equipment", "Skills").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+        if (tab == 0) Row(Modifier.fillMaxSize()) {
+            // the paper doll
+            Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
+                for (k in 0 until GSlot.COUNT) {
+                    val id = g.equip[k]
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (slot == k) Color(0x33E8C46A) else Color(0x22000000), RoundedCornerShape(6.dp)).clickable { slot = k }.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ItemBox(vm, id, 1, g.equipMeta[k], g.equipWear[k], 42, slot == k, GSlot.names[k]) { slot = k }
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text(GSlot.names[k], color = Dim, fontSize = 10.sp)
+                            Text(if (id != 0) Gear.name(id, g.equipMeta[k]) else "—", color = if (id != 0) Color(Rarity.colors[Gear.rarity(g.equipMeta[k])]) else Dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            // totals
+            val s = g.gs
+            Column(Modifier.width(170.dp).verticalScroll(rememberScrollState())) {
+                Text("ATTRIBUTES", color = Gold, fontSize = 12.sp)
+                @Composable fun stat(n: String, v: String) = Row { Text(n, color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f)); Text(v, color = Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                stat("Life", "${g.hp.toInt()} / ${g.maxHp}")
+                stat("Will", "${g.mana.toInt()} / ${g.maxMana}")
+                stat("Weapon", if (s.wclass == 0) "Fists" else WClass.names[s.wclass])
+                stat("Damage", "%.0f".format(s.damage))
+                stat("Attacks / s", "%.1f".format(1f / s.interval))
+                stat("Critical", "%.0f%%".format(s.crit * 100))
+                stat("Armour", "%.1f".format(s.armor))
+                stat("Damage taken", "-%.0f%%".format(((s.armor * 0.045f).coerceAtMost(0.7f)) * 100))
+                if (s.block > 0f) stat("Block", "%.0f%%".format(s.block * 100))
+                stat("Spell power", "x%.2f".format(g.wandPower()))
+                if (s.move != 0f) stat("Speed", "%+.0f%%".format(s.move * 100))
+                stat("Warmth", "${s.warmth.toInt()}")
+                if (s.lifesteal > 0f) stat("Lifesteal", "%.0f%%".format(s.lifesteal * 100))
+                if (s.fire > 0f) stat("Fire", "+%.0f%%".format(s.fire * 100))
+                if (s.slow > 0f) stat("Frost", "slows")
+                if (s.vsAnimal > 0f) stat("vs animals", "+%.0f%%".format(s.vsAnimal * 100))
+                if (s.vsHollow > 0f) stat("vs unravelled", "+%.0f%%".format(s.vsHollow * 100))
+            }
+            Spacer(Modifier.width(10.dp))
+            // the selected slot: details, smithing, and what you could wear instead
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                val id = g.equip[slot]
+                if (id != 0) {
+                    val m = g.equipMeta[slot]
+                    ItemDetail(g, id, m, g.equipWear[slot], compare = false)
+                    val st = remember(vm.tick / 10) { g.stationsNear() }
+                    val forge = g.forgeStation(id)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val cost = Gear.upgradeCost(id, m)
+                        val can = forge in st && g.canPay(cost) && Gear.upgrade(m) < Gear.MAX_UPGRADE
+                        Button(onClick = { vm.post { it.reinforce(true, slot) } }, enabled = can, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Reinforce", fontSize = 12.sp) }
+                        CostRow(vm, g, cost)
+                    }
+                    if (g.equipWear[slot] > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val cost = Gear.repairCost(id)
+                        OutlinedButton(onClick = { vm.post { it.repair(true, slot) } }, enabled = forge in st && g.canPay(cost), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Repair", fontSize = 12.sp, color = Bone) }
+                        CostRow(vm, g, cost)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { vm.post { it.enchant(true, slot) } }, enabled = Recipes.ALTAR in st && g.canPay(Gear.enchantCost), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text(if (Gear.affix(m) == 0) "Enchant" else "Re-enchant", fontSize = 12.sp, color = Aether) }
+                        CostRow(vm, g, Gear.enchantCost)
+                    }
+                    Text("Reinforce at a ${Recipes.stationNames[forge]}. Enchant at a Sanctum altar." + (if (forge !in st) "  (none nearby)" else ""), color = Dim, fontSize = 10.sp)
+                    TextButton(onClick = { vm.post { it.unequip(slot) } }) { Text("Take off") }
+                } else Text("Nothing in your ${GSlot.names[slot].lowercase()} slot.", color = Dim, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                val options = (0 until g.inv.size).filter { g.inv.counts[it] > 0 && I.def(g.inv.ids[it]).slot == slot }
+                Text(if (options.isEmpty()) "Nothing in your pack fits here." else "FROM YOUR PACK", color = Gold, fontSize = 11.sp)
+                for (i in options) {
+                    val oid = g.inv.ids[i]; val om = g.inv.meta[i]
+                    val delta = Gear.score(oid, om) - (if (id != 0) Gear.score(id, g.equipMeta[slot]) else 0f)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0x22000000), RoundedCornerShape(6.dp)).clickable { vm.post { it.equipFrom(i) } }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ItemBox(vm, oid, 1, om, g.inv.wear[i], 34) { vm.post { it.equipFrom(i) } }
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(Gear.name(oid, om), color = Color(Rarity.colors[Gear.rarity(om)]), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(Gear.describe(oid, om).drop(1).take(2).joinToString("  ·  "), color = Dim, fontSize = 10.sp)
+                        }
+                        Text(if (delta >= 0) "▲${delta.toInt()}" else "▼${(-delta).toInt()}", color = if (delta >= 0) Color(0xFF7AD86A) else Color(0xFFD08080), fontSize = 12.sp)
+                    }
+                }
+            }
+        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Text("Skills grow as you use them: fight with a weapon to train it, take blows in armour to train Guard, cast to train Sorcery, and gather, cook, fish and hunt to train Survival.", color = Dim, fontSize = 12.sp)
+            for (sk in Skill.entries) {
+                val xp = g.skillXp[sk.ordinal]; val lv = Skill.level(xp)
+                val a = Skill.need(lv); val b = Skill.need(lv + 1)
+                Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(sk.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.width(120.dp))
+                        Text("Level $lv", color = Bone, fontSize = 13.sp, modifier = Modifier.width(70.dp))
+                        Box(Modifier.weight(1f).height(6.dp).background(Color(0x55000000), RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(if (lv >= 50) 1f else ((xp - a).toFloat() / (b - a)).coerceIn(0f, 1f)).background(Gold, RoundedCornerShape(3.dp))) }
+                    }
+                    Text(sk.desc, color = Dim, fontSize = 11.sp)
+                    Row { for ((need, txt) in sk.perks) Text((if (lv >= need) "● " else "○ ") + "$need: $txt   ", color = if (lv >= need) Aether else Color(0xFF5A5A60), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CostRow(vm: GameVM, g: Game, cost: List<Pair<Int, Int>>) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for ((id, n) in cost) {
+            Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
+            Text(" ${g.inv.count(id)}/$n  ", color = if (g.inv.count(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
         }
     }
 }
@@ -559,6 +821,13 @@ private fun MapMenu(vm: GameVM) {
                         val solved = g.solved.contains(Chunk.key(sn.rx, sn.rz))
                         drawCircle(Color.Black, 9f, c); drawCircle(if (solved) Gold else Violet, 7f, c)
                     }
+                    val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
+                    for (dz in -4..4) for (dx in -4..4) {
+                        val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue
+                        if (c.key !in g.cachesKnown) continue
+                        val o = Offset((c.x + 0.5f - ox) * s, (c.z + 0.5f - oz) * s)
+                        drawCircle(Color.Black, 7f, o); drawCircle(if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f, o)
+                    }
                     val p = Offset((g.player.x - ox) * s, (g.player.z - oz) * s)
                     val a = g.camYaw
                     drawCircle(Color.Black, 9f, p); drawCircle(Color.White, 6f, p)
@@ -572,6 +841,8 @@ private fun MapMenu(vm: GameVM) {
                 Spacer(Modifier.height(8.dp))
                 Text("● Violet: a Sanctum still sealed", color = Violet, fontSize = 13.sp)
                 Text("● Gold: a Sanctum you have solved", color = Gold, fontSize = 13.sp)
+                Text("● Orange: a hidden cache you have found", color = Color(0xFFE08A3A), fontSize = 13.sp)
+                Text("● Grey: a cache already emptied", color = Dim, fontSize = 13.sp)
                 Text("Only land you have seen is drawn.", color = Dim, fontSize = 12.sp)
             }
         }
@@ -632,6 +903,19 @@ The tracker at the top left shows your current quest; tap it for the full Journa
 HUNTING AND FOOD
 Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: aim at water and tap Use, then wait. Cook at a campfire or furnace.
 
+WEAPONS, ARMOUR AND GEAR
+Open Pack to see what you carry and Hero to see what you wear. You have six slots: weapon, shield, head, body, feet and a charm. Tap gear in your Pack and choose Equip (or hold it in your hand and tap Use).
+Weapons fight differently. Daggers are fast and crit often; swords are balanced; axes and maces hit hard and break Warden plate; spears reach far; bows shoot arrows; wands shoot bolts of will and strengthen your spells. With a bow or wand, Strike shoots at anything under the cross; up close to a block it still mines.
+Gear comes in five rarities: Common, Fine, Rare, Epic and Legendary. Rarer gear is stronger and may carry a magical trait (✦): fire, frost, lifesteal, swiftness, warding and more.
+At a Workbench, open Hero to Reinforce gear (up to +10, and it repairs it too) or Repair it. Aether gear needs an altar. At a Sanctum's altar you can Enchant gear with a new trait. Salvage unwanted gear at a Workbench for materials.
+
+SKILLS
+Six skills grow as you use them: Blades, Heavy Arms, Archery, Sorcery, Guard and Survival. Each level makes you better, and every few levels unlocks a perk. See them in Hero.
+
+LOOT, CACHES AND CHAMPIONS
+Creatures drop gear, which glows on the ground by its rarity; walk over it to pick it up. Champions (glowing violet, with a name) are far stronger and always drop fine things.
+The wild hides caches: abandoned camps, broken watchtowers, and waycairns (stacked stones marked with an X) with a hoard buried three blocks beneath. Some cairns mark a forgotten vault deep underground: dig down. Break old urns for small finds. Far Sight points to the nearest cache. The minimap (top right) shows what you have found; tap it for the big map.
+
 SHELTER
 Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Ladders let you climb: push forward or hold Jump.
 
@@ -665,7 +949,10 @@ private fun ChestOverlay(vm: GameVM) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     val c = g.chests[g.openChest] ?: return
     FullPanel("Chest", onClose = { vm.closeChest() }) {
-        Text("Tap a stack to move it across.", color = Dim, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tap a stack to move it across.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Button(onClick = { vm.post { it.chestTakeAll() } }) { Text("Take all") }
+        }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Column {
                 Text("Chest", color = Gold)

@@ -266,6 +266,30 @@ object Atlas {
             set(x, y, if (mortar) rgb(0x4A4A50) else rgb(0x8A8A90, 0.85f + n(x / 2, y / 2, 84) * 0.25f))
         }
         tile(T.GRAVEL); base(0x8A8480, 0.3f, 0.2f, 85); speck(0x5A5450, 0.2f, 86, 2); speck(0xB0AAA4, 0.1f, 87)
+        // a cairn: stacked round stones with a pale carved mark
+        tile(T.CAIRN); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = (row * 5) % 7
+            val cx = ((x + off) % 7) - 3; val cy = (y % 4) - 1.5f
+            val stone = cx * cx * 0.35f + cy * cy * 0.9f < 2.6f
+            set(x, y, if (stone) rgb(if (row % 2 == 0) 0x8A8A84 else 0x7A7E78, 0.8f + n(x, y, 88) * 0.3f) else rgb(0x3A3A36))
+        }
+        for (i in 4..11) { set(i, i, rgb(0xE8DCB0)); set(15 - i, i, rgb(0xE8DCB0)) }
+        tile(T.CAIRN_TOP); base(0x7A7E78, 0.2f, 0.25f, 89); for (i in 4..11) { set(i, i, rgb(0xE8DCB0)); set(15 - i, i, rgb(0xE8DCB0)) }
+        // old bricks, cracked and stained: something was built here and forgotten
+        tile(T.CRACKED_BRICK); for (y in 0 until 16) for (x in 0 until 16) {
+            val row = y / 4; val off = if (row % 2 == 0) 0 else 4
+            val mortar = y % 4 == 3 || (x + off) % 8 == 7
+            set(x, y, if (mortar) rgb(0x3A3430) else rgb(0x7A6E62, 0.75f + n(x / 2, y / 2, 90) * 0.3f))
+        }
+        run { var x = 3; var y = 1; while (y < 15) { set(x, y, rgb(0x241E1A)); y++; x += if (n(x, y, 91) > 0.5f) 1 else -1; x = x.coerceIn(1, 14) } }
+        speck(0x4A6A34, 0.06f, 92)
+        // an urn
+        tile(T.URN); clear(); for (y in 3 until 16) for (x in 0 until 16) {
+            val w = when { y < 5 -> 2.5f; y < 7 -> 2f; else -> 4.5f - kotlin.math.abs(y - 10.5f) * 0.45f }
+            val dx = kotlin.math.abs(x - 7.5f)
+            if (dx <= w) set(x, y, rgb(0xB0663C, 0.7f + (w - dx) / w * 0.35f + (if (y == 9 || y == 10) -0.25f else 0f)))
+        }
+        for (x in 5..10) set(x, 3, rgb(0x8A4A2A))
         return px
     }
 

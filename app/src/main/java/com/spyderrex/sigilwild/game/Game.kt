@@ -3,6 +3,8 @@ package com.spyderrex.sigilwild.game
 import com.spyderrex.sigilwild.engine.Atlas
 import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.engine.Biome
+import com.spyderrex.sigilwild.engine.Cache
+import com.spyderrex.sigilwild.engine.Caches
 import com.spyderrex.sigilwild.engine.Chunk
 import com.spyderrex.sigilwild.engine.Noise
 import com.spyderrex.sigilwild.engine.RayHit
@@ -36,7 +38,9 @@ class Input {
     val taps = ConcurrentLinkedQueue<String>()
 }
 
-class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false) { var life = 2.5f; var dead = false }
+class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f) { var life = 2.5f; var dead = false }
+/** Something lying on the ground, waiting to be picked up. */
+class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, val meta: Int) { var vy = 4f; var life = 900f; var t = 0f }
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
 class Glow(val x: Float, val y: Float, val z: Float, var life: Float, val r: Float, val g: Float, val b: Float, val radius: Float)
 class Message(val text: String, val at: Long)
@@ -49,6 +53,7 @@ class Hud(
     val sight: String?, val chart: String?, val level: Int, val xpFrac: Float, val underwater: Boolean, val daylight: Float,
     val messages: List<String>, val coords: String,
     val quest: String?, val questGoal: String?, val questPointer: String?, val tasks: List<String>,
+    val attackLabel: String, val targetChampion: Boolean, val skillUps: Int,
 )
 
 class Game(val seed: Int) {
@@ -62,10 +67,20 @@ class Game(val seed: Int) {
     val player = Body(0.5f, 60f, 0.5f, 0.3f, 1.8f)
     var hp = 100f; var hunger = 100f; var thirst = 100f; var warmth = 100f; var mana = 40f; var air = 10f
     var level = 1; var xp = 0
-    val maxHp get() = 100 + (level - 1) * 5
-    val maxMana get() = 40 + (level - 1) * 8
+    val maxHp get() = 100 + (level - 1) * 5 + gs.maxHp.toInt() + (if (perk(Skill.GUARD, 5)) 15 else 0)
+    val maxMana get() = 40 + (level - 1) * 8 + gs.mana.toInt() + (if (perk(Skill.SORCERY, 5)) 10 else 0)
     val inv = Inventory(32)
-    var armor = 0                  // item id worn
+    // ---- equipment and skills
+    val equip = IntArray(Slot.COUNT); val equipMeta = IntArray(Slot.COUNT); val equipWear = IntArray(Slot.COUNT)
+    val armor get() = equip[Slot.BODY]
+    @Volatile var gs = GearStats()
+    val skillXp = IntArray(Skill.entries.size)
+    @Volatile var skillUps = 0                 // skill levels gained, for the HUD badge
+    private var secondWindCd = 0f
+    val opened = ConcurrentHashMap.newKeySet<Long>()        // chests whose loot has been decided
+    val cachesKnown = ConcurrentHashMap.newKeySet<Long>()   // caches seen or revealed
+    val drops = CopyOnWriteArrayList<Drop>()
+    private var discoverTimer = 0f
     @Volatile var selected = 0
     var spawnX = 0f; var spawnY = 60f; var spawnZ = 0f
     @Volatile var dead = false
@@ -126,6 +141,7 @@ class Game(val seed: Int) {
     // targeting
     val ray = RayHit()
     var targetMob: Mob? = null
+    var rangedMob: Mob? = null
     var mineX = 0; var mineY = -999; var mineZ = 0; var mineT = 0f
     var attackCd = 0f
     private var spawnTimer = 0f
@@ -158,13 +174,41 @@ class Game(val seed: Int) {
     val isNight get() = daylight < 0.25f
 
     fun hotbarItem() = inv.ids[selected].takeIf { inv.counts[selected] > 0 } ?: 0
-    fun wandPower(): Float { var p = 1f; for (i in 0 until inv.size) if (inv.counts[i] > 0) p = max(p, I.def(inv.ids[i]).power); return p }
+    fun wandPower(): Float = 1f + gs.power + skillLv(Skill.SORCERY) * 0.025f
+
+    // ---- skills
+    fun skillLv(s: Skill) = Skill.level(skillXp[s.ordinal])
+    fun perk(s: Skill, lv: Int) = skillLv(s) >= lv
+    fun train(s: Skill, n: Int) {
+        val before = skillLv(s)
+        skillXp[s.ordinal] += n
+        val after = skillLv(s)
+        if (after > before) {
+            skillUps++
+            say("${s.title} rises to ${after}.")
+            s.perks.firstOrNull { it.first in (before + 1)..after }?.let { say("New perk: ${it.second}.") }
+        }
+    }
+
+    /** The weapon you fight with: what you have equipped, or a weapon held in your hand. */
+    fun weaponId(): Int = if (equip[Slot.WEAPON] != 0) equip[Slot.WEAPON] else hotbarItem().takeIf { I.def(it).slot == Slot.WEAPON } ?: 0
+    private fun weaponMeta(): Int = if (equip[Slot.WEAPON] != 0) equipMeta[Slot.WEAPON] else inv.meta[selected]
+
+    fun refreshGear() {
+        val s = GearStats()
+        for (k in 0 until Slot.COUNT) if (k != Slot.WEAPON && equip[k] != 0) Gear.addStats(equip[k], equipMeta[k], s)
+        val w = weaponId()
+        if (w != 0) Gear.addStats(w, weaponMeta(), s) else { s.damage = 3f; s.wclass = WClass.NONE; s.interval = WClass.interval[0]; s.reach = WClass.reach[0]; s.crit += WClass.critBase[0] }
+        gs = s
+        Mob.tracker = perk(Skill.SURVIVAL, 10)
+    }
 
     // ================================================================= frame
     fun update(dtIn: Float) {
         val dt = dtIn.coerceAtMost(0.05f)
         while (true) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
         world.update(player.x, player.z)
+        refreshGear()
         if (!started) {
             if (world.readyAround(player.x, player.z, 1)) {
                 started = true
@@ -198,6 +242,7 @@ class Game(val seed: Int) {
         val mag = sqrt(mx * mx + my * my).coerceAtMost(1f)
         val sprint = mag > 0.93f && hunger > 10f
         var speed = (if (sprint) 6.4f else 4.3f) * mag
+        speed *= (1f + gs.move).coerceIn(0.6f, 1.6f)
         if (slowT > 0f) speed *= 0.5f
         if (player.inWater) speed *= 0.55f
         val fwX = cos(camYaw); val fwZ = sin(camYaw)
@@ -251,13 +296,19 @@ class Game(val seed: Int) {
         spawning(dt)
         for (m in mobs) {
             val d = m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
-            if (d > 0) hurt(d.toFloat() * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.type.title)
+            if (d > 0) hurt(d.toFloat() * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
+            if (!m.dead && (m.burnT > 0f || m.bleedT > 0f)) tickDots(m, dt)
+            if (m.champion && !m.dead && rnd.nextFloat() < dt * 12) particles.add(Particle(m.x + rnd.nextFloat() - 0.5f, m.y + rnd.nextFloat() * m.height, m.z + rnd.nextFloat() - 0.5f, 0f, 1.2f, 0f, 0.7f, 0xFFE05AFF.toInt(), 0.07f, -1f, true))
             if (m.dead && m.deathT > 0.8f) mobs.remove(m)
             else if (dist2(m.x, m.z, player.x, player.z) > 80f * 80f) mobs.remove(m)
         }
         // ---- projectiles, particles, glows
         stepProjectiles(dt)
         stepParticles(dt)
+        stepDrops(dt)
+        if (secondWindCd > 0f) secondWindCd -= dt
+        discoverTimer -= dt
+        if (discoverTimer <= 0f) { discoverTimer = 1f; discoverCaches() }
         // ---- quests, fishing, campfire embers, sanctum discovery
         questTimer -= dt
         if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }
@@ -321,7 +372,7 @@ class Game(val seed: Int) {
 
     // ================================================================= survival
     private fun survival(dt: Float, sprint: Boolean, mag: Float) {
-        val drain = if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f
+        val drain = (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
         hunger = (hunger - dt / 13f * drain).coerceAtLeast(0f)
         thirst = (thirst - dt / 9.5f * drain * (if (world.gen.biome(floor(player.x).toInt(), floor(player.z).toInt()) == Biome.DESERT) 1.6f else 1f)).coerceAtLeast(0f)
         // warmth: cold biomes, night, water; warmed by lights, the sun and a coat
@@ -329,9 +380,9 @@ class Game(val seed: Int) {
         val bio = world.gen.biome(bx, bz)
         val cold = (if (bio == Biome.TUNDRA) 1.2f else 0f) + (if (bio == Biome.PEAKS && player.y > 60) 1f else 0f) + (if (isNight) 0.5f else 0f) + (if (player.inWater) 1.2f else 0f)
         val nearFire = nearLight(5)
-        val coat = I.def(armor).warmth * 0.15f
+        val coat = gs.warmth * 0.15f
         val delta = if (nearFire) 3f else if (cold > 0f) -cold * 0.9f + coat else 0.6f
-        warmth = (warmth + delta * dt).coerceIn(0f, 100f)
+        warmth = (warmth + delta * dt).coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
         // breath
         if (player.headInWater) { air -= dt; if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
         // starving, parched, freezing
@@ -339,7 +390,7 @@ class Game(val seed: Int) {
         if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.7f
         if (starve > 0f) hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold")
         else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.55f)
-        mana = min(maxMana.toFloat(), mana + dt * (1.1f + level * 0.08f))
+        mana = min(maxMana.toFloat(), mana + dt * (1.1f + level * 0.08f) * (if (perk(Skill.SORCERY, 10)) 1.3f else 1f))
     }
 
     private fun nearLight(r: Int): Boolean {
@@ -352,12 +403,25 @@ class Game(val seed: Int) {
         return false
     }
 
-    fun hurt(d: Float, by: String) {
+    fun hurt(d: Float, by: String, melee: Boolean = false) {
         if (dead) return
-        val armorV = I.def(armor).armor
-        val dmg = d * (1f - armorV * 0.06f)
+        val guard = skillLv(Skill.GUARD)
+        var dmg = d * (1f - (gs.armor * 0.045f).coerceAtMost(0.7f)) * (1f - (guard * 0.008f).coerceAtMost(0.3f))
+        if (perk(Skill.HEAVY, 30)) dmg *= 0.9f
+        if (perk(Skill.GUARD, 30)) dmg *= 0.9f
+        if (melee && equip[Slot.SHIELD] != 0) {
+            val chance = gs.block + guard * 0.005f + (if (perk(Skill.GUARD, 10)) 0.1f else 0f)
+            if (rnd.nextFloat() < chance) {
+                dmg *= 0.2f
+                for (i in 0 until 8) particles.add(Particle(player.x + cos(camYaw) * 0.5f, player.y + 1.1f, player.z + sin(camYaw) * 0.5f, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.4f, 0xFFF0E8C0.toInt(), 0.07f, 6f, true))
+                if (rnd.nextFloat() < 0.3f) say("Blocked!")
+                train(Skill.GUARD, 3)
+            }
+        }
+        if (melee && gs.armor > 0f) train(Skill.GUARD, 1)
         hp -= dmg
         if (dmg >= 1f) for (i in 0 until 6) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.5f, 0xFFD04040.toInt(), 0.08f))
+        if (hp <= 0f && perk(Skill.GUARD, 20) && secondWindCd <= 0f) { hp = maxHp * 0.25f; secondWindCd = 240f; say("Second Wind! You refuse to fall.") }
         if (hp <= 0f) die(by)
     }
     private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f) die(by) }
@@ -393,7 +457,17 @@ class Game(val seed: Int) {
         for (m in mobs) {
             if (m.dead) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (t in 0f..best && m.distTo(player) < (if (hotbarItem() == I.SPEAR) 6.5f else 5f)) { best = t; targetMob = m }
+            if (t in 0f..best && m.distTo(player) < gs.reach.coerceAtMost(7f)) { best = t; targetMob = m }
+        }
+        // anything along the crosshair for bows and wands
+        rangedMob = null
+        if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) {
+            var rb = if (ray.hit) ray.dist else 60f
+            for (m in mobs) {
+                if (m.dead || m.distTo(player) > 45f) continue
+                val t = rayBox(m.x - m.halfW - 0.2f, m.y, m.z - m.halfW - 0.2f, m.x + m.halfW + 0.2f, m.y + m.height, m.z + m.halfW + 0.2f)
+                if (t in 0f..rb) { rb = t; rangedMob = m }
+            }
         }
     }
 
@@ -412,37 +486,22 @@ class Game(val seed: Int) {
     }
 
     private fun attackOrMine(dt: Float) {
-        // a bow shoots where you aim
-        if (hotbarItem() == I.BOW) {
+        val wc = gs.wclass
+        val ranged = wc == WClass.BOW || wc == WClass.WAND
+        // bows and wands shoot at anything under the crosshair, or into the open air; up close to a block, you mine
+        if (ranged && (rangedMob != null || targetMob != null || !ray.hit)) {
             mineT = 0f
-            if (attackCd <= 0f) {
-                attackCd = 0.75f
-                if (!inv.remove(I.ARROW, 1)) { say("You have no arrows. Make them from sticks and flint."); attackCd = 1.5f; return }
-                val sx = player.x - sin(camYaw) * 0.3f; val sy = player.y + 1.5f; val sz = player.z + cos(camYaw) * 0.3f
-                // aim at the point the crosshair looks at
-                val aimD = if (ray.hit) ray.dist else 30f
-                val tx = camPos[0] + camDir[0] * aimD; val ty = camPos[1] + camDir[1] * aimD; val tz = camPos[2] + camDir[2] * aimD
-                var dx = tx - sx; var dy = ty - sy; var dz = tz - sz
-                val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f); dx /= l; dy /= l; dz /= l
-                projectiles.add(Projectile(sx, sy, sz, dx * 32f, dy * 32f + 1.2f, dz * 32f, 10 + level, 0xFFB08A5A, arrow = true))
-                wearTool(1)
-            }
+            if (attackCd <= 0f) shoot(wc)
             return
         }
         val m = targetMob
         if (m != null) {
             mineT = 0f
             if (attackCd <= 0f) {
-                attackCd = 0.45f
-                val held = I.def(hotbarItem())
-                val dmg = max(2, held.damage)
-                m.hp -= dmg; m.hurt = 0.3f
-                val kx = m.x - player.x; val kz = m.z - player.z; val kl = sqrt(kx * kx + kz * kz) + 0.01f
-                m.vx += kx / kl * 6f; m.vz += kz / kl * 6f; m.vy = 4f
-                m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
-                for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
-                wearTool(1)
-                if (m.hp <= 0) kill(m)
+                attackCd = gs.interval * (if (WClass.isBlade(wc) && perk(Skill.BLADES, 10)) 0.9f else 1f)
+                strike(m, gs.damage, wc, true)
+                if (perk(Skill.HEAVY, 20) && WClass.isHeavy(wc)) for (o in mobs) if (o !== m && !o.dead && o.distTo(m) < 2.2f && o.distTo(player) < 5f) strike(o, gs.damage * 0.5f, wc, false)
+                wearWeapon(1)
             }
             return
         }
@@ -451,7 +510,7 @@ class Game(val seed: Int) {
         val d = B.def(ray.block)
         if (!d.breakable) { mineT = 0f; return }
         val held = I.def(hotbarItem())
-        var time = d.hardness * 1.5f
+        var time = d.hardness * 1.5f / (1f + skillLv(Skill.SURVIVAL) * 0.02f)
         if (d.tool != Tool.NONE && held.tool == d.tool) time /= held.speed
         val tierOk = d.tier == 0 || (held.tool == Tool.PICK && held.tier >= d.tier)
         if (!tierOk) time *= 3.5f
@@ -464,12 +523,92 @@ class Game(val seed: Int) {
         }
     }
 
+    private fun shoot(wc: Int) {
+        val sx = player.x - sin(camYaw) * 0.3f; val sy = player.y + 1.5f; val sz = player.z + cos(camYaw) * 0.3f
+        // aim at the point the crosshair looks at
+        val tgt = rangedMob ?: targetMob
+        val aimD = if (tgt != null) max(2f, tgt.distTo(player)) else if (ray.hit) ray.dist else 30f
+        val tx = camPos[0] + camDir[0] * aimD; val ty = camPos[1] + camDir[1] * aimD; val tz = camPos[2] + camDir[2] * aimD
+        var dx = tx - sx; var dy = ty - sy; var dz = tz - sz
+        val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f); dx /= l; dy /= l; dz /= l
+        if (wc == WClass.BOW) {
+            attackCd = gs.interval * (if (perk(Skill.ARCHERY, 10)) 0.8f else 1f)
+            if (!inv.remove(I.ARROW, 1)) { say("You have no arrows. Make them from sticks and flint."); attackCd = 1.5f; return }
+            val steady = perk(Skill.ARCHERY, 5)
+            val sp = if (steady) 40f else 32f; val grav = if (steady) 6f else 9f
+            val lift = aimD * grav / (2f * sp) * 0.9f
+            projectiles.add(Projectile(sx, sy, sz, dx * sp, dy * sp + lift, dz * sp, gs.damage.toInt(), 0xFFB08A5A, arrow = true, src = WClass.BOW, gravity = grav))
+            if (perk(Skill.ARCHERY, 20) && rnd.nextFloat() < 0.25f) projectiles.add(Projectile(sx, sy + 0.1f, sz, (dx + 0.03f) * sp, dy * sp + lift, (dz - 0.03f) * sp, gs.damage.toInt(), 0xFFB08A5A, arrow = true, src = WClass.BOW, gravity = grav))
+        } else {
+            attackCd = gs.interval
+            val cost = 2f * (if (perk(Skill.SORCERY, 20)) 0.85f else 1f)
+            if (mana < cost) { say("Not enough will for a bolt."); attackCd = 1f; return }
+            mana -= cost
+            projectiles.add(Projectile(sx, sy, sz, dx * 26f, dy * 26f, dz * 26f, gs.damage.toInt(), 0xFFC89BFF, src = WClass.WAND))
+            train(Skill.SORCERY, 1)
+        }
+        wearWeapon(1)
+    }
+
+    /** One blow (or arrow, or bolt) landing on a creature. */
+    private fun strike(m: Mob, base: Float, src: Int, main: Boolean) {
+        var dmg = base
+        val skill = when { WClass.isBlade(src) -> Skill.BLADES; WClass.isHeavy(src) -> Skill.HEAVY; src == WClass.BOW -> Skill.ARCHERY; src == WClass.WAND || src < 0 -> Skill.SORCERY; else -> null }
+        val lv = if (skill != null) skillLv(skill) else 0
+        dmg *= when (skill) { Skill.SORCERY -> 1f + lv * 0.025f; null -> 1f; else -> 1f + lv * 0.03f }
+        if (skill == Skill.HEAVY && perk(Skill.HEAVY, 5)) dmg *= 1.1f
+        if (m.type.animal) dmg *= 1f + gs.vsAnimal
+        if (!m.type.animal && m.type.hostile) dmg *= 1f + gs.vsHollow
+        if (src >= 0 && gs.fire > 0f) { dmg *= 1f + gs.fire; m.burnT = 3f }
+        if (src >= 0 && gs.slow > 0f) m.slowT = max(m.slowT, gs.slow)
+        // Warden plate turns light blows; heavy weapons smash through
+        if (m.type == MobType.WARDEN) dmg *= if (WClass.isHeavy(src)) (if (perk(Skill.HEAVY, 10)) 1.35f else 1.2f) else 0.7f
+        var crit = gs.crit + (if (skill == Skill.BLADES) lv * 0.005f + (if (perk(Skill.BLADES, 5)) 0.05f else 0f) else 0f) + (if (src == WClass.BOW && perk(Skill.ARCHERY, 30)) 0.2f else 0f)
+        if (src < 0) crit = 0f
+        val isCrit = rnd.nextFloat() < crit
+        if (isCrit) {
+            dmg *= if (skill == Skill.BLADES && perk(Skill.BLADES, 30)) 2.3f else 1.8f
+            if (skill == Skill.BLADES && perk(Skill.BLADES, 20)) m.bleedT = 4f
+            for (i in 0 until 8) particles.add(Particle(m.x, m.y + m.height * 0.7f, m.z, rnd.nextFloat() * 5 - 2.5f, rnd.nextFloat() * 4, rnd.nextFloat() * 5 - 2.5f, 0.5f, 0xFFFFD040.toInt(), 0.09f, 4f, true))
+        }
+        val dealt = max(1, dmg.toInt())
+        m.hp -= dealt; m.hurt = 0.3f
+        if (gs.lifesteal > 0f && src >= 0) hp = min(maxHp.toFloat(), hp + dealt * gs.lifesteal)
+        val kx = m.x - player.x; val kz = m.z - player.z; val kl = sqrt(kx * kx + kz * kz) + 0.01f
+        val kb = (if (src == WClass.MACE) 9f else if (src == WClass.BOW || src == WClass.WAND || src < 0) 2f else 6f) * (if (m.champion) 0.4f else 1f)
+        m.vx += kx / kl * kb; m.vz += kz / kl * kb; if (main && src != WClass.BOW) m.vy = 4f
+        m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
+        for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
+        if (gs.fire > 0f && src >= 0) for (i in 0 until 4) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.5f, 0xFFFF8030.toInt(), 0.08f, -1f, true))
+        if (skill != null && main) train(skill, if (skill == Skill.SORCERY) 1 else 3)
+        if (m.hp <= 0) { kill(m); if (skill != null) train(skill, 3 + m.level + (if (m.champion) 15 else 0)) }
+    }
+
+    /** Burning and bleeding. */
+    private fun tickDots(m: Mob, dt: Float) {
+        m.burnT -= dt; m.bleedT -= dt
+        m.dotAcc += dt * ((if (m.burnT > 0f) 4f else 0f) + (if (m.bleedT > 0f) 3f else 0f))
+        if (m.burnT > 0f && rnd.nextFloat() < dt * 10) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() - 0.5f, 1.5f, rnd.nextFloat() - 0.5f, 0.5f, 0xFFFF7020.toInt(), 0.07f, -1f, true))
+        if (m.dotAcc >= 1f) { val k = m.dotAcc.toInt(); m.dotAcc -= k; m.hp -= k; m.hurt = 0.1f; if (m.hp <= 0) kill(m) }
+    }
+
     private fun wearTool(n: Int) {
         val s = selected
         val d = I.def(inv.ids[s])
         if (d.durability <= 0 || inv.counts[s] <= 0) return
         inv.wear[s] += n
-        if (inv.wear[s] >= d.durability) { say("Your ${d.name} breaks."); inv.takeFrom(s, inv.counts[s]) }
+        if (inv.wear[s] >= Gear.durability(inv.ids[s], inv.meta[s])) { say("Your ${Gear.name(inv.ids[s], inv.meta[s])} breaks."); inv.takeFrom(s, inv.counts[s]) }
+    }
+
+    private fun wearWeapon(n: Int) {
+        if (equip[Slot.WEAPON] == 0) { if (weaponId() != 0) wearTool(n); return }
+        equipWear[Slot.WEAPON] += n
+        val dur = Gear.durability(equip[Slot.WEAPON], equipMeta[Slot.WEAPON])
+        if (equipWear[Slot.WEAPON] == dur - 40) say("Your ${I.name(equip[Slot.WEAPON])} is badly worn. Repair it at a Workbench.")
+        if (equipWear[Slot.WEAPON] >= dur) {
+            say("Your ${Gear.name(equip[Slot.WEAPON], equipMeta[Slot.WEAPON])} breaks!")
+            equip[Slot.WEAPON] = 0; equipMeta[Slot.WEAPON] = 0; equipWear[Slot.WEAPON] = 0
+        }
     }
 
     fun breakBlock(x: Int, y: Int, z: Int, drop: Boolean) {
@@ -479,7 +618,8 @@ class Game(val seed: Int) {
         lights.remove(pack(x, y, z))
         chips(x + 0.5f, y + 0.5f, z + 0.5f, id, 10)
         // a chest spills its contents
-        chests.remove(pack(x, y, z))?.let { c -> for (i in 0 until c.size) if (c.counts[i] > 0) give(c.ids[i], c.counts[i]) }
+        if (id == B.CHEST) chestAt(x, y, z)
+        chests.remove(pack(x, y, z))?.let { c -> for (i in 0 until c.size) if (c.counts[i] > 0) give(c.ids[i], c.counts[i], false, c.meta[i], c.wear[i]) }
         if (!drop) { say("Too hard. You need a better pick."); return }
         val d = B.def(id)
         // the other half of a door comes away too
@@ -487,8 +627,9 @@ class Game(val seed: Int) {
         when (id) {
             B.GRAVEL -> if (rnd.nextFloat() < 0.3f) give(I.FLINT, 1, true) else give(B.GRAVEL, 1, true)
             B.LEAVES, B.VIOLET_LEAVES -> { if (rnd.nextFloat() < 0.12f) give(I.STICK, 1); if (id == B.VIOLET_LEAVES && rnd.nextFloat() < 0.05f) give(I.GLIMMER, 1) }
-            B.TALL_GRASS, B.REED -> if (rnd.nextFloat() < 0.6f) give(I.FIBER, 1, true)
-            B.BERRY_BUSH -> give(I.DUSKBERRY, 2 + rnd.nextInt(2), true)
+            B.TALL_GRASS, B.REED -> if (rnd.nextFloat() < 0.6f) give(I.FIBER, 1 + (if (perk(Skill.SURVIVAL, 5) && rnd.nextBoolean()) 1 else 0), true)
+            B.BERRY_BUSH -> give(I.DUSKBERRY, 2 + rnd.nextInt(2) + (if (perk(Skill.SURVIVAL, 5)) 1 else 0), true)
+            B.URN -> breakUrn(x, y, z)
             B.MOONBLOOM -> { give(B.MOONBLOOM, 1, true); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1) }
             B.AETHER_ORE -> give(I.AETHER, 1 + if (rnd.nextFloat() < 0.3f) 1 else 0, true)
             else -> if (d.drop >= 0) give(d.drop, 1, true)
@@ -497,11 +638,60 @@ class Game(val seed: Int) {
         for ((dx, dy, dz) in listOf(Triple(1, 0, 0), Triple(-1, 0, 0), Triple(0, 0, 1), Triple(0, 0, -1), Triple(0, 1, 0))) if (world.get(x + dx, y + dy, z + dz) == B.WATER) { world.set(x, y, z, B.WATER); break }
     }
 
-    fun give(id: Int, n: Int, gathered: Boolean = false) {
-        if (gathered) bump("gather_$id", n)
-        val left = inv.add(id, n)
-        if (left < n) say("+${n - left} ${I.name(id)}")
-        if (left > 0) say("Your pack is full.")
+    fun give(id: Int, n: Int, gathered: Boolean = false, meta: Int = 0, wear: Int = 0) {
+        if (gathered) { bump("gather_$id", n); if (rnd.nextFloat() < 0.5f) train(Skill.SURVIVAL, 1) }
+        val left = inv.add(id, n, meta, wear)
+        if (left < n) say(if (Gear.isGear(id)) "+ ${Gear.name(id, meta)} (${Rarity.names[Gear.rarity(meta)]})" else "+${n - left} ${I.name(id)}")
+        if (left > 0) {
+            say("Your pack is full. It falls at your feet.")
+            drops.add(Drop(player.x, player.y + 1f, player.z, id, left, meta))
+        }
+    }
+
+    /** Drops something on the ground near a point; gear glows by its rarity. */
+    fun dropAt(x: Float, y: Float, z: Float, id: Int, n: Int, meta: Int = 0) {
+        drops.add(Drop(x, y + 0.5f, z, id, n, meta).also { it.vy = 5f })
+    }
+
+    private fun stepDrops(dt: Float) {
+        for (d in drops) {
+            d.t += dt; d.life -= dt
+            if (d.life <= 0f) { drops.remove(d); continue }
+            d.vy -= 18f * dt
+            val ny = d.y + d.vy * dt
+            val below = world.get(floor(d.x).toInt(), floor(ny).toInt(), floor(d.z).toInt())
+            if (below < 0 || B.solid[below] || below == B.WATER) { d.vy = 0f; if (below != B.WATER) d.y = floor(ny) + 1f else d.y = ny + 0.02f } else d.y = ny
+            val dx = d.x - player.x; val dy = d.y - (player.y + 0.6f); val dz = d.z - player.z
+            if (d.t > 0.6f && dx * dx + dy * dy + dz * dz < 2.2f && !dead) {
+                val left = inv.add(d.id, d.n, d.meta)
+                if (left < d.n) {
+                    drops.remove(d)
+                    say(if (Gear.isGear(d.id)) "You pick up the ${Gear.name(d.id, d.meta)} (${Rarity.names[Gear.rarity(d.meta)]})." else "+${d.n} ${I.name(d.id)}")
+                    if (left > 0) drops.add(Drop(d.x, d.y, d.z, d.id, left, d.meta))
+                    if (Gear.isGear(d.id)) bump("loot_gear")
+                } else if (rnd.nextFloat() < dt) say("Your pack is full.")
+            }
+            if (Gear.isGear(d.id) && Gear.rarity(d.meta) >= 2 && rnd.nextFloat() < dt * 6) particles.add(Particle(d.x, d.y + 0.2f, d.z, 0f, 1.4f, 0f, 0.8f, Rarity.colors[Gear.rarity(d.meta)].toInt(), 0.06f, -0.5f, true))
+        }
+    }
+
+    private fun breakUrn(x: Int, y: Int, z: Int) {
+        bump("urn")
+        val r = Random(Noise.hashInt(x, y, z, seed + 5))
+        val tier = (sqrt(x.toFloat() * x + z.toFloat() * z) / 420f).toInt().coerceAtMost(3)
+        when (r.nextInt(10)) {
+            0, 1 -> give(I.ARROW, 3 + r.nextInt(5))
+            2 -> give(I.GLIMMER, 1 + r.nextInt(2))
+            3 -> give(I.IRON, 1 + r.nextInt(2))
+            4 -> give(I.COAL, 2 + r.nextInt(3))
+            5 -> give(I.BONE, 2)
+            6 -> give(I.BANDAGE, 2)
+            7 -> give(if (tier >= 2) I.AETHER else I.FLINT, 1 + r.nextInt(2))
+            8 -> give(I.HEAL_DRAUGHT, 1)
+            else -> say("The urn holds only dust.")
+        }
+        if (r.nextFloat() < 0.07f) { val (gid, gm) = Gear.loot(r, tier); dropAt(x + 0.5f, y.toFloat(), z + 0.5f, gid, 1, gm) }
+        for (i in 0 until 10) particles.add(Particle(x + 0.5f, y + 0.4f, z + 0.5f, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.7f, 0xFFB0663C.toInt(), 0.08f))
     }
 
     private fun kill(m: Mob) {
@@ -524,7 +714,29 @@ class Game(val seed: Int) {
             MobType.MOTH -> { give(I.GLIMMER, 1 + rnd.nextInt(2)); gainXp(1) }
         }
         bump("kill_${m.type.name}")
-        if (m.type.animal) bump("kill_animal")
+        if (m.type.animal) { bump("kill_animal"); train(Skill.SURVIVAL, 2) }
+        // creatures carry weapons, armour and trinkets
+        val tier = (m.level / 2).coerceIn(0, 3)
+        val gearChance = when {
+            m.champion -> 1f
+            m.type == MobType.WARDEN -> 0.4f
+            m.type.hostile -> 0.07f + m.level * 0.01f
+            m.type == MobType.BEAR -> 0.12f
+            m.type == MobType.BOAR || m.type == MobType.FROSTWOLF -> 0.04f
+            else -> 0f
+        }
+        if (rnd.nextFloat() < gearChance) {
+            val (gid, gm) = Gear.loot(rnd, tier + (if (m.champion) 1 else 0), if (m.champion) 1 else 0, if (m.champion) 2 else 0)
+            dropAt(m.x, m.y + 0.5f, m.z, gid, 1, gm)
+        }
+        if (m.champion) {
+            bump("champion")
+            gainXp(10 + m.level * 2)
+            if (rnd.nextFloat() < 0.5f) { val (gid, gm) = Gear.loot(rnd, tier + 1); dropAt(m.x + 0.4f, m.y + 0.5f, m.z, gid, 1, gm) }
+            dropAt(m.x, m.y + 0.5f, m.z - 0.4f, I.GLIMMER, 3 + rnd.nextInt(3))
+            if (tier >= 1) dropAt(m.x - 0.4f, m.y + 0.5f, m.z, I.AETHER, 1 + rnd.nextInt(2))
+            say("${m.title} falls! Its hoard spills across the ground.")
+        }
         for (i in 0 until 14) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.9f, if (m.type == MobType.WISP) 0xFFFFF0A0.toInt() else 0xFF8A7AA0.toInt(), 0.1f, 2f, m.type == MobType.WISP))
     }
 
@@ -561,7 +773,7 @@ class Game(val seed: Int) {
             say("You ${if (hd.kind == Kind.POTION) "drink" else "eat"} the ${hd.name.lowercase()}.")
             return
         }
-        if (hd.kind == Kind.ARMOR) { val old = armor; armor = held; inv.takeFrom(selected); if (old != 0) inv.add(old, 1); say("You put on the ${hd.name}."); return }
+        if (hd.slot != Slot.NONE && !(ray.hit && B.def(ray.block).interact)) { equipFrom(selected); return }
         // placing
         if (I.isPlaceable(held) && ray.hit) {
             var px = ray.x + ray.nx; var py = ray.y + ray.ny; var pz = ray.z + ray.nz
@@ -604,7 +816,7 @@ class Game(val seed: Int) {
             }
             B.CHEST -> {
                 val k = pack(x, y, z)
-                if (!chests.containsKey(k)) chests[k] = if (s != null) loot(s, x, y, z) else Inventory(18)
+                chestAt(x, y, z)
                 openChest = k
             }
             B.BED -> {
@@ -731,7 +943,60 @@ class Game(val seed: Int) {
         if (t >= 3 && r.nextFloat() < 0.4f) c.add(listOf(I.AETHER_BLADE, I.AETHER_PICK)[r.nextInt(2)], 1)
         if (r.nextFloat() < 0.35f) c.add(I.CHART, 1)
         c.add(B.TORCH, 6)
+        repeat(1 + (if (r.nextFloat() < 0.4f) 1 else 0)) { val (gid, gm) = Gear.loot(r, t, 1, 1); c.add(gid, 1, gm) }
         return c
+    }
+
+    /** Decides a chest's contents the first time anyone opens (or breaks) it. */
+    fun chestAt(x: Int, y: Int, z: Int): Inventory {
+        val k = pack(x, y, z)
+        chests[k]?.let { return it }
+        val inv18 = if (opened.add(k)) {
+            val s = Sanctum.near(seed, x, z)
+            val cache = Caches.at(world.gen, x, y, z)
+            when {
+                s != null && y < Sanctum.FY + 6 -> loot(s, x, y, z)
+                cache != null -> { bump("cache"); cachesKnown.add(cache.key); say("${cache.name}! Someone hid this long ago."); cacheLoot(cache, x, y, z) }
+                else -> Inventory(18)
+            }
+        } else Inventory(18)
+        chests[k] = inv18
+        return inv18
+    }
+
+    private fun cacheLoot(c: Cache, x: Int, y: Int, z: Int): Inventory {
+        val inv18 = Inventory(18)
+        val r = Random(Noise.hashInt(x, y, z, seed + 77))
+        val t = c.tier
+        when (c.kind) {
+            Caches.CAMP -> {
+                inv18.add(I.ARROW, 6 + r.nextInt(8)); inv18.add(listOf(I.COOKED_MEAT, I.COOKED_FISH, I.ROAST_EGG).random(r), 2 + r.nextInt(2))
+                inv18.add(I.BANDAGE, 2); inv18.add(B.TORCH, 4); if (r.nextFloat() < 0.5f) inv18.add(I.IRON, 1 + r.nextInt(2) + t)
+                val (g, m) = Gear.loot(r, t); inv18.add(g, 1, m)
+            }
+            Caches.BURIED -> {
+                inv18.add(I.GLIMMER, 2 + r.nextInt(3)); inv18.add(I.IRON, 2 + r.nextInt(3) + t); if (t >= 1 || r.nextBoolean()) inv18.add(I.AETHER, 1 + t / 2)
+                inv18.add(I.HEAL_DRAUGHT, 1); if (r.nextFloat() < 0.3f) inv18.add(I.CHART, 1)
+                repeat(1 + r.nextInt(2)) { val (g, m) = Gear.loot(r, t, if (r.nextFloat() < 0.4f) 1 else 0); inv18.add(g, 1, m) }
+            }
+            Caches.VAULT -> {
+                inv18.add(I.AETHER, 1 + r.nextInt(2) + t); inv18.add(I.GLIMMER, 3 + r.nextInt(3)); inv18.add(I.IRON, 2 + r.nextInt(4))
+                inv18.add(listOf(I.HEAL_DRAUGHT, I.MANA_TONIC).random(r), 1 + r.nextInt(2)); if (r.nextFloat() < 0.25f) inv18.add(I.ECHO, 1)
+                repeat(1 + r.nextInt(2)) { val (g, m) = Gear.loot(r, t + 1, 1, 1); inv18.add(g, 1, m) }
+            }
+            else -> {
+                inv18.add(I.ARROW, 8 + r.nextInt(10)); inv18.add(I.IRON, 2 + r.nextInt(3)); inv18.add(I.COAL, 3 + r.nextInt(4))
+                if (r.nextFloat() < 0.4f) inv18.add(I.GLIMMER, 2)
+                repeat(1 + r.nextInt(2)) { val (g, m) = Gear.loot(r, t, 0); inv18.add(g, 1, m) }
+            }
+        }
+        return inv18
+    }
+
+    private fun discoverCaches() {
+        val near = Caches.near(world.gen, player.x, player.z, 1) { it.kind != Caches.VAULT && it.key !in cachesKnown } ?: return
+        val dx = near.x - player.x; val dz = near.z - player.z
+        if (dx * dx + dz * dz < 22f * 22f) { cachesKnown.add(near.key); say(when (near.kind) { Caches.CAMP -> "You spot an old camp. Someone left in a hurry."; Caches.BURIED -> "A waycairn. Old travellers marked their hoards this way: dig below it."; else -> "The stump of a watchtower rises from the grass." }) }
     }
 
     private fun triggerPlate(x: Int, y: Int, z: Int) {
@@ -749,7 +1014,7 @@ class Game(val seed: Int) {
         if (rank <= 0) return
         if (spellCd > 0) return
         val power = wandPower()
-        val cost = sg.cost / power.coerceAtLeast(1f) * 1.15f
+        val cost = sg.cost / power.coerceAtLeast(1f) * 1.15f * (1f - skillLv(Skill.SORCERY) * 0.01f).coerceAtLeast(0.6f) * (if (perk(Skill.SORCERY, 20)) 0.85f else 1f)
         if (mana < cost) { say("Not enough will."); return }
         val col = sg.color.toInt()
         val p = power * (1f + (rank - 1) * 0.25f)
@@ -766,7 +1031,8 @@ class Game(val seed: Int) {
         }
         mana -= cost
         bump("cast")
-        spellCd = sg.cooldown
+        train(Skill.SORCERY, 3)
+        spellCd = sg.cooldown * (if (perk(Skill.SORCERY, 30)) 0.5f else 1f)
         for (i in 0 until 14) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(player.x + cos(a) * 0.5f, player.y + 1.2f, player.z + sin(a) * 0.5f, cos(a) * 1.5f, rnd.nextFloat() * 2f, sin(a) * 1.5f, 0.8f, col, 0.09f, -1f, true)) }
     }
 
@@ -829,6 +1095,10 @@ class Game(val seed: Int) {
         val parts = ArrayList<String>()
         best?.let { parts += "Sanctum ${bd.toInt()}m ${dirName(it.shaftX0 + 2f - player.x, it.shaftZ0 + 2f - player.z)}" }
         if (sightT > 0f) {
+            Caches.near(world.gen, player.x, player.z, 2) { !opened.contains(pack(it.x, it.y, it.z)) }?.let { c ->
+                cachesKnown.add(c.key)
+                parts += "${c.name} ${sqrt(dist2(player.x, player.z, c.x + 0.5f, c.z + 0.5f)).toInt()}m ${dirName(c.x - player.x, c.z - player.z)}" + (if (c.kind == Caches.VAULT) ", deep" else if (c.kind == Caches.BURIED) ", buried" else "")
+            }
             // nearest aether vein within the loaded world
             var ad = Float.MAX_VALUE; var ax = 0; var ay = 0; var az = 0
             val py = floor(player.y).toInt()
@@ -877,7 +1147,7 @@ class Game(val seed: Int) {
                 if (world.get(x, y, z) == B.AIR && world.get(x, y + 1, z) == B.AIR && world.get(x, y - 1, z).let { it > 0 && B.solid[it] }) {
                     if (lightNear(x, y, z, 8)) return
                     val t = if (inSanctum) MobType.HOLLOW else if (rnd.nextFloat() < 0.55f) MobType.CRAWLER else MobType.HOLLOW
-                    mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere()))
+                    mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere(), champion = rollChampion()))
                     return
                 }
             }
@@ -888,7 +1158,7 @@ class Game(val seed: Int) {
         if (isNight) {
             if (hostiles >= 7 || lightNear(x, y, z, 10)) return
             val t = if (bio == Biome.TUNDRA && rnd.nextFloat() < 0.5f) MobType.FROSTWOLF else MobType.HOLLOW
-            mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere()))
+            mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere(), champion = rollChampion()))
             if (bio == Biome.WEIRDWOOD || rnd.nextFloat() < 0.15f) if (calm < 8) mobs.add(Mob(MobType.WISP, x + 0.5f, y + 2f, z + 0.5f))
             if (rnd.nextFloat() < 0.2f && calm < 8) mobs.add(Mob(MobType.MOTH, x + 0.5f, y + 2f, z + 0.5f))
         } else {
@@ -911,6 +1181,8 @@ class Game(val seed: Int) {
         }
     }
 
+    private fun rollChampion(): Boolean = day >= 2 && mobs.none { it.champion && !it.dead } && rnd.nextFloat() < 0.05f + levelHere() * 0.01f
+
     private fun levelHere(): Int {
         val d = sqrt(player.x * player.x + player.z * player.z)
         return (d / 500f).toInt().coerceAtMost(6) + (if (day > 6) 1 else 0)
@@ -929,7 +1201,7 @@ class Game(val seed: Int) {
             for (dy in -2..2) {
                 val y = y0 + dy
                 if (world.get(x, y, z) == B.AIR && world.get(x, y + 1, z) == B.AIR && world.get(x, y + 2, z).let { it == B.AIR || t.height < 2f } && world.get(x, y - 1, z).let { it > 0 && B.solid[it] }) {
-                    mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, level).also { it.aggro = true }); return
+                    mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, level, champion = t == MobType.WARDEN && level >= 2 && rnd.nextFloat() < 0.25f).also { it.aggro = true }); return
                 }
             }
         }
@@ -941,22 +1213,27 @@ class Game(val seed: Int) {
         while (it.hasNext()) {
             val p = it.next()
             p.life -= dt
-            if (p.arrow) p.vy -= 9f * dt
+            if (p.arrow) p.vy -= p.gravity * dt
             val steps = 4
             for (s in 0 until steps) {
                 p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.z += p.vz * dt / steps
                 val id = world.get(floor(p.x).toInt(), floor(p.y).toInt(), floor(p.z).toInt())
                 if (id < 0 || B.solid[id]) { p.dead = true; break }
                 for (m in mobs) if (!m.dead && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
-                    m.hp -= p.damage * (if (m.type == MobType.HOLLOW && !p.arrow) 2 else 1); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f
-                    if (p.arrow) { m.vx += p.vx * 0.12f; m.vz += p.vz * 0.12f }
-                    if (m.hp <= 0) kill(m)
+                    if (p.src < 0) { m.hp -= p.damage * (if (m.type == MobType.HOLLOW) 2 else 1); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
+                    else strike(m, p.damage.toFloat(), p.src, true)
+                    if (p.arrow) { m.vx += p.vx * 0.08f; m.vz += p.vz * 0.08f }
                     p.dead = true; break
                 }
                 if (p.dead) break
             }
             if (!p.arrow && rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
             if (p.arrow && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.PLANKS, 3); it.remove(); continue }
+            if ((p.dead || p.life <= 0) && p.src == WClass.WAND) {
+                glows.add(Glow(p.x, p.y, p.z, 1.5f, 0.8f, 0.6f, 1f, 4f))
+                for (i in 0 until 8) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.5f, 0xFFC89BFF.toInt(), 0.08f, 3f, true))
+                it.remove(); continue
+            }
             if (p.dead || p.life <= 0) {
                 glows.add(Glow(p.x, p.y, p.z, 6f, 1f, 0.55f, 0.2f, 7f))
                 for (i in 0 until 12) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 6 - 3, rnd.nextFloat() * 5, rnd.nextFloat() * 6 - 3, 0.6f, 0xFFFFB050.toInt(), 0.1f, 4f, true))
@@ -1005,8 +1282,8 @@ class Game(val seed: Int) {
     fun useFromPack(slot: Int) {
         val id = inv.ids[slot]; if (inv.counts[slot] <= 0) return
         val d = I.def(id)
+        if (d.slot != Slot.NONE) { equipFrom(slot); return }
         when (d.kind) {
-            Kind.ARMOR -> { val old = armor; armor = id; inv.takeFrom(slot); if (old != 0) inv.add(old, 1); say("You put on the ${d.name}.") }
             Kind.FOOD, Kind.POTION -> {
                 hunger = min(100f, hunger + d.hunger); thirst = min(100f, thirst + d.thirst)
                 hp = (hp + d.heal).coerceIn(1f, maxHp.toFloat()); mana = min(maxMana.toFloat(), mana + d.mana)
@@ -1017,21 +1294,104 @@ class Game(val seed: Int) {
         }
     }
 
-    fun unequip() { if (armor != 0 && inv.add(armor, 1) == 0) { say("You take off the ${I.name(armor)}."); armor = 0 } }
+    /** Puts on (or wields) the gear in a pack slot; whatever was there goes back into that slot. */
+    fun equipFrom(slot: Int) {
+        if (inv.counts[slot] <= 0) return
+        val id = inv.ids[slot]; val d = I.def(id)
+        val k = d.slot; if (k == Slot.NONE) return
+        val oid = equip[k]; val om = equipMeta[k]; val ow = equipWear[k]
+        equip[k] = id; equipMeta[k] = inv.meta[slot]; equipWear[k] = inv.wear[slot]
+        inv.clearSlot(slot)
+        if (oid != 0) { inv.ids[slot] = oid; inv.counts[slot] = 1; inv.meta[slot] = om; inv.wear[slot] = ow }
+        bump("equip_$k")
+        say(if (k == Slot.WEAPON) "You take up the ${Gear.name(id, equipMeta[k])}." else "You put on the ${Gear.name(id, equipMeta[k])}.")
+        refreshGear(); hp = min(hp, maxHp.toFloat())
+    }
+
+    fun unequip(k: Int = Slot.BODY) {
+        if (equip[k] == 0) return
+        if (inv.add(equip[k], 1, equipMeta[k], equipWear[k]) == 0) {
+            say("You take off the ${I.name(equip[k])}.")
+            equip[k] = 0; equipMeta[k] = 0; equipWear[k] = 0
+            refreshGear(); hp = min(hp, maxHp.toFloat())
+        } else say("Your pack is full.")
+    }
 
     fun dropSlot(slot: Int) { if (inv.counts[slot] > 0) { say("You discard the ${I.name(inv.ids[slot]).lowercase()}."); inv.takeFrom(slot, inv.counts[slot]) } }
+
+    // ---- the smith's work: gear is addressed as (equipped?, index)
+    fun gearId(eq: Boolean, i: Int) = if (eq) equip[i] else inv.ids[i].takeIf { inv.counts[i] > 0 } ?: 0
+    fun gearMeta(eq: Boolean, i: Int) = if (eq) equipMeta[i] else inv.meta[i]
+    fun gearWear(eq: Boolean, i: Int) = if (eq) equipWear[i] else inv.wear[i]
+    private fun setGear(eq: Boolean, i: Int, meta: Int, wear: Int) { if (eq) { equipMeta[i] = meta; equipWear[i] = wear } else { inv.meta[i] = meta; inv.wear[i] = wear }; refreshGear() }
+
+    /** Where the smith's work on this piece can be done. */
+    fun forgeStation(id: Int) = if (I.def(id).gtier >= 2) Recipes.ALTAR else Recipes.BENCH
+
+    fun canPay(cost: List<Pair<Int, Int>>) = cost.all { inv.count(it.first) >= it.second }
+    private fun pay(cost: List<Pair<Int, Int>>) { for ((id, n) in cost) inv.remove(id, n) }
+
+    fun reinforce(eq: Boolean, i: Int) {
+        val id = gearId(eq, i); if (id == 0 || !Gear.isGear(id)) return
+        val m = gearMeta(eq, i)
+        if (Gear.upgrade(m) >= Gear.MAX_UPGRADE) { say("It cannot be made any finer."); return }
+        if (forgeStation(id) !in stationsNear()) { say("You need to be near a ${Recipes.stationNames[forgeStation(id)]}."); return }
+        val cost = Gear.upgradeCost(id, m)
+        if (!canPay(cost)) { say("You lack the materials."); return }
+        pay(cost)
+        val nm = Gear.withUpgrade(m, Gear.upgrade(m) + 1)
+        setGear(eq, i, nm, 0)
+        bump("reinforce")
+        say("Reinforced: ${Gear.name(id, nm)}.")
+        for (k in 0 until 16) particles.add(Particle(player.x, player.y + 1.2f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.6f, 0xFFFFC060.toInt(), 0.07f, 6f, true))
+    }
+
+    fun repair(eq: Boolean, i: Int) {
+        val id = gearId(eq, i); if (id == 0 || gearWear(eq, i) <= 0) return
+        if (forgeStation(id) !in stationsNear()) { say("You need to be near a ${Recipes.stationNames[forgeStation(id)]}."); return }
+        val cost = Gear.repairCost(id)
+        if (!canPay(cost)) { say("You lack the materials."); return }
+        pay(cost); setGear(eq, i, gearMeta(eq, i), 0)
+        say("Repaired: ${I.name(id)}.")
+    }
+
+    fun enchant(eq: Boolean, i: Int) {
+        val id = gearId(eq, i); if (id == 0 || !Gear.isGear(id)) return
+        if (Recipes.ALTAR !in stationsNear()) { say("Enchanting needs an altar's light. Find a Sanctum's altar."); return }
+        if (!canPay(Gear.enchantCost)) { say("You need 3 glimmer and an aether shard."); return }
+        pay(Gear.enchantCost)
+        val m = gearMeta(eq, i)
+        val nm = Gear.enchant(rnd, id, m)
+        setGear(eq, i, nm, gearWear(eq, i))
+        bump("enchant")
+        say("The altar flares. ${Gear.name(id, nm)}: ${Affix.desc[Gear.affix(nm)]}.")
+        glows.add(Glow(player.x, player.y + 1.5f, player.z, 1.5f, 0.8f, 0.6f, 1f, 6f))
+    }
+
+    fun salvage(slot: Int) {
+        val id = gearId(false, slot); if (id == 0 || !Gear.isGear(id)) return
+        if (Recipes.BENCH !in stationsNear()) { say("You need a Workbench to break gear down."); return }
+        val back = Gear.salvage(id, inv.meta[slot])
+        say("You break down the ${Gear.name(id, inv.meta[slot])}.")
+        inv.clearSlot(slot)
+        for ((rid, n) in back) give(rid, n)
+    }
+
+    fun sortPack() { inv.sortPack(8) }
 
     /** Moves a whole stack between the open chest and the pack. */
     fun chestMove(fromChest: Boolean, slot: Int) {
         val c = chests[openChest] ?: return
         val src = if (fromChest) c else inv; val dst = if (fromChest) inv else c
         if (src.counts[slot] <= 0) return
-        val id = src.ids[slot]; val n = src.counts[slot]; val w = src.wear[slot]
-        val left = dst.add(id, n)
-        val moved = n - left
-        if (moved > 0) { src.counts[slot] -= moved; if (src.counts[slot] <= 0) { src.ids[slot] = 0; src.counts[slot] = 0; src.wear[slot] = 0 } }
-        if (moved > 0 && I.def(id).durability > 0) for (i in 0 until dst.size) if (dst.ids[i] == id && dst.wear[i] == 0) { dst.wear[i] = w; break }
+        val id = src.ids[slot]
+        val left = dst.add(id, src.counts[slot], src.meta[slot], src.wear[slot])
+        if (left == 0) src.clearSlot(slot) else src.counts[slot] = left
+        if (fromChest && left == 0 && Gear.isGear(id)) bump("loot_gear")
     }
+
+    /** Takes everything from the open chest that fits. */
+    fun chestTakeAll() { val c = chests[openChest] ?: return; for (i in 0 until c.size) if (c.counts[i] > 0) chestMove(true, i) }
 
     // ================================================================= crafting
     fun stationsNear(): Set<Int> {
@@ -1049,9 +1409,9 @@ class Game(val seed: Int) {
         val st = stationsNear()
         if (!canCraft(r, st)) return
         for ((id, n) in r.inputs) inv.remove(id, n)
-        give(r.out, r.count)
+        if (Gear.isGear(r.out)) give(r.out, 1, false, Gear.rollCrafted(rnd, r.out, skillLv(Skill.SURVIVAL))) else give(r.out, r.count)
         bump("craft_${r.out}", r.count)
-        if (r.station == Recipes.FIRE) bump("cook")
+        if (r.station == Recipes.FIRE) { bump("cook"); train(Skill.SURVIVAL, 2) }
         gainXp(if (r.station == Recipes.HAND) 0 else 1)
     }
 
@@ -1083,7 +1443,7 @@ class Game(val seed: Int) {
     private fun landFish() {
         val r = rnd.nextFloat()
         when {
-            r < 0.72f -> { give(I.RAW_FISH, 1); bump("fish"); say("A fish! Silver and thrashing.") }
+            r < 0.72f -> { give(I.RAW_FISH, 1); bump("fish"); train(Skill.SURVIVAL, 3); say("A fish! Silver and thrashing.") }
             r < 0.82f -> { give(listOf(I.FIBER, I.BONE, I.STICK).random(rnd), 1); say("You reel in something that is not a fish.") }
             r < 0.9f -> { give(listOf(I.GLIMMER, I.AETHER, I.FLINT).random(rnd), 1); say("Something glints on the hook!") }
             else -> say("It got away.")
@@ -1094,7 +1454,8 @@ class Game(val seed: Int) {
 
     // ================================================================= hud
     private fun publishHud(dt: Float) {
-        val target = targetMob?.let { "${it.type.title}  ${it.hp}/${it.maxHp}" }
+        val tm = targetMob ?: rangedMob
+        val target = tm?.let { "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
             ?: if (ray.hit) B.def(ray.block).name else if (ray.water) "Water" else ""
         val t = time
         val hours = ((t * 24 + 6) % 24); val hh = hours.toInt(); val mm = ((hours - hh) * 60).toInt()
@@ -1111,6 +1472,7 @@ class Game(val seed: Int) {
             currentQuest()?.title, currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
             currentQuest()?.pointer?.invoke(this)?.let { pt -> "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
+            when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
         )
     }
 

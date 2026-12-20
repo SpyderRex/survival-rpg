@@ -78,6 +78,7 @@ class WorldGen(val seed: Int) {
         placeSanctums(c)
         placeFlora(c, heights, biomes)
         placeTrees(c)
+        placeCaches(c)
         c.recomputeHeights()
     }
 
@@ -233,6 +234,16 @@ class WorldGen(val seed: Int) {
                 else -> oakTree(c, tx, h + 1, tz, kind)
             }
         }
+    }
+
+    private fun placeCaches(c: Chunk) {
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        for (gz in Math.floorDiv(z0 - 8, Caches.CELL)..Math.floorDiv(z0 + 24, Caches.CELL))
+            for (gx in Math.floorDiv(x0 - 8, Caches.CELL)..Math.floorDiv(x0 + 24, Caches.CELL)) {
+                val k = Caches.of(this, gx, gz) ?: continue
+                if (k.x + 8 < x0 || k.x - 8 > x0 + 15 || k.z + 8 < z0 || k.z - 8 > z0 + 15) continue
+                Caches.build(this, k) { x, y, z, id -> put(c, x, y, z, id, true) }
+            }
     }
 
     private fun put(c: Chunk, wx: Int, y: Int, wz: Int, id: Int, force: Boolean) {

@@ -58,11 +58,12 @@ object Models {
             begin(p.x, p.y, p.z, p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, 0f, 1f)
             player(g)
         }
+        drops(g, camX, camZ)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
-            val sc = if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f
+            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.champion) 1.25f else 1f)
             begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
             when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
@@ -81,6 +82,28 @@ object Models {
                 MobType.FOX -> fox(m)
                 MobType.MOTH -> moth(g, m)
             }
+            if (m.champion && !m.dead) {
+                // a crown of violet sparks marks a champion
+                val t = System.nanoTime() / 1e9f
+                val wl = light; light = 1f
+                for (k in 0 until 4) { val a = t * 1.8f + k * 1.571f; box(cos(a) * m.type.halfW * 0.9f, m.type.height + 0.18f + sin(t * 3f + k) * 0.05f, sin(a) * m.type.halfW * 0.9f, 0.045f, 0.045f, 0.045f, a, 0xE05AFFL, 1f) }
+                light = wl
+            }
+        }
+    }
+
+    private fun drops(g: Game, camX: Float, camZ: Float) {
+        val t = System.nanoTime() / 1e9f
+        for (d in g.drops) {
+            val dx = d.x - camX; val dz = d.z - camZ
+            if (dx * dx + dz * dz > 50f * 50f) continue
+            val gear = Gear.isGear(d.id)
+            val col = if (gear) Rarity.colors[Gear.rarity(d.meta)] and 0xFFFFFF else if (d.id < 128) 0xB0A080L else I.def(d.id).color and 0xFFFFFF
+            val r = if (gear) Gear.rarity(d.meta) else 0
+            begin(d.x, d.y + 0.25f + sin(t * 2.5f + d.x) * 0.08f, d.z, t * 1.6f + d.z, lightAt(g, d.x, d.y + 0.5f, d.z), 0f, 0f, 1f)
+            box(0f, 0f, 0f, 0.14f, 0.14f, 0.14f, 0.4f, col, if (r >= 1) 0.35f + r * 0.15f else 0.1f)
+            // rarer things send up a beam of light
+            if (r >= 2) { val wl = light; light = 1f; box(0f, 0.9f, 0f, 0.025f, 0.75f, 0.025f, 0f, col, 1f); light = wl }
         }
     }
 
@@ -107,9 +130,11 @@ object Models {
         val sp = sqrt(p.vx * p.vx + p.vz * p.vz)
         val sw = sin(p.walkPhase * 2.2f) * min(0.8f, sp * 0.18f)
         val atk = if (g.input.attack) sin(System.nanoTime() / 1e9f * 14f) * 0.9f else 0f
-        val cloak = 0x2E4A5AL; val skin = 0xD8B090L; val trousers = 0x3A3028L; val boots = 0x2A2018L
+        val cloak = 0x2E4A5AL; val skin = 0xD8B090L; val trousers = 0x3A3028L
         val armor = g.armor
-        val torso = when (armor) { I.IRON_ARMOR -> 0x9A9CA4L; I.HIDE_ARMOR -> 0x8A6440L; else -> 0x5A6A5AL }
+        val torso = if (armor != 0) (I.def(armor).color and 0xFFFFFF).let { if (armor == I.IRON_ARMOR) 0x9A9CA4L else it } else 0x5A6A5AL
+        val feet = g.equip[Slot.FEET]; val boots = if (feet != 0) I.def(feet).color and 0xFFFFFF else 0x2A2018L
+        val head = g.equip[Slot.HEAD]
         // legs
         limb(0f, 0.78f, -0.12f, 0.78f, 0.1f, 0.1f, sw, trousers)
         limb(0f, 0.78f, 0.12f, 0.78f, 0.1f, 0.1f, -sw, trousers)
@@ -127,14 +152,51 @@ object Models {
         box(0.02f, 1.62f, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
         box(0.21f, 1.66f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)          // eyes
         box(0.21f, 1.66f, 0.07f, 0.01f, 0.03f, 0.03f, 0f, 0x1A1A20L)
-        box(-0.04f, 1.69f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloak)                   // hood
-        box(-0.02f, 1.87f, 0f, 0.18f, 0.03f, 0.2f, 0f, cloak)
-        // held item glints in the right hand
-        val held = g.hotbarItem()
-        if (held != 0) {
+        if (head == 0) {
+            box(-0.04f, 1.69f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloak)                   // hood
+            box(-0.02f, 1.87f, 0f, 0.18f, 0.03f, 0.2f, 0f, cloak)
+        } else {
+            val hc = I.def(head).color and 0xFFFFFF
+            val glow = if (head == I.AETHER_CIRCLET) 0.7f else 0f
+            if (head == I.AETHER_CIRCLET) box(0f, 1.74f, 0f, 0.205f, 0.03f, 0.205f, 0f, hc, glow)
+            else { box(-0.02f, 1.74f, 0f, 0.215f, 0.13f, 0.22f, 0f, hc); box(-0.02f, 1.88f, 0f, 0.19f, 0.03f, 0.2f, 0f, hc); if (head == I.IRON_HELM) box(0.21f, 1.7f, 0f, 0.01f, 0.08f, 0.02f, 0f, 0x6A6A70L) }
+        }
+        // shield on the left forearm
+        val sh = g.equip[Slot.SHIELD]
+        if (sh != 0) {
+            val sc = I.def(sh).color and 0xFFFFFF
+            val a = -sw * 0.8f
+            val ax = 0.5f * sin(a); val ay = 1.38f - 0.5f * cos(a)
+            box(ax + 0.12f, ay, -0.44f, 0.18f, 0.2f, 0.03f, a * 0.3f, sc, if (sh == I.AETHER_AEGIS) 0.4f else 0f)
+            box(ax + 0.12f, ay, -0.475f, 0.05f, 0.05f, 0.01f, 0f, 0xC8A850L)
+        }
+        // held item glints in the right hand; with nothing useful in hand, the weapon shows
+        var held = g.hotbarItem()
+        val hdk = I.def(held).kind
+        if (held == 0 || (hdk != Kind.TOOL && held != B.TORCH && held != B.LANTERN && I.def(held).slot != Slot.WEAPON)) held = g.weaponId().takeIf { it != 0 } ?: held
+        if (held != 0 && I.def(held).slot == Slot.WEAPON) {
+            val d = I.def(held)
+            val col = d.color and 0xFFFFFF
+            val swing = sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f)
+            val hx = 0.66f * sin(swing); val hy = 1.38f - 0.66f * cos(swing)
+            val a = swing - 0.6f
+            val ca = cos(a); val sa = sin(a)
+            // positions along the weapon's length, from the grip outwards
+            fun along(t: Float, hxs: Float, hys: Float, hzs: Float, c: Long, e: Float = 0f) = box(hx + 0.08f - sa * t, hy + 0.05f + ca * t, 0.33f, hxs, hys, hzs, a, c, e)
+            val wood = 0x6B4A2BL
+            when (d.wclass) {
+                WClass.DAGGER -> { along(0f, 0.03f, 0.06f, 0.03f, wood); along(0.17f, 0.02f, 0.12f, 0.035f, col) }
+                WClass.SWORD -> { along(0f, 0.03f, 0.07f, 0.03f, wood); along(0.08f, 0.03f, 0.02f, 0.09f, 0xC8A850L); along(0.36f, 0.02f, 0.26f, 0.04f, col, if (held == I.AETHER_BLADE) 0.5f else 0f) }
+                WClass.AXE -> { along(0.12f, 0.03f, 0.26f, 0.03f, wood); along(0.34f, 0.03f, 0.08f, 0.13f, col) }
+                WClass.MACE -> { along(0.1f, 0.03f, 0.22f, 0.03f, wood); along(0.36f, 0.08f, 0.09f, 0.08f, col, if (held == I.STARFALL_MAUL) 0.4f else 0f) }
+                WClass.SPEAR -> { along(0.2f, 0.025f, 0.55f, 0.025f, wood); along(0.8f, 0.02f, 0.1f, 0.04f, col) }
+                WClass.BOW -> { box(hx + 0.1f, hy + 0.1f, 0.33f, 0.03f, 0.42f, 0.03f, 0f, col); box(hx + 0.06f, hy + 0.1f, 0.33f, 0.005f, 0.4f, 0.005f, 0f, 0xE8E0D0L) }
+                else -> { along(0.14f, 0.025f, 0.3f, 0.025f, if (held == I.EMBER_ROD) wood else col); along(0.47f, 0.05f, 0.05f, 0.05f, if (held == I.ASH_WAND) 0xFFF0A0L else if (held == I.EMBER_ROD) 0xFFB060L else 0x7AE0FFL, 1f) }
+            }
+        } else if (held != 0) {
             val d = I.def(held)
             val col = if (held < 128) 0xB0A080L else d.color and 0xFFFFFF
-            val emis = if (held == B.TORCH || held == B.LANTERN || held == I.GLIMMER || d.kind == Kind.WAND) 0.8f else 0f
+            val emis = if (held == B.TORCH || held == B.LANTERN || held == I.GLIMMER) 0.8f else 0f
             val swing = sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f)
             val hx = 0.66f * sin(swing); val hy = 1.38f - 0.66f * cos(swing)
             box(hx + 0.08f, hy + 0.05f, 0.33f, 0.06f, if (d.kind == Kind.TOOL || d.kind == Kind.WEAPON || d.kind == Kind.WAND) 0.22f else 0.09f, 0.06f, swing - 0.6f, col, emis)

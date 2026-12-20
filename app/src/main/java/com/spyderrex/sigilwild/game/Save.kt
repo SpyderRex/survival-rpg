@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 2
+    private const val VERSION = 3
 
     fun write(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
@@ -45,20 +45,26 @@ object Save {
             o.writeInt(g.stats.size); for ((k, v) in g.stats) { o.writeUTF(k); o.writeInt(v) }
             o.writeInt(g.tasks.size)
             for (t in g.tasks) { o.writeUTF(t.title); o.writeUTF(t.key); o.writeInt(t.target); o.writeInt(t.start); o.writeInt(t.xp); o.writeInt(t.rewardId); o.writeInt(t.rewardN); o.writeBoolean(t.done) }
+            // v3: equipment, skills, caches
+            o.writeInt(Slot.COUNT); for (k in 0 until Slot.COUNT) { o.writeInt(g.equip[k]); o.writeInt(g.equipMeta[k]); o.writeInt(g.equipWear[k]) }
+            o.writeInt(g.skillXp.size); for (x in g.skillXp) o.writeInt(x)
+            o.writeInt(g.opened.size); for (k in g.opened) o.writeLong(k)
+            o.writeInt(g.cachesKnown.size); for (k in g.cachesKnown) o.writeLong(k)
         }
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
 
     private fun writeInv(o: DataOutputStream, inv: Inventory) {
         o.writeInt(inv.size)
-        for (i in 0 until inv.size) { o.writeShort(inv.ids[i]); o.writeShort(inv.counts[i]); o.writeShort(inv.wear[i]) }
+        for (i in 0 until inv.size) { o.writeShort(inv.ids[i]); o.writeShort(inv.counts[i]); o.writeShort(inv.wear[i]); o.writeInt(inv.meta[i]) }
     }
 
-    private fun readInv(i: DataInputStream, inv: Inventory) {
+    private fun readInv(i: DataInputStream, inv: Inventory, version: Int) {
         val n = i.readInt()
         for (k in 0 until n) {
             val id = i.readShort().toInt(); val c = i.readShort().toInt(); val w = i.readShort().toInt()
-            if (k < inv.size) { inv.ids[k] = id; inv.counts[k] = c; inv.wear[k] = w }
+            val m = if (version >= 3) i.readInt() else 0
+            if (k < inv.size) { inv.ids[k] = id; inv.counts[k] = c; inv.wear[k] = w; inv.meta[k] = m }
         }
     }
 
@@ -75,14 +81,14 @@ object Save {
             g.hp = i.readFloat(); g.hunger = i.readFloat(); g.thirst = i.readFloat(); g.warmth = i.readFloat(); g.mana = i.readFloat()
             g.level = i.readInt(); g.xp = i.readInt()
             g.spawnX = i.readFloat(); g.spawnY = i.readFloat(); g.spawnZ = i.readFloat()
-            g.armor = i.readInt(); g.selected = i.readInt().coerceIn(0, 7); g.spell = i.readInt(); g.introSeen = i.readBoolean()
-            readInv(i, g.inv)
+            g.equip[Slot.BODY] = i.readInt(); g.selected = i.readInt().coerceIn(0, 7); g.spell = i.readInt(); g.introSeen = i.readBoolean()
+            readInv(i, g.inv, version)
             val nr = i.readInt(); for (k in 0 until nr) { val r = i.readInt(); if (k < g.ranks.size) g.ranks[k] = r }
             repeat(i.readInt()) { g.solved.add(i.readLong()) }
             repeat(i.readInt()) { g.tablets.add(i.readInt()) }
             repeat(i.readInt()) { val k = i.readLong(); g.tabletBySanctum[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); g.riddlesRead[k] = i.readUTF() }
-            repeat(i.readInt()) { val k = i.readLong(); val inv = Inventory(18); readInv(i, inv); g.chests[k] = inv }
+            repeat(i.readInt()) { val k = i.readLong(); val inv = Inventory(18); readInv(i, inv, version); g.chests[k] = inv }
             repeat(i.readInt()) { g.lights.add(i.readLong()) }
             repeat(i.readInt()) { g.biomesSeen.add(i.readInt()) }
             repeat(i.readInt()) {
@@ -102,6 +108,16 @@ object Save {
                 // an older world: count what has clearly been done so early quests don't ask again
                 if (g.ranks.any { it > 0 }) g.questIndex = 14
             }
+            if (version >= 3) {
+                val ns = i.readInt(); for (k in 0 until ns) { val id = i.readInt(); val m = i.readInt(); val w = i.readInt(); if (k < Slot.COUNT) { g.equip[k] = id; g.equipMeta[k] = m; g.equipWear[k] = w } }
+                val nk = i.readInt(); for (k in 0 until nk) { val x = i.readInt(); if (k < g.skillXp.size) g.skillXp[k] = x }
+                repeat(i.readInt()) { g.opened.add(i.readLong()) }
+                repeat(i.readInt()) { g.cachesKnown.add(i.readLong()) }
+            } else {
+                // chests already opened before caches existed keep what they hold
+                g.opened.addAll(g.chests.keys)
+            }
+            g.refreshGear()
             g.say("You remember where you were.")
             g
         }
