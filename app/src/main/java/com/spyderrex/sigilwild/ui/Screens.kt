@@ -84,6 +84,7 @@ import com.spyderrex.sigilwild.engine.Biome
 import com.spyderrex.sigilwild.engine.Chunk
 import com.spyderrex.sigilwild.engine.Sanctum
 import com.spyderrex.sigilwild.engine.Caches
+import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.game.Affix
 import com.spyderrex.sigilwild.game.Game
 import com.spyderrex.sigilwild.game.Gear
@@ -103,6 +104,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sin
 
