@@ -75,6 +75,16 @@ object Models {
             box(0f, 30f, 0f, w, 30f, w, 0f, col, 1f)
         }
         if (g.hasPin) beam(g.pinX, g.pinZ, 0x5AE0F0L, 0.12f)
+        // what you tapped: a soft marker over it until you get there
+        if (g.actKind != Game.Act.NONE) {
+            val am = g.actMob
+            val mx = am?.x ?: (g.actX + 0.5f); val mz = am?.z ?: (g.actZ + 0.5f)
+            val my = am?.let { it.y + it.height + 0.45f } ?: (g.actY + 1.35f)
+            val t = System.nanoTime() / 1e9f
+            begin(mx, my + sin(t * 4f) * 0.08f, mz, t * 2f, 1f, 0f, 0f, 1f)
+            val col = if (g.actKind == Game.Act.STRIKE && am != null && am.type.hostile) 0xFF6A5AL else 0x5AE0F0L
+            box(0f, 0f, 0f, 0.13f, 0.13f, 0.13f, 0.785f, col, 1f)
+        }
         if (g.hasHome && !(g.hasPin && kotlin.math.abs(g.pinX - g.homeX - 0.5f) < 1f && kotlin.math.abs(g.pinZ - g.homeZ - 0.5f) < 1f)) beam(g.homeX + 0.5f, g.homeZ + 0.5f, 0xFF9A40L, 0.07f)
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ

@@ -93,7 +93,7 @@ class Hud(
     val attackLabel: String, val targetChampion: Boolean, val skillUps: Int,
     val talk: String?, val homeText: String?, val targetFrac: Float,
     val useLabel: String, val planTitle: String?, val planOk: Boolean, val planWhy: String, val townText: String?,
-    val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null,
+    val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null, val act: String? = null,
 )
 
 class Game(val seed: Int) {
@@ -489,7 +489,10 @@ class Game(val seed: Int) {
         if (!oldNight && isNight) say("Night falls. The unravelled are walking.")
 
         // ---- movement
-        val mx = input.moveX; val my = input.moveY
+        var mx = input.moveX; var my = input.moveY
+        // touching the stick takes back control from tap-to-act
+        if (actKind != Act.NONE && mx * mx + my * my > 0.06f) cancelAct()
+        actSteer(dt)?.let { mx = it[0]; my = it[1] }
         val mag = sqrt(mx * mx + my * my).coerceAtMost(1f)
         val sprint = mag > 0.93f && hunger > 10f
         var speed = (if (sprint) 6.4f else 4.3f) * mag
@@ -512,13 +515,13 @@ class Game(val seed: Int) {
             player.vy += ((if (input.jump) 3.5f else -1.5f) - player.vy) * (dt * 4f).coerceAtMost(1f)
         } else {
             player.vy -= 28f * dt
-            if (input.jump && player.onGround) player.vy = 9.2f
+            if ((input.jump || autoJump) && player.onGround) player.vy = 9.2f
         }
         player.vy = player.vy.coerceAtLeast(-40f)
         val wasAir = !player.onGround
         val blockedH = player.move(world, dt)
         // scramble up ledges: jump into a wall and you pull yourself up, if there's room above
-        if (blockedH && input.jump && mag > 0.2f && !player.inWater) {
+        if (blockedH && (input.jump || autoJump) && mag > 0.2f && !player.inWater) {
             val fx = player.x + cos(atan2(wantZ, wantX)) * 0.55f; val fz = player.z + sin(atan2(wantZ, wantX)) * 0.55f
             val bx = floor(fx).toInt(); val bz = floor(fz).toInt(); val by = floor(player.y + 0.1f).toInt()
             var top = -1
@@ -546,7 +549,13 @@ class Game(val seed: Int) {
         // ---- targeting / actions
         aim()
         attackCd -= dt; spellCd -= dt; eatCd -= dt
-        if (input.attack) attackOrMine(dt) else { mineT = 0f }
+        if (input.attack) {
+            // nothing under the crosshair? swing at the nearest thing in front of you
+            if (targetMob == null && (!ray.hit || ray.dist > camBack + 3f)) autoFoe()?.let { f -> targetMob = f; rangedMob = rangedMob ?: f; player.yaw = turnToward(player.yaw, atan2(f.z - player.z, f.x - player.x), dt * 14f) }
+            attackOrMine(dt)
+        } else if (actKind != Act.STRIKE) { mineT = 0f }
+        actPerform(dt)
+        if (markT > 0f) markT -= dt
         while (true) {
             val t = input.taps.poll() ?: break
             when (t) { "use" -> use(); "cast" -> cast(); "drop" -> {} }
@@ -885,7 +894,8 @@ class Game(val seed: Int) {
         // aim at the point the crosshair looks at
         val tgt = rangedMob ?: targetMob
         val aimD = if (tgt != null) max(2f, tgt.distTo(player)) else if (ray.hit) ray.dist else 30f
-        val tx = camPos[0] + camDir[0] * aimD; val ty = camPos[1] + camDir[1] * aimD; val tz = camPos[2] + camDir[2] * aimD
+        val am = actMob?.takeIf { actKind == Act.STRIKE } ?: (if (tgt != null && (ray.dist > aimD + 2f || !ray.hit) && tgt === targetMob) tgt else null)
+        val tx = am?.x ?: (camPos[0] + camDir[0] * aimD); val ty = am?.let { it.y + it.height * 0.6f } ?: (camPos[1] + camDir[1] * aimD); val tz = am?.z ?: (camPos[2] + camDir[2] * aimD)
         var dx = tx - sx; var dy = ty - sy; var dz = tz - sz
         val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f); dx /= l; dy /= l; dz /= l
         if (wc == WClass.BOW) {
@@ -1161,6 +1171,8 @@ class Game(val seed: Int) {
         targetMob?.let { m -> if (!m.dead && petUse(m, held)) return }
         if (ray.hit && B.def(ray.block).interact) { interact(ray.x, ray.y, ray.z, ray.block); return }
         if (gardenUse(held)) return
+        // nothing useful under the crosshair: reach for whatever is around you
+        if (!(ray.hit && ray.dist < camBack + 4f) && !ray.water && !I.isPlaceable(held) && hd.kind != Kind.FOOD && hd.kind != Kind.POTION && held != I.HEARTH_TOKEN && hd.slot == Slot.NONE && autoInteract()) return
         // drinking or filling from water
         if (ray.water && (!ray.hit || ray.dist > 0f)) {
             if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); say("You fill the waterskin."); return }
@@ -1871,6 +1883,198 @@ class Game(val seed: Int) {
         val t = c.tasks.firstOrNull { it.progress(this) < it.target } ?: return null
         val done = c.tasks.count { it.progress(this) >= it.target }
         return "Camp ${campLevel + 1}: ${t.text} (${t.progress(this).coerceAtMost(t.target)}/${t.target})  ·  $done/${c.tasks.size}"
+    }
+
+    // ======== tap to act: tap anything in the world and your character walks over and deals with it
+    object Act { const val NONE = 0; const val WALK = 1; const val STRIKE = 2; const val USE = 3 }
+    /** The renderer's inverse view-projection, for turning a tap on the screen into a ray. */
+    @Volatile var invVP = FloatArray(16)
+    @Volatile var actKind = Act.NONE
+    @Volatile var actMob: Mob? = null
+    var actX = 0; var actY = 0; var actZ = 0; var actNx = 0; var actNy = 0; var actNz = 0
+    var actWater = false
+    var actWalkX = 0f; var actWalkZ = 0f
+    private var actStuckT = 0f; private var actLastD = 0f; private var actAge = 0f
+    @Volatile var actLabel: String? = null
+    var autoJump = false
+    var markX = 0f; var markY = 0f; var markZ = 0f; var markT = 0f      // where you tapped, for a little ripple
+    private val GROUND = intArrayOf(B.GRASS, B.DIRT, B.SAND, B.SNOW_GRASS, B.SNOW, B.MYCEL, B.ASH, B.MUD, B.FARMLAND, B.GRAVEL, B.CLAY, B.BASALT)
+
+    fun cancelAct() { actKind = Act.NONE; actMob = null; actLabel = null; autoJump = false }
+
+    /** A tap at normalized screen position (-1..1, y up). */
+    fun tap(nx: Float, ny: Float) {
+        val m = invVP
+        fun un(z: Float): FloatArray { val x = m[0] * nx + m[4] * ny + m[8] * z + m[12]; val y = m[1] * nx + m[5] * ny + m[9] * z + m[13]; val zz = m[2] * nx + m[6] * ny + m[10] * z + m[14]; val w = m[3] * nx + m[7] * ny + m[11] * z + m[15]; return floatArrayOf(x / w, y / w, zz / w) }
+        val a = un(-1f); val b = un(1f)
+        var dx = b[0] - a[0]; var dy = b[1] - a[1]; var dz = b[2] - a[2]
+        val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-6f || l.isNaN()) return
+        dx /= l; dy /= l; dz /= l
+        val ox = camPos[0]; val oy = camPos[1]; val oz = camPos[2]
+        val hit = RayHit()
+        Raycast.cast(world, ox, oy, oz, dx, dy, dz, camBack + 60f, hit)
+        // creatures along the ray (a little generous: they're small on a phone)
+        var bestM: Mob? = null; var bt = if (hit.hit) hit.dist else camBack + 60f
+        for (mb in mobs) {
+            if (mb.dead) continue
+            val pad = 0.35f
+            val t = rayBoxD(ox, oy, oz, dx, dy, dz, mb.x - mb.halfW - pad, mb.y - 0.2f, mb.z - mb.halfW - pad, mb.x + mb.halfW + pad, mb.y + mb.height + 0.3f, mb.z + mb.halfW + pad)
+            if (t in 0f..bt) { bt = t; bestM = mb }
+        }
+        val held = hotbarItem()
+        if (bestM != null) {
+            val mb = bestM
+            actMob = mb; actStuckT = 0f; actAge = 0f
+            markX = mb.x; markY = mb.y + mb.height + 0.4f; markZ = mb.z; markT = 0.6f
+            val pet = mb.type == MobType.CAT || mb.type == MobType.DOG
+            actKind = if (mb.type.person || mb.tame || (pet && !mb.aggro)) Act.USE else Act.STRIKE
+            actLabel = when { mb.type.person -> "Going to talk to ${mb.title}"; actKind == Act.USE -> "Going to ${mb.title}"; mb.type.hostile -> "Fighting the ${mb.title.lowercase()}"; else -> "Hunting the ${mb.title.lowercase()}" }
+            return
+        }
+        if (!hit.hit && !hit.water) return
+        val bx: Int; val by: Int; val bz: Int
+        if (hit.water && (!hit.hit || hit.dist > 0f) && (held == I.ROD || held == I.BOAT || held == I.SKIN_EMPTY || !hit.hit)) {
+            actWater = true; bx = hit.wx; by = hit.wy; bz = hit.wz
+            actX = bx; actY = by; actZ = bz; actNx = 0; actNy = 1; actNz = 0
+            actKind = if (held == I.ROD || held == I.BOAT || held == I.SKIN_EMPTY) Act.USE else Act.WALK
+        } else {
+            actWater = false; bx = hit.x; by = hit.y; bz = hit.z
+            actX = bx; actY = by; actZ = bz; actNx = hit.nx; actNy = hit.ny; actNz = hit.nz
+            val id = hit.block; val d = B.def(id); val hd = I.def(held)
+            actKind = when {
+                planMode != null -> Act.USE
+                d.interact -> Act.USE
+                I.isPlaceable(held) -> Act.USE
+                held == I.HOE && id in GROUND -> Act.USE
+                (held == I.SEEDS || held == I.EMBERROOT) && id == B.FARMLAND -> Act.USE
+                id in GROUND && hd.tool != Tool.SHOVEL -> Act.WALK
+                d.breakable -> Act.STRIKE
+                else -> Act.WALK
+            }
+        }
+        actMob = null; actStuckT = 0f; actAge = 0f
+        actWalkX = bx + 0.5f; actWalkZ = bz + 0.5f
+        markX = bx + 0.5f; markY = by + 1.05f; markZ = bz + 0.5f; markT = 0.6f
+        val nm = B.def(world.get(bx, by, bz)).name.lowercase()
+        actLabel = when (actKind) {
+            Act.WALK -> "Walking there"
+            Act.STRIKE -> when { world.get(bx, by, bz) == B.LOG || world.get(bx, by, bz) == B.PALE_LOG -> "Chopping the tree"; else -> "Gathering $nm" }
+            else -> if (planMode != null) "Building here" else if (I.isPlaceable(held)) "Placing ${I.name(held).lowercase()}" else "Going to the $nm"
+        }
+        for (k in 0 until 8) { val an = k * 0.785f; particles.add(Particle(markX + cos(an) * 0.4f, markY - 0.9f, markZ + sin(an) * 0.4f, cos(an) * 1.2f, 0.6f, sin(an) * 1.2f, 0.45f, 0xFF5AE0F0.toInt(), 0.06f, 0f, true)) }
+    }
+
+    private fun rayBoxD(ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float, x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Float {
+        var tmin = -1e9f; var tmax = 1e9f
+        val o = floatArrayOf(ox, oy, oz); val d = floatArrayOf(dx, dy, dz); val lo = floatArrayOf(x0, y0, z0); val hi = floatArrayOf(x1, y1, z1)
+        for (k in 0..2) {
+            if (abs(d[k]) < 1e-6f) { if (o[k] < lo[k] || o[k] > hi[k]) return -1f; continue }
+            var t1 = (lo[k] - o[k]) / d[k]; var t2 = (hi[k] - o[k]) / d[k]
+            if (t1 > t2) { val s = t1; t1 = t2; t2 = s }
+            tmin = max(tmin, t1); tmax = min(tmax, t2)
+            if (tmin > tmax) return -1f
+        }
+        return if (tmax < 0f) -1f else max(tmin, 0f)
+    }
+
+    /** How close you must stand to act on the current target. */
+    private fun actReach(): Float = when {
+        actKind == Act.WALK -> 0.9f
+        actMob != null && actKind == Act.STRIKE -> if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) 22f else (gs.reach.coerceAtMost(4f) + (actMob?.halfW ?: 0f) - 0.2f).coerceAtLeast(1.6f)
+        actMob != null -> 2.6f
+        else -> 3.4f
+    }
+
+    /** Before movement: if acting and not yet close enough, steer toward the target. Returns (mx, my) or null. */
+    private fun actSteer(dt: Float): FloatArray? {
+        autoJump = false
+        if (actKind == Act.NONE) return null
+        actAge += dt
+        val mb = actMob
+        if (mb != null && (mb.dead || !mobs.contains(mb))) { cancelAct(); return null }
+        val tx = mb?.x ?: actWalkX; val tz = mb?.z ?: actWalkZ
+        val dx = tx - player.x; val dz = tz - player.z
+        val d = sqrt(dx * dx + dz * dz)
+        if (d > 70f || actAge > 60f) { cancelAct(); return null }
+        // close enough horizontally (and vertically, for blocks)?
+        val dyOk = mb != null || abs(actY + 0.5f - (player.y + 1f)) < 4.2f
+        if (d <= actReach() && dyOk) return null
+        // stuck?
+        if (d < actLastD - 0.02f) actStuckT = 0f else actStuckT += dt
+        actLastD = d
+        if (actStuckT > 2.2f) { say("Can't find a way there."); cancelAct(); return null }
+        val wx = dx / d; val wz = dz / d
+        val fwX = cos(camYaw); val fwZ = sin(camYaw); val rtX = -sin(camYaw); val rtZ = cos(camYaw)
+        val k = if (d > 6f) 1f else 0.75f
+        if (actStuckT > 0.35f && player.onGround) autoJump = true
+        return floatArrayOf((wx * rtX + wz * rtZ) * k, (wx * fwX + wz * fwZ) * k)
+    }
+
+    /** After aiming: if close enough, point everything at the target and do the thing. */
+    private fun actPerform(dt: Float) {
+        if (actKind == Act.NONE) return
+        val mb = actMob
+        val tx = mb?.x ?: (actX + 0.5f); val tz = mb?.z ?: (actZ + 0.5f)
+        val dx = tx - player.x; val dz = tz - player.z
+        val d = sqrt(dx * dx + dz * dz)
+        val dyOk = mb != null || abs(actY + 0.5f - (player.y + 1f)) < 4.2f
+        if (d > actReach() || !dyOk) return
+        // face it
+        val face = atan2(dz, dx)
+        player.yaw = turnToward(player.yaw, face, dt * 14f)
+        if (fpView) camYaw = turnToward(camYaw, face, dt * 8f)
+        when (actKind) {
+            Act.WALK -> { cancelAct(); return }
+            Act.STRIKE -> {
+                if (mb != null) { targetMob = mb; rangedMob = mb; attackOrMine(dt); if (mb.dead) cancelAct(); return }
+                val id = world.get(actX, actY, actZ)
+                if (id <= 0 || id == B.WATER) { cancelAct(); return }
+                ray.hit = true; ray.x = actX; ray.y = actY; ray.z = actZ; ray.nx = actNx; ray.ny = actNy; ray.nz = actNz; ray.block = id; ray.dist = 2f
+                targetMob = null
+                attackOrMine(dt)
+                if (world.get(actX, actY, actZ) != id) cancelAct()
+            }
+            Act.USE -> {
+                talkMob = null; targetMob = null
+                if (mb != null) { if (mb.type.person) talkMob = mb else targetMob = mb }
+                else if (actWater) { ray.hit = false; ray.water = true; ray.wx = actX; ray.wy = actY; ray.wz = actZ; ray.dist = 2f }
+                else { val id = world.get(actX, actY, actZ); ray.hit = id > 0; ray.x = actX; ray.y = actY; ray.z = actZ; ray.nx = actNx; ray.ny = actNy; ray.nz = actNz; ray.block = id; ray.dist = 2f; ray.water = false }
+                planMode?.let { computePlan(it) }
+                cancelAct()
+                use()
+            }
+        }
+    }
+
+    /** With nothing under the crosshair, Strike swings at the nearest creature in front of you. */
+    private fun autoFoe(): Mob? {
+        val fy = if (fpView) camYaw else player.yaw
+        var best: Mob? = null; var bd = 1e9f
+        for (m in mobs) {
+            if (m.dead || m.type.person || m.tame) continue
+            val dx = m.x - player.x; val dz = m.z - player.z; val d = sqrt(dx * dx + dz * dz)
+            if (d - m.halfW > gs.reach.coerceAtMost(4f) + 0.8f || abs(m.y - player.y) > 2.5f) continue
+            var da = abs(atan2(dz, dx) - fy) % 6.2832f; if (da > 3.1416f) da = 6.2832f - da
+            if (da > 1.4f && d > 1.6f) continue
+            val score = d + da * 1.5f
+            if (score < bd) { bd = score; best = m }
+        }
+        return best
+    }
+
+    /** With nothing under the crosshair, Use reaches for the nearest person, station, chest or door around you. */
+    private fun autoInteract(): Boolean {
+        mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { talk(it); return true }
+        val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
+        var best: IntArray? = null; var bd = 1e9f
+        for (dy in -1..2) for (dz in -2..2) for (dx in -2..2) {
+            val id = world.get(px + dx, py + dy, pz + dz)
+            if (id <= 0 || !B.def(id).interact) continue
+            val d = (dx * dx + dz * dz + dy * dy * 0.5f)
+            if (d < bd) { bd = d; best = intArrayOf(px + dx, py + dy, pz + dz, id) }
+        }
+        best?.let { interact(it[0], it[1], it[2], it[3]); return true }
+        return false
     }
 
     private fun readTablet(s: Sanctum?) {
@@ -3080,7 +3284,7 @@ class Game(val seed: Int) {
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
             tipNow,
             dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
-            campLine(), guideNow,
+            campLine(), guideNow, actLabel,
         )
     }
 

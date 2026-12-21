@@ -224,8 +224,9 @@ private fun PlayLayer(vm: GameVM) {
         // one finger looks around; two fingers pinch the camera in and out (out to a high overhead view)
         Box(Modifier.fillMaxSize().pointerInput(g) {
             awaitEachGesture {
-                awaitFirstDown()
-                var pinched = false
+                val first = awaitFirstDown()
+                val start = first.position
+                var pinched = false; var moved = 0f; var last = start
                 do {
                     val ev = awaitPointerEvent()
                     val down = ev.changes.filter { it.pressed }
@@ -236,9 +237,16 @@ private fun PlayLayer(vm: GameVM) {
                         ev.changes.forEach { it.consume() }
                     } else if (down.size == 1 && !pinched) {
                         val c = down[0]; val d = c.positionChange()
-                        if (d != Offset.Zero) { g.input.look(d.x, d.y); c.consume() }
+                        moved += kotlin.math.abs(d.x) + kotlin.math.abs(d.y); last = c.position
+                        // a little slop before looking, so a tap doesn't nudge the camera
+                        if (d != Offset.Zero && moved > 14f) { g.input.look(d.x, d.y); c.consume() }
                     }
                 } while (ev.changes.any { it.pressed })
+                // a quick tap that didn't drag: act on whatever was tapped
+                if (!pinched && moved <= 14f && vm.tapToAct) {
+                    val nx = last.x / size.width * 2f - 1f; val ny = 1f - last.y / size.height * 2f
+                    vm.post { it.tap(nx, ny) }
+                }
             }
         })
         if (hud.loading) {
@@ -246,7 +254,8 @@ private fun PlayLayer(vm: GameVM) {
             return@Box
         }
         Pops(g)
-        Crosshair(hud)
+        if (vm.showCross) Crosshair(hud)
+        hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
             Bars(hud, Modifier)
@@ -673,7 +682,7 @@ private fun PackMenu(vm: GameVM) {
                     Spacer(Modifier.height(6.dp))
                     val s = sel
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (I.isPlaceable(id) || d.kind == Kind.TOOL || d.kind == Kind.FOOD || d.kind == Kind.POTION || d.kind == Kind.VESSEL || id == I.HEARTH_TOKEN) Button(onClick = { vm.post { it.holdInHand(s) }; vm.closeMenu() }) { Text(if (I.isPlaceable(id)) "Place it" else "Hold in hand") }
+                        Button(onClick = { vm.post { it.holdInHand(s) }; vm.closeMenu() }) { Text(if (I.isPlaceable(id)) "Place it" else "Hold in hand") }
                         if (d.slot != GSlot.NONE) Button(onClick = { vm.post { it.equipFrom(s) }; sel = -1 }) { Text(if (d.slot == GSlot.WEAPON) "Wield" else "Equip") }
                         if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat", color = Bone) }
                         OutlinedButton(onClick = { swapMode = true }) { Text("Move", color = Bone) }
@@ -1318,6 +1327,11 @@ private fun SettingsMenu(vm: GameVM) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Step-by-step guide (the ➜ line on the camp card)", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.guideOn, onCheckedChange = { vm.changeGuide(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Tap to act", color = Bone); Text("Tap a tree, rock, animal, person, chest or patch of ground and your character goes and does it.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.tapToAct, onCheckedChange = { vm.changeTapToAct(it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Show the aiming cross", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.showCross, onCheckedChange = { vm.changeShowCross(it) }) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colours. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
                 }
@@ -1337,7 +1351,7 @@ MOVING
 Left thumb stick: walk (push all the way to run). Drag anywhere on the right to look around. Jump with the blue button.
 
 GATHERING AND BUILDING
-Aim with the centre cross. Hold Strike/Mine to break blocks or hit creatures. Tap Use to place the block in your hand, open things, eat, drink, or pick things up. Pick a hotbar slot along the bottom.
+TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush to gather it, an animal or Hollow to hunt or fight it, a person to talk, a chest, bench or door to use it, or a patch of ground to walk there. Holding a block, seeds or a hoe, tap where you want to place, plant or till. A small blue marker shows your target; touch the stick to stop. You can still aim with the centre cross: hold Strike to break or hit what it points at (with nothing under it, Strike swings at the nearest creature in front of you), and tap Use to place, open, eat or drink (with nothing under it, Use reaches for the nearest person, chest, bench or door). Pick a hotbar slot along the bottom; any item in your Pack can be put in your hand.
 Punch trees for logs. Logs make planks, planks make sticks and a Workbench. A Workbench unlocks tools; a Furnace (from cobblestone) smelts ore, cooks food and makes glass. Coal and sticks make torches.
 
 QUESTS

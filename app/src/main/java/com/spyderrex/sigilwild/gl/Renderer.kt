@@ -252,6 +252,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val view = lookAt(cp[0], cp[1], cp[2], cp[0] + cd[0], cp[1] + cd[1], cp[2] + cd[2])
         mul(proj, view, vp)
         invert(vp, invVp)
+        System.arraycopy(invVp, 0, g.invVP, 0, 16)
         // floating numbers: project them for the UI to draw
         run {
             val out = ArrayList<com.spyderrex.sigilwild.game.PopScreen>()

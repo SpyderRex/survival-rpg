@@ -52,6 +52,10 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var craftStation by mutableIntStateOf(-1)
     var tipsOn by mutableStateOf(prefs.getBoolean("tips", true))
     var guideOn by mutableStateOf(prefs.getBoolean("guide", true))
+    var tapToAct by mutableStateOf(prefs.getBoolean("taptoact", true))
+    fun changeTapToAct(v: Boolean) { tapToAct = v; prefs.edit().putBoolean("taptoact", v).apply(); if (!v) game?.post { it.cancelAct() } }
+    var showCross by mutableStateOf(prefs.getBoolean("cross", true))
+    fun changeShowCross(v: Boolean) { showCross = v; prefs.edit().putBoolean("cross", v).apply() }
     fun changeGuide(v: Boolean) { guideOn = v; prefs.edit().putBoolean("guide", v).apply() }
     var newDifficulty by mutableIntStateOf(prefs.getInt("newdiff", 1))
     var musicVol by mutableFloatStateOf(prefs.getFloat("music", 0.55f))
