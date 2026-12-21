@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -467,7 +468,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
             if (under && ubmp != null) UndergroundMapCanvas(g, ubmp, 20, Modifier.fillMaxSize())
             else Canvas(Modifier.fillMaxSize().clipToBounds()) {
                 val w = (2 * r + 1) * 16f
-                val s = size.width / 72f          // show 72 blocks across, centred on you
+                val s = size.width / 72f          // show 72 blocks across, centered on you
                 val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
                 val ox = (pcx - r) * 16f; val oz = (pcz - r) * 16f
                 val cx = (g.player.x - ox) * s; val cz = (g.player.z - oz) * s
@@ -656,6 +657,8 @@ private fun PackMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(392.dp)) {
+                if (g.campStores().isNotEmpty()) Text("⇩ Stash everything (except your hotbar) in camp storage", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 4.dp).background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.stashInCamp() } }.padding(horizontal = 10.dp, vertical = 5.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (swapMode) "Tap where to move it." else "Tap an item to inspect it. The top row is your hotbar.", color = if (swapMode) Gold else Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { vm.post { it.sortPack() }; sel = -1 }) { Text("Sort", fontSize = 12.sp) }
@@ -695,7 +698,7 @@ private fun PackMenu(vm: GameVM) {
                     if (Gear.isGear(id)) Text("Salvage at a Workbench: " + Gear.salvage(id, g.inv.meta[sel]).joinToString(", ") { (rid, n) -> "$n ${I.name(rid)}" }, color = Dim, fontSize = 11.sp)
                 } else {
                     Text("Your pack", color = Gold, fontWeight = FontWeight.Bold)
-                    Text("Weapons, armour, shields and charms have a rarity, shown by their border:", color = Dim, fontSize = 12.sp)
+                    Text("Weapons, armor, shields and charms have a rarity, shown by their border:", color = Dim, fontSize = 12.sp)
                     Row { for (r in 0 until 5) Text(Rarity.names[r] + "  ", color = Color(Rarity.colors[r]), fontSize = 12.sp) }
                     Text("✦ marks a magical trait. +N is how far it has been reinforced.", color = Dim, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
@@ -708,7 +711,7 @@ private fun PackMenu(vm: GameVM) {
     }
 }
 
-private val craftTabs = listOf("All", "Weapons", "Armour", "Tools", "Food", "Building", "Magic")
+private val craftTabs = listOf("All", "Weapons", "Armor", "Tools", "Food", "Building", "Magic")
 private fun craftCategory(id: Int): Int {
     val d = I.def(id)
     return when {
@@ -729,7 +732,14 @@ private fun CraftMenu(vm: GameVM) {
     val st = vm.craftStation
     FullPanel(if (st >= 0) "Crafting at the ${Recipes.stationNames[st]}" else "Craft", onClose = { vm.craftStation = -1; vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in craftTabs.withIndex()) Text(n, color = if (vm.craftTab == i) Gold else Dim, fontWeight = if (vm.craftTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp, modifier = Modifier.clickable { vm.craftTab = i }.padding(horizontal = 9.dp, vertical = 6.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { for ((i, n) in craftTabs.withIndex()) Text(n, color = if (vm.craftTab == i) Gold else Dim, fontWeight = if (vm.craftTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp, modifier = Modifier.clickable { vm.craftTab = i }.padding(horizontal = 9.dp, vertical = 6.dp)) }
+            androidx.compose.foundation.text.BasicTextField(value = vm.craftSearch, onValueChange = { vm.craftSearch = it.take(20) }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontSize = 13.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
+                modifier = Modifier.width(130.dp).background(Color(0x33FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                decorationBox = { inner -> if (vm.craftSearch.isEmpty()) Text("Search…", color = Dim, fontSize = 13.sp); inner() })
+        }
+        if (g.atCamp() || g.campStores().isNotEmpty()) Text("In camp: materials in your chests and stockpile count too.", color = Color(0xFF9AE08A), fontSize = 11.sp)
         CraftList(vm, g, Modifier.fillMaxSize(), vm.craftTab)
     }
 }
@@ -742,7 +752,8 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
         Spacer(Modifier.height(4.dp))
         val focus = vm.craftStation
         val want = vm.craftItemFocus
-        val list = Recipes.all.filter { tab == 0 || craftCategory(it.out) == tab || it.out == want }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
+        val q = vm.craftSearch.trim().lowercase()
+        val list = Recipes.all.filter { if (q.isNotEmpty()) I.name(it.out).lowercase().contains(q) else (tab == 0 || craftCategory(it.out) == tab || it.out == want) }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
                 val ok = g.canCraft(r, stations)
@@ -759,7 +770,8 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             for ((id, n) in r.inputs) {
                                 Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
-                                Text(" ${g.inv.count(id)}/$n  ", color = if (g.inv.count(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
+                                val hv = g.craftHave(id)
+                                Text(" $hv/$n  ", color = if (hv >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
                             }
                             if (!here) Text("needs a " + Recipes.stationNames[r.station], color = Gold, fontSize = 11.sp)
                         }
@@ -815,7 +827,7 @@ private fun HeroMenu(vm: GameVM) {
                 stat("Damage", "%.0f".format(s.damage))
                 stat("Attacks / s", "%.1f".format(1f / s.interval))
                 stat("Critical", "%.0f%%".format(s.crit * 100))
-                stat("Armour", "%.1f".format(s.armor))
+                stat("Armor", "%.1f".format(s.armor))
                 stat("Damage taken", "-%.0f%%".format(((s.armor * 0.045f).coerceAtMost(0.7f)) * 100))
                 if (s.block > 0f) stat("Block", "%.0f%%".format(s.block * 100))
                 stat("Spell power", "x%.2f".format(g.wandPower()))
@@ -825,7 +837,7 @@ private fun HeroMenu(vm: GameVM) {
                 if (s.fire > 0f) stat("Fire", "+%.0f%%".format(s.fire * 100))
                 if (s.slow > 0f) stat("Frost", "slows")
                 if (s.vsAnimal > 0f) stat("vs animals", "+%.0f%%".format(s.vsAnimal * 100))
-                if (s.vsHollow > 0f) stat("vs unravelled", "+%.0f%%".format(s.vsHollow * 100))
+                if (s.vsHollow > 0f) stat("vs unraveled", "+%.0f%%".format(s.vsHollow * 100))
             }
             Spacer(Modifier.width(10.dp))
             // the selected slot: details, smithing, and what you could wear instead
@@ -872,7 +884,7 @@ private fun HeroMenu(vm: GameVM) {
                 }
             }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Text("Skills grow as you use them: fight with a weapon to train it, take blows in armour to train Guard, cast to train Sorcery, and gather, cook, fish and hunt to train Survival.", color = Dim, fontSize = 12.sp)
+            Text("Skills grow as you use them: fight with a weapon to train it, take blows in armor to train Guard, cast to train Sorcery, and gather, cook, fish and hunt to train Survival.", color = Dim, fontSize = 12.sp)
             for (sk in Skill.entries) {
                 val xp = g.skillXp[sk.ordinal]; val lv = Skill.level(xp)
                 val a = Skill.need(lv); val b = Skill.need(lv + 1)
@@ -895,7 +907,8 @@ private fun CostRow(vm: GameVM, g: Game, cost: List<Pair<Int, Int>>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         for ((id, n) in cost) {
             Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
-            Text(" ${g.inv.count(id)}/$n  ", color = if (g.inv.count(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
+            val hv = g.have(id)
+            Text(" $hv/$n  ", color = if (hv >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
         }
     }
 }
@@ -1020,7 +1033,7 @@ private fun MapMenu(vm: GameVM) {
         }
     }
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
-    var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view centre from the player, in blocks
+    var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
     if (g.underground) { UndergroundMapMenu(vm, g); return }
     val places = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - g.player.x) * (it.x - g.player.x) + (it.z - g.player.z) * (it.z - g.player.z) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
@@ -1115,7 +1128,7 @@ private fun MapMenu(vm: GameVM) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(4.dp))
-                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
                 Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
                 Spacer(Modifier.height(6.dp))
                 Text("⌂ Orange: your Hearth" + (if (g.hasHome) " (${g.townName()})" else ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
@@ -1123,7 +1136,7 @@ private fun MapMenu(vm: GameVM) {
                 Text("● Violet: a sealed Sanctum", color = Violet, fontSize = 12.sp)
                 Text("● Gold: a solved Sanctum", color = Gold, fontSize = 12.sp)
                 Text("● Orange: a cache you have found", color = Color(0xFFE08A3A), fontSize = 12.sp)
-                Text("● Grey: an emptied cache", color = Dim, fontSize = 12.sp)
+                Text("● Gray: an emptied cache", color = Dim, fontSize = 12.sp)
                 Text("◆ Cyan: your pin", color = Color(0xFF5AE0F0), fontSize = 12.sp)
             }
         }
@@ -1151,7 +1164,7 @@ private fun UndergroundMapMenu(vm: GameVM, g: Game) {
                 g.exitName?.let { Text("$it: ${vm.hud?.homeText ?: ""}", color = Color(0xFF7AE07A), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 Text("This map shows the level you're standing on, and only the passages you have seen. It switches back to the world map when you return to the surface.", color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
                 Spacer(Modifier.height(6.dp))
-                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Centre", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); for ((n, zv) in listOf("−" to 0.7f, "+" to 1.4f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.6f, 6f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); for ((n, zv) in listOf("−" to 0.7f, "+" to 1.4f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.6f, 6f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
                 Spacer(Modifier.height(6.dp))
                 Text("● Green: the way out (an arrow points to it from the edge)", color = Color(0xFF7AE07A), fontSize = 12.sp)
                 Text("■ Yellow: ladders", color = Color(0xFFF0D060), fontSize = 12.sp)
@@ -1239,7 +1252,8 @@ private fun BuildMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
         if (tab == 0) {
-            Text("Choose a plan, then aim at the ground: a green outline means it fits. Materials come from your pack and the Hearth stockpile. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
+            Text("Choose a plan, then tap the ground (or aim): a green outline means it fits. Materials come from your pack, the Hearth stockpile and your chests in camp. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
+            Text("Looking for a chest, bed, workbench or other furniture? Those are made in Craft → Building. Tap here.", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp).clickable { vm.craftTab = 5; vm.craftSearch = ""; vm.openMenu(Menu.CRAFT) })
             LazyColumn(Modifier.fillMaxSize()) {
                 items(com.spyderrex.sigilwild.game.Plan.entries.toList().sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     val unlocked = lvl >= p.minLevel || (!p.needsHearth)
@@ -1332,7 +1346,7 @@ private fun SettingsMenu(vm: GameVM) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Show the aiming cross", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.showCross, onCheckedChange = { vm.changeShowCross(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colours. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
+                    Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colors. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
                 }
                 Spacer(Modifier.height(6.dp))
@@ -1351,7 +1365,7 @@ MOVING
 Left thumb stick: walk (push all the way to run). Drag anywhere on the right to look around. Jump with the blue button.
 
 GATHERING AND BUILDING
-TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush to gather it, an animal or Hollow to hunt or fight it, a person to talk, a chest, bench or door to use it, or a patch of ground to walk there. Holding a block, seeds or a hoe, tap where you want to place, plant or till. A small blue marker shows your target; touch the stick to stop. You can still aim with the centre cross: hold Strike to break or hit what it points at (with nothing under it, Strike swings at the nearest creature in front of you), and tap Use to place, open, eat or drink (with nothing under it, Use reaches for the nearest person, chest, bench or door). Pick a hotbar slot along the bottom; any item in your Pack can be put in your hand.
+TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush to gather it, an animal or Hollow to hunt or fight it, a person to talk, a chest, bench or door to use it, or a patch of ground to walk there. Holding a block, seeds or a hoe, tap where you want to place, plant or till. A small blue marker shows your target; touch the stick to stop. You can still aim with the center cross: hold Strike to break or hit what it points at (with nothing under it, Strike swings at the nearest creature in front of you), and tap Use to place, open, eat or drink (with nothing under it, Use reaches for the nearest person, chest, bench or door). Pick a hotbar slot along the bottom; any item in your Pack can be put in your hand.
 Punch trees for logs. Logs make planks, planks make sticks and a Workbench. A Workbench unlocks tools; a Furnace (from cobblestone) smelts ore, cooks food and makes glass. Coal and sticks make torches.
 
 QUESTS
@@ -1360,7 +1374,7 @@ The tracker at the top left shows your current quest; tap it for the full Journa
 HUNTING AND FOOD
 Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: aim at water and tap Use, then wait. Cook at a campfire or furnace.
 
-WEAPONS, ARMOUR AND GEAR
+WEAPONS, ARMOR AND GEAR
 Open Pack to see what you carry and Hero to see what you wear. You have six slots: weapon, shield, head, body, feet and a charm. Tap gear in your Pack and choose Equip (or hold it in your hand and tap Use).
 Weapons fight differently. Daggers are fast and crit often; swords are balanced; axes and maces hit hard and break Warden plate; spears reach far; bows shoot arrows; wands shoot bolts of will and strengthen your spells. With a bow or wand, Strike shoots at anything under the cross; up close to a block it still mines.
 Gear comes in five rarities: Common, Fine, Rare, Epic and Legendary. Rarer gear is stronger and may carry a magical trait (✦): fire, frost, lifesteal, swiftness, warding and more.
@@ -1374,11 +1388,11 @@ Creatures drop gear, which glows on the ground by its rarity; walk over it to pi
 The wild hides caches: abandoned camps, broken watchtowers, and waycairns (stacked stones marked with an X) with a hoard buried three blocks beneath. Some cairns mark a forgotten vault deep underground: dig down. Break old urns for small finds. Far Sight points to the nearest cache. The minimap (top right) shows what you have found; tap it for the big map.
 
 HOME: THE HEARTH
-Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unravelled comes within thirty paces. Tap Use on it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
+Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unraveled comes within thirty paces. Tap Use on it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
 
 OTHER PEOPLE
 Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and one can follow you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
-Peddlers trade. Grey Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
+Peddlers trade. Gray Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
 
 BUILDING AND SETTLEMENTS
 Anything you craft goes straight into your hand. A gold outline shows where a block will land; tap Place. In the Pack, "Place it" puts any block or tool in your hand.
@@ -1394,11 +1408,17 @@ Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full
 THE GUIDE
 Under the orange camp card is a ➜ line: the very next thing to do, worked out for you. Its blue button does the fiddly part: Show me (a pillar of light marks the nearest stones, trees, grass, animals or station), Open Craft (with the right recipe at the top, outlined in blue), Hold it (puts the thing in your hand, ready to place), or Open Build (with the right blueprint first). You can turn it off in Settings.
 
+CAMP STORAGE
+In your camp (near your Hearth), everything in your chests and the stockpile counts when you craft or build, and every station you've built in camp counts as nearby, so you don't have to carry it all or run between benches. Away from home, a chest you're standing beside counts too. In the Pack, "Stash everything" puts what you're carrying (except your hotbar) into camp storage. Chests are made by hand from 8 planks (Craft → Building, or search "chest").
+
+WAYSTONES
+Build a Waystone at a workbench (12 cobblestone, 2 flint and a glimmer) and place it anywhere. Tap a waystone to step to any other waystone, or straight home to your Hearth. Your pets come with you.
+
 STONE AND STICKS
-Loose stones and fallen branches lie on the ground everywhere: strike them by hand for cobblestone (and sometimes flint) and sticks. Grey boulders and cliffs need a pickaxe: make a wooden one from planks and sticks.
+Loose stones and fallen branches lie on the ground everywhere: strike them by hand for cobblestone (and sometimes flint) and sticks. Gray boulders and cliffs need a pickaxe: make a wooden one from planks and sticks.
 
 MARKETS AND SILVER
-Once your home is a village, build a Market: a peddler keeps a shop there. Talk to them and choose Browse the shop. Sell what you don't need for silver, and buy seeds, tools, glass, iron, armour and more. A town, a city and an Aether City each bring finer wares. Markets also put silver into your stockpile every day (twice as much with a Clocktower).
+Once your home is a village, build a Market: a peddler keeps a shop there. Talk to them and choose Browse the shop. Sell what you don't need for silver, and buy seeds, tools, glass, iron, armor and more. A town, a city and an Aether City each bring finer wares. Markets also put silver into your stockpile every day (twice as much with a Clocktower).
 
 THE AETHER AGE
 A city can raise an Aether Forge Hall. Its forge makes brass, skyglass, aether lenses, aether lamps, clock faces and the Stormbrand. Then come streetlamps, a Clocktower (doubles market income), an Academy (you learn 25% faster) and, for an Aether City, the Aether Spire: nothing hostile walks within its great light.
@@ -1407,15 +1427,15 @@ TIME
 A day lasts twenty minutes and each season ten days. Fair weather lasts most of a day; showers and storms pass in a few minutes.
 
 YOUR CAMP, LEVEL BY LEVEL
-The orange card under your stats is your camp: a list of things to build, level by level, from a fire and a lean-to on your first night to a cabin, a garden, neighbours, a market, a town, a city and finally an Aether City. Open the Journal's Camp tab to see every task and its reward.
+The orange card under your stats is your camp: a list of things to build, level by level, from a fire and a lean-to on your first night to a cabin, a garden, neighbors, a market, a town, a city and finally an Aether City. Open the Journal's Camp tab to see every task and its reward.
 
 STATIONS
-Workbench: tools, weapons, furniture. Furnace: iron, glass, bricks. Smelter: more iron from the same ore, and steel (iron and coal) for steel swords and helms. Tanning Rack: hide into leather, and leather armour. Drying Rack: jerky and dried fish that fill you up and never spoil. Loom: cloth from fiber or wool, quilted tunics (very warm), bandages and better beds. Well: tap it to drink your fill and fill every empty waterskin.
+Workbench: tools, weapons, furniture. Furnace: iron, glass, bricks. Smelter: more iron from the same ore, and steel (iron and coal) for steel swords and helms. Tanning Rack: hide into leather, and leather armor. Drying Rack: jerky and dried fish that fill you up and never spoil. Loom: cloth from fiber or wool, quilted tunics (very warm), bandages and better beds. Well: tap it to drink your fill and fill every empty waterskin.
 
 GARDENS
 Make a hoe (sticks and flint, or sticks and cobblestone at a bench). Aim at grass or dirt and tap Till. Hold Duskwheat Seeds (from tall grass, or wheat) or an Emberroot, aim at the farmland and tap Plant. Crops ripen in about half a day: faster in rain or with water (or a well) within four blocks, slowly in winter. Strike ripe crops to harvest: wheat gives seeds back. Fence your garden; gates open and close with Use.
 
-DEFENCES
+DEFENSES
 Fences and gates keep beasts out. Spike Traps hurt and slow anything hostile that walks over them, but never you or your people.
 
 RIVERS, PONDS AND FISH
@@ -1469,7 +1489,7 @@ When the sun sets, the Hollows walk. They burn in daylight and avoid torchlight.
 
 SANCTUMS
 Beneath rings of mossy pillars, spiral stairs lead down into labyrinths. At the heart of each is a sealed altar and a puzzle:
-· Glyph panels: touching a glyph flips it and its four neighbours. Light them all.
+· Glyph panels: touching a glyph flips it and its four neighbors. Light them all.
 · Runes: a tablet's riddle names the order to wake them. Read the rune names as you aim at them.
 · Echoes: three echo shards lie in the maze's dead ends. Bring them to the seal.
 Beware the pressure plates. Each altar gives you a Sigil: a new spell. Further Sanctums are harder, and deepen the spells you know.

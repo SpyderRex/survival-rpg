@@ -17,7 +17,7 @@ object WClass {
     val interval = floatArrayOf(0.5f, 0.3f, 0.45f, 0.65f, 0.75f, 0.55f, 0.75f, 0.6f)   // seconds between attacks
     val reach = floatArrayOf(4.2f, 4.0f, 4.6f, 4.6f, 4.4f, 6.5f, 40f, 30f)
     val critBase = floatArrayOf(0.04f, 0.15f, 0.08f, 0.06f, 0.05f, 0.07f, 0.08f, 0.05f)
-    val note = listOf("", "Very fast, frequent criticals.", "Balanced speed and damage.", "Slow, heavy blows. Strong against armoured foes.", "Slowest, crushing. Strong against armoured foes; knocks back.",
+    val note = listOf("", "Very fast, frequent criticals.", "Balanced speed and damage.", "Slow, heavy blows. Strong against armored foes.", "Slowest, crushing. Strong against armored foes; knocks back.",
         "Long reach. Keep foes at a distance.", "Shoots arrows where you aim. Needs arrows.", "Shoots a bolt of will at range. Strengthens your spells.")
     fun isBlade(c: Int) = c == DAGGER || c == SWORD || c == SPEAR
     fun isHeavy(c: Int) = c == AXE || c == MACE
@@ -37,9 +37,9 @@ object Affix {
     val prefix = listOf("", "Keen", "", "", "Vampiric", "Swift", "Warding", "", "Hunter's", "Hollowbane", "Sturdy", "", "Fleet")
     val suffix = listOf("", "", "of Embers", "of Frost", "", "", "", "of the Sage", "", "", "", "of Vigor", "")
     val desc = listOf("", "+12% critical chance", "Fire: +20% damage, sets foes burning", "Frost: hits slow foes", "Heals you for 8% of damage dealt", "Attacks 15% faster",
-        "+3 armour", "+25% spell power", "+35% damage to animals", "+40% damage to Hollows and Wardens", "Twice as durable, +2 armour", "+15 maximum life", "+8% movement speed")
+        "+3 armor", "+25% spell power", "+35% damage to animals", "+40% damage to Hollows and Wardens", "Twice as durable, +2 armor", "+15 maximum life", "+8% movement speed")
     val weaponOnly = setOf(KEEN, EMBERS, FROST, VAMPIRIC, SWIFT, HUNTER, BANE)
-    val armourOnly = setOf(WARDING, VIGOR, FLEET)
+    val armorOnly = setOf(WARDING, VIGOR, FLEET)
 }
 
 class GearStats {
@@ -126,7 +126,7 @@ object Gear {
         rar = (rar + rarityBoost).coerceIn(minRarity, 4)
         val d = I.def(id)
         val pool = (1 until Affix.COUNT).filter { a ->
-            if (d.slot == Slot.WEAPON) a !in Affix.armourOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly
+            if (d.slot == Slot.WEAPON) a !in Affix.armorOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly
         }
         val affix = if (rar >= 2 || (rar == 1 && r.nextFloat() < 0.4f)) pool.random(r) else 0
         return pack(rar, 0, affix, r.nextInt(256))
@@ -159,7 +159,7 @@ object Gear {
     /** A new trait from the altar; common gear becomes fine. */
     fun enchant(r: Random, id: Int, m: Int): Int {
         val d = I.def(id)
-        val pool = (1 until Affix.COUNT).filter { a -> a != affix(m) && (if (d.slot == Slot.WEAPON) a !in Affix.armourOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly) }
+        val pool = (1 until Affix.COUNT).filter { a -> a != affix(m) && (if (d.slot == Slot.WEAPON) a !in Affix.armorOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly) }
         return pack(maxOf(1, rarity(m)), upgrade(m), pool.random(r), roll(m))
     }
 
@@ -168,7 +168,7 @@ object Gear {
         val x = r.nextFloat() - survival * 0.004f
         val rar = when { x < 0.06f -> 2; x < 0.3f -> 1; else -> 0 }
         val d = I.def(id)
-        val pool = (1 until Affix.COUNT).filter { a -> if (d.slot == Slot.WEAPON) a !in Affix.armourOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly }
+        val pool = (1 until Affix.COUNT).filter { a -> if (d.slot == Slot.WEAPON) a !in Affix.armorOnly else if (d.slot == Slot.CHARM) true else a !in Affix.weaponOnly }
         val affix = if (rar >= 2 || (rar == 1 && r.nextFloat() < 0.4f)) pool.random(r) else 0
         return pack(rar, 0, affix, r.nextInt(256))
     }
@@ -183,7 +183,7 @@ object Gear {
             out += "Damage %.0f  ·  %.1f hits/s".format(s.damage, 1f / s.interval) + if (d.wclass == WClass.BOW || d.wclass == WClass.WAND) "  ·  ranged" else "  ·  reach %.1f".format(s.reach)
             out += WClass.note[d.wclass]
         } else out += "${Slot.names[d.slot]}  ·  ${Rarity.names[rarity(m)]}"
-        if (s.armor > 0f) out += "Armour %.1f".format(s.armor)
+        if (s.armor > 0f) out += "Armor %.1f".format(s.armor)
         if (s.block > 0f) out += "Block chance %.0f%%".format(s.block * 100)
         if (s.power > 0f) out += "Spell power +%.0f%%".format(s.power * 100)
         if (s.maxHp > 0f) out += "Life +%.0f".format(s.maxHp)
@@ -191,7 +191,7 @@ object Gear {
         if (d.warmth > 0) out += "Warmth +${d.warmth}"
         if (s.move != 0f) out += "Speed %+.0f%%".format(s.move * 100)
         if (d.vsAnimal > 0f) out += "+%.0f%% against animals".format(d.vsAnimal * 100)
-        if (d.vsHollow > 0f) out += "+%.0f%% against the unravelled".format(d.vsHollow * 100)
+        if (d.vsHollow > 0f) out += "+%.0f%% against the unraveled".format(d.vsHollow * 100)
         if (affix(m) != 0) out += "✦ " + Affix.desc[affix(m)]
         return out
     }
@@ -237,12 +237,12 @@ enum class Skill(val title: String, val desc: String, val perks: List<Pair<Int, 
     BLADES("Blades", "Daggers, swords and spears. +3% damage and +0.5% critical chance per level.",
         listOf(5 to "Keen Eye: +5% critical chance", 10 to "Flurry: blades strike 10% faster", 20 to "Bleeding Edge: critical hits set foes bleeding", 30 to "Duelist: critical hits deal more damage")),
     HEAVY("Heavy Arms", "Axes and maces. +3% damage per level.",
-        listOf(5 to "Brute: +10% heavy damage", 10 to "Shatter: heavy hits ignore Warden armour", 20 to "Cleave: heavy hits strike foes beside your target", 30 to "Juggernaut: take 10% less damage")),
+        listOf(5 to "Brute: +10% heavy damage", 10 to "Shatter: heavy hits ignore Warden armor", 20 to "Cleave: heavy hits strike foes beside your target", 30 to "Juggernaut: take 10% less damage")),
     ARCHERY("Archery", "Bows. +3% arrow damage per level.",
         listOf(5 to "Steady Hand: arrows fly flatter and faster", 10 to "Quickdraw: shoot 20% faster", 20 to "Twin Shot: a 25% chance to loose a second arrow", 30 to "Deadeye: +20% critical chance with bows")),
     SORCERY("Sorcery", "Spells and wands. +2.5% spell power and 1% cheaper spells per level.",
         listOf(5 to "Focus: +10 maximum will", 10 to "Channel: will returns 30% faster", 20 to "Overflow: spells cost 15% less", 30 to "Archmage: spell cooldowns are halved")),
-    GUARD("Guard", "Armour and shields. +0.8% damage reduction and +0.5% block per level.",
+    GUARD("Guard", "Armor and shields. +0.8% damage reduction and +0.5% block per level.",
         listOf(5 to "Tough: +15 maximum life", 10 to "Bulwark: +10% block chance", 20 to "Second Wind: once in a while, a deadly blow leaves you standing", 30 to "Unbroken: take 10% less damage")),
     SURVIVAL("Survival", "Gathering, hunting, cooking and fishing. +2% work speed per level; hunger and thirst fall slower.",
         listOf(5 to "Forager: plants give extra", 10 to "Tracker: animals are slower to flee", 20 to "Hardy: hunger and thirst fall 20% slower", 30 to "Wild Heart: the cold can never take your last warmth"));

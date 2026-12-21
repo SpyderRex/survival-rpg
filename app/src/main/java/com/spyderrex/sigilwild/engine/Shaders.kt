@@ -6,7 +6,7 @@ object Shaders {
 
     private const val LIGHT = """
 uniform float uDaylight;
-uniform vec3 uSunLight;      // colour of full sky light right now
+uniform vec3 uSunLight;      // color of full sky light right now
 uniform vec3 uFogCol;
 uniform vec2 uFog;           // start, end
 uniform vec3 uCam;
@@ -111,7 +111,7 @@ void main(){
     val BOX_VS = """
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
-layout(location = 2) in vec4 iPos;    // centre, yaw
+layout(location = 2) in vec4 iPos;    // center, yaw
 layout(location = 3) in vec4 iHalf;   // half size, swing
 layout(location = 4) in vec4 iCol;    // rgb, light
 layout(location = 5) in vec4 iExt;    // emissive, roll, scale, unused
@@ -311,7 +311,7 @@ in vec2 vUV;
 out vec4 fragColor;
 void main(){
   vec3 c = texture(uTex, vUV).rgb;
-  // soft style: dusky violet shadows, warm amber light, a little richer colour - a storybook dusk rather than daylight plastic
+  // soft style: dusky violet shadows, warm amber light, a little richer color - a storybook dusk rather than daylight plastic
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 tint = mix(vec3(0.9, 0.88, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.15, 0.75, l));
   vec3 g = mix(vec3(l), c * tint, 1.15);

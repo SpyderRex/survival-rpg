@@ -44,7 +44,7 @@ class Mesher(private val world: World) {
 
     private fun ri(x: Int, y: Int, z: Int) = (y * RW + z) * RW + x
 
-    /** Returns null if the neighbours are not all generated yet. */
+    /** Returns null if the neighbors are not all generated yet. */
     fun build(c: Chunk): MeshData? {
         val version = c.version
         // ---- gather the region (chunk + margin) from up to 9 chunks

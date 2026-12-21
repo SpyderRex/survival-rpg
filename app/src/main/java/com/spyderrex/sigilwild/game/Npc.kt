@@ -9,8 +9,8 @@ enum class Trade(val title: String, val desc: String) {
     HUNTER("Hunter", "Brings back meat, hide and feathers each day, and fights beside you."),
     SMITH("Smith", "Repairs all your gear once a day, and smelts a little iron."),
     COOK("Cook", "Cooks hot meals each day: stew, roast meat, grilled fish."),
-    GUARD("Warden of the Hearth", "Patrols your home and cuts down anything unravelled that comes near."),
-    MYSTIC("Mystic", "Gathers glimmer and brews draughts, and blesses you once a day."),
+    GUARD("Warden of the Hearth", "Patrols your home and cuts down anything unraveled that comes near."),
+    MYSTIC("Mystic", "Gathers glimmer and brews drafts, and blesses you once a day."),
     MASON("Mason", "Quarries stone and fires bricks for your building each day."),
 }
 
@@ -35,7 +35,7 @@ class Dialog(val title: String, val text: String, val options: List<Pair<String,
 
 object Npcs {
     private val first = listOf("Ada", "Bram", "Cael", "Dov", "Edda", "Fen", "Garrow", "Hesk", "Ilse", "Jory", "Kestrel", "Lio", "Marr", "Nell", "Orrin", "Pell", "Quill", "Rhea", "Sable", "Tobin", "Ulla", "Vesk", "Wren", "Yarrow", "Zeph", "Mabli", "Corwin", "Tamsin", "Osk", "Briar")
-    private val last = listOf("Ashby", "of the Fens", "Coldwater", "Thistle", "Underhill", "Greywick", "Hollin", "Marsh", "Pike", "Stonefield", "the Younger", "Rook", "Fallow", "Brightwater", "Vane")
+    private val last = listOf("Ashby", "of the Fens", "Coldwater", "Thistle", "Underhill", "Graywick", "Hollin", "Marsh", "Pike", "Stonefield", "the Younger", "Rook", "Fallow", "Brightwater", "Vane")
 
     fun name(r: Random) = first.random(r) + " " + last.random(r)
 
@@ -59,11 +59,11 @@ object Npcs {
 
     val pilgrimLines = listOf(
         "We walk toward the place the Weavers slept. It moves. So we walk.",
-        "The Loom does not hate you, traveller. It does not know you are there. That is worse, and better.",
+        "The Loom does not hate you, traveler. It does not know you are there. That is worse, and better.",
         "Each Sanctum is a memory. Each memory is a door. Some doors should stay shut. Not yours, I think.",
         "Hollows were people who forgot themselves. Do not forget yourself.",
         "There are nine threads in your palm, waiting. I can see where they will burn.",
-        "The cairns of stacked stone mark what travellers buried. Dig beneath them. They will not mind; they are long past minding.",
+        "The cairns of stacked stone mark what travelers buried. Dig beneath them. They will not mind; they are long past minding.",
         "At night a lantern walks the Weirdwood with no one holding it. If it speaks to you, answer kindly.",
         "Do not follow the red hoods. They cut threads for the joy of the sound.",
     )

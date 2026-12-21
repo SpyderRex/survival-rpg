@@ -65,7 +65,7 @@ object Guide {
 
     /** null when you already have n; otherwise the next step toward having them. */
     fun have(g: Game, id: Int, n: Int, depth: Int, useStock: Boolean = false): Step? {
-        val got = if (useStock) g.have(id) else g.inv.count(id)
+        val got = if (useStock) g.have(id) else g.craftHave(id)
         if (got >= n) return null
         val need = n - got
         // raw things are gathered, never crafted; sticks come from fallen branches when any lie near
@@ -98,7 +98,7 @@ object Guide {
 
     private class Source(val blocks: IntArray, val mobs: List<MobType>, val text: String)
     private fun sourceOf(g: Game, id: Int): Source = when (id) {
-        B.COBBLE -> if (g.hasPick()) Source(intArrayOf(B.LOOSE_STONES, B.STONE), emptyList(), "Pick up loose stones lying on the ground, or mine grey stone with your pick")
+        B.COBBLE -> if (g.hasPick()) Source(intArrayOf(B.LOOSE_STONES, B.STONE), emptyList(), "Pick up loose stones lying on the ground, or mine gray stone with your pick")
                     else Source(intArrayOf(B.LOOSE_STONES), emptyList(), "Loose stones lie on the ground everywhere: walk up and strike them by hand. (A pickaxe lets you mine solid stone.)")
         B.LOG, B.PALE_LOG -> Source(intArrayOf(B.LOG, B.PALE_LOG), emptyList(), "Chop a tree trunk: hold strike on it. An axe is faster")
         I.STICK -> Source(intArrayOf(B.FALLEN_BRANCH), emptyList(), "Fallen branches lie under the trees: strike them for sticks. (Or craft sticks from planks.)")

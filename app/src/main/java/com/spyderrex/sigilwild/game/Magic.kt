@@ -16,7 +16,7 @@ enum class Sigil(val title: String, val spell: String, val cost: Int, val cooldo
 object Lore {
     val intro = listOf(
         "Once, the world was woven.\n\nNine Weavers held the Loom, and every hill and river was a thread they had chosen. Then the Weavers stopped. No one remembers why.",
-        "The Loom did not stop. It goes on weaving without hands: endless land, unravelling at the edges into things that should not be. At night the unravelled walk. People call them Hollows.",
+        "The Loom did not stop. It goes on weaving without hands: endless land, unraveling at the edges into things that should not be. At night the unraveled walk. People call them Hollows.",
         "You wake by a cold hearth with no memory and a single thread of light in your chest. Somewhere beneath the ground, the Weavers left their memories locked in Sanctums.\n\nSurvive. Build. Go down into the dark, and remember.",
     )
 
@@ -25,7 +25,7 @@ object Lore {
         "TABLET OF THE FIRST HALL\n\nWe were nine, and we were tired. A world is heavy to hold. Lumen said: let the Loom weave itself a while, and we will rest. We did not know it could dream.",
         "TABLET OF KINDLING\n\nThe first night after we let go, the Loom wove fire into the trees and forgot to stop. Kindle walked into the burning wood to unpick it. She came back changed: warm all the way through, and quiet.",
         "TABLET OF MENDING\n\nMend counted the hurts the Loom made in its sleep. A deer with three hearts. A river that ran uphill and drowned the sky. She mended what she could. The rest she wrote down, so someone could finish.",
-        "TABLET OF THE WIND\n\nStride went to find the edge of the world. There is no edge. The Loom keeps weaving ahead of the traveller, one step beyond them, always. Stride is walking still.",
+        "TABLET OF THE WIND\n\nStride went to find the edge of the world. There is no edge. The Loom keeps weaving ahead of the traveler, one step beyond them, always. Stride is walking still.",
         "TABLET OF ROOTS\n\nRoot buried her hands in the ground to hold the world still. The ground held her instead. If you dig deep enough, you can hear her: a slow heartbeat under the stone.",
         "TABLET OF FROST\n\nRime froze the rivers to stop them leaving. He froze the rain. He froze his own breath, and then his name. In the white places the cold still remembers being a man.",
         "TABLET OF SIGHT\n\nSight saw what we would not. The Hollows are not monsters. They are the things the Loom dreamed and then forgot. A dropped thought, wearing a body. They are looking for the one who dreamed them.",

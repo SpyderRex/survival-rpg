@@ -17,7 +17,7 @@ object Looks {
 enum class Calling(val title: String, val tagline: String, val desc: String, val perks: List<String>, val cloak: Long, val tunic: Long, val accent: Long) {
     THORNWARDEN("Thornwarden", "Bark-skinned guardian of the old woods",
         "The forest grew into you. Your skin is part bark, and you heal in the sun. You stand in front so others can run.",
-        listOf("+30 life, +2 armour", "Heal slowly in daylight", "Starts with a spear and a buckler"), 0x3A5A2AL, 0x5A4A30L, 0x8AB040L),
+        listOf("+30 life, +2 armor", "Heal slowly in daylight", "Starts with a spear and a buckler"), 0x3A5A2AL, 0x5A4A30L, 0x8AB040L),
     EMBERSAGE("Ember Sage", "Keeper of a fire that never goes out",
         "A coal burns behind your eyes. Spells come easily and your will returns fast, but steel feels heavy in your hands.",
         listOf("+40 will, will returns 50% faster", "Spells cost 25% less", "Starts with an Ember Rod and tonics"), 0x7A2A22L, 0x4A2A2AL, 0xFFA040L),
@@ -42,7 +42,7 @@ class Hero {
 
     fun copyFrom(o: Hero) { name = o.name; body = o.body; skin = o.skin; hair = o.hair; hairColor = o.hairColor; eye = o.eye; calling = o.calling }
 
-    /** Starting gear for the calling, on top of the traveller's bundle. */
+    /** Starting gear for the calling, on top of the traveler's bundle. */
     fun kit(g: Game) {
         when (calling) {
             Calling.THORNWARDEN -> { g.give(I.SPEAR, 1, false, Gear.pack(1, 0, 0, 128)) }

@@ -31,7 +31,7 @@ enum class Plan(
         listOf(B.PLANKS to 30, B.LOG to 8), 1),
     WATCHTOWER("Watchtower", "A stone tower with a lookout. Pushes the safe ground around your home 12 paces further.", 3, 3, 9,
         listOf(B.COBBLE to 30, B.PLANKS to 10, B.LADDER to 6), 1),
-    TAVERN("Tavern", "Food, drink and talk. Travellers hear of it: new people arrive more often, and the cook makes more.", 7, 7, 6,
+    TAVERN("Tavern", "Food, drink and talk. Travelers hear of it: new people arrive more often, and the cook makes more.", 7, 7, 6,
         listOf(B.PLANKS to 40, B.LOG to 10, B.ROOF_TILES to 24, B.GLASS to 4), 2),
     SHRINE("Shrine", "An altar of the Weavers. You can enchant here, and your mystics bless more strongly.", 5, 5, 5,
         listOf(B.POLISHED_STONE to 20, I.GLIMMER to 6, I.AETHER to 2), 2),

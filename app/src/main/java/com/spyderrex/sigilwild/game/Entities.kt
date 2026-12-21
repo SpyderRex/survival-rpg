@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** Anything with a body that moves through the voxel world. Position is the centre of the feet. */
+/** Anything with a body that moves through the voxel world. Position is the center of the feet. */
 open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val height: Float) {
     var vx = 0f; var vy = 0f; var vz = 0f
     var yaw = 0f
@@ -78,7 +78,7 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     BOAR("Boar", 30, 7, 4.0f, false, 0.4f, 0.85f, neutral = true),
     DUSKFOWL("Duskfowl", 8, 0, 3.0f, false, 0.22f, 0.6f, skittish = true),
     BEAR("Ashen Bear", 60, 12, 3.6f, false, 0.6f, 1.4f, neutral = true),
-    ELK("Greyhorn Elk", 34, 0, 4.4f, false, 0.5f, 1.6f, skittish = true),
+    ELK("Grayhorn Elk", 34, 0, 4.4f, false, 0.5f, 1.6f, skittish = true),
     SKINK("Duneskink", 10, 0, 4.8f, false, 0.28f, 0.35f, skittish = true),
     TOAD("Bog Toad", 8, 0, 2.2f, false, 0.25f, 0.4f),
     FOX("Ember Fox", 12, 0, 5.4f, false, 0.25f, 0.55f, skittish = true),
@@ -91,7 +91,7 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     CINDER_HOUND("Cinder Hound", 34, 10, 5.0f, true, 0.35f, 0.8f, animal = false),
     SURVIVOR("Survivor", 80, 0, 3.4f, false, 0.3f, 1.8f, animal = false, person = true),
     PEDDLER("Peddler", 80, 0, 2.2f, false, 0.32f, 1.8f, animal = false, person = true),
-    PILGRIM("Grey Pilgrim", 80, 0, 1.8f, false, 0.3f, 1.95f, animal = false, person = true),
+    PILGRIM("Gray Pilgrim", 80, 0, 1.8f, false, 0.3f, 1.95f, animal = false, person = true),
     LAMPLIGHTER("The Lamplighter", 999, 0, 1.2f, false, 0.25f, 1.6f, flier = true, animal = false, person = true),
     CUTTER("Thread-Cutter", 42, 9, 3.9f, true, 0.3f, 1.8f, animal = false),
     BONEGUARD("Boneguard", 50, 10, 3.5f, true, 0.3f, 1.9f, animal = false),
@@ -116,7 +116,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var homeX = 0f; var homeZ = 0f
     // pets
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
-    var burnT = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
+    var burned = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
     val title: String get() = npc?.name ?: (if (tame) petName else baseTitle)
     private val baseTitle: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
     var hp = maxHp

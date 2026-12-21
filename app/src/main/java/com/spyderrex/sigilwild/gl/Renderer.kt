@@ -32,7 +32,7 @@ class RenderSettings {
     @Volatile var fps = 0f
     @Volatile var scaleNow = 0.7f
     @Volatile var errors = 0
-    /** Soft style: rounded land, painted textures, gentler colours. Classic: crisp blocks and pixels. */
+    /** Soft style: rounded land, painted textures, gentler colors. Classic: crisp blocks and pixels. */
     @Volatile var soft = true
     @Volatile var atlasDirty = false
 }
@@ -273,11 +273,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         var zen = mix3(floatArrayOf(0.02f, 0.025f, 0.06f), floatArrayOf(0.28f, 0.5f, 0.86f), dl)
         var hor = mix3(floatArrayOf(0.05f, 0.06f, 0.1f), floatArrayOf(0.66f, 0.78f, 0.92f), dl)
         hor = mix3(hor, floatArrayOf(0.95f, 0.55f, 0.35f), dusk * 0.6f)
-        // weather greys the sky
+        // weather grays the sky
         val wa = g.weatherAmt
         if (wa > 0f) {
-            val grey = if (g.weather == com.spyderrex.sigilwild.game.Weather.SNOW || g.weather == com.spyderrex.sigilwild.game.Weather.FOG) floatArrayOf(0.62f, 0.64f, 0.68f) else floatArrayOf(0.36f, 0.38f, 0.42f)
-            val gd = mix3(floatArrayOf(0.03f, 0.03f, 0.04f), grey, dl)
+            val gray = if (g.weather == com.spyderrex.sigilwild.game.Weather.SNOW || g.weather == com.spyderrex.sigilwild.game.Weather.FOG) floatArrayOf(0.62f, 0.64f, 0.68f) else floatArrayOf(0.36f, 0.38f, 0.42f)
+            val gd = mix3(floatArrayOf(0.03f, 0.03f, 0.04f), gray, dl)
             val k = wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.9f else 0.7f)
             zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
         }

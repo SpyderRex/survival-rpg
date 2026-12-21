@@ -36,7 +36,7 @@ object Atlas {
 
     private fun tile(i: Int) { tx = i % COLS; ty = i / COLS }
 
-    /** Base fill: colour with per-pixel jitter and soft blotches. */
+    /** Base fill: color with per-pixel jitter and soft blotches. */
     private fun base(c: Int, jitter: Float, blot: Float, s: Int) {
         for (y in 0 until 16) for (x in 0 until 16) {
             val m = 1f + (n(x, y, s) - 0.5f) * jitter + (sn(x / 5f, y / 5f, s + 9) - 0.5f) * blot
@@ -356,6 +356,10 @@ object Atlas {
         for (k in 0..4) { set(8, 8 - k, rgb(0x2A2A2A)); set(8 + k / 2, 8, rgb(0x2A2A2A)) }
         for (a in 0 until 12) { val ang = a * 0.5236f; set((7.5f + kotlin.math.cos(ang) * 5.5f).toInt(), (7.5f + kotlin.math.sin(ang) * 5.5f).toInt(), rgb(0x2A2A2A)) }
 
+        tile(T.WAYSTONE); for (y in 0 until 16) for (x in 0 until 16) { val mortar = y % 5 == 4 || (x + (y / 5) * 4) % 8 == 0; set(x, y, if (mortar) rgb(0x4A4A52) else rgb(0x8A8A96, 0.75f + n(x, y, 172) * 0.3f)) }
+        for (y in 3..12) { set(7, y, mix(0xEFFFFF, 0x5AE0F0, kotlin.math.abs(y - 7.5f) / 5f)); set(8, y, mix(0xEFFFFF, 0x5AE0F0, kotlin.math.abs(y - 7.5f) / 5f)) }
+        for (x in 5..10) set(x, 7, rgb(0x9AF0FF))
+
         // camp stations and gardens
         tile(T.WELL_TOP); for (y in 0 until 16) for (x in 0 until 16) { val d = kotlin.math.sqrt(((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f))); set(x, y, if (d < 5.2f) rgb(0x2A5A8A, 0.7f + n(x, y, 140) * 0.4f) else rgb(0x8A8A86, 0.75f + n(x, y, 141) * 0.3f)) }
         tile(T.WELL_SIDE); for (y in 0 until 16) for (x in 0 until 16) { val mortar = y % 4 == 3 || (x + (y / 4) * 5) % 8 == 0; set(x, y, if (mortar) rgb(0x4A4A46) else rgb(0x8C8C88, 0.75f + n(x, y, 142) * 0.35f)) }
@@ -410,7 +414,7 @@ object Atlas {
                 out[oy * w2 + ox] = e0; out[oy * w2 + ox + 1] = e1; out[(oy + 1) * w2 + ox] = e2; out[(oy + 1) * w2 + ox + 1] = e3
             }
         }
-        // a light blend inside each tile: 60% the pixel, 40% its four neighbours (colour only where opaque)
+        // a light blend inside each tile: 60% the pixel, 40% its four neighbors (color only where opaque)
         val res = out.copyOf()
         val T2 = TILE * 2
         for (y in 0 until h2) for (x in 0 until w2) {
@@ -430,7 +434,7 @@ object Atlas {
         return res
     }
 
-    /** Average colour of a tile (for the map and particles). */
+    /** Average color of a tile (for the map and particles). */
     fun average(atlas: IntArray, tileIndex: Int): Int {
         val x0 = (tileIndex % COLS) * TILE; val y0 = (tileIndex / COLS) * TILE
         var r = 0L; var g = 0L; var b = 0L; var n = 0

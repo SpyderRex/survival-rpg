@@ -20,7 +20,7 @@ class Chunk(val cx: Int, val cz: Int) {
     @Volatile var version = 0
     @Volatile var meshedVersion = -1
     @Volatile var meshing = false
-    /** Bumped when light from a neighbour may have changed. */
+    /** Bumped when light from a neighbor may have changed. */
     @Volatile var lightDirty = 0
 
     fun get(x: Int, y: Int, z: Int): Int = if (y < 0 || y >= H) (if (y < 0) B.BEDROCK else B.AIR) else blocks[idx(x, y, z)].toInt() and 127

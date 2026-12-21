@@ -18,7 +18,7 @@ class FloatList(cap: Int = 4096) {
 
 /**
  * Builds box instances for every body in view: 16 floats each
- * (centre xyz + yaw, half size xyz + swing, rgb + light, emissive, roll, scale, 0).
+ * (center xyz + yaw, half size xyz + swing, rgb + light, emissive, roll, scale, 0).
  * Local space: +x is forward, +y up, +z to the body's right.
  */
 object Models {

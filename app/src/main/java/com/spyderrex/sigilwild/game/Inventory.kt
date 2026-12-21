@@ -19,6 +19,9 @@ class Inventory(val size: Int) {
         return left
     }
 
+    /** Room for at least some of these? */
+    fun canFit(id: Int, n: Int, m: Int = 0): Boolean { val max = I.def(id).stack; for (i in 0 until size) { if (counts[i] <= 0) return true; if (ids[i] == id && meta[i] == m && counts[i] < max) return true }; return false }
+
     fun free(): Int { var n = 0; for (i in 0 until size) if (counts[i] <= 0) n++; return n }
 
     fun remove(id: Int, n: Int): Boolean {

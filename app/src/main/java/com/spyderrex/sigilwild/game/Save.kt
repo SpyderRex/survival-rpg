@@ -109,7 +109,7 @@ object Save {
         return inv
     }
 
-    /** The explored map, kept beside the save: 16-bit colour per column, gzipped. */
+    /** The explored map, kept beside the save: 16-bit color per column, gzipped. */
     private fun writeMap(g: Game, f: File) {
         try {
             val tmp = File(f.path + ".tmp")

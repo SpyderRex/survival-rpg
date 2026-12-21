@@ -186,7 +186,7 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             var fixed = false
             loop@ for (z in 0 until n) for (x in 0 until n) {
                 if (reach[x][z]) continue
-                // join to a reachable neighbour, never through the chamber's north wall
+                // join to a reachable neighbor, never through the chamber's north wall
                 val northOfChamber = z == chamberC0 - 1 && x in chamberC0..chamberC0 + 2
                 if (x > 0 && reach[x - 1][z]) { east[x - 1][z] = true; fixed = true; break@loop }
                 if (x < n - 1 && reach[x + 1][z]) { east[x][z] = true; fixed = true; break@loop }
@@ -342,10 +342,10 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
 object Riddles {
     fun imageFor(rune: Int, r: Random): String = images[rune][r.nextInt(images[rune].size)]
     private val images = listOf(
-        listOf("what the fire leaves behind", "the grey that was once a forest", "the dust of a dead flame"),
+        listOf("what the fire leaves behind", "the gray that was once a forest", "the dust of a dead flame"),
         listOf("what the moon pulls and lets go", "the water that keeps returning", "the shore's slow breathing"),
         listOf("the rose's quiet teeth", "what guards the bramble", "the point that draws blood from the gentle hand"),
-        listOf("the voice with no mouth", "what bends the grass and is never seen", "the traveller who never arrives"),
+        listOf("the voice with no mouth", "what bends the grass and is never seen", "the traveler who never arrives"),
         listOf("what remains when the flesh forgets", "the white frame of every walker", "the last thing the grave keeps"),
         listOf("the eye that opens only at night", "the far fire that does not burn", "what the lost follow home"),
     )

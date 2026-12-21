@@ -289,7 +289,7 @@ class WorldGen(val seed: Int) {
                 val branchRate = when (bio) { Biome.FOREST, Biome.WEIRDWOOD, Biome.BLOSSOM, Biome.FUNGAL -> 0.02f; Biome.DESERT, Biome.ASHLANDS -> 0f; else -> 0.007f }
                 if (r2 < stoneRate + branchRate) { c.setRaw(x, h + 1, z, B.FALLEN_BRANCH); continue }
                 if (r2 > 0.9985f && x in 1..14 && z in 1..14 && top != B.SAND) {
-                    // a little boulder of grey stone, softened by moss
+                    // a little boulder of gray stone, softened by moss
                     c.setRaw(x, h + 1, z, B.STONE)
                     if (r > 0.5f) c.setRaw(x + 1, h + 1, z, B.STONE)
                     if (r > 0.3f) c.setRaw(x, h + 1, z + 1, B.STONE)

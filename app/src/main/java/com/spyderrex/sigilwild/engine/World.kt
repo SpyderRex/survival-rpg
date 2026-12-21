@@ -79,7 +79,7 @@ class World(val seed: Int) {
         edits.getOrPut(c.cx.toLong() shl 32 or (c.cz.toLong() and 0xffffffffL)) { ConcurrentHashMap() }[Chunk.idx(lx, y, lz)] = id.toByte()
         c.version++
         requestMesh(c, true)
-        // neighbours: faces on the border, and light reaching across
+        // neighbors: faces on the border, and light reaching across
         val lightChange = B.light[old] > 0 || B.light[id] > 0 || B.opaque[old] != B.opaque[id]
         val reach = if (lightChange) 15 else 1
         for (dz in -1..1) for (dx in -1..1) {
@@ -109,7 +109,7 @@ class World(val seed: Int) {
         edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
         c.generated = true
         chunks[key] = c
-        // neighbours that were waiting on this one can now mesh
+        // neighbors that were waiting on this one can now mesh
         for (dz in -1..1) for (dx in -1..1) chunk(c.cx + dx, c.cz + dz)?.let { if (it.generated) it.lightDirty++ }
     }
 

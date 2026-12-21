@@ -127,6 +127,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var pendingHero = com.spyderrex.sigilwild.game.Hero()
     var createForExisting = false
     var craftItemFocus by mutableIntStateOf(0)
+    var craftSearch by mutableStateOf("")
     var buildFocus by mutableStateOf<com.spyderrex.sigilwild.game.Plan?>(null)
     var lookOnly = false
     fun startLookEdit() { val g = game ?: return; pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; lookOnly = true; menu = Menu.NONE; g.paused = true; screen = Screen.CREATE }

@@ -132,7 +132,7 @@ private fun Swatches(cols: List<Long>, names: List<String>, sel: Int, pick: (Int
     }
 }
 
-/** A simple front view of the hero, in the same colours and shapes the game draws. */
+/** A simple front view of the hero, in the same colors and shapes the game draws. */
 private fun DrawScope.drawHero(h: Hero) {
     val u = size.height / 2.3f           // pixels per game unit (the hero is ~2 units tall)
     val cx = size.width / 2f; val base = size.height - 14f

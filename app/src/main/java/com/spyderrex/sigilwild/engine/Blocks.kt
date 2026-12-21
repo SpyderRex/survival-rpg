@@ -26,8 +26,8 @@ object T {
     const val STEM = 92; const val CAP_RED = 93; const val CAP_BLUE = 94; const val BLOSSOM = 95
     const val WELL_TOP = 96; const val WELL_SIDE = 97; const val SMELTER = 98; const val SMELTER_TOP = 99; const val TANNING = 100; const val DRYING = 101
     const val LOOM = 102; const val GATE = 103; const val GATE_OPEN = 104; const val SPIKES = 105; const val SPROUT = 106; const val ROOTS = 107
-    const val PEBBLES = 108; const val BRANCH = 109; const val AETHER_LAMP = 110; const val BRASS = 111; const val SKYGLASS = 112; const val FORGE_SIDE = 113; const val FORGE_TOP = 114; const val CLOCK = 115
-    const val COUNT = 116
+    const val PEBBLES = 108; const val BRANCH = 109; const val AETHER_LAMP = 110; const val BRASS = 111; const val SKYGLASS = 112; const val FORGE_SIDE = 113; const val FORGE_TOP = 114; const val CLOCK = 115; const val WAYSTONE = 116
+    const val COUNT = 117
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
@@ -72,8 +72,8 @@ object B {
     const val ASH = 75; const val BASALT = 76; const val EMBER_VENT = 77; const val MYCEL = 78; const val STEM = 79; const val CAP_RED = 80; const val CAP_BLUE = 81; const val BLOSSOM_LEAVES = 82
     const val WELL = 83; const val SMELTER = 84; const val TANNING_RACK = 85; const val DRYING_RACK = 86; const val LOOM = 87
     const val GATE = 88; const val GATE_OPEN = 89; const val SPIKES = 90; const val SPROUT_WHEAT = 91; const val SPROUT_ROOT = 92; const val ROOTS = 93
-    const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100
-    const val COUNT = 101
+    const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100; const val WAYSTONE = 101
+    const val COUNT = 102
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
     val defs = arrayOfNulls<BlockDef>(128)
@@ -174,6 +174,7 @@ object B {
         d(BlockDef(BRASS, "Brass Gearwork", hardness = 2.0f, tool = Tool.PICK, top = T.BRASS))
         d(BlockDef(SKYGLASS, "Skyglass", opaque = false, hardness = 0.5f, top = T.SKYGLASS))
         d(BlockDef(AETHER_FORGE, "Aether Forge", hardness = 2.5f, tool = Tool.PICK, light = 12, top = T.FORGE_TOP, side = T.FORGE_SIDE, bottom = T.BRASS, interact = true))
+        d(BlockDef(WAYSTONE, "Waystone", hardness = 2.5f, tool = Tool.PICK, light = 8, top = T.WAYSTONE, side = T.WAYSTONE, bottom = T.COBBLE, interact = true))
         d(BlockDef(CLOCK, "Clock Face", hardness = 1.5f, tool = Tool.PICK, light = 6, top = T.BRASS, side = T.CLOCK))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }

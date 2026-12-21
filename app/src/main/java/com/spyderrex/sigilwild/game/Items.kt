@@ -56,19 +56,19 @@ object I {
         d(ItemDef(COAL, "Coal", Kind.MATERIAL, "Burns long and hot. Fuel for torches and furnaces.", glyph = "●", color = 0xFF3A3A40))
         d(ItemDef(IRON, "Iron Ingot", Kind.MATERIAL, "Smelted from iron ore.", glyph = "▬", color = 0xFFD8D0C8))
         d(ItemDef(AETHER, "Aether Shard", Kind.MATERIAL, "A splinter of the old Weave. It hums against the teeth.", glyph = "◆", color = 0xFF7AE0FF))
-        d(ItemDef(VIAL, "Glass Vial", Kind.MATERIAL, "Holds a draught.", glyph = "◊", color = 0xFFCFE8F2))
+        d(ItemDef(VIAL, "Glass Vial", Kind.MATERIAL, "Holds a draft.", glyph = "◊", color = 0xFFCFE8F2))
         d(ItemDef(FIBER, "Plant Fiber", Kind.MATERIAL, "Twisted from grasses and reeds.", glyph = "~", color = 0xFF9ACB6A))
         d(ItemDef(HIDE, "Hide", Kind.MATERIAL, "From a mossback.", glyph = "▤", color = 0xFFA07A50))
         d(ItemDef(BONE, "Bone", Kind.MATERIAL, "What a Hollow leaves when it forgets itself.", glyph = "†", color = 0xFFE8E0C8))
         d(ItemDef(RAW_MEAT, "Raw Meat", Kind.FOOD, "Better cooked.", glyph = "◖", color = 0xFFD06A6A, hunger = 12, heal = -2))
         d(ItemDef(COOKED_MEAT, "Roast Meat", Kind.FOOD, "Hot and filling.", glyph = "◖", color = 0xFF9A5A30, hunger = 38, heal = 4))
         d(ItemDef(GLIMMER, "Glimmer", Kind.MATERIAL, "A caught wisp of living light. The raw stuff of spellcraft.", glyph = "✦", color = 0xFFFFF0A0))
-        d(ItemDef(ECHO, "Echo Shard", Kind.MATERIAL, "A memory, crystallised. It is warm, and sad.", glyph = "◈", color = 0xFF60E8C8, stack = 16))
+        d(ItemDef(ECHO, "Echo Shard", Kind.MATERIAL, "A memory, crystallized. It is warm, and sad.", glyph = "◈", color = 0xFF60E8C8, stack = 16))
         d(ItemDef(DUSKBERRY, "Duskberries", Kind.FOOD, "Tart, dark, and juicy.", glyph = "∴", color = 0xFF8A5AE0, hunger = 8, thirst = 6))
         d(ItemDef(SKIN_EMPTY, "Waterskin (empty)", Kind.VESSEL, "Use it on water to fill it.", glyph = "◇", color = 0xFFA07A50, stack = 1))
         d(ItemDef(SKIN_FULL, "Waterskin", Kind.FOOD, "Cool water.", glyph = "◆", color = 0xFF4A86D0, stack = 1, thirst = 45))
         d(ItemDef(ROAST_CAP, "Roasted Glowcap", Kind.FOOD, "Earthy, faintly luminous. Restores a little will.", glyph = "♣", color = 0xFF40FFC8, hunger = 16, mana = 10))
-        d(ItemDef(HEAL_DRAUGHT, "Emberleaf Draught", Kind.POTION, "Warm and bitter. Closes wounds.", glyph = "♥", color = 0xFFE04A30, stack = 8, heal = 45, thirst = 10))
+        d(ItemDef(HEAL_DRAUGHT, "Emberleaf Draft", Kind.POTION, "Warm and bitter. Closes wounds.", glyph = "♥", color = 0xFFE04A30, stack = 8, heal = 45, thirst = 10))
         d(ItemDef(MANA_TONIC, "Moonbloom Tonic", Kind.POTION, "Tastes of cold light. Restores will.", glyph = "☾", color = 0xFF8AD8FF, stack = 8, mana = 60, thirst = 10))
         d(ItemDef(BANDAGE, "Fiber Bandage", Kind.POTION, "Stops the bleeding.", glyph = "+", color = 0xFFE8E0D0, stack = 16, heal = 18))
         d(ItemDef(STEW, "Forager's Stew", Kind.FOOD, "Meat, berries and glowcap. The best meal in the wild.", glyph = "◒", color = 0xFFC88A40, stack = 8, hunger = 60, thirst = 15, heal = 10, mana = 10))
@@ -93,7 +93,7 @@ object I {
         d(ItemDef(ARROW, "Arrow", Kind.MATERIAL, "Shot from a bow. Carried in your pack.", color = 0xFFB08A5A))
         d(ItemDef(RAW_FISH, "Raw Fish", Kind.FOOD, "Cook it first if you can.", color = 0xFF8AB0C8, hunger = 10, heal = -1))
         d(ItemDef(COOKED_FISH, "Grilled Fish", Kind.FOOD, "Flaky and smoky.", color = 0xFFC89A60, hunger = 30, heal = 3))
-        d(ItemDef(EGG, "Duskfowl Egg", Kind.FOOD, "Speckled grey. Better roasted.", color = 0xFFD8D0C0, hunger = 6, stack = 16))
+        d(ItemDef(EGG, "Duskfowl Egg", Kind.FOOD, "Speckled gray. Better roasted.", color = 0xFFD8D0C0, hunger = 6, stack = 16))
         d(ItemDef(ROAST_EGG, "Roasted Egg", Kind.FOOD, "Warm and filling.", color = 0xFFF0D080, hunger = 18, heal = 2, stack = 16))
         d(ItemDef(FUR, "Thick Fur", Kind.MATERIAL, "From bears, foxes and frostwolves. Very warm.", color = 0xFF8A6A50))
         d(ItemDef(TUSK, "Boar Tusk", Kind.MATERIAL, "Curved ivory. Makes a fine spear tip.", color = 0xFFE8DCC0))
@@ -109,13 +109,13 @@ object I {
         d(ItemDef(IRON_MACE, "Iron Mace", Kind.WEAPON, "Dents Warden plate. Knocks foes flying.", stack = 1, color = 0xFFC8C8D0, damage = 19, durability = 550, slot = Slot.WEAPON, wclass = WClass.MACE, gtier = 1))
         d(ItemDef(IRON_BATTLEAXE, "Iron Battleaxe", Kind.WEAPON, "A war-axe, not a woodsman's tool.", stack = 1, color = 0xFFD8D0C8, damage = 16, durability = 500, slot = Slot.WEAPON, wclass = WClass.AXE, gtier = 1))
         d(ItemDef(IRON_SPEAR, "Iron Pike", Kind.WEAPON, "Keeps death at arm's length and then some.", stack = 1, color = 0xFFE8E0D8, damage = 14, durability = 500, slot = Slot.WEAPON, wclass = WClass.SPEAR, gtier = 1))
-        d(ItemDef(HORNBOW, "Greyhorn Bow", Kind.WEAPON, "Elk horn and sinew. Hits much harder.", stack = 1, color = 0xFFD8CCB0, damage = 15, durability = 600, slot = Slot.WEAPON, wclass = WClass.BOW, gtier = 1))
+        d(ItemDef(HORNBOW, "Grayhorn Bow", Kind.WEAPON, "Elk horn and sinew. Hits much harder.", stack = 1, color = 0xFFD8CCB0, damage = 15, durability = 600, slot = Slot.WEAPON, wclass = WClass.BOW, gtier = 1))
         d(ItemDef(AETHER_DAGGER, "Aether Fang", Kind.WEAPON, "It slips between moments.", stack = 1, color = 0xFF7AE0FF, damage = 15, durability = 1400, slot = Slot.WEAPON, wclass = WClass.DAGGER, gtier = 2))
         d(ItemDef(STARFALL_MAUL, "Starfall Maul", Kind.WEAPON, "A head of fallen star-iron. The ground remembers each blow.", stack = 1, color = 0xFF9A8AE0, damage = 31, durability = 1600, slot = Slot.WEAPON, wclass = WClass.MACE, gtier = 2))
         d(ItemDef(AETHER_CLEAVER, "Aether Cleaver", Kind.WEAPON, "It hums as it falls.", stack = 1, color = 0xFF7AE0FF, damage = 26, durability = 1500, slot = Slot.WEAPON, wclass = WClass.AXE, gtier = 2))
         d(ItemDef(AETHER_GLAIVE, "Aether Glaive", Kind.WEAPON, "A blade on a long shaft of paleheart.", stack = 1, color = 0xFF7AE0FF, damage = 23, durability = 1500, slot = Slot.WEAPON, wclass = WClass.SPEAR, gtier = 2))
         d(ItemDef(AETHER_BOW, "Aether Longbow", Kind.WEAPON, "Its string is a thread of the Loom.", stack = 1, color = 0xFF7AE0FF, damage = 22, durability = 1600, slot = Slot.WEAPON, wclass = WClass.BOW, gtier = 2))
-        // ---- helmets, boots, armour
+        // ---- helmets, boots, armor
         d(ItemDef(HIDE_CAP, "Hide Cap", Kind.ARMOR, "Better than nothing between you and a claw.", stack = 1, color = 0xFFA07A50, armor = 1, warmth = 1, slot = Slot.HEAD))
         d(ItemDef(FUR_HOOD, "Fur Hood", Kind.ARMOR, "Warm ears.", stack = 1, color = 0xFF8A6A50, armor = 1, warmth = 3, slot = Slot.HEAD))
         d(ItemDef(IRON_HELM, "Iron Helm", Kind.ARMOR, "A bucket with ambitions.", stack = 1, color = 0xFFD8D0C8, armor = 3, slot = Slot.HEAD, gtier = 1))
@@ -197,7 +197,8 @@ object Recipes {
         Recipe(I.ROD, 1, listOf(I.STICK to 3, I.FIBER to 2)),
         Recipe(I.SKIN_EMPTY, 1, listOf(I.HIDE to 2, I.FIBER to 2)),
         Recipe(B.BED, 1, listOf(I.FIBER to 6, B.PLANKS to 3)),
-        Recipe(B.CHEST, 1, listOf(B.PLANKS to 8), BENCH),
+        Recipe(B.CHEST, 1, listOf(B.PLANKS to 8)),
+        Recipe(B.WAYSTONE, 1, listOf(B.COBBLE to 12, I.GLIMMER to 1, I.FLINT to 2), BENCH),
         Recipe(B.DOOR, 1, listOf(B.PLANKS to 6), BENCH),
         Recipe(B.STONE_BRICK, 4, listOf(B.COBBLE to 4), BENCH),
         Recipe(B.TIMBER, 4, listOf(B.PLANKS to 2, B.CLAY to 2), BENCH),
