@@ -102,7 +102,8 @@ object Models {
             d0.goal?.let { gl ->
                 val t = System.nanoTime() / 1e9f
                 begin(gl[0] + 0.5f, gl[1] + 1.55f + sin(t * 3f) * 0.12f, gl[2] + 0.5f, t * 1.5f, 1f, 0f, 0f, 1f)
-                if (d0.hintBlock == null) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
+                val nearCam = (gl[0] + 0.5f - g.camPos[0]).let { it * it } + (gl[1] + 1.5f - g.camPos[1]).let { it * it } + (gl[2] + 0.5f - g.camPos[2]).let { it * it } < 6f
+                if (d0.hintBlock == null && !nearCam) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
             }
         }
         d0.hintBlock?.let { hb ->
