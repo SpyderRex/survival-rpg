@@ -8,12 +8,11 @@ object Fade {
     val block = BooleanArray(128) { B.defs[it] != null && it !in land }
     /** Blocks the close camera slides straight through (they fade) instead of being pushed in by. */
     val passes = BooleanArray(128) { it == B.LEAVES || it == B.VIOLET_LEAVES || it == B.BLOSSOM_LEAVES || it == B.LOG || it == B.PALE_LOG || it == B.STEM || it == B.CAP_RED || it == B.CAP_BLUE || it == B.CACTUS || B.shape[it] == Shape.CROSS }
-    /** The same choice by texture tile, as four 32-bit masks for the shader. */
-    val masks: IntArray by lazy {
-        val m = IntArray(4)
+    /** The same choice by texture tile, baked into the mesh: 0 land, 1 fades, 2 trunks (fade only when right in the way). */
+    val tile: ByteArray = ByteArray(256).also { t ->
         fun tiles(id: Int) = B.defs[id]?.let { intArrayOf(it.top, it.side, it.bottom) } ?: IntArray(0)
-        for (id in 0 until 128) if (block[id]) for (t in tiles(id)) m[t shr 5] = m[t shr 5] or (1 shl (t and 31))
-        for (id in land) if (id != B.AIR) for (t in tiles(id)) m[t shr 5] = m[t shr 5] and (1 shl (t and 31)).inv()
-        m
+        for (id in 0 until 128) if (block[id]) for (k in tiles(id)) t[k] = 1
+        for (id in land) if (id != B.AIR) for (k in tiles(id)) t[k] = 0
+        for (k in intArrayOf(T.LOG_SIDE, T.LOG_TOP, T.PALE_LOG, T.PALE_LOG_TOP, T.STEM)) t[k] = 2
     }
 }

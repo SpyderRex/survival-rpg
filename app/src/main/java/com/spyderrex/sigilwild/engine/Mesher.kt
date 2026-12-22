@@ -4,7 +4,7 @@ package com.spyderrex.sigilwild.engine
  * Turns a chunk into GPU geometry: one quad per visible face, with corner ambient occlusion and
  * baked light (sky + block light flooded across chunk borders).
  *
- * Vertex = 12 bytes: ushort x16, y16, z16, tile | ubyte normal*4+corner, ao(0..3), sky(0..15), block(0..15)
+ * Vertex = 12 bytes: ushort x16, y16, z16, tile | ubyte fade*32+normal*4+corner, ao(0..3), sky(0..15), block(0..15)
  */
 class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int)
 
@@ -260,6 +260,6 @@ class Mesher(private val world: World) {
         a[o + 2] = py.toByte(); a[o + 3] = (py shr 8).toByte()
         a[o + 4] = pz.toByte(); a[o + 5] = (pz shr 8).toByte()
         a[o + 6] = tile.toByte(); a[o + 7] = (tile shr 8).toByte()
-        a[o + 8] = info.toByte(); a[o + 9] = ao.toByte(); a[o + 10] = s.toByte(); a[o + 11] = b.toByte()
+        a[o + 8] = (info or (Fade.tile[tile and 255].toInt() shl 5)).toByte(); a[o + 9] = ao.toByte(); a[o + 10] = s.toByte(); a[o + 11] = b.toByte()
     }
 }
