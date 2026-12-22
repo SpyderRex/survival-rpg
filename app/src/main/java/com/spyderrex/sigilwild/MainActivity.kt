@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); when (intent.getStringExtra("scene")) { "start" -> vm.newGame(); "play" -> vm.nextIntro(1); "high" -> vm.setZoom(0.4f); "near" -> vm.setZoom(0f) } }
+
     override fun onPause() {
         super.onPause()
         if (vm.screen == Screen.PLAY) vm.saveNow()
