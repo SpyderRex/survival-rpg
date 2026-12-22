@@ -123,7 +123,10 @@ val Aether = Color(0xFF7AE0FF)
 
 @Composable
 fun SigilTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, onPrimary = Color.Black, background = Ink, surface = Panel, onSurface = Bone, secondary = Aether), content = content)
+    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, onPrimary = Color.Black, background = Ink, surface = Panel, onSurface = Bone, secondary = Aether)) {
+        // text packs tightly: this is a phone held sideways
+        androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(lineHeight = androidx.compose.ui.unit.TextUnit(1.28f, androidx.compose.ui.unit.TextUnitType.Em), letterSpacing = 0.sp), content = content)
+    }
 }
 
 private fun Modifier.blockTouches(): Modifier = this.clickable(interactionSource = MutableInteractionSource(), indication = null) {}
@@ -259,7 +262,7 @@ private fun PlayLayer(vm: GameVM) {
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
-            Bars(hud, Modifier)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(hud, Modifier); QuestChip(vm, hud) }
             QuestTracker(vm, hud)
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
@@ -292,7 +295,7 @@ private fun PlayLayer(vm: GameVM) {
             }
             hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
             hud.tip?.let { tp ->
-                Row(Modifier.padding(top = 6.dp).widthIn(max = 460.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 30.dp).widthIn(max = 340.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✦ ", color = Gold, fontSize = 16.sp)
                     Text(tp, color = Bone, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { vm.post { it.tipNow = null } }) { Text("Got it") }
@@ -363,16 +366,29 @@ private fun Bars(h: Hud, modifier: Modifier) {
 @Composable
 private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective) {
     Column(Modifier.padding(top = 6.dp).width(250.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 6.dp)) {
-        Text(o.title, color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         // the buttons sit at the top, clear of the thumb stick
-        if (o.canHint || o.canLeave) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 3.dp)) {
-            if (o.canHint) Text("Hint", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Gold, RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.hint() } }.padding(horizontal = 14.dp, vertical = 5.dp))
-            if (o.canLeave) Text("⇧ Return to the surface", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.toSurface() } }.padding(horizontal = 12.dp, vertical = 5.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(o.title, color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (o.canHint) CardButton("Hint", Gold) { vm.audio.click(); vm.post { it.delve.hint() } }
+            if (o.canLeave) CardButton("⇧ Surface", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.delve.toSurface() } }
         }
-        o.now?.let { Text("➜ ${it.text}", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
-        val left = o.steps.filter { !it.done && it !== o.now }
-        for (s in left.take(3)) Text("○ ${s.text.substringBefore(". ").substringBefore(" (")}", color = Dim, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
-        val done = o.steps.count { it.done }; if (done > 0) Text("✓ $done of ${o.steps.size} done", color = Color(0xFF7AA86A), fontSize = 10.sp, lineHeight = 12.sp)
+        o.now?.let { Text("➜ ${it.text}", color = Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
+        o.steps.filter { !it.done && it !== o.now }.firstOrNull()?.let { Text("Next: ${it.text.substringBefore(". ").substringBefore(" (")}", color = Dim, fontSize = 10.sp, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun CardButton(label: String, col: Color, onClick: () -> Unit) =
+    Text(label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(col, RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp))
+
+/** The main quest, as a small line beside your stats. */
+@Composable
+private fun QuestChip(vm: GameVM, h: Hud) {
+    if (h.objective != null) return
+    val q = h.quest ?: return
+    Column(Modifier.widthIn(max = 150.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 7.dp, vertical = 4.dp)) {
+        Text("◆ $q" + (h.questPointer?.let { "  ·  $it" } ?: ""), color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        h.questGoal?.let { Text(it, color = Bone, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
 }
 
@@ -381,21 +397,15 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
     h.objective?.let { ObjectiveCard(vm, it); return }
     h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.camp?.let { c ->
-        Column(Modifier.padding(top = 6.dp).width(240.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
-            Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, lineHeight = 14.sp)
-            if (vm.guideOn) h.guide?.let { st ->
-                Spacer(Modifier.height(3.dp))
-                Text("➜ " + st.text, color = Bone, fontSize = 11.sp, lineHeight = 14.sp)
-                st.button?.let { b -> Text(b, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp).background(Color(0xFF5AE0F0), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.doGuide(st) } }.padding(horizontal = 10.dp, vertical = 4.dp)) }
+        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+            val st = if (vm.guideOn) h.guide else null
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                // up here, clear of the thumb stick
+                st?.button?.let { b -> Spacer(Modifier.width(6.dp)); CardButton(b, Color(0xFF5AE0F0)) { vm.audio.click(); vm.post { it.doGuide(st) } } }
             }
+            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
         }
-    }
-    val q = h.quest ?: return
-    Column(Modifier.padding(top = 6.dp).width(220.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(8.dp)) {
-        Text(q, color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-        h.questGoal?.let { Text(it, color = Bone, fontSize = 11.sp, lineHeight = 14.sp) }
-        h.questPointer?.let { Text("◆ $it", color = Violet, fontSize = 11.sp) }
-        if (h.tasks.isNotEmpty()) Text("${h.tasks.size} Hearth task${if (h.tasks.size > 1) "s" else ""} today", color = Dim, fontSize = 10.sp)
     }
 }
 
@@ -708,15 +718,14 @@ private fun PackMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         DragLayer(vm, st) { Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(392.dp)) {
-                if (g.campStores().isNotEmpty()) Text("⇩ Stash everything (except your hotbar) in camp storage", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 4.dp).background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.stashInCamp() } }.padding(horizontal = 10.dp, vertical = 5.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Drag to move or wear. Tap to see what it is. The top row is your hotbar.", color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.post { it.sortPack() }; sel = -1 }) { Text("Sort", fontSize = 12.sp) }
+                    Text("Drag to move or wear. Tap to see what it is.", color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    if (g.campStores().isNotEmpty()) { CardButton("⇩ Stash in camp", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashInCamp() }; sel = -1 }; Spacer(Modifier.width(6.dp)) }
+                    CardButton("Sort", Gold) { vm.audio.click(); vm.post { it.sortPack() }; sel = -1 }
                 }
                 for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     for (c in 0 until 8) { val i = row * 8 + c
-                        DragSlot(vm, st, 0, i, 45, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i) { sel = if (sel == i) -1 else i }
+                        DragSlot(vm, st, 0, i, 44, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i) { sel = if (sel == i) -1 else i }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -752,6 +761,7 @@ private fun PackMenu(vm: GameVM) {
                     Spacer(Modifier.height(8.dp))
                     Text("Tap gear and Equip it, or open Hero to see everything you wear, reinforce it and enchant it.", color = Dim, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
+                    if (g.campStores().isNotEmpty()) { Text("Stash in camp puts everything except your top row (the hotbar) into your chests and stockpile. It still counts for crafting and building at home.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(8.dp)) }
                     Text("${g.inv.free()} empty slots", color = Bone, fontSize = 12.sp)
                 }
             }
@@ -1538,7 +1548,7 @@ THE GUIDE
 Under the orange camp card is a ➜ line: the very next thing to do, worked out for you. Its blue button does the fiddly part: Show me (a pillar of light marks the nearest stones, trees, grass, animals or station), Open Craft (with the right recipe at the top, outlined in blue), Hold it (puts the thing in your hand, ready to place), or Open Build (with the right blueprint first). You can turn it off in Settings.
 
 CAMP STORAGE
-In your camp (near your Hearth), everything in your chests and the stockpile counts when you craft or build, and every station you've built in camp counts as nearby, so you don't have to carry it all or run between benches. Away from home, a chest you're standing beside counts too. In the Pack, "Stash everything" puts what you're carrying (except your hotbar) into camp storage. Chests are made by hand from 8 planks (Craft → Building, or search "chest").
+In your camp (near your Hearth), everything in your chests and the stockpile counts when you craft or build, and every station you've built in camp counts as nearby, so you don't have to carry it all or run between benches. Away from home, a chest you're standing beside counts too. In the Pack, "Stash in camp" puts what you're carrying (except your hotbar) into camp storage. Chests are made by hand from 8 planks (Craft → Building, or search "chest").
 
 WAYSTONES
 Build a Waystone at a workbench (12 cobblestone, 2 flint and a glimmer) and place it anywhere. Tap a waystone to step to any other waystone, or straight home to your Hearth. Your pets come with you.
