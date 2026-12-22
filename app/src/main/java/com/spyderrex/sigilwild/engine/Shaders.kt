@@ -43,6 +43,8 @@ uniform vec3 uLeafTint;
 uniform vec3 uGrassTint;
 uniform float uSnow;
 uniform float uWarp;
+flat out float vFade;
+const uint FADE[4] = uint[4](${Fade.masks[0].toUInt()}u, ${Fade.masks[1].toUInt()}u, ${Fade.masks[2].toUInt()}u, ${Fade.masks[3].toUInt()}u);
 out vec3 vTint;
 out float vSnowK;
 out vec2 vUV;
@@ -65,6 +67,8 @@ void main(){
   if (nrm == 6u && corner >= 2u) { p.x += sin(uTime * 1.7 + p.x * 0.9 + p.z * 0.7) * 0.06; p.z += cos(uTime * 1.3 + p.x * 0.6) * 0.05; }
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
+  vFade = ((FADE[(tile >> 5u) & 3u] >> (tile & 31u)) & 1u) == 1u || nrm == 6u ? 1.0 : 0.0;
+  if (tile == ${T.LOG_SIDE}u || tile == ${T.LOG_TOP}u || tile == ${T.PALE_LOG}u || tile == ${T.PALE_LOG_TOP}u || tile == ${T.STEM}u) vFade = 2.0;   // trunks only when they're right in the way
   float tx = float(tile % 16u); float ty = float(tile / 16u);
   vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 8.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
@@ -91,9 +95,20 @@ in float vBlk;
 in vec3 vWP;
 in vec3 vTint;
 in float vSnowK;
+flat in float vFade;
+uniform vec4 uSee;          // the player's chest, and how wide to clear the view around it
 out vec4 fragColor;
 void main(){
   if (vWP.y > uCutY) discard;
+  // trees, plants and roofs between the camera and you melt away, so you can always see yourself
+  if (vFade > 0.5 && uSee.w > 0.0 && vWP.y > uSee.y - 1.2) {
+    vec3 a = uSee.xyz - uCam; float L = max(length(a), 0.01); vec3 dir = a / L;
+    vec3 v = vWP - uCam; float along = dot(v, dir);
+    float keep = 1.0;
+    if (along < L - 0.6) { float R = (vFade > 1.5 ? 0.9 : uSee.w) * (0.6 + 0.4 * clamp(along / L, 0.0, 1.0)); keep = smoothstep(R * 0.75, R, length(v - dir * along)); }
+    keep = min(keep, smoothstep(1.3, 2.4, length(v)));
+    if (keep < 0.999 && keep <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  }
   vec4 t = texture(uAtlas, vUV);
   if (uTrans < 0.5 && t.a < 0.5) discard;
   t.rgb = mix(t.rgb * vTint, vec3(0.92, 0.94, 0.98), vSnowK);

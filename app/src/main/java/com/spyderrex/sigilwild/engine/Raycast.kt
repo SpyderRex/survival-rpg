@@ -14,7 +14,7 @@ class RayHit {
 
 object Raycast {
     /** Voxel DDA. Targets anything that isn't air or water; remembers the first water crossed. */
-    fun cast(w: World, ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float, maxDist: Float, out: RayHit): RayHit {
+    fun cast(w: World, ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float, maxDist: Float, out: RayHit, skip: ((Int, Int, Int, Int, Float) -> Boolean)? = null): RayHit {
         out.hit = false; out.water = false
         var x = floor(ox).toInt(); var y = floor(oy).toInt(); var z = floor(oz).toInt()
         val sx = if (dx > 0) 1 else -1; val sy = if (dy > 0) 1 else -1; val sz = if (dz > 0) 1 else -1
@@ -30,7 +30,7 @@ object Raycast {
             if (id < 0) return out
             if (id == B.WATER) {
                 if (!out.water) { out.water = true; out.wx = x; out.wy = y; out.wz = z }
-            } else if (id != B.AIR) {
+            } else if (id != B.AIR && (skip == null || !skip(x, y, z, id, t))) {
                 out.hit = true; out.x = x; out.y = y; out.z = z
                 out.nx = fx; out.ny = fy; out.nz = fz; out.dist = t; out.block = id
                 return out

@@ -120,7 +120,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTo(g: Game) {
-        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom
+        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat
     }
 
     // ---------------------------------------------------------------- character
@@ -128,6 +128,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var createForExisting = false
     var craftItemFocus by mutableIntStateOf(0)
     var craftSearch by mutableStateOf("")
+    var buildSearch by mutableStateOf("")
+    var threadOn by mutableStateOf(prefs.getBoolean("thread", true))
+    fun changeThread(v: Boolean) { threadOn = v; prefs.edit().putBoolean("thread", v).apply(); game?.delve?.threadOn = v }
+    var autoEat by mutableStateOf(prefs.getBoolean("autoeat", true))
+    fun changeAutoEat(v: Boolean) { autoEat = v; prefs.edit().putBoolean("autoeat", v).apply(); game?.autoEat = v }
     var buildFocus by mutableStateOf<com.spyderrex.sigilwild.game.Plan?>(null)
     var lookOnly = false
     fun startLookEdit() { val g = game ?: return; pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; lookOnly = true; menu = Menu.NONE; g.paused = true; screen = Screen.CREATE }
@@ -201,8 +206,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------- menus
-    fun openMenu(m: Menu) { menu = m; game?.paused = true }
-    fun closeMenu() { menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
+    // a search never outlives the menu it was typed in
+    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; menu = m; game?.paused = true }
+    fun closeMenu() { craftSearch = ""; buildSearch = ""; menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
     fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
     fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> opt.second(g); g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }

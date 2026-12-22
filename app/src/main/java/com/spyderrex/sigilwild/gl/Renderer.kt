@@ -328,6 +328,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
+        chunkP.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
         val st = g.seasonTints
         chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)

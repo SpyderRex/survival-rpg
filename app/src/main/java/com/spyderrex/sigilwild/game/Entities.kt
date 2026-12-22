@@ -103,6 +103,8 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     HERON("Marsh Heron", 10, 0, 2.6f, false, 0.25f, 1.1f, skittish = true),
     CAT("Wild Cat", 16, 4, 5.0f, false, 0.22f, 0.45f, skittish = true),
     DOG("Stray Hound", 28, 6, 4.8f, false, 0.32f, 0.75f, neutral = true),
+    STRIDER("Strider", 60, 0, 5.6f, false, 0.42f, 1.9f, skittish = true),
+    RAVEN("Raven", 999, 0, 6f, false, 0.25f, 0.5f, flier = true, animal = false, person = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
@@ -117,7 +119,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     // pets
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
     var burned = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
-    val title: String get() = npc?.name ?: (if (tame) petName else baseTitle)
+    var epithet: String? = null
+    val title: String get() = epithet ?: npc?.name ?: (if (tame) petName else baseTitle)
     private val baseTitle: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
     var hp = maxHp
     var attackCd = 0f
@@ -174,6 +177,14 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         val dx = p.x - x; val dz = p.z - z
         val dist = sqrt(dx * dx + dz * dz)
         var wantX = 0f; var wantZ = 0f; var speed = type.speed * (if (slowT > 0f) 0.45f else 1f) * (if (champion) 1.1f else 1f)
+        if (type == MobType.RAVEN) {
+            // it comes to you and waits, wingbeat by wingbeat, just out of arm's reach
+            hoverPhase += dt
+            val tx = p.x + cos(p.yaw + 0.5f) * 2.4f; val tz = p.z + sin(p.yaw + 0.5f) * 2.4f; val ty = p.y + 1.5f + sin(hoverPhase * 3f) * 0.15f
+            val k = (dt * 1.6f).coerceAtMost(1f)
+            x += (tx - x) * k; z += (tz - z) * k; y += (ty - y) * k
+            yaw = atan2(dz, dx); return 0
+        }
         if (type.flier) {
             // drift, bob, flee a little when the player is close
             wanderT -= dt

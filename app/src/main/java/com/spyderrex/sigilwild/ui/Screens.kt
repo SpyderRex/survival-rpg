@@ -266,10 +266,19 @@ private fun PlayLayer(vm: GameVM) {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End) {
             TopButtons(vm, hud, Modifier)
             Spacer(Modifier.height(6.dp))
-            Minimap(vm, g, hud)
-            if (vm.camZoom > 0.02f) {
-                Spacer(Modifier.height(4.dp))
-                Text("◎ Near view", color = Gold, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(10.dp)).clickable { vm.setZoom(0f) }.padding(horizontal = 10.dp, vertical = 5.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(hud.timeText, color = Dim, fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                    Text(hud.place, color = Bone, fontSize = 11.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                    hud.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                        hud.callName?.let { nm -> Pill("Call $nm", Color(0xFF9AC8E8)) { vm.audio.click(); vm.post { it.callStrider() } } }
+                        val z = vm.camZoom
+                        Pill(if (z < 0.12f) "◎ Near" else if (z < 0.6f) "◎ High" else "◎ Far", Gold) { vm.audio.click(); vm.setZoom(if (z < 0.12f) 0.4f else if (z < 0.6f) 0.85f else 0f) }
+                    }
+                    if (hud.sneaking) Text(if (hud.hidden) "Sneaking · unseen" else "Sneaking · seen!", color = if (hud.hidden) Color(0xFFB8A8FF) else Color(0xFFE08A6A), fontSize = 11.sp, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Minimap(vm, g, hud)
             }
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
@@ -281,7 +290,7 @@ private fun PlayLayer(vm: GameVM) {
                 Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Box(Modifier.width(260.dp).height(9.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).border(1.dp, Color(0x88E05AFF), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(hud.bossFrac.coerceIn(0f, 1f)).background(Color(0xFFB03A6A), RoundedCornerShape(4.dp))) }
             }
-            hud.areaText?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+            hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
             hud.tip?.let { tp ->
                 Row(Modifier.padding(top = 6.dp).widthIn(max = 460.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✦ ", color = Gold, fontSize = 16.sp)
@@ -291,7 +300,7 @@ private fun PlayLayer(vm: GameVM) {
             }
         }
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
-        ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 14.dp))
+        ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
@@ -322,24 +331,56 @@ private fun Bar(label: String, v: Float, max: Float, col: Color, w: Int = 120) {
     }
 }
 
+/** A small gauge with its name inside. */
+@Composable
+private fun Mini(label: String, v: Float, col: Color) {
+    val low = v < 25f
+    Box(Modifier.width(54.dp).height(13.dp).background(if (low) Color(0x88902020) else Color(0x66000000), RoundedCornerShape(4.dp)), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth((v / 100f).coerceIn(0f, 1f)).background(col.copy(alpha = 0.85f), RoundedCornerShape(4.dp)))
+        Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, lineHeight = 9.sp, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
 @Composable
 private fun Bars(h: Hud, modifier: Modifier) {
-    Column(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Bar("LIFE", h.hp.toFloat(), h.maxHp.toFloat(), Color(0xFFD9473F))
-        Bar("FOOD", h.hunger.toFloat(), 100f, Color(0xFFE09A3A))
-        Bar("WATER", h.thirst.toFloat(), 100f, Color(0xFF4A9AE0))
-        Bar("WARM", h.warmth.toFloat(), 100f, if (h.warmth < 30) Color(0xFF9AD8FF) else Color(0xFFF0D070))
         Bar("WILL", h.mana.toFloat(), h.maxMana.toFloat(), Violet)
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Mini("FOOD", h.hunger.toFloat(), Color(0xFFC07A20)); Mini("WATER", h.thirst.toFloat(), Color(0xFF2F7AC0)); Mini("WARM", h.warmth.toFloat(), if (h.warmth < 30) Color(0xFF5AA0D0) else Color(0xFFB09030))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("LV ${h.level}", color = Gold, fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(44.dp))
             Box(Modifier.width(120.dp).height(3.dp).background(Color(0x55000000))) { Box(Modifier.fillMaxHeight().fillMaxWidth(h.xpFrac.coerceIn(0f, 1f)).background(Gold)) }
         }
+        if (h.shield > 0) Text("SHIELD ${h.shield}", color = Aether, fontSize = 10.sp)
         if (h.underwater) Text("AIR " + "●".repeat((h.air * 1.0f).toInt().coerceIn(0, 10)), color = Aether, fontSize = 10.sp)
+        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  "), color = Color(0xFF9AE08A), fontSize = 10.sp)
+    }
+}
+
+/** What to do down here, step by step. */
+@Composable
+private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective) {
+    Column(Modifier.padding(top = 6.dp).width(250.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 6.dp)) {
+        Text(o.title, color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        var current = true
+        for (s in o.steps) {
+            if (s.done) Text("✓ ${s.text}", color = Color(0xFF7AA86A), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+            else if (current) { current = false; Text("➜ ${s.text}", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
+            else Text("○ ${s.text.substringBefore(". ")}", color = Dim, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 3.dp)) {
+            if (o.canHint) Text("Hint", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Gold, RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.hint() } }.padding(horizontal = 14.dp, vertical = 5.dp))
+            if (o.canLeave) Text("⇧ Return to the surface", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.toSurface() } }.padding(horizontal = 12.dp, vertical = 5.dp))
+        }
     }
 }
 
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
+    h.objective?.let { ObjectiveCard(vm, it); return }
+    h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.camp?.let { c ->
         Column(Modifier.padding(top = 6.dp).width(240.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, lineHeight = 14.sp)
@@ -495,11 +536,12 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
             }
             Text(if (under) "BELOW" else "N", color = if (under) Color(0xFF7AE07A) else Bone, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopCenter).offset(y = if (under) 1.dp else 8.dp))
         }
-        Text(h.place, color = Bone, fontSize = 11.sp, fontFamily = FontFamily.Serif, modifier = Modifier.padding(top = 2.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
-        h.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp)) }
-        Text(h.timeText, color = Dim, fontSize = 10.sp, modifier = Modifier.background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
     }
 }
+
+@Composable
+private fun Pill(label: String, col: Color, onClick: () -> Unit) =
+    Text(label, color = col, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Glass, RoundedCornerShape(10.dp)).border(1.dp, col.copy(alpha = 0.4f), RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 10.dp, vertical = 6.dp))
 
 @Composable
 private fun Messages(h: Hud, modifier: Modifier) {
@@ -541,27 +583,34 @@ private fun Stick(g: Game, modifier: Modifier) {
 }
 
 @Composable
-private fun HoldButton(label: String, size: Int, color: Color, modifier: Modifier = Modifier, onDown: () -> Unit, onUp: () -> Unit = {}) {
+private fun HoldButton(label: String, size: Int, color: Color, modifier: Modifier = Modifier, small: Boolean = false, onDown: () -> Unit, onUp: () -> Unit = {}) {
     var pressed by remember { mutableStateOf(false) }
     Box(modifier.size(size.dp).background(if (pressed) color.copy(alpha = 0.85f) else color.copy(alpha = 0.45f), CircleShape).border(2.dp, Color(0x88FFFFFF), CircleShape)
         .pointerInput(Unit) { detectTapGestures(onPress = { pressed = true; onDown(); tryAwaitRelease(); pressed = false; onUp() }) },
-        contentAlignment = Alignment.Center) { Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+        contentAlignment = Alignment.Center) { Text(label, color = Color.White, fontSize = if (small) 12.sp else 14.sp, lineHeight = if (small) 13.sp else 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
 }
 
 @Composable
 private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
-    Box(modifier.size(250.dp, 210.dp)) {
-        HoldButton(h.attackLabel, 92, Color(0xFF8A3A2A), Modifier.align(Alignment.BottomEnd), onDown = { g.input.attack = true }, onUp = { g.input.attack = false })
-        HoldButton("Jump", 66, Color(0xFF3A5A7A), Modifier.align(Alignment.BottomStart).offset(x = 40.dp), onDown = { g.input.jump = true }, onUp = { g.input.jump = false })
-        HoldButton(h.useLabel, 66, Color(0xFF4A6A3A), Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 14.dp), onDown = { g.input.taps.add("use") })
-        val sp = h.spell
-        if (sp != null) {
+    // everything fans out around Strike, within a thumb's reach. dx, dy: center, measured from the bottom right corner
+    Box(modifier.size(236.dp, 206.dp)) {
+        @Composable fun at(dx: Int, dy: Int, size: Int, content: @Composable () -> Unit) = Box(Modifier.align(Alignment.BottomEnd).offset(x = -(dx - size / 2).dp, y = -(dy - size / 2).dp).size(size.dp)) { content() }
+        at(44, 44, 88) { HoldButton(h.attackLabel, 88, Color(0xFF8A3A2A), onDown = { g.input.attack = true }, onUp = { g.input.attack = false }) }
+        at(120, 104, 64) { HoldButton(h.useLabel, 64, Color(0xFF4A6A3A), onDown = { g.input.taps.add("use") }) }
+        at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
+        at(188, 92, 54) { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
+        h.spell?.let { sp ->
             val col = Color(sp.color)
-            Box(Modifier.align(Alignment.TopStart).offset(x = 54.dp, y = 30.dp).size(66.dp)) {
-                HoldButton(sp.title, 66, col.copy(red = col.red * 0.6f, green = col.green * 0.6f, blue = col.blue * 0.6f), onDown = { g.input.taps.add("cast") })
-                if (h.spellReady < 1f) Canvas(Modifier.fillMaxSize()) { drawArc(Color(0xAA000000), -90f, 360f * (1f - h.spellReady), true) }
-            }
+            at(48, 134, 60) { HoldButton(sp.title, 60, col.copy(red = col.red * 0.6f, green = col.green * 0.6f, blue = col.blue * 0.6f), small = true, onDown = { g.input.taps.add("cast") })
+                if (h.spellReady < 1f) Canvas(Modifier.fillMaxSize()) { drawArc(Color(0xAA000000), -90f, 360f * (1f - h.spellReady), true) } }
         }
+        // the Threadburst gauge fills around its button, which glows when it's ready
+        val full = h.burst >= 100f
+        if (h.burst > 0.5f) at(112, 172, 56) {
+            HoldButton(if (full) h.burstName else "${h.burst.toInt()}%", 56, if (full) Color(0xFFE0A020) else Color(0xFF3A3420), small = true, onDown = { g.input.taps.add("burst") })
+            Canvas(Modifier.fillMaxSize()) { drawArc(if (full) Color(0xFFFFF0B0) else Color(0xFFE8C46A), -90f, 3.6f * h.burst, false, style = Stroke(if (full) 9f else 6f)) }
+        }
+        at(178, 152, 48) { HoldButton("Auto", 48, if (h.auto) Color(0xFF2FA060) else Color(0xFF33383F), small = true, onDown = { g.input.taps.add("auto") }) }
     }
 }
 
@@ -569,7 +618,10 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
 private fun Hotbar(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     Row(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (i in 0 until 8) Slot(vm, g.inv, i, 44, selected = h.selected == i) { g.selected = i }
+        for (i in 0 until 8) Slot(vm, g.inv, i, 44, selected = h.selected == i) {
+            val k = I.def(g.inv.ids[i]).kind
+            if (g.selected == i && g.inv.counts[i] > 0 && (k == Kind.FOOD || k == Kind.POTION)) { vm.audio.click(); vm.post { it.useFromPack(i) } } else g.selected = i
+        }
     }
 }
 
@@ -582,7 +634,7 @@ private fun Slot(vm: GameVM, inv: Inventory, i: Int, size: Int, selected: Boolea
 }
 
 @Composable
-private fun ItemBox(vm: GameVM, id: Int, n: Int, meta: Int, wear: Int, size: Int, selected: Boolean = false, placeholder: String = "", onClick: () -> Unit) {
+fun ItemBox(vm: GameVM, id: Int, n: Int, meta: Int, wear: Int, size: Int, selected: Boolean = false, placeholder: String = "", onClick: (() -> Unit)? = null) {
     @Suppress("UNUSED_VARIABLE") val live = vm.tick
     // flash when something arrives in this slot
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -595,7 +647,7 @@ private fun ItemBox(vm: GameVM, id: Int, n: Int, meta: Int, wear: Int, size: Int
     val gear = id != 0 && Gear.isGear(id)
     val rc = if (gear) Color(Rarity.colors[Gear.rarity(meta)]) else Color(0x44FFFFFF)
     val border = if (selected) Gold else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.9f) else Color(0x44FFFFFF)
-    Box(Modifier.size(size.dp).graphicsLayer { val f = flash.value; scaleX = 1f + f * 0.18f; scaleY = 1f + f * 0.18f }.background(if (flash.value > 0.01f) Gold.copy(alpha = 0.25f + flash.value * 0.5f) else if (selected) Color(0x88E8C46A) else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.16f) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected || (gear && Gear.rarity(meta) > 0)) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).graphicsLayer { val f = flash.value; scaleX = 1f + f * 0.18f; scaleY = 1f + f * 0.18f }.background(if (flash.value > 0.01f) Gold.copy(alpha = 0.25f + flash.value * 0.5f) else if (selected) Color(0x88E8C46A) else if (gear && Gear.rarity(meta) > 0) rc.copy(alpha = 0.16f) else Color(0x66000000), RoundedCornerShape(6.dp)).border(if (selected || (gear && Gear.rarity(meta) > 0)) 2.dp else 1.dp, border, RoundedCornerShape(6.dp)).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier), contentAlignment = Alignment.Center) {
         if (id != 0) {
             Image(vm.icon(id), I.name(id), modifier = Modifier.size((size * 0.72f).dp), filterQuality = FilterQuality.None)
             if (n > 1) Text("$n", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp))
@@ -652,29 +704,26 @@ private fun PackMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var sel by remember { mutableIntStateOf(-1) }
-    var swapMode by remember { mutableStateOf(false) }
+    val st = remember { DragState() }
     FullPanel("Pack", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.fillMaxSize()) {
+        DragLayer(vm, st) { Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(392.dp)) {
                 if (g.campStores().isNotEmpty()) Text("⇩ Stash everything (except your hotbar) in camp storage", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 4.dp).background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.stashInCamp() } }.padding(horizontal = 10.dp, vertical = 5.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (swapMode) "Tap where to move it." else "Tap an item to inspect it. The top row is your hotbar.", color = if (swapMode) Gold else Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    Text("Drag to move or wear. Tap to see what it is. The top row is your hotbar.", color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { vm.post { it.sortPack() }; sel = -1 }) { Text("Sort", fontSize = 12.sp) }
                 }
                 for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                     for (c in 0 until 8) { val i = row * 8 + c
-                        Slot(vm, g.inv, i, 45, selected = sel == i) {
-                            if (swapMode && sel >= 0 && sel != i) { val a = sel; vm.post { it.inv.swap(a, i) }; sel = -1; swapMode = false }
-                            else if (sel == i) { sel = -1; swapMode = false } else sel = i
-                        }
+                        DragSlot(vm, st, 0, i, 45, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i) { sel = if (sel == i) -1 else i }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text("Equipped", color = Gold, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (k in 0 until GSlot.COUNT) ItemBox(vm, g.equip[k], 1, g.equipMeta[k], g.equipWear[k], 40, placeholder = GSlot.names[k]) { vm.openMenu(Menu.HERO) }
+                    for (k in 0 until GSlot.COUNT) DragSlot(vm, st, 2, k, 44, g.equip[k], 1, g.equipMeta[k], g.equipWear[k], false, GSlot.names[k]) { vm.openMenu(Menu.HERO) }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -688,7 +737,7 @@ private fun PackMenu(vm: GameVM) {
                         Button(onClick = { vm.post { it.holdInHand(s) }; vm.closeMenu() }) { Text(if (I.isPlaceable(id)) "Place it" else "Hold in hand") }
                         if (d.slot != GSlot.NONE) Button(onClick = { vm.post { it.equipFrom(s) }; sel = -1 }) { Text(if (d.slot == GSlot.WEAPON) "Wield" else "Equip") }
                         if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat", color = Bone) }
-                        OutlinedButton(onClick = { swapMode = true }) { Text("Move", color = Bone) }
+                        if (g.inv.counts[sel] > 1) OutlinedButton(onClick = { vm.post { it.splitStack(0, s) } }) { Text("Split", color = Bone) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (Gear.isGear(id)) TextButton(onClick = { vm.post { it.salvage(s) }; sel = -1 }) { Text("Salvage") }
@@ -707,7 +756,20 @@ private fun PackMenu(vm: GameVM) {
                     Text("${g.inv.free()} empty slots", color = Bone, fontSize = 12.sp)
                 }
             }
-        }
+        } }
+    }
+}
+
+/** A search field with a ✕ to clear it. */
+@Composable
+private fun SearchBox(value: String, onChange: (String) -> Unit) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    Row(Modifier.width(170.dp).background(Color(0x33FFFFFF), RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicTextField(value = value, onValueChange = { onChange(it.take(20)) }, singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontSize = 13.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 7.dp),
+            decorationBox = { inner -> if (value.isEmpty()) Text("Search…", color = Dim, fontSize = 13.sp); inner() })
+        if (value.isNotEmpty()) Text("✕", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(end = 4.dp).size(28.dp).background(Gold, CircleShape).clickable { onChange(""); focus.clearFocus() }.padding(top = 4.dp))
     }
 }
 
@@ -734,10 +796,7 @@ private fun CraftMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { for ((i, n) in craftTabs.withIndex()) Text(n, color = if (vm.craftTab == i) Gold else Dim, fontWeight = if (vm.craftTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp, modifier = Modifier.clickable { vm.craftTab = i }.padding(horizontal = 9.dp, vertical = 6.dp)) }
-            androidx.compose.foundation.text.BasicTextField(value = vm.craftSearch, onValueChange = { vm.craftSearch = it.take(20) }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontSize = 13.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
-                modifier = Modifier.width(130.dp).background(Color(0x33FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                decorationBox = { inner -> if (vm.craftSearch.isEmpty()) Text("Search…", color = Dim, fontSize = 13.sp); inner() })
+            SearchBox(vm.craftSearch) { vm.craftSearch = it }
         }
         if (g.atCamp() || g.campStores().isNotEmpty()) Text("In camp: materials in your chests and stockpile count too.", color = Color(0xFF9AE08A), fontSize = 11.sp)
         CraftList(vm, g, Modifier.fillMaxSize(), vm.craftTab)
@@ -919,8 +978,22 @@ private fun SpellMenu(vm: GameVM) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     FullPanel("Spellbook", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Text("Sigils are won from the altars at the heart of each Sanctum. Tap a known sigil to ready it.", color = Dim, fontSize = 12.sp)
         LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Text("THREADBURST  ·  ${g.burst.gauge.toInt()}%", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Fighting fills the gauge. When it's full, tap the glowing button. Choose what answers:", color = Dim, fontSize = 12.sp)
+                for (a in com.spyderrex.sigilwild.game.Aspect.entries) {
+                    val has = g.burst.known(a); val on = g.burst.chosen == a
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x44E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).clickable(enabled = has) { vm.audio.click(); vm.post { it.burst.chosen = a } }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).background(if (has) Color(a.color) else Color(0xFF333333), CircleShape), contentAlignment = Alignment.Center) { Text(if (has) (if (on) "✓" else "✦") else "?", color = Color.Black, fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.width(10.dp))
+                        Column { Text(if (has) "${a.title}: ${a.move}" else a.title, color = if (has) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (has) a.desc else a.how, color = Dim, fontSize = 12.sp) }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("SIGILS", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Won from the altars at the heart of each Sanctum. Tap a known sigil to ready it.", color = Dim, fontSize = 12.sp)
+            }
             items(Sigil.entries.toList()) { s ->
                 val rank = g.ranks[s.ordinal]
                 val active = g.spell == s.ordinal
@@ -946,7 +1019,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Quests", "Camp", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row { for ((i, n) in listOf("Quests", "Camp", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -959,6 +1032,7 @@ private fun JournalMenu(vm: GameVM) {
                         if (q.reward.isNotEmpty()) Text("Reward: " + q.reward.joinToString(", ") { (id, n) -> "$n ${I.name(id)}" }, color = Dim, fontSize = 12.sp)
                     } else Text(com.spyderrex.sigilwild.game.Quests.FINALE, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
                     Spacer(Modifier.height(14.dp))
+                    g.events.line()?.let { Text("LETTER", color = Gold, fontSize = 13.sp); Text(it, color = Color(0xFFFFD070), fontSize = 14.sp); Spacer(Modifier.height(14.dp)) }
                     Text("HEARTH TASKS (new each dawn)", color = Gold, fontSize = 13.sp)
                     if (g.tasks.isEmpty()) Text("None yet.", color = Dim)
                     for (t in g.tasks) {
@@ -989,9 +1063,21 @@ private fun JournalMenu(vm: GameVM) {
                     Spacer(Modifier.height(10.dp))
                     Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
                 }
-                2 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                2 -> {
+                    Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
+                    for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
+                        if (mt.person || mt.swimmer) continue
+                        val k = g.stat("kill_${mt.name}"); if (k == 0) continue
+                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                            Text("${mt.title}  ·  $k", color = if (mt.boss) Color(0xFFE05AFF) else if (mt.hostile) Color(0xFFE09A8A) else Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(com.spyderrex.sigilwild.game.Weak.note(mt), color = Aether, fontSize = 12.sp)
+                            com.spyderrex.sigilwild.game.Weak.lore[mt]?.let { Text(it, color = Dim, fontSize = 12.sp, fontStyle = FontStyle.Italic) }
+                        }
+                    }
+                }
+                3 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                3 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                4 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
@@ -1250,12 +1336,17 @@ private fun BuildMenu(vm: GameVM) {
     val lvl = com.spyderrex.sigilwild.game.Settlement.level(g)
     FullPanel(if (g.hasHome) "Build  ·  ${g.townName()}" else "Build", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
+            Spacer(Modifier.weight(1f))
+            if (tab == 0) SearchBox(vm.buildSearch) { vm.buildSearch = it }
+        }
+        val bq = vm.buildSearch.trim().lowercase()
         if (tab == 0) {
             Text("Choose a plan, then tap the ground (or aim): a green outline means it fits. Materials come from your pack, the Hearth stockpile and your chests in camp. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
             Text("Looking for a chest, bed, workbench or other furniture? Those are made in Craft → Building. Tap here.", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp).clickable { vm.craftTab = 5; vm.craftSearch = ""; vm.openMenu(Menu.CRAFT) })
             LazyColumn(Modifier.fillMaxSize()) {
-                items(com.spyderrex.sigilwild.game.Plan.entries.toList().sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
+                items(com.spyderrex.sigilwild.game.Plan.entries.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     val unlocked = lvl >= p.minLevel || (!p.needsHearth)
                     val afford = g.canAfford(p.cost)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (p == vm.buildFocus) 2.dp else 0.dp, if (p == vm.buildFocus) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1344,6 +1435,14 @@ private fun SettingsMenu(vm: GameVM) {
                     Column(Modifier.weight(1f)) { Text("Tap to act", color = Bone); Text("Tap a tree, rock, animal, person, chest or patch of ground and your character goes and does it.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.tapToAct, onCheckedChange = { vm.changeTapToAct(it) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Thread of light", color = Bone); Text("Underground, beads of light run along the floor toward what comes next.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.threadOn, onCheckedChange = { vm.changeThread(it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Eat and drink for me", color = Bone); Text("When you're running low, you eat cooked food or drink a waterskin from your pack.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.autoEat, onCheckedChange = { vm.changeAutoEat(it) })
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Show the aiming cross", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.showCross, onCheckedChange = { vm.changeShowCross(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colors. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
@@ -1358,7 +1457,17 @@ private fun SettingsMenu(vm: GameVM) {
     }
 }
 
-const val HELP = """THE WORLD
+const val HELP = """NEW IN THIS VERSION
+· Sanctums and Catacombs show you what to do next, and a thread of light leads you there. Stuck on a puzzle? Tap Hint.
+· Tap a ladder (or the Climb button) and you climb all the way. Ladders, stairs and seals can't be broken.
+· Drag items between your pack, chests and what you wear. Tap an item to read about it.
+· Trees, plants and roofs fade when they'd hide you. The ◎ button by the map switches between near, high and far views.
+· Auto gathers and fights for you. Dodge rolls out of harm's way. Push the stick gently to sneak.
+· Threadburst: fight to fill the gauge, then unleash a finisher or call an Aspect.
+· Ravens bring letters about wrecked caravans, fallen stars, named beasts, travelers in trouble and bounties.
+· Striders can be tamed and ridden. Two people can travel with you, each helping in their own way.
+
+THE WORLD
 Sigilwild goes on forever. Every direction holds new land: meadows, old forests, glass deserts, frozen wastes, drowned marshes, mountain spines, and the strange violet Weirdwood.
 
 MOVING
@@ -1383,6 +1492,27 @@ At a Workbench, open Hero to Reinforce gear (up to +10, and it repairs it too) o
 SKILLS
 Six skills grow as you use them: Blades, Heavy Arms, Archery, Sorcery, Guard and Survival. Each level makes you better, and every few levels unlocks a perk. See them in Hero.
 
+DODGING, SNEAKING AND WEAKNESSES
+Dodge rolls you the way you're moving (or backward): nothing can touch you mid-roll. Push the stick only partway to sneak: foes notice you from much less far away, and a blow on something that hasn't seen you hits three times as hard (twice for bows and wands). Some creatures fear fire, some frost, some axes and maces: watch for Weak! over their heads. The Journal's Bestiary remembers what each one fears.
+
+THREADBURST AND ASPECTS
+Dealing and taking blows, and dodging them, fills your Threadburst gauge. When its button glows, tap it. Your weapon decides the finisher: blades dance through every foe near you, axes and maces break the ground, bows call a rain of arrows, wands bring down stars. Beat a Catacomb's guardian, or find a fallen star, and you can call that Aspect instead. Choose in Spells.
+
+AUTO
+Tap Auto and your character gathers wood, stone, sticks, berries and fiber nearby, picks up what falls, and fights what attacks. Move the stick whenever you like; Auto carries on when you let go. It never touches anything you've built, and stops if you're badly hurt or your pack is full (in camp it stashes things for you instead).
+
+LETTERS FROM THE WILD
+Every day or so a raven finds you with a letter. Tap it to read it. It might tell of a wrecked caravan, a fallen star, a named beast, a traveler in trouble, or a bounty. The place is marked on your map for two days. All of them pay in silver and more.
+
+STRIDERS
+Tall slate-blue birds with coral crests roam meadows, blossom valleys, shores and deserts. Hold berries, wheat or bread and feed one, gently, until it trusts you. Tap it to ride: fast, high-jumping, and you can fight from the saddle. Tap Call by the minimap to whistle for it from anywhere above ground.
+
+YOUR PARTY
+Ask people at your home to come with you: two at a time, three once your home is a town. Wardens and Masons soften the blows you take, Hunters shoot, Mystics heal you, Cooks feed you, Smiths make you hit harder, and Foragers find extra when you gather.
+
+TOOLS AND WHAT YOU'VE BUILT
+The best axe, pick or shovel you're carrying is used by itself: you don't need to hold it. Taps never damage what you've built. To take something down, aim at it and hold Strike. Chests with things in them can't be broken, and your Hearth moves only if you tap it and choose Pack up the Hearth.
+
 LOOT, CACHES AND CHAMPIONS
 Creatures drop gear, which glows on the ground by its rarity; walk over it to pick it up. Champions (glowing violet, with a name) are far stronger and always drop fine things.
 The wild hides caches: abandoned camps, broken watchtowers, and waycairns (stacked stones marked with an X) with a hoard buried three blocks beneath. Some cairns mark a forgotten vault deep underground: dig down. Break old urns for small finds. Far Sight points to the nearest cache. The minimap (top right) shows what you have found; tap it for the big map.
@@ -1391,7 +1521,7 @@ HOME: THE HEARTH
 Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unraveled comes within thirty paces. Tap Use on it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
 
 OTHER PEOPLE
-Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and one can follow you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
+Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and two can travel with you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
 Peddlers trade. Gray Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
 
 BUILDING AND SETTLEMENTS
@@ -1400,7 +1530,7 @@ Open Build for plans: tents, cabins, farms, wells, walls, lamp posts, then house
 Your home grows from a Camp to a Hamlet, Village, Town and City as people and buildings come. Each level unlocks new plans and widens the ground you can build on. When there are empty homes, new people arrive at dawn. Your people work at the buildings that suit them: foragers on the farms, smiths at the workshop, wardens on the towers.
 
 GETTING UNSTUCK
-Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum stairwell has a lit ladder straight up its west side: push into it to climb. If you are ever trapped, open ☰ and choose "I'm stuck: take me home". When you fall, you wake by your Hearth (never in the place you died), and nothing can touch you for a few seconds.
+Jump into a wall to scramble up ledges up to three blocks high. Every Sanctum stairwell has a lit ladder straight up its west side: tap it, or tap Climb, and you go all the way up. If you are ever trapped, open ☰ and choose "I'm stuck: take me home". When you fall, you wake by your Hearth (never in the place you died), and nothing can touch you for a few seconds.
 
 CATACOMBS AND GUARDIANS
 Ruined arches over ladder shafts lead down to Catacombs: halls of old brick full of Boneguards, Hollows and crawlers, with chests in some rooms. In the deepest hall waits a guardian (the Hollow King, the Matriarch of Bone or the Thornmother). Step out of the ring of light before it slams, and watch for its other tricks. Its chest opens only once it falls. Catacomb walls can be dug through.
@@ -1448,13 +1578,13 @@ THE SKY
 This is not our world. A great red sun and a small blue one cross the sky by day; three moons rise at night, and a ringed giant hangs always in the north-east.
 
 SEASONS AND WEATHER
-Each season lasts six days: spring, summer, autumn, winter. The top of the screen shows the day, season and weather. Rain refills your thirst when you stand out in it, but wet clothes chill you; storms bring lightning and thunder. Winter turns rain to snow, tints the land white and makes farms yield little, so store food and wear a wool cloak (from ram's wool). Autumn harvests are rich. Deserts and the Ashlands stay dry.
+Each season lasts ten days: spring, summer, autumn, winter. The top of the screen shows the day, season and weather. Rain refills your thirst when you stand out in it, but wet clothes chill you; storms bring lightning and thunder. Winter turns rain to snow, tints the land white and makes farms yield little, so store food and wear a wool cloak (from ram's wool). Autumn harvests are rich. Deserts and the Ashlands stay dry.
 
 FAR LANDS
 Travel more than about 300 paces from where you woke to find stranger country. The Ashlands: black basalt and ash, ember vents that glow and warm you, and cinder hounds at night. The Fungal Grove: giant red and blue mushrooms, glowing caps, shamblers and owls. Blossom Vale: pink trees, flowers, rams and crabs by the water. Ember glands from cinder hounds make torches by the handful.
 
 SANCTUM PUZZLES
-Every Sanctum's seal is bound to a puzzle; the tablet in its chamber tells you which. Glyph Lattice: wake every glyph. Rune Riddle: touch the runes the riddle names, in order. Wandering Echoes: bring three echoes to the seal. Singing Stones: touch a stone to hear their song, then touch them back in the same order (a wrong note starts it over). Rune Wheels: tap each wheel to turn it until all four match the tablet's clue.
+Every Sanctum's seal is bound to a puzzle; the tablet in its chamber tells you which. Glyph Lattice: wake every glyph. Rune Riddle: touch the runes the riddle names, in order. Wandering Echoes: lift all three echoes from their pedestals and the seal opens. Singing Stones: touch a stone to hear their song, then touch them back in the same order (a wrong note starts it over). Rune Wheels: tap each wheel to turn it until all four match the tablet's clue.
 
 BOATS
 Craft a boat at a workbench (6 planks, 2 sticks, 2 fiber). Hold it, aim at open water and tap Launch. Steer with the stick: boats are fast. Tap Ashore to step onto the nearest land; the boat stays where you left it. Walk up to it and tap Board to sail again. Strike an empty boat to pick it up. You can fish from a boat: hold the rod and aim at the water.
@@ -1478,7 +1608,7 @@ DIFFICULTY
 Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.
 
 SHELTER
-Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Ladders let you climb: push forward or hold Jump.
+Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Tap a ladder to climb it from end to end; push the stick back to change direction.
 
 SURVIVAL
 You start with a stone blade, hide cap, coat and boots, a buckler, a bow with arrows, a knife, torches, a campfire and some food. Rain and night only make you chilly; real cold comes in the snow, high peaks, icy water and winter, and a roof over your head halves it. On Peaceful and Gentle, hunger, thirst and cold can weaken you but never kill you.
@@ -1491,7 +1621,7 @@ SANCTUMS
 Beneath rings of mossy pillars, spiral stairs lead down into labyrinths. At the heart of each is a sealed altar and a puzzle:
 · Glyph panels: touching a glyph flips it and its four neighbors. Light them all.
 · Runes: a tablet's riddle names the order to wake them. Read the rune names as you aim at them.
-· Echoes: three echo shards lie in the maze's dead ends. Bring them to the seal.
+· Echoes: three echoes sit on pedestals in the maze's dead ends. Lift all three and the seal opens by itself.
 Beware the pressure plates. Each altar gives you a Sigil: a new spell. Further Sanctums are harder, and deepen the spells you know.
 
 MAGIC
@@ -1511,26 +1641,64 @@ private fun ChestOverlay(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     val c = g.chests[g.openChest] ?: return
-    FullPanel("Chest", onClose = { vm.closeChest() }) {
+    val st = remember { DragState() }
+    var selO by remember { mutableIntStateOf(-1) }; var selI by remember { mutableIntStateOf(-1) }
+    var page by remember { mutableIntStateOf(0) }
+    val pages = (c.size + 17) / 18
+    if (page >= pages) page = 0
+    Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tap a stack to move it across. Store all keeps your hotbar.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { vm.audio.click(); vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
+            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
             Spacer(Modifier.width(6.dp))
-            Button(onClick = { vm.audio.click(); vm.post { it.chestTakeAll() } }, enabled = (0 until c.size).any { c.counts[it] > 0 }) { Text(if ((0 until c.size).any { c.counts[it] > 0 }) "Take all" else "Empty") }
+            val any = (0 until c.size).any { c.counts[it] > 0 }
+            Button(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestTakeAll() } }, enabled = any) { Text(if (any) "Take all" else "Empty") }
+            TextButton(onClick = { vm.closeChest() }) { Text("Close", fontSize = 16.sp) }
         }
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column {
-                Text("Chest", color = Gold)
-                for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) { for (col in 0 until 6) { val i = row * 6 + col; Slot(vm, c, i, 44) { vm.post { it.chestMove(true, i) } } } }
+        DragLayer(vm, st) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.width(290.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else "In the chest", color = Gold, fontSize = 13.sp)
+                        if (pages > 1) for (p in 0 until pages) Text("${p + 1}", color = if (page == p) Color.Black else Bone, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).width(26.dp).background(if (page == p) Gold else Color(0x33FFFFFF), RoundedCornerShape(6.dp)).clickable { page = p; selO = -1 }.padding(vertical = 3.dp))
+                    }
+                    for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+                        for (col in 0 until 6) { val i = page * 18 + row * 6 + col
+                            if (i < c.size) DragSlot(vm, st, 1, i, 44, if (c.counts[i] > 0) c.ids[i] else 0, c.counts[i], c.meta[i], c.wear[i], selO == 1 && selI == i) { if (c.counts[i] > 0 && !(selO == 1 && selI == i)) { selO = 1; selI = i } else selO = -1 } }
+                    }
+                }
+                Column {
+                    Text("In your pack (the top row is your hotbar)", color = Gold, fontSize = 13.sp)
+                    for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+                        for (col in 0 until 8) { val i = row * 8 + col
+                            DragSlot(vm, st, 0, i, 42, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], selO == 0 && selI == i) { if (g.inv.counts[i] > 0 && !(selO == 0 && selI == i)) { selO = 0; selI = i } else selO = -1 } }
+                    }
+                }
             }
-            Column {
-                Text("Pack", color = Gold)
-                for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) { for (col in 0 until 8) { val i = row * 8 + col; Slot(vm, g.inv, i, 40) { vm.post { it.chestMove(false, i) } } } }
+            // what you tapped: a card about it
+            val box = if (selO == 1) c else g.inv
+            if (selO >= 0 && !st.dragging && selI in 0 until box.size && box.counts[selI] > 0) {
+                val o = selO; val i = selI; val id = box.ids[i]
+                Column(Modifier.align(if (o == 1) Alignment.BottomEnd else Alignment.BottomStart).width(300.dp).heightIn(max = 190.dp).background(Color(0xF81A1E26), RoundedCornerShape(12.dp)).border(1.dp, Gold.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).blockTouches().padding(10.dp)) {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Row { Image(vm.icon(id), null, Modifier.size(34.dp), filterQuality = FilterQuality.None); Spacer(Modifier.width(8.dp)); Column { ItemDetail(g, id, box.meta[i], box.wear[i]) } } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        SmallButton(if (o == 1) "Take" else "Store", true) { vm.audio.click(); vm.post { it.chestMove(o == 1, i) }; selO = -1 }
+                        if (box.counts[i] > 1) SmallButton("Half", false) { vm.audio.click(); vm.post { it.splitStack(o, i) }; selO = -1 }
+                        if (Gear.isGear(id)) SmallButton("Wear", false) { vm.audio.click(); val sl = I.def(id).slot; vm.post { it.moveStack(o, i, 2, sl) }; selO = -1 }
+                        Spacer(Modifier.weight(1f))
+                        Text("✕", color = Dim, fontSize = 16.sp, modifier = Modifier.clickable { selO = -1 }.padding(8.dp))
+                    }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun SmallButton(label: String, strong: Boolean, onClick: () -> Unit) =
+    Text(label, color = if (strong) Color.Black else Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (strong) Gold else Color(0x33FFFFFF), RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 7.dp))
 
 @Composable
 private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {

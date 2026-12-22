@@ -4,14 +4,14 @@ import com.spyderrex.sigilwild.engine.B
 import kotlin.random.Random
 
 /** What a survivor does once they live at your Hearth. */
-enum class Trade(val title: String, val desc: String) {
-    FORAGER("Forager", "Gathers fiber, berries, glowcaps and wood each day."),
-    HUNTER("Hunter", "Brings back meat, hide and feathers each day, and fights beside you."),
-    SMITH("Smith", "Repairs all your gear once a day, and smelts a little iron."),
-    COOK("Cook", "Cooks hot meals each day: stew, roast meat, grilled fish."),
-    GUARD("Warden of the Hearth", "Patrols your home and cuts down anything unraveled that comes near."),
-    MYSTIC("Mystic", "Gathers glimmer and brews drafts, and blesses you once a day."),
-    MASON("Mason", "Quarries stone and fires bricks for your building each day."),
+enum class Trade(val title: String, val desc: String, val road: String) {
+    FORAGER("Forager", "Gathers fiber, berries, glowcaps and wood each day.", "finds extra when you gather."),
+    HUNTER("Hunter", "Brings back meat, hide and feathers each day, and fights beside you.", "shoots arrows at whatever threatens you."),
+    SMITH("Smith", "Repairs all your gear once a day, and smelts a little iron.", "keeps your edges keen: you hit 10% harder."),
+    COOK("Cook", "Cooks hot meals each day: stew, roast meat, grilled fish.", "feeds you once a day when you go hungry."),
+    GUARD("Warden of the Hearth", "Patrols your home and cuts down anything unraveled that comes near.", "stands between you and harm: blows land 18% softer."),
+    MYSTIC("Mystic", "Gathers glimmer and brews drafts, and blesses you once a day.", "heals you when you're hurt."),
+    MASON("Mason", "Quarries stone and fires bricks for your building each day.", "builds you up: blows land 10% softer."),
 }
 
 /** A person (or something like one) in the world, with a name and a mind of their own. */

@@ -25,6 +25,8 @@ object Models {
     private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f
     private var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
     private lateinit var out: FloatList
+    /** While set, everything drawn is a ghost of light in this color (the Aspects). */
+    private var ghost = -1L
 
     private fun rgb(c: Long, m: Float = 1f): FloatArray {
         val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f
@@ -43,11 +45,11 @@ object Models {
         if (roll != 0f) { val cr = cos(roll); val sr = sin(roll); val ny = yy * cr - zz * sr; val nz = yy * sr + zz * cr; yy = ny; zz = nz }
         val c = cos(byaw); val s = sin(byaw)
         val wx = bx + xx * c - zz * s; val wz = bz + xx * s + zz * c
-        val k = rgb(col)
+        val k = if (ghost >= 0L) { val a = rgb(col); val gc = rgb(ghost); floatArrayOf(a[0] * 0.25f + gc[0] * 0.75f, a[1] * 0.25f + gc[1] * 0.75f, a[2] * 0.25f + gc[2] * 0.75f) } else rgb(col)
         out.add(wx); out.add(by + yy); out.add(wz); out.add(byaw)
         out.add(hx); out.add(hy); out.add(hz); out.add(swing)
         out.add(k[0]); out.add(k[1]); out.add(k[2]); out.add(light)
-        out.add(emis); out.add(roll); out.add(scale); out.add(0f)
+        out.add(if (ghost >= 0L) max(0.5f, emis * 0.8f) else emis); out.add(roll); out.add(scale); out.add(0f)
     }
 
     fun build(g: Game, o: FloatList, camX: Float, camZ: Float, maxDist: Float) {
@@ -55,8 +57,14 @@ object Models {
         o.clear()
         val p = g.player
         if (!g.fpView && !g.dead) {
-            begin(p.x, p.y, p.z, p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, 0f, 1f)
+            val lift = if (g.mount != null) 0.92f else 0f
+            // a dodge is a low, quick tumble
+            val low = if (g.dodgeT > 0f) 0.72f else if (g.sneaking) 0.88f else 1f
+            val rl = if (g.dodgeT > 0f) (0.3f - g.dodgeT) / 0.3f * 6.283f else 0f
+            val pv = if (rl != 0f) 0.62f else 0f      // turn about the waist, not the feet
+            begin(p.x + pv * sin(rl) * sin(p.yaw), p.y + lift + pv * (1f - cos(rl)), p.z - pv * sin(rl) * cos(p.yaw), p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, rl, low)
             player(g)
+            if (g.burst.shield > 0f) { val t = System.nanoTime() / 1e9f; val wl = light; light = 1f; for (k in 0 until 6) { val a = t * 1.6f + k * 1.047f; box(cos(a) * 0.75f, 0.9f + sin(t * 2f + k) * 0.35f, sin(a) * 0.75f, 0.05f, 0.16f, 0.05f, a, 0xCFEFFFL, 0.8f) }; light = wl }
             // from high up, a bright marker shows where you are
             if (g.camZoom > 0.5f) {
                 val k = (g.camZoom - 0.5f) * 3.6f; val wl = light; light = 1f
@@ -75,6 +83,55 @@ object Models {
             box(0f, 30f, 0f, w, 30f, w, 0f, col, 1f)
         }
         if (g.hasPin) beam(g.pinX, g.pinZ, 0x5AE0F0L, 0.12f)
+        // the thread of light: beads that run along the floor toward what comes next
+        val d0 = g.delve
+        if (d0.threadOn) {
+            val path = d0.path; val n = path.size / 3
+            if (n > 1) {
+                val t = (System.nanoTime() / 1e9f * 2.6f) % 1.5f
+                var s = t
+                while (s < min(n - 1f, 30f)) {
+                    val i = s.toInt(); val f = s - i
+                    val x = path[i * 3] + (path[i * 3 + 3] - path[i * 3]) * f; val z = path[i * 3 + 2] + (path[i * 3 + 5] - path[i * 3 + 2]) * f
+                    begin(x, path[1] + 0.22f + sin(s * 1.3f) * 0.06f, z, 0f, 1f, 0f, 0f, 1f)
+                    val k = 1f - s / 42f
+                    box(0f, 0f, 0f, 0.055f * k, 0.055f * k, 0.055f * k, 0.785f, 0xFFF0B8L, 1f)
+                    s += 1.5f
+                }
+            }
+            d0.goal?.let { gl ->
+                val t = System.nanoTime() / 1e9f
+                begin(gl[0] + 0.5f, gl[1] + 1.55f + sin(t * 3f) * 0.12f, gl[2] + 0.5f, t * 1.5f, 1f, 0f, 0f, 1f)
+                if (d0.hintBlock == null) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
+            }
+        }
+        d0.hintBlock?.let { hb ->
+            // a ring of light in front of the block, on whichever side is open
+            val t = System.nanoTime() / 1e9f; val pul = 0.42f + sin(t * 5f) * 0.05f
+            for ((nx, nz) in listOf(0 to 1, 0 to -1, 1 to 0, -1 to 0)) {
+                val o0 = g.world.get(hb[0] + nx, hb[1], hb[2] + nz); if (o0 != B.AIR) continue
+                begin(hb[0] + 0.5f + nx * 0.56f, hb[1] + 0.5f, hb[2] + 0.5f + nz * 0.56f, 0f, 1f, 0f, 0f, 1f)
+                val ax = if (nx == 0) 1f else 0f; val az = 1f - ax
+                box(0f, pul, 0f, 0.03f + ax * pul, 0.035f, 0.03f + az * pul, 0f, 0xFFE070L, 1f); box(0f, -pul, 0f, 0.03f + ax * pul, 0.035f, 0.03f + az * pul, 0f, 0xFFE070L, 1f)
+                box(ax * pul, 0f, az * pul, 0.035f, pul, 0.035f, 0f, 0xFFE070L, 1f); box(-ax * pul, 0f, -az * pul, 0.035f, pul, 0.035f, 0f, 0xFFE070L, 1f)
+                break
+            }
+        }
+        // an Aspect, answering your call
+        g.burst.show?.let { a ->
+            val b = g.burst; val k = min(1f, b.showT * 3f) * (if (b.showT > 2f) max(0.05f, (2.4f - b.showT) * 2.5f) else 1f)
+            ghost = a.color and 0xFFFFFFL
+            begin(b.sx, b.sy, b.sz, b.syaw, 1f, 0f, 0f, (if (a == Aspect.STAG) 2.3f else 2.7f) * k)
+            val fake = aspectMob; fake.walkPhase = b.showT * 6f; fake.vx = if (a == Aspect.STAG) 6f else 0f; fake.vz = 0f
+            fake.attackAnim = (1f - kotlin.math.abs(b.showT - 0.9f) * 1.6f).coerceIn(0f, 1f)
+            when (a) {
+                Aspect.KING -> { hollow(fake); for (c in 0 until 5) { val an = c * 1.256f; box(cos(an) * 0.16f, 1.98f, sin(an) * 0.16f, 0.035f, 0.1f, 0.035f, 0f, 0xFFFFFFL, 1f) } }
+                Aspect.MATRIARCH -> skeleton(fake, true)
+                Aspect.THORN -> { mossback(fake); for (c in 0 until 8) { val an = c * 0.785f; box(cos(an) * 0.5f, 1.0f + (c % 2) * 0.2f, sin(an) * 0.5f, 0.03f, 0.3f, 0.03f, an, 0xFFFFFFL, 1f) } }
+                else -> elk(fake)
+            }
+            ghost = -1L
+        }
         // what you tapped: a soft marker over it until you get there
         if (g.actKind != Game.Act.NONE) {
             val am = g.actMob
@@ -129,6 +186,8 @@ object Models {
                 MobType.HERON -> heron(m)
                 MobType.CAT -> cat(m)
                 MobType.DOG -> dog(m)
+                MobType.STRIDER -> strider(m, m === g.mount || m.tame)
+                MobType.RAVEN -> raven(m)
                 else -> person(m)
             }
             if (m.champion && !m.dead) {
@@ -140,6 +199,8 @@ object Models {
             }
         }
     }
+
+    private val aspectMob by lazy { Mob(MobType.HOLLOW, 0f, 0f, 0f) }
 
     private fun drops(g: Game, camX: Float, camZ: Float) {
         val t = System.nanoTime() / 1e9f
@@ -198,7 +259,7 @@ object Models {
         val p = g.player
         val sp = sqrt(p.vx * p.vx + p.vz * p.vz)
         val sw = sin(p.walkPhase * 2.2f) * min(0.8f, sp * 0.18f)
-        val atk = if (g.input.attack) sin(System.nanoTime() / 1e9f * 14f) * 0.9f else 0f
+        val atk = if (g.input.attack || (g.actKind == Game.Act.STRIKE && sp < 1f)) sin(System.nanoTime() / 1e9f * 14f) * 0.9f else 0f
         val h = g.hero; val cl = h.calling
         val cloak = cl.cloak; val skin = Looks.skins[h.skin.coerceIn(0, Looks.skins.size - 1)]; val trousers = shadeL(cl.tunic, 0.6f)
         val hairC = Looks.hairColors[h.hairColor.coerceIn(0, Looks.hairColors.size - 1)]
@@ -268,6 +329,7 @@ object Models {
         }
         // held item glints in the right hand; with nothing useful in hand, the weapon shows
         var held = g.hotbarItem()
+        if (g.shownTool != 0 && (g.input.attack || g.actKind == Game.Act.STRIKE)) held = g.shownTool
         val hdk = I.def(held).kind
         if (held == 0 || (hdk != Kind.TOOL && held != B.TORCH && held != B.LANTERN && I.def(held).slot != Slot.WEAPON)) held = g.weaponId().takeIf { it != 0 } ?: held
         if (held != 0 && I.def(held).slot == Slot.WEAPON) {
@@ -671,6 +733,32 @@ object Models {
         box(0.28f, 1.08f, 0f, 0.07f, 0.06f, 0.06f, 0f, 0xC8D0D8L)
         box(0.42f, 1.07f, 0f, 0.1f, 0.015f, 0.015f, 0f, 0xD8B040L)
         box(0.32f, 1.11f, 0f, 0.06f, 0.012f, 0.065f, 0f, 0x2A2A30L)
+    }
+
+    /** A tall, slate-feathered runner with a swept coral crest. Tame ones wear a saddle blanket. */
+    private fun strider(m: Mob, saddle: Boolean) {
+        val sp = min(1f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.14f); val sw = sin(m.walkPhase * 2.2f) * 0.85f * sp; val bob = kotlin.math.abs(cos(m.walkPhase * 2.2f)) * 0.06f * sp
+        val slate = 0x4E6A7CL; val dark = 0x36495AL; val cream = 0xE6D8BCL; val coral = 0xE0705AL; val shin = 0xB89A6AL
+        limb(0f, 0.95f, -0.16f, 0.5f, 0.09f, 0.08f, sw * 0.7f, slate); limb(0f, 0.95f, 0.16f, 0.5f, 0.09f, 0.08f, -sw * 0.7f, slate)
+        limb(0.25f * sin(sw), 0.5f, -0.16f, 0.5f, 0.035f, 0.035f, sw * 1.1f - 0.12f, shin); limb(-0.25f * sin(sw), 0.5f, 0.16f, 0.5f, 0.035f, 0.035f, -sw * 1.1f - 0.12f, shin)
+        box(0.1f + 0.5f * sin(sw), 0.03f, -0.16f, 0.13f, 0.03f, 0.08f, 0f, shin); box(0.1f - 0.5f * sin(sw), 0.03f, 0.16f, 0.13f, 0.03f, 0.08f, 0f, shin)
+        box(0f, 1.12f + bob, 0f, 0.42f, 0.24f, 0.25f, 0.08f, slate); box(0.18f, 1.06f + bob, 0f, 0.26f, 0.2f, 0.22f, 0f, cream)
+        box(-0.08f, 1.16f + bob, -0.27f, 0.32f, 0.16f, 0.05f, 0.15f, dark); box(-0.08f, 1.16f + bob, 0.27f, 0.32f, 0.16f, 0.05f, 0.15f, dark)
+        for (k in -1..1) box(-0.56f, 1.24f + bob + kotlin.math.abs(k) * -0.04f, k * 0.12f, 0.22f, 0.03f, 0.05f, -0.35f, if (k == 0) coral else dark)
+        box(0.46f, 1.45f + bob, 0f, 0.08f, 0.3f, 0.08f, -0.3f, slate); box(0.56f, 1.74f + bob, 0f, 0.07f, 0.2f, 0.07f, -0.1f, slate)
+        box(0.64f, 1.96f + bob, 0f, 0.14f, 0.1f, 0.095f, 0f, slate); box(0.82f, 1.93f + bob, 0f, 0.1f, 0.035f, 0.045f, -0.15f, 0x2E2A26L)
+        box(0.68f, 1.98f + bob, -0.1f, 0.025f, 0.028f, 0.01f, 0f, 0xF4E090L, 0.4f); box(0.68f, 1.98f + bob, 0.1f, 0.025f, 0.028f, 0.01f, 0f, 0xF4E090L, 0.4f)
+        for (k in 0 until 3) box(0.5f - k * 0.09f, 2.08f + bob + k * 0.03f, 0f, 0.12f, 0.022f, 0.025f, -0.5f - k * 0.15f, coral)
+        if (saddle) { box(-0.04f, 1.37f + bob, 0f, 0.2f, 0.03f, 0.27f, 0f, 0x8A3A4AL); box(-0.04f, 1.2f + bob, 0f, 0.12f, 0.16f, 0.3f, 0f, 0x6A2A38L); box(-0.2f, 1.44f + bob, 0f, 0.03f, 0.06f, 0.12f, 0f, 0xC8A850L) }
+    }
+
+    private fun raven(m: Mob) {
+        val flap = sin((System.nanoTime() / 1e9f + m.hoverPhase) * 9f); val ink = 0x1E2028L
+        box(0f, 0.25f, 0f, 0.2f, 0.09f, 0.09f, 0.15f, ink); box(-0.26f, 0.24f, 0f, 0.1f, 0.02f, 0.07f, 0f, 0x16181EL)
+        box(0.21f, 0.35f, 0f, 0.08f, 0.075f, 0.07f, 0f, 0x262832L); box(0.33f, 0.33f, 0f, 0.07f, 0.02f, 0.025f, -0.1f, 0x3A3A40L)
+        box(0.25f, 0.38f, -0.07f, 0.012f, 0.015f, 0.008f, 0f, 0xF0F0FFL, 0.8f); box(0.25f, 0.38f, 0.07f, 0.012f, 0.015f, 0.008f, 0f, 0xF0F0FFL, 0.8f)
+        for (side in listOf(-1f, 1f)) { box(-0.02f, 0.3f + flap * 0.09f, side * 0.2f, 0.13f, 0.015f, 0.13f, 0f, ink); box(-0.05f, 0.3f + flap * 0.24f, side * 0.42f, 0.1f, 0.012f, 0.12f, 0f, 0x16181EL) }
+        box(0.36f, 0.27f, 0f, 0.05f, 0.035f, 0.07f, 0.2f, 0xF0E8D0L, 0.35f)      // the letter
     }
 
     private fun cat(m: Mob) {
