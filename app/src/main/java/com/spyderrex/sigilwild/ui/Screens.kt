@@ -364,16 +364,15 @@ private fun Bars(h: Hud, modifier: Modifier) {
 private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective) {
     Column(Modifier.padding(top = 6.dp).width(250.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 6.dp)) {
         Text(o.title, color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        var current = true
-        for (s in o.steps) {
-            if (s.done) Text("✓ ${s.text}", color = Color(0xFF7AA86A), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
-            else if (current) { current = false; Text("➜ ${s.text}", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
-            else Text("○ ${s.text.substringBefore(". ")}", color = Dim, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 3.dp)) {
+        // the buttons sit at the top, clear of the thumb stick
+        if (o.canHint || o.canLeave) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 3.dp)) {
             if (o.canHint) Text("Hint", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Gold, RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.hint() } }.padding(horizontal = 14.dp, vertical = 5.dp))
             if (o.canLeave) Text("⇧ Return to the surface", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Color(0xFF9AE08A), RoundedCornerShape(10.dp)).clickable { vm.audio.click(); vm.post { it.delve.toSurface() } }.padding(horizontal = 12.dp, vertical = 5.dp))
         }
+        o.now?.let { Text("➜ ${it.text}", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
+        val left = o.steps.filter { !it.done && it !== o.now }
+        for (s in left.take(3)) Text("○ ${s.text.substringBefore(". ").substringBefore(" (")}", color = Dim, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+        val done = o.steps.count { it.done }; if (done > 0) Text("✓ $done of ${o.steps.size} done", color = Color(0xFF7AA86A), fontSize = 10.sp, lineHeight = 12.sp)
     }
 }
 
