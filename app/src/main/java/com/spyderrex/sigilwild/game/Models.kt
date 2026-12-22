@@ -227,6 +227,7 @@ object Models {
         if (g.wispT > 0f) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 10f) * 0.95f) }
         val held = g.hotbarItem()
         if (held == B.TORCH || held == B.LANTERN) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 9f) * 0.9f) }
+        else if (g.underground) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 11f) * 0.65f) }
         for (k in g.lights) {
             val (lx, ly, lz) = Game.unpack(k)
             val d = sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))

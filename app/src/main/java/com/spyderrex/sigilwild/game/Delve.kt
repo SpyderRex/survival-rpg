@@ -51,10 +51,21 @@ class Delve(private val g: Game) {
 
     // ------------------------------------------------------------------ sanctums
     private fun chestEmptied(x: Int, y: Int, z: Int): Boolean { val c = g.chests[Game.pack(x, y, z)] ?: return false; return (0 until c.size).all { c.counts[it] <= 0 } }
-    fun echoesFound(s: Sanctum) = s.pedestals.count { g.world.get(it[0], Sanctum.FY, it[1]) == B.PEDESTAL_EMPTY }
+    fun echoesFound(s: Sanctum) = s.pedestals.count { now(it[0], Sanctum.FY, it[1]) == B.PEDESTAL_EMPTY }
+
+    /** What's in a place's floor plan right now, even where the land isn't loaded: your changes over the original plan. */
+    private var plan: ((Int, Int, Int) -> Int)? = null
+    private fun now(x: Int, y: Int, z: Int): Int {
+        val id = g.world.get(x, y, z); if (id >= 0) return id
+        g.world.edits[(x shr 4).toLong() shl 32 or ((z shr 4).toLong() and 0xffffffffL)]?.get(com.spyderrex.sigilwild.engine.Chunk.idx(x and 15, y, z and 15))?.let { return it.toInt() }
+        return plan?.invoke(x, y, z) ?: -1
+    }
+    /** The echo you're being led to; it stays the same until you lift it. */
+    private var echoAt: IntArray? = null
 
     private fun sanctum(s: Sanctum, px: Int, pz: Int) {
         val key = g.skey(s); val fy = Sanctum.FY
+        plan = { x, y, z -> s.blockAt(x, y, z, 99) }
         val solved = key in g.solved
         val onFloor = g.player.y < fy + 1.6f
         val inChamber = px in s.cx0..s.cx0 + 7 && pz in s.cz0..s.cz0 + 7 && onFloor
@@ -65,7 +76,11 @@ class Delve(private val g: Game) {
         val tablet = intArrayOf(s.tabletX, s.tabletY, s.tabletZ)
         when (s.puzzle) {
             Sanctum.P_ECHOES -> {
-                val n = echoesFound(s); val left = s.pedestals.filter { g.world.get(it[0], fy, it[1]) != B.PEDESTAL_EMPTY }.minByOrNull { abs(it[0] - px) + abs(it[1] - pz) }
+                val n = echoesFound(s); val rest = s.pedestals.filter { now(it[0], fy, it[1]) != B.PEDESTAL_EMPTY }
+                // the nearest by walking, not by crow's flight
+                val left = rest.firstOrNull { e -> echoAt?.let { it[0] == e[0] && it[1] == e[1] } == true }
+                    ?: rest.minByOrNull { e -> (if (onFloor) paths(s, px, pz, intArrayOf(e[0], fy, e[1])).size else 0).let { if (it == 0) 99999 else it } }
+                echoAt = left
                 step("Take the echoes from their pedestals ($n/${s.pedestals.size})", solved || left == null, left?.let { intArrayOf(it[0], fy, it[1]) })
             }
             Sanctum.P_LATTICE -> {
@@ -102,13 +117,15 @@ class Delve(private val g: Game) {
         wasSolved = solved
         objective = Objective("SANCTUM  ·  ${Sanctum.puzzleNames[s.puzzle]}", steps, !solved && s.puzzle != Sanctum.P_ECHOES && inChamber, doneAll)
         goal = target
-        path = if (target != null && onFloor) route(px, pz, target!!, fy, s.shaftX0 + 1, minOf(s.oz, s.shaftZ0) + 1, s.ox + s.size, s.oz + s.size) else FloatArray(0)
+        path = if (target != null && onFloor) paths(s, px, pz, target!!) else FloatArray(0)
     }
 
+    private fun paths(s: Sanctum, px: Int, pz: Int, t: IntArray) = route(px, pz, t, Sanctum.FY, s.shaftX0 + 1, minOf(s.oz, s.shaftZ0) + 1, s.ox + s.size, s.oz + s.size)
     private fun ladderFoot(s: Sanctum) = intArrayOf(s.shaftX0 + 1, Sanctum.FY, s.shaftZ0 + 2)
 
     // ------------------------------------------------------------------ catacombs
     private fun catacomb(d: Dungeon, px: Int, pz: Int) {
+        plan = { x, y, z -> d.blockAt(x, y, z) }
         val fy = Dungeon.FY; val onFloor = g.player.y < fy + 1.6f
         val slain = d.key in g.bossesDown
         val (bx, by, bz) = d.bossChest()
@@ -148,7 +165,7 @@ class Delve(private val g: Game) {
                 if (nx !in x0..x1 || nz !in z0..z1) continue
                 val n = (nz - z0) * w + (nx - x0)
                 if (from[n] != -2) continue
-                val feet = g.world.get(nx, fy, nz); val head = g.world.get(nx, fy + 1, nz)
+                val feet = now(nx, fy, nz); val head = now(nx, fy + 1, nz)
                 if (feet < 0 || head < 0 || B.solid[feet] || B.solid[head]) continue
                 if (avoidPlates && feet == B.PLATE) continue
                 from[n] = c; q[b++] = n
@@ -231,7 +248,7 @@ class Delve(private val g: Game) {
     fun nearLadder(r: Float = 2.6f): IntArray? {
         val px = floor(g.player.x).toInt(); val py = floor(g.player.y + 0.1f).toInt(); val pz = floor(g.player.z).toInt()
         // around a Sanctum's stairwell the ladder is always the thing to reach for
-        val shaft = Sanctum.of(g.seed, Sanctum.regionOf(px), Sanctum.regionOf(pz))?.let { px in it.shaftX0 - 2..it.shaftX0 + 6 && pz in it.shaftZ0 - 2..it.shaftZ0 + 6 && (py > Sanctum.FY + 5 || px < it.ox) } == true
+        val shaft = listOf(Sanctum.of(g.seed, Sanctum.regionOf(px), Sanctum.regionOf(pz)), Sanctum.of(g.seed, 0, 0)).any { it != null && px in it.shaftX0 - 2..it.shaftX0 + 6 && pz in it.shaftZ0 - 2..it.shaftZ0 + 6 && (py > Sanctum.FY + 5 || px < it.ox) }
         val rr = if (shaft) 5f else r; val ri = rr.toInt() + 1
         var best: IntArray? = null; var bd = rr * rr
         for (dz in -ri..ri) for (dx in -ri..ri) {

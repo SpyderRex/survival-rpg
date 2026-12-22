@@ -34,6 +34,8 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         fun regionOf(v: Int) = floor(v / REGION.toFloat()).toInt()
 
         fun near(seed: Int, x: Int, z: Int): Sanctum? {
+            // the first Sanctum lies across the line between two regions, so it's always checked by its own bounds
+            if (x in 16..60 && z in -20..20) of(seed, 0, 0)?.let { if (it.containsXZ(x, z)) return it }
             val s = of(seed, regionOf(x), regionOf(z)) ?: return null
             return if (s.containsXZ(x, z)) s else null
         }

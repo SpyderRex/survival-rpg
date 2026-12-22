@@ -3438,7 +3438,7 @@ class Game(val seed: Int) {
         if (held == I.HEARTH_TOKEN) return "Home"
         if (ray.water) { if (held == I.SKIN_EMPTY) return "Fill"; if (held == I.ROD) return "Fish"; if (d.kind != Kind.BLOCK) return "Drink" }
         if (d.slot != Slot.NONE) return "Equip"
-        if (d.kind == Kind.FOOD) return "Eat"
+        if (d.kind == Kind.FOOD) return if (d.thirst > 0 && d.hunger == 0) "Drink" else "Eat"
         if (d.kind == Kind.POTION) return "Drink"
         if (ghostY > -999) return "Place"
         return "Use"

@@ -744,7 +744,7 @@ private fun PackMenu(vm: GameVM) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { vm.post { it.holdInHand(s) }; vm.closeMenu() }) { Text(if (I.isPlaceable(id)) "Place it" else "Hold in hand") }
                         if (d.slot != GSlot.NONE) Button(onClick = { vm.post { it.equipFrom(s) }; sel = -1 }) { Text(if (d.slot == GSlot.WEAPON) "Wield" else "Equip") }
-                        if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION) "Drink" else "Eat", color = Bone) }
+                        if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION || (d.thirst > 0 && d.hunger == 0)) "Drink" else "Eat", color = Bone) }
                         if (g.inv.counts[sel] > 1) OutlinedButton(onClick = { vm.post { it.splitStack(0, s) } }) { Text("Split", color = Bone) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -775,6 +775,8 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Row(Modifier.width(170.dp).background(Color(0x33FFFFFF), RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.text.BasicTextField(value = value, onValueChange = { onChange(it.take(20)) }, singleLine = true,
+            // Done puts the keyboard away so you can see what was found
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { focus.clearFocus() }),
             textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontSize = 13.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 7.dp),
             decorationBox = { inner -> if (value.isEmpty()) Text("Search…", color = Dim, fontSize = 13.sp); inner() })
