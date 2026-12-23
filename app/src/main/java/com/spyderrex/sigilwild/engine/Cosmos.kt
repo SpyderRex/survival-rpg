@@ -95,7 +95,7 @@ object Cosmos {
     private const val E = "ra th on is ar une ax ea or yn os ith a el ium ade us ora en"
     private val a = A.split(' '); private val e = E.split(' ')
     private fun word(s: Int, k: Int): String { val n = 1 + Noise.hashInt(k, 1, 0, s) % 2; val sb = StringBuilder(); for (i in 0 until n) sb.append(a[Noise.hashInt(k, 2 + i, 0, s) % a.size]); sb.append(e[Noise.hashInt(k, 9, 0, s) % e.size]); return sb.toString().replaceFirstChar { it.uppercase() } }
-    fun galaxyName(g: Int, seed: Int) = if (g == 0) "The Loom" else listOf("The ", "").let { (t, _) -> t + listOf("Lantern", "Broken Wheel", "Long Tide", "Ember Veil", "Sleeper", "Hollow Crown", "White Thorn", "Spindle", "Drowned Fire", "Last Garden")[Noise.hashInt(g, 5, 1, seed) % 10] + (if (g > 10) " ${roman(g / 10 + 1)}" else "") }
+    fun galaxyName(g: Int, seed: Int) = if (g == 0) "The Loom" else listOf("The ", "").let { (t, _) -> t + listOf("Lantern", "Broken Wheel", "Long Tide", "Ember Veil", "Sleeper", "Hollow Crown", "White Thorn", "Spindle", "Drowned Fire", "Last Garden")[(Noise.hashInt(3, 5, 1, seed) % 10 + g * 3) % 10] + (if (g > 10) " ${roman(g / 10 + 1)}" else "") }
     fun roman(n: Int): String { var k = n; val sb = StringBuilder(); for ((v, s) in listOf(10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")) while (k >= v) { sb.append(s); k -= v }; return sb.toString() }
 
     fun system(seed: Int, g: Int, sx: Int, sy: Int): StarSystem? {
