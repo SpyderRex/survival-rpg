@@ -260,7 +260,7 @@ private fun PlayLayer(vm: GameVM) {
         Pops(g)
         if (vm.showCross) Crosshair(hud)
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
-        hud.talk?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
+        hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(hud, Modifier); QuestChip(vm, hud) }
             QuestTracker(vm, hud)
@@ -276,6 +276,7 @@ private fun PlayLayer(vm: GameVM) {
                     hud.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                         hud.callName?.let { nm -> Pill("Call $nm", Color(0xFF9AC8E8)) { vm.audio.click(); vm.post { it.callStrider() } } }
+                        if (hud.shipCall) Pill("Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
                         val z = vm.camZoom
                         Pill(if (z < 0.12f) "◎ Near" else if (z < 0.6f) "◎ High" else "◎ Far", Gold) { vm.audio.click(); vm.setZoom(if (z < 0.12f) 0.4f else if (z < 0.6f) 0.85f else 0f) }
                     }
@@ -284,10 +285,10 @@ private fun PlayLayer(vm: GameVM) {
                 Minimap(vm, g, hud)
             }
         }
-        Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 70.dp))
+        Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = if (vm.quickOpen) 92.dp else 62.dp))
         Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
-        Hotbar(vm, g, hud, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp))
-        hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 62.dp)) }
+        if (hud.planTitle == null) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
+        hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             hud.bossName?.let { bn ->
                 Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -394,7 +395,9 @@ private fun QuestChip(vm: GameVM, h: Hud) {
 
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
-    h.objective?.let { ObjectiveCard(vm, it); return }
+    h.objective?.let { ObjectiveCard(vm, it)
+        h.gifts?.let { gf -> Text("✦ $gf", color = Color(0xFFC8A8FF), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp).widthIn(max = 250.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp)) }
+        return }
     h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.camp?.let { c ->
         Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
@@ -602,12 +605,25 @@ private fun HoldButton(label: String, size: Int, color: Color, modifier: Modifie
 @Composable
 private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     // everything fans out around Strike, within a thumb's reach. dx, dy: center, measured from the bottom right corner
-    Box(modifier.size(236.dp, 206.dp)) {
+    Box(modifier.size(250.dp, 206.dp)) {
         @Composable fun at(dx: Int, dy: Int, size: Int, content: @Composable () -> Unit) = Box(Modifier.align(Alignment.BottomEnd).offset(x = -(dx - size / 2).dp, y = -(dy - size / 2).dp).size(size.dp)) { content() }
         at(44, 44, 88) { HoldButton(h.attackLabel, 88, Color(0xFF8A3A2A), onDown = { g.input.attack = true }, onUp = { g.input.attack = false }) }
-        at(120, 104, 64) { HoldButton(h.useLabel, 64, Color(0xFF4A6A3A), onDown = { g.input.taps.add("use") }) }
+        // the world's button: talk, open, climb, board. It never touches what you carry, and it's quiet when there's nothing there
+        at(120, 104, 64) {
+            val use = h.useLabel
+            if (use != null) HoldButton(use, 64, Color(0xFF4A8A3A), onDown = { g.input.taps.add("use") })
+            else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape))
+        }
+        if (h.flying) {
+            at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
+            at(192, 84, 58) { HoldButton("Sink", 58, Color(0xFF4A4A6A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
+            h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.sky.auto = !it.sky.auto; it.sky.landing = false } } } }
+            return@Box
+        }
         at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
         at(188, 92, 54) { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
+        // what's in your hand has a button of its own, only while you hold something
+        h.item?.let { hand -> at(206, 32, 60) { HandButton(vm, g, hand) } }
         h.spell?.let { sp ->
             val col = Color(sp.color)
             at(48, 134, 60) { HoldButton(sp.title, 60, col.copy(red = col.red * 0.6f, green = col.green * 0.6f, blue = col.blue * 0.6f), small = true, onDown = { g.input.taps.add("cast") })
@@ -623,13 +639,53 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     }
 }
 
+/** The thing in your hand: tap to use it, ✕ to put it away. */
 @Composable
-private fun Hotbar(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
+private fun HandButton(vm: GameVM, g: Game, hand: Game.ItemAct) {
+    var pressed by remember { mutableStateOf(false) }
+    val col = if (hand.ready) Color(0xFF9A7A2A) else Color(0xFF3A3830)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(col.copy(alpha = if (pressed) 0.95f else 0.6f), CircleShape).border(2.dp, if (hand.ready) Gold else Color(0x55FFFFFF), CircleShape)
+            .pointerInput(Unit) { detectTapGestures(onPress = { pressed = true; g.input.taps.add("item"); tryAwaitRelease(); pressed = false }) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Image(vm.icon(hand.id), I.name(hand.id), modifier = Modifier.size(26.dp), filterQuality = FilterQuality.None)
+            Text(hand.label, color = Color.White, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        if (hand.n > 1) Text("${hand.n}", color = Color.White, fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
+        Box(Modifier.align(Alignment.TopStart).offset(x = (-14).dp, y = (-10).dp).size(30.dp).clickable { vm.audio.click(); vm.post { it.putAway() } }, contentAlignment = Alignment.Center) {
+            Text("✕", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.background(Color(0xDD5A2A2A), CircleShape).size(20.dp).padding(top = 3.dp))
+        }
+    }
+}
+
+/** Quick access: a small tab that opens into eight slots you choose. It closes by itself, so nothing is ever tapped by accident. */
+@Composable
+private fun QuickAccess(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
-    Row(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (i in 0 until 8) Slot(vm, g.inv, i, 44, selected = h.selected == i) {
-            val k = I.def(g.inv.ids[i]).kind
-            if (g.selected == i && g.inv.counts[i] > 0 && (k == Kind.FOOD || k == Kind.POTION)) { vm.audio.click(); vm.post { it.useFromPack(i) } } else g.selected = i
+    var touched by remember { mutableIntStateOf(0) }
+    if (!vm.quickOpen) {
+        Row(modifier.background(Glass, RoundedCornerShape(12.dp)).border(1.dp, Color(0x66E8C46A), RoundedCornerShape(12.dp)).clickable { vm.audio.click(); vm.quickOpen = true; touched++ }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("▴ Quick", color = Gold, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        return
+    }
+    if (!vm.quickPinned) LaunchedEffect(touched) { delay(6000); vm.quickOpen = false }
+    Column(modifier.background(Color(0xCC0E1118), RoundedCornerShape(10.dp)).border(1.dp, Color(0x66E8C46A), RoundedCornerShape(10.dp)).padding(4.dp)) {
+        Row(Modifier.width(373.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (h.item != null) "In hand: ${I.name(h.item.id)}. Tap it again to put it away." else "Tap to eat, drink, wear or hold.", color = Dim, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            Text("Choose items", color = Gold, fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.clickable { vm.audio.click(); vm.openMenu(Menu.PACK) }.padding(horizontal = 8.dp, vertical = 5.dp))
+            if (!vm.quickPinned) Text("▾ Close", color = Bone, fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.clickable { vm.audio.click(); vm.quickOpen = false }.padding(horizontal = 8.dp, vertical = 5.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (i in 0 until 8) Slot(vm, g.inv, i, 44, selected = h.item != null && h.selected == i) {
+                touched++
+                if (g.inv.counts[i] > 0) {
+                    vm.audio.click()
+                    val d = I.def(g.inv.ids[i]); val stay = d.kind == Kind.FOOD || d.kind == Kind.POTION
+                    vm.post { it.quickTap(i) }
+                    // something to hold: the tray gets out of the way so you can use it
+                    if (!stay && !vm.quickPinned) vm.quickOpen = false
+                } else vm.openMenu(Menu.PACK)
+            }
         }
     }
 }
@@ -713,6 +769,8 @@ private fun PackMenu(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var sel by remember { mutableIntStateOf(-1) }
+    // trading places: the item waiting for you to choose where it goes
+    var trade by remember { mutableIntStateOf(-1) }
     val st = remember { DragState() }
     FullPanel("Pack", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
@@ -723,15 +781,22 @@ private fun PackMenu(vm: GameVM) {
                     if (g.campStores().isNotEmpty()) { CardButton("⇩ Stash in camp", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashInCamp() }; sel = -1 }; Spacer(Modifier.width(6.dp)) }
                     CardButton("Sort", Gold) { vm.audio.click(); vm.post { it.sortPack() }; sel = -1 }
                 }
-                for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
-                    for (c in 0 until 8) { val i = row * 8 + c
-                        DragSlot(vm, st, 0, i, 44, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i) { sel = if (sel == i) -1 else i }
+                for (row in 0 until 4) {
+                    val quick = row == 0
+                    if (row < 2) Text(if (quick) "Quick access" + (if (trade >= 8) ": tap the one to trade with" else "") else if (trade in 0..7) "Pack: tap the one to trade with" else "Pack", color = if (quick) Gold else Bone, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+                    val lit = trade >= 0 && quick == (trade >= 8)
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 1.dp).then(if (quick || lit) Modifier.background(if (lit) Color(0x55E8C46A) else Color(0x22E8C46A), RoundedCornerShape(6.dp)) else Modifier)) {
+                        for (c in 0 until 8) { val i = row * 8 + c
+                            DragSlot(vm, st, 0, i, 42, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i || trade == i) {
+                                val tr = trade
+                                if (tr >= 0) { if ((tr >= 8) != (i >= 8)) { vm.audio.click(); vm.post { it.inv.swap(tr, i) }; sel = i }; trade = -1 } else sel = if (sel == i) -1 else i
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text("Equipped", color = Gold, fontSize = 12.sp)
+                Text("Equipped", color = Gold, fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (k in 0 until GSlot.COUNT) DragSlot(vm, st, 2, k, 44, g.equip[k], 1, g.equipMeta[k], g.equipWear[k], false, GSlot.names[k]) { vm.openMenu(Menu.HERO) }
+                    for (k in 0 until GSlot.COUNT) DragSlot(vm, st, 2, k, 42, g.equip[k], 1, g.equipMeta[k], g.equipWear[k], false, GSlot.names[k]) { vm.openMenu(Menu.HERO) }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -747,21 +812,29 @@ private fun PackMenu(vm: GameVM) {
                         if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION || (d.thirst > 0 && d.hunger == 0)) "Drink" else "Eat", color = Bone) }
                         if (g.inv.counts[sel] > 1) OutlinedButton(onClick = { vm.post { it.splitStack(0, s) } }) { Text("Split", color = Bone) }
                     }
+                    // quick access: put it there, take it out, or trade it for something else
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                        if (s >= 8) CardButton("＋ Add to quick access", Gold) { vm.audio.click(); if ((0..7).any { g.inv.counts[it] <= 0 }) { vm.post { it.toQuick(s) }; sel = -1 } else trade = s }
+                        else { CardButton("－ Remove from quick access", Gold) { vm.audio.click(); vm.post { it.fromQuick(s) }; sel = -1 }; CardButton("⇄ Swap", Color(0xFF9AC8E8)) { vm.audio.click(); trade = s } }
+                    }
+                    if (trade >= 0) Text(if (trade >= 8) "Quick access is full. Tap the item in it that this should trade places with." else "Tap the thing in your pack that should take its place.", color = Aether, fontSize = 12.sp, lineHeight = 15.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (Gear.isGear(id)) TextButton(onClick = { vm.post { it.salvage(s) }; sel = -1 }) { Text("Salvage") }
                         TextButton(onClick = { vm.post { it.dropSlot(s) }; sel = -1 }) { Text("Discard", color = Color(0xFFD08080)) }
                     }
-                    if (I.isPlaceable(id)) Text("Place it puts it in your hand and closes the pack: aim where it should go (a gold outline shows the spot) and tap Place.", color = Dim, fontSize = 11.sp)
+                    if (I.isPlaceable(id)) Text("Place it puts it in your hand and closes the pack: aim where it should go (a gold outline shows the spot) and tap the gold Place button. The ✕ on it puts the thing away again.", color = Dim, fontSize = 11.sp)
                     if (Gear.isGear(id)) Text("Salvage at a Workbench: " + Gear.salvage(id, g.inv.meta[sel]).joinToString(", ") { (rid, n) -> "$n ${I.name(rid)}" }, color = Dim, fontSize = 11.sp)
                 } else {
                     Text("Your pack", color = Gold, fontWeight = FontWeight.Bold)
+                    Text("The gold row is your quick access: the eight things the Quick button opens. Tap anything to add it, take it out or swap it, or just drag it there.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+                    Spacer(Modifier.height(6.dp))
                     Text("Weapons, armor, shields and charms have a rarity, shown by their border:", color = Dim, fontSize = 12.sp)
                     Row { for (r in 0 until 5) Text(Rarity.names[r] + "  ", color = Color(Rarity.colors[r]), fontSize = 12.sp) }
                     Text("✦ marks a magical trait. +N is how far it has been reinforced.", color = Dim, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     Text("Tap gear and Equip it, or open Hero to see everything you wear, reinforce it and enchant it.", color = Dim, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
-                    if (g.campStores().isNotEmpty()) { Text("Stash in camp puts everything except your top row (the hotbar) into your chests and stockpile. It still counts for crafting and building at home.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(8.dp)) }
+                    if (g.campStores().isNotEmpty()) { Text("Stash in camp puts everything except your quick access into your chests and stockpile. It still counts for crafting and building at home.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(8.dp)) }
                     Text("${g.inv.free()} empty slots", color = Bone, fontSize = 12.sp)
                 }
             }
@@ -1454,6 +1527,14 @@ private fun SettingsMenu(vm: GameVM) {
                     Column(Modifier.weight(1f)) { Text("Eat and drink for me", color = Bone); Text("When you're running low, you eat cooked food or drink a waterskin from your pack.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.autoEat, onCheckedChange = { vm.changeAutoEat(it) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Signs over things", color = Bone); Text("Faint labels float over stations, chests, buildings and people when you're near.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.signsOn, onCheckedChange = { vm.changeSigns(it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Keep quick access open", color = Bone); Text("Off: it stays tucked away and closes by itself.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.quickPinned, onCheckedChange = { vm.changeQuickPinned(it) })
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Show the aiming cross", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.showCross, onCheckedChange = { vm.changeShowCross(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Soft style", color = Bone); Text("Rounded hills and trees, painted textures, dusk colors. Off: crisp blocks and pixels.", color = Dim, fontSize = 11.sp) }
@@ -1469,14 +1550,22 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Sanctums and Catacombs show you what to do next, and a thread of light leads you there. Stuck on a puzzle? Tap Hint.
-· Tap a ladder (or the Climb button) and you climb all the way. Ladders, stairs and seals can't be broken.
-· Drag items between your pack, chests and what you wear. Tap an item to read about it.
-· Trees, plants and roofs fade when they'd hide you. The ◎ button by the map switches between near, high and far views.
-· Auto gathers and fights for you. Dodge rolls out of harm's way. Push the stick gently to sneak.
-· Threadburst: fight to fill the gauge, then unleash a finisher or call an Aspect.
-· Ravens bring letters about wrecked caravans, fallen stars, named beasts, travelers in trouble and bounties.
-· Striders can be tamed and ridden. Two people can travel with you, each helping in their own way.
+· Faint signs float over your stations, chests, buildings and people, so you always know what's what. Looms, racks, wells, forges, beds and chests have their own shapes now, too.
+· The green button is only for the world: Talk, Open, Climb, Drink. It never eats, wears or places anything, and people stop and wait for you.
+· Quick access is tucked into the Quick tab. Tap something there to eat, drink or wear it, or to hold it. What you hold gets its own gold button, with a ✕ to put it away.
+· In the Pack, tap anything to add it to quick access, take it out, or swap it.
+· Raise a Skydock (once your home is a village) and your people build you an airship. Fly anywhere, or let it fly itself to a pin.
+· The Deep: a dungeon with no bottom. Raise a Deepgate, or find one behind a Catacomb's guardian. Every floor is new, with a gift between floors and a guardian every fifth.
+· Pets eat straight from your pack, and drinking from a lake fills your waterskins.
+
+HANDS AND QUICK ACCESS
+Your hands are empty unless you choose something. Open Quick at the bottom left and tap: food and drink are used at once, gear is put on, and anything else goes in your hand. The gold button then says what it will do (Place, Fish, Till, Plant, Launch) and lights up when it can. Tap ✕ to put it away. If you like it always on screen, turn on Keep quick access open in Settings.
+
+THE AIRSHIP
+Climb the Skydock and tap Board, or tap Call ship by the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
+
+THE DEEP
+Step into a Deepgate. On every floor something keeps the way down shut: a Warden to beat, three runes to wake in the right order, three shards to find, or a guardian. The thread of light shows the way. Between floors you choose one of three gifts, which last until you leave. Go up through the gate behind you, or tap Surface, whenever you like: you keep everything you found, and lose nothing if you fall. Every fifth floor you pass becomes a place you can start from.
 
 THE WORLD
 Sigilwild goes on forever. Every direction holds new land: meadows, old forests, glass deserts, frozen wastes, drowned marshes, mountain spines, and the strange violet Weirdwood.
@@ -1485,17 +1574,17 @@ MOVING
 Left thumb stick: walk (push all the way to run). Drag anywhere on the right to look around. Jump with the blue button.
 
 GATHERING AND BUILDING
-TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush to gather it, an animal or Hollow to hunt or fight it, a person to talk, a chest, bench or door to use it, or a patch of ground to walk there. Holding a block, seeds or a hoe, tap where you want to place, plant or till. A small blue marker shows your target; touch the stick to stop. You can still aim with the center cross: hold Strike to break or hit what it points at (with nothing under it, Strike swings at the nearest creature in front of you), and tap Use to place, open, eat or drink (with nothing under it, Use reaches for the nearest person, chest, bench or door). Pick a hotbar slot along the bottom; any item in your Pack can be put in your hand.
+TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush to gather it, an animal or Hollow to hunt or fight it, a person to talk, a chest, bench or door to use it, or a patch of ground to walk there. Holding a block, seeds or a hoe, tap where you want to place, plant or till. A small blue marker shows your target; touch the stick to stop. You can still aim with the center cross: hold Strike to break or hit what it points at (with nothing under it, Strike swings at the nearest creature in front of you), and tap the green button to talk, open, climb or drink (with nothing under it, it reaches for the nearest person, chest, bench or door). Open Quick to hold something; any item in your Pack can be put in your hand.
 Punch trees for logs. Logs make planks, planks make sticks and a Workbench. A Workbench unlocks tools; a Furnace (from cobblestone) smelts ore, cooks food and makes glass. Coal and sticks make torches.
 
 QUESTS
 The tracker at the top left shows your current quest; tap it for the full Journal. The main quests walk you from your first tree to the Sanctums and all nine Sigils. Each dawn brings three Hearth tasks with rewards.
 
 HUNTING AND FOOD
-Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: aim at water and tap Use, then wait. Cook at a campfire or furnace.
+Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: hold it, aim at water and tap Fish, then wait. Cook at a campfire or furnace.
 
 WEAPONS, ARMOR AND GEAR
-Open Pack to see what you carry and Hero to see what you wear. You have six slots: weapon, shield, head, body, feet and a charm. Tap gear in your Pack and choose Equip (or hold it in your hand and tap Use).
+Open Pack to see what you carry and Hero to see what you wear. You have six slots: weapon, shield, head, body, feet and a charm. Tap gear in your Pack and choose Equip, or tap it in quick access.
 Weapons fight differently. Daggers are fast and crit often; swords are balanced; axes and maces hit hard and break Warden plate; spears reach far; bows shoot arrows; wands shoot bolts of will and strengthen your spells. With a bow or wand, Strike shoots at anything under the cross; up close to a block it still mines.
 Gear comes in five rarities: Common, Fine, Rare, Epic and Legendary. Rarer gear is stronger and may carry a magical trait (✦): fire, frost, lifesteal, swiftness, warding and more.
 At a Workbench, open Hero to Reinforce gear (up to +10, and it repairs it too) or Repair it. Aether gear needs an altar. At a Sanctum's altar you can Enchant gear with a new trait. Salvage unwanted gear at a Workbench for materials.
@@ -1529,14 +1618,14 @@ Creatures drop gear, which glows on the ground by its rarity; walk over it to pi
 The wild hides caches: abandoned camps, broken watchtowers, and waycairns (stacked stones marked with an X) with a hoard buried three blocks beneath. Some cairns mark a forgotten vault deep underground: dig down. Break old urns for small finds. Far Sight points to the nearest cache. The minimap (top right) shows what you have found; tap it for the big map.
 
 HOME: THE HEARTH
-Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unraveled comes within thirty paces. Tap Use on it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
+Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unraveled comes within thirty paces. Tap it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
 
 OTHER PEOPLE
-Survivors wander the wild and sometimes sit by old camps. Aim at one and tap Use to talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and two can travel with you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
+Survivors wander the wild and sometimes sit by old camps. Tap one, or aim at them and tap Talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and two can travel with you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
 Peddlers trade. Gray Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
 
 BUILDING AND SETTLEMENTS
-Anything you craft goes straight into your hand. A gold outline shows where a block will land; tap Place. In the Pack, "Place it" puts any block or tool in your hand.
+Anything you craft that can be placed goes straight into your hand. A gold outline shows where a block will land; tap the gold Place button. In the Pack, "Place it" puts any block or tool in your hand.
 Open Build for plans: tents, cabins, farms, wells, walls, lamp posts, then houses, workshops, storehouses and watchtowers, then taverns, shrines and markets, and a town hall. Choose one, aim at the ground (green outline: it fits), rotate it, and tap Build here. Materials come from your pack and the stockpile; your people raise it block by block, faster the more of them there are.
 Your home grows from a Camp to a Hamlet, Village, Town and City as people and buildings come. Each level unlocks new plans and widens the ground you can build on. When there are empty homes, new people arrive at dawn. Your people work at the buildings that suit them: foragers on the farms, smiths at the workshop, wardens on the towers.
 
@@ -1550,7 +1639,7 @@ THE GUIDE
 Under the orange camp card is a ➜ line: the very next thing to do, worked out for you. Its blue button does the fiddly part: Show me (a pillar of light marks the nearest stones, trees, grass, animals or station), Open Craft (with the right recipe at the top, outlined in blue), Hold it (puts the thing in your hand, ready to place), or Open Build (with the right blueprint first). You can turn it off in Settings.
 
 CAMP STORAGE
-In your camp (near your Hearth), everything in your chests and the stockpile counts when you craft or build, and every station you've built in camp counts as nearby, so you don't have to carry it all or run between benches. Away from home, a chest you're standing beside counts too. In the Pack, "Stash in camp" puts what you're carrying (except your hotbar) into camp storage. Chests are made by hand from 8 planks (Craft → Building, or search "chest").
+In your camp (near your Hearth), everything in your chests and the stockpile counts when you craft or build, and every station you've built in camp counts as nearby, so you don't have to carry it all or run between benches. Away from home, a chest you're standing beside counts too. In the Pack, "Stash in camp" puts what you're carrying (except quick access) into camp storage. Chests are made by hand from 8 planks (Craft → Building, or search "chest").
 
 WAYSTONES
 Build a Waystone at a workbench (12 cobblestone, 2 flint and a glimmer) and place it anywhere. Tap a waystone to step to any other waystone, or straight home to your Hearth. Your pets come with you.
@@ -1604,7 +1693,7 @@ RAIDS
 Once your home is a Hamlet, raiders may come at dusk. You'll hear drums. Your wardens and companion fight beside you; break the raid to win its spoils.
 
 CRAFTING STATIONS
-Tap Use on a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
+Tap a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP AND FINDING YOUR WAY
 Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Everything you build (your Hearth, beds, workbenches, furnaces, chests, campfires, settlement buildings), your boats, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
@@ -1619,7 +1708,7 @@ DIFFICULTY
 Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.
 
 SHELTER
-Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap Use to open) make a home. Tap a ladder to climb it from end to end; push the stick back to change direction.
+Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap to open) make a home. Tap a ladder to climb it from end to end; push the stick back to change direction.
 
 SURVIVAL
 You start with a stone blade, hide cap, coat and boots, a buckler, a bow with arrows, a knife, torches, a campfire and some food. Rain and night only make you chilly; real cold comes in the snow, high peaks, icy water and winter, and a roof over your head halves it. On Peaceful and Gentle, hunger, thirst and cold can weaken you but never kill you.
@@ -1681,7 +1770,7 @@ private fun ChestOverlay(vm: GameVM) {
                     }
                 }
                 Column {
-                    Text("In your pack (the top row is your hotbar)", color = Gold, fontSize = 13.sp)
+                    Text("In your pack (the top row is quick access)", color = Gold, fontSize = 13.sp)
                     for (row in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                         for (col in 0 until 8) { val i = row * 8 + col
                             DragSlot(vm, st, 0, i, 42, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], selO == 0 && selI == i) { if (g.inv.counts[i] > 0 && !(selO == 0 && selI == i)) { selO = 0; selI = i } else selO = -1 } }
@@ -1739,10 +1828,25 @@ private fun Pops(g: Game) {
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
     Canvas(Modifier.fillMaxSize()) {
         @Suppress("UNUSED_VARIABLE") val f = frame
+        val nc = drawContext.canvas.nativeCanvas
+        // signs first, faint, under everything else
+        for (s in g.signScreen) {
+            val x = s.fx * size.width; val y = s.fy * size.height
+            paint.textSize = 12.dp.toPx() * s.scale
+            val a = (s.alpha * 255).toInt().coerceIn(0, 255)
+            if (s.plaque) {
+                val w = paint.measureText(s.text) + 14.dp.toPx() * s.scale; val h = 17.dp.toPx() * s.scale
+                val tl = Offset(x - w / 2, y - h * 0.74f); val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                drawRoundRect(Color(0xFF0C0E14).copy(alpha = 0.42f * s.alpha), tl, Size(w, h), r)
+                drawRoundRect(Color(s.color).copy(alpha = 0.38f * s.alpha), tl, Size(w, h), r, style = Stroke(1.dp.toPx()))
+                // a wisp of a cord down to the thing it names
+                drawLine(Color(s.color).copy(alpha = 0.3f * s.alpha), Offset(x, tl.y + h), Offset(x, tl.y + h + 6.dp.toPx() * s.scale), 1.dp.toPx())
+            } else { paint.color = android.graphics.Color.argb(a * 3 / 4, 0, 0, 0); nc.drawText(s.text, x + 1.5f, y + 1.5f, paint) }
+            paint.color = (s.color and 0xFFFFFF) or (a shl 24); nc.drawText(s.text, x, y, paint)
+        }
         val list = g.popScreen
         if (list.isEmpty()) return@Canvas
         paint.textSize = 17.dp.toPx()
-        val nc = drawContext.canvas.nativeCanvas
         for (p in list) {
             val x = p.fx * size.width; val y = p.fy * size.height
             val a = (p.alpha * 255).toInt().coerceIn(0, 255)

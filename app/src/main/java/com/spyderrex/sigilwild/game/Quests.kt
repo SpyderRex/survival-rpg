@@ -108,6 +108,12 @@ object Quests {
             { it.stat("champion") }, listOf(I.HEAL_DRAUGHT to 3), 14),
         QuestDef("All Nine", "Gather every Sigil of the Loom, and decide what kind of thread you are.", "Know all nine Sigils", 9,
             { it.ranks.count { r -> r > 0 } }, listOf(I.GLIMMER to 10), 20, ::nearestUnsolved),
+        QuestDef("No Bottom", "Under every Deepgate is the same place, and it has no bottom. Raise a Deepgate from the Build menu, or find one behind a Catacomb's guardian. Every floor is new each time.", "Reach floor 5 of the Deep", 5,
+            { it.stat("deep_best") }, listOf(I.AETHER to 4, I.HEAL_DRAUGHT to 2), 16),
+        QuestDef("Wings", "Your people have been sewing something enormous. Raise a Skydock once your home is a village, and take the airship up.", "Fly your airship", 1,
+            { it.stat("fly") }, listOf(I.GLIMMER to 8), 16),
+        QuestDef("Deeper Still", "The guardians below remember every name but yours. Teach them.", "Reach floor 15 of the Deep", 15,
+            { it.stat("deep_best") }, listOf(I.ECHO to 4, I.AETHER to 8), 30),
     )
 
     const val FINALE = "The Loom goes on weaving, and so do you. The land is endless; so are its Sanctums, and every one deepens your Sigils. Build, wander, and remember."

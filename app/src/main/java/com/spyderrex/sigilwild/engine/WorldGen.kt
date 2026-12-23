@@ -123,7 +123,18 @@ class WorldGen(val seed: Int) {
     }
 
     /** Fills a chunk. Edits from the save are applied afterwards by the World. */
+    /** The floor of the Deep you're on, if any. */
+    @Volatile var deep: DeepFloor? = null
+    private fun generateDeep(c: Chunk) {
+        val f = deep?.takeIf { it.touches(c.cx, c.cz) }
+        val x0 = c.cx * 16; val z0 = c.cz * 16
+        for (z in 0 until 16) for (x in 0 until 16) for (y in 0 until Chunk.H)
+            c.setRaw(x, y, z, f?.blockAt(x0 + x, y, z0 + z) ?: if (y <= 1 || y == DeepFloor.FY + DeepFloor.H + 4) B.BEDROCK else if (y < DeepFloor.FY + DeepFloor.H + 4) B.STONE else B.AIR)
+        c.recomputeHeights()
+    }
+
     fun generate(c: Chunk) {
+        if (DeepFloor.isDeep(c.cx * 16, c.cz * 16)) { generateDeep(c); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
         val heights = IntArray(18 * 18)
         for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)

@@ -24,7 +24,7 @@ class Auto(private val g: Game) {
         if (!on) return
         if (stick) { pause = 1f; mine = false; return }
         if (pause > 0f) { pause -= dt; return }
-        if (g.dead || g.riding != null || g.planMode != null || g.delve.climbing || g.dialog != null) return
+        if (g.dead || g.riding != null || g.sky.flying || g.planMode != null || g.delve.climbing || g.dialog != null) return
         if (g.actKind == Game.Act.NONE) mine = false
         if (g.actKind != Game.Act.NONE && !mine) return      // you tapped something: that comes first
         if (g.hp < g.maxHp * 0.25f) { stop("Auto stopped: you're badly hurt."); return }

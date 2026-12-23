@@ -64,6 +64,7 @@ object Caches {
 
     /** The cache whose chest stands at this block, if any. */
     fun at(gen: WorldGen, x: Int, y: Int, z: Int): Cache? {
+        if (DeepFloor.isDeep(x, z)) return null
         val c = of(gen, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL)) ?: return null
         if (z != c.z || y != c.y) return null
         return if (x == c.x || (c.kind == VAULT && x == c.x2)) c else null
@@ -71,6 +72,7 @@ object Caches {
 
     /** The cache nearest to a point, within a few cells. */
     fun near(gen: WorldGen, px: Float, pz: Float, cells: Int, filter: (Cache) -> Boolean = { true }): Cache? {
+        if (DeepFloor.isDeep(px.toInt(), pz.toInt())) return null
         val cx = Math.floorDiv(px.toInt(), CELL); val cz = Math.floorDiv(pz.toInt(), CELL)
         var best: Cache? = null; var bd = Float.MAX_VALUE
         for (dz in -cells..cells) for (dx in -cells..cells) {

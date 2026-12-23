@@ -38,6 +38,7 @@ class Delve(private val g: Game) {
     }
 
     fun refresh() {
+        g.deep.floor?.let { deepFloor(it); return }
         val px = floor(g.player.x).toInt(); val pz = floor(g.player.z).toInt()
         val s = Sanctum.near(g.seed, px, pz)
         val d = if (s == null) Dungeon.at(g.seed, px, pz, g.world.gen) else null
@@ -47,6 +48,15 @@ class Delve(private val g: Game) {
             d != null && (d.inside(g.player.x, g.player.y, g.player.z) || (px in d.ex - 3..d.ex + 3 && pz in d.ez - 3..d.oz && g.player.y < d.surface - 1)) -> catacomb(d, px, pz)
             else -> { objective = null; path = FloatArray(0); goal = null; hintBlock = null }
         }
+    }
+
+    private fun deepFloor(f: com.spyderrex.sigilwild.engine.DeepFloor) {
+        plan = { x, y, z -> f.blockAt(x, y, z) }
+        val (steps, t) = g.deep.steps()
+        objective = Objective("THE DEEP  ·  FLOOR ${f.depth}", steps, false, true)
+        goal = t
+        val px = floor(g.player.x).toInt(); val pz = floor(g.player.z).toInt()
+        path = if (t != null && px in f.x0..f.x1 && pz in f.z0..f.z1) route(px, pz, t, com.spyderrex.sigilwild.engine.DeepFloor.FY, f.x0, f.z0, f.x1, f.z1) else FloatArray(0)
     }
 
     // ------------------------------------------------------------------ sanctums
@@ -213,6 +223,7 @@ class Delve(private val g: Game) {
     // ------------------------------------------------------------------ things that must stay
     /** Parts of a place you need to get in, out or finish it. They can't be broken. */
     fun essential(x: Int, y: Int, z: Int, id: Int): Boolean {
+        if (g.deep.active) return id == B.DEEP_GATE
         Sanctum.near(g.seed, x, z)?.let { s ->
             if (s.inShaft(x, z) && s.blockAt(x, y, z, g.world.gen.height(s.shaftX0 + 2, s.shaftZ0 + 2)) == id) return true
             if (y < Sanctum.FY + 6 && id == B.CHEST && x == s.chestX && z == s.chestZ) return true
@@ -220,6 +231,7 @@ class Delve(private val g: Game) {
         Dungeon.at(g.seed, x, z, g.world.gen)?.let { d ->
             if (abs(x - d.ex) <= 3 && abs(z - d.ez) <= 3 && d.blockAt(x, y, z) == id) return true
             val (bx, by, bz) = d.bossChest(); if (x == bx && y == by && z == bz && id == B.CHEST) return true
+            if (id == B.DEEP_GATE) return true
         }
         return false
     }
@@ -324,6 +336,7 @@ class Delve(private val g: Game) {
     /** Straight back up to the daylight, once a place is finished. */
     fun toSurface() {
         if (objective?.canLeave != true) return
+        if (g.deep.active) { g.deep.leave(); return }
         val px = floor(g.player.x).toInt(); val pz = floor(g.player.z).toInt()
         val s = Sanctum.near(g.seed, px, pz)
         val (x, z) = if (s != null) (s.shaftX0 - 2) to (s.shaftZ0 + 2) else { val d = Dungeon.at(g.seed, px, pz, g.world.gen) ?: return; (d.ex - 5) to d.ez }

@@ -52,7 +52,11 @@ enum class Plan(
     FORGEHALL("Aether Forge Hall", "A hall around an Aether Forge: brass, skyglass, aether lamps and stormbrands are made here.", 7, 7, 6,
         listOf(B.STONE_BRICK to 40, B.BRASS to 8, B.SKYGLASS to 8, I.STEEL to 4, I.AETHER to 2), 3),
     SPIRE("Aether Spire", "A needle of skyglass and brass that drinks the sky. The heart of an Aether City: the whole town glows, and nothing hostile walks within its light.", 5, 5, 22,
-        listOf(B.STONE_BRICK to 80, B.BRASS to 30, B.SKYGLASS to 40, B.AETHER_LAMP to 6, I.AETHER to 8), 5);
+        listOf(B.STONE_BRICK to 80, B.BRASS to 30, B.SKYGLASS to 40, B.AETHER_LAMP to 6, I.AETHER to 8), 5),
+    SKYDOCK("Skydock", "A tower with a mooring at the top, and the airship that ties up to it. Fly anywhere, over anything. Your people sew the envelope themselves.", 5, 5, 12,
+        listOf(B.PLANKS to 60, B.LOG to 16, I.CLOTH to 8, I.IRON to 8, I.AETHER to 3), 2),
+    DEEPGATE("Deepgate", "A gate onto the Deep, the dungeon that has no bottom: a new floor every time, gifts between them, and a guardian every fifth. Leave whenever you like.", 5, 3, 5,
+        listOf(B.COBBLE to 24, I.GLIMMER to 4), 0);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -185,6 +189,22 @@ enum class Plan(
                 for (x in 2..4) for (y in 0..1) put(x, y, D, B.AIR)
                 hipRoof(4, B.BRASS)
                 put(W / 2, 0, 2, B.AETHER_FORGE); put(1, 0, 1, B.BENCH); put(W - 1, 0, 1, B.CHEST); put(1, 2, 1, B.AETHER_LAMP); put(W - 1, 2, 1, B.AETHER_LAMP)
+            }
+            SKYDOCK -> {
+                box(0, W, 0, 11, 0, D, B.AIR)
+                box(0, W, -1, -1, 0, D, B.COBBLE)
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) for (y in 0..8) put(x, y, z, B.LOG)
+                for (y in 0..8) { put(2, y, 1, B.LOG); put(2, y, 2, B.LADDER) }
+                box(0, W, 9, 9, 0, D, B.PLANKS); put(2, 9, 2, B.LADDER); put(2, 9, 1, B.LOG)
+                for (z in 0..D) for (x in 0..W) if ((x == 0 || z == 0 || z == D) && !(x == 0 && z == 0) && !(x == 0 && z == D)) put(x, 10, z, B.FENCE)
+                for ((x, z) in listOf(0 to 0, 0 to D)) { put(x, 10, z, B.LOG); put(x, 11, z, B.LANTERN) }
+                put(1, 0, 3, B.LANTERN); box(1, 1, 4, 4, 0, 0, B.LOG); box(3, 3, 4, 4, D, D, B.LOG)
+            }
+            DEEPGATE -> {
+                box(0, W, 0, 4, 0, D, B.AIR)
+                box(0, W, -1, -1, 0, D, B.STONE_BRICK)
+                put(2, 0, 1, B.DEEP_GATE)
+                for (x in listOf(0, W)) { put(x, 0, D, B.POLISHED_STONE); put(x, 1, D, B.LANTERN) }
             }
             SPIRE -> {
                 box(0, W, -1, -1, 0, D, B.POLISHED_STONE)

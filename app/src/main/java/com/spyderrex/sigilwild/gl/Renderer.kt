@@ -264,6 +264,18 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
                 out.add(com.spyderrex.sigilwild.game.PopScreen(0.5f + cx / cw * 0.5f, 0.5f - cy / cw * 0.5f, pp.text, pp.color, (1f - pp.t / 1.1f).coerceIn(0f, 1f)))
             }
             g.popScreen = out
+            // the ghostly signs over things and people
+            val so = ArrayList<com.spyderrex.sigilwild.game.SignScreen>()
+            fun sign(x: Float, y: Float, z: Float, text: String, color: Int, a: Float, plaque: Boolean) {
+                val cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12]; val cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]; val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
+                if (cw <= 0.3f) return
+                val fx = 0.5f + cx / cw * 0.5f; val fy = 0.5f - cy / cw * 0.5f
+                if (fx < -0.1f || fx > 1.1f || fy < -0.1f || fy > 1.1f) return
+                so.add(com.spyderrex.sigilwild.game.SignScreen(fx, fy, text, color, a, (9f / cw).coerceIn(0.78f, 1.1f), plaque))
+            }
+            for (s in g.signs.list) if (s.a > 0.03f) sign(s.x, s.y, s.z, s.text, s.color, s.a, true)
+            for (m in g.signs.people()) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
+            g.signScreen = so
         }
         val dl = g.daylight
         val sunA = (g.time * 2 * PI).toFloat()

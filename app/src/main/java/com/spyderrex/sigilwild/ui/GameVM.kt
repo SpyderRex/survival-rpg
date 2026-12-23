@@ -120,7 +120,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTo(g: Game) {
-        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat
+        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat; g.signs.on = signsOn
     }
 
     // ---------------------------------------------------------------- character
@@ -133,6 +133,12 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun changeThread(v: Boolean) { threadOn = v; prefs.edit().putBoolean("thread", v).apply(); game?.delve?.threadOn = v }
     var autoEat by mutableStateOf(prefs.getBoolean("autoeat", true))
     fun changeAutoEat(v: Boolean) { autoEat = v; prefs.edit().putBoolean("autoeat", v).apply(); game?.autoEat = v }
+    var signsOn by mutableStateOf(prefs.getBoolean("signs", true))
+    fun changeSigns(v: Boolean) { signsOn = v; prefs.edit().putBoolean("signs", v).apply(); game?.signs?.on = v }
+    /** Quick access: tucked away until you open it, unless you'd rather keep it on screen. */
+    var quickPinned by mutableStateOf(prefs.getBoolean("quickpin", false))
+    fun changeQuickPinned(v: Boolean) { quickPinned = v; prefs.edit().putBoolean("quickpin", v).apply(); quickOpen = v }
+    var quickOpen by mutableStateOf(quickPinned)
     var buildFocus by mutableStateOf<com.spyderrex.sigilwild.game.Plan?>(null)
     var lookOnly = false
     fun startLookEdit() { val g = game ?: return; pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; lookOnly = true; menu = Menu.NONE; g.paused = true; screen = Screen.CREATE }

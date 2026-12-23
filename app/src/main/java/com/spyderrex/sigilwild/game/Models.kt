@@ -150,6 +150,8 @@ object Models {
             begin(b.x, b.y - 0.18f + sin(b.bob * 2f) * 0.03f, b.z, b.yaw, lightAt(g, b.x, b.y + 0.5f, b.z), 0f, sin(b.bob * 1.3f) * 0.04f, 1f)
             boat()
         }
+        if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
+            if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
@@ -371,6 +373,34 @@ object Models {
     }
 
     /** The walking dead of the Catacombs; the Matriarch is the same frame, grown huge and crowned in light. */
+    /** A wooden hull under a striped envelope, with fins, a wheel, lamps and a propeller. */
+    private fun airship(k: Sky) {
+        val wood = 0x8A5E34L; val dark = 0x563A22L; val brass = 0xC89A38L; val cream = 0xEADFC4L; val stripe = 0x2F6E86L; val wl = light
+        // hull
+        box(0f, -0.35f, 0f, 2.7f, 0.12f, 0.7f, 0f, dark); box(0f, 0.02f, 0f, 3.0f, 0.3f, 0.98f, 0f, wood); box(0f, 0.38f, 0f, 3.1f, 0.07f, 1.1f, 0f, dark)
+        for (s in intArrayOf(-1, 1)) { box(0f, 0.68f, 1.06f * s, 3.1f, 0.24f, 0.05f, 0f, wood); box(0f, 0.94f, 1.06f * s, 3.15f, 0.04f, 0.08f, 0f, brass) }
+        box(3.35f, 0.3f, 0f, 0.45f, 0.36f, 0.7f, 0.25f, wood); box(3.8f, 0.55f, 0f, 0.4f, 0.12f, 0.3f, 0.45f, brass); box(-3.1f, 0.55f, 0f, 0.12f, 0.5f, 1.05f, 0f, wood)
+        box(-1.0f, 0.85f, 0f, 0.06f, 0.42f, 0.06f, 0f, dark); box(-0.96f, 1.2f, 0f, 0.04f, 0.3f, 0.3f, 0f, brass)       // the wheel
+        // envelope: slices of a long, soft shape
+        for (i in -5..5) {
+            val x = i * 0.86f; val r = 1.95f * sqrt((1f - (i / 5.9f) * (i / 5.9f)).coerceAtLeast(0.02f)); val col = if (i % 2 == 0) cream else stripe
+            box(x, 4.7f, 0f, 0.44f, r, r * 0.52f, 0f, col); box(x, 4.7f, 0f, 0.44f, r * 0.52f, r, 0f, col); box(x, 4.7f, 0f, 0.44f, r * 0.82f, r * 0.82f, 0f, col)
+        }
+        box(5.0f, 4.7f, 0f, 0.3f, 0.35f, 0.35f, 0f, brass); box(0f, 2.7f, 0f, 3.6f, 0.06f, 0.1f, 0f, dark)
+        // fins, and ropes down to the hull
+        box(-4.7f, 6.0f, 0f, 0.8f, 0.75f, 0.06f, 0.35f, 0xC8503AL); box(-4.7f, 3.5f, 0f, 0.7f, 0.6f, 0.06f, -0.35f, 0xC8503AL); box(-4.7f, 4.7f, 1.3f, 0.75f, 0.06f, 0.8f, 0f, 0xC8503AL); box(-4.7f, 4.7f, -1.3f, 0.75f, 0.06f, 0.8f, 0f, 0xC8503AL)
+        for (s in intArrayOf(-1, 1)) for (x in floatArrayOf(-2.6f, -0.9f, 0.9f, 2.6f)) box(x, 1.95f, 1.02f * s, 0.03f, 1.05f, 0.03f, 0f, 0xD8C8A0L)
+        // propeller at the stern
+        val a = k.bob * (3f + k.speed * 2.2f)
+        box(-3.5f, 0.5f, 0f, 0.35f, 0.08f, 0.08f, 0f, brass)
+        for (q in 0..1) { val t = a + q * 1.571f; val s = sin(t); val c = cos(t); box(-3.85f, 0.5f + s * 0.45f, c * 0.45f, 0.04f, 0.1f + kotlin.math.abs(s) * 0.42f, 0.1f + kotlin.math.abs(c) * 0.42f, 0f, dark); box(-3.85f, 0.5f - s * 0.45f, -c * 0.45f, 0.04f, 0.1f + kotlin.math.abs(s) * 0.42f, 0.1f + kotlin.math.abs(c) * 0.42f, 0f, dark) }
+        light = 1f
+        box(3.0f, 1.25f, 0.95f, 0.12f, 0.16f, 0.12f, 0f, 0xFFD890L, 1f); box(3.0f, 1.25f, -0.95f, 0.12f, 0.16f, 0.12f, 0f, 0xFFD890L, 1f); box(-2.9f, 1.25f, 0f, 0.12f, 0.16f, 0.12f, 0f, 0xFFD890L, 1f)
+        light = wl
+        // a rope ladder when it waits for you
+        if (!k.flying || k.landing) for (i in 0 until 9) { box(0.9f, 0.1f - i * 0.5f, 1.2f, 0.26f, 0.03f, 0.03f, 0f, wood); box(0.66f, -0.15f - i * 0.5f, 1.2f, 0.02f, 0.25f, 0.02f, 0f, 0xD8C8A0L); box(1.14f, -0.15f - i * 0.5f, 1.2f, 0.02f, 0.25f, 0.02f, 0f, 0xD8C8A0L) }
+    }
+
     private fun boat() {
         val wood = 0x7A5634L; val dark = 0x4E3622L
         box(0f, 0.06f, 0f, 1.0f, 0.06f, 0.42f, 0f, dark)                      // hull floor

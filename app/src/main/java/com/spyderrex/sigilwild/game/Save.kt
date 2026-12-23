@@ -42,6 +42,7 @@ object Save {
             }
             // v2: quests and counters
             o.writeInt(g.questIndex); o.writeInt(g.taskDay); o.writeInt(g.tasksDone)
+            g.sky.store()
             o.writeInt(g.stats.size); for ((k, v) in g.stats) { o.writeUTF(k); o.writeInt(v) }
             o.writeInt(g.tasks.size)
             for (t in g.tasks) { o.writeUTF(t.title); o.writeUTF(t.key); o.writeInt(t.target); o.writeInt(t.start); o.writeInt(t.xp); o.writeInt(t.rewardId); o.writeInt(t.rewardN); o.writeBoolean(t.done) }
@@ -238,6 +239,7 @@ object Save {
             }
             // you begin with an empty hand; a blade you fought with from the old hotbar is properly equipped
             if (g.equip[Slot.WEAPON] == 0 && hadInHand in 0 until g.inv.size && I.def(g.inv.ids[hadInHand]).slot == Slot.WEAPON && g.inv.counts[hadInHand] > 0) g.equipFrom(hadInHand)
+            g.deep.load(); g.sky.load()
             g.refreshGear(); g.applyDifficulty()
             readMap(g, File(file.path + ".map"))
             g.say("You remember where you were.")

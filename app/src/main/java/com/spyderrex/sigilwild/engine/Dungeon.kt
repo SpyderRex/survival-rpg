@@ -45,12 +45,14 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
 
         /** The dungeon whose bounds contain this column, if any. */
         fun at(seed: Int, x: Int, z: Int, gen: WorldGen): Dungeon? {
+            if (DeepFloor.isDeep(x, z)) return null
             val rx = regionOf(x); val rz = regionOf(z)
             for (dz in -1..0) for (dx in -1..0) { val d = of(seed, rx + dx, rz + dz, gen) ?: continue; if (d.contains(x, z)) return d }
             return null
         }
 
         fun nearest(seed: Int, x: Float, z: Float, gen: WorldGen, r: Int = 2): Dungeon? {
+            if (DeepFloor.isDeep(x.toInt(), z.toInt())) return null
             val rx = regionOf(x.toInt()); val rz = regionOf(z.toInt())
             var best: Dungeon? = null; var bd = Float.MAX_VALUE
             for (dz in -r..r) for (dx in -r..r) { val d = of(seed, rx + dx, rz + dz, gen) ?: continue; val dd = (d.ex - x) * (d.ex - x) + (d.ez - z) * (d.ez - z); if (dd < bd) { bd = dd; best = d } }
@@ -114,6 +116,16 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
     fun roomCentre(i: Int, j: Int) = (ox + i * CELL + CELL / 2 + 0.5f) to (oz + j * CELL + CELL / 2 + 0.5f)
     fun isBossRoom(x: Int, z: Int) = cellOf(x, z) == (bossI to bossJ)
     fun bossChest(): Triple<Int, Int, Int> { val (cx, cz) = roomCentre(bossI, bossJ); return Triple(cx.toInt(), FY, cz.toInt() + 2) }
+    /** Behind the guardian, a gate to the Deep, against a wall of its hall that has no door. */
+    val deepGate: IntArray? by lazy {
+        val (cx, cz) = roomCentre(bossI, bossJ); val x = cx.toInt(); val z = cz.toInt()
+        when {
+            bossJ == 0 || !open(bossI, bossJ - 1, bossI, bossJ) -> intArrayOf(x, FY, z - 4)
+            bossI == 0 || !open(bossI - 1, bossJ, bossI, bossJ) -> intArrayOf(x - 4, FY, z)
+            bossI == n - 1 || !open(bossI, bossJ, bossI + 1, bossJ) -> intArrayOf(x + 4, FY, z)
+            else -> null
+        }
+    }
     fun lootChest(i: Int, j: Int): Triple<Int, Int, Int>? = if (loot[i][j]) Triple(ox + i * CELL + 2, FY, oz + j * CELL + 2) else null
 
     /** Block at a position, or -1 to leave the world as it is. */
@@ -179,6 +191,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
             if (abs(dx) == 3 && abs(dz) == 3 && y < top) return B.POLISHED_STONE          // four great pillars
             if (abs(dx) == 3 && abs(dz) == 3 && y == top - 1) return B.LANTERN
             if (dx == 0 && dz == 2 && y == FY) return B.CHEST
+            deepGate?.let { if (x == it[0] && y == it[1] && z == it[2]) return B.DEEP_GATE }
             if (dx == 0 && dz == 3 && y == FY) return B.ALTAR_USED
             return B.AIR
         }
