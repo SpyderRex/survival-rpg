@@ -376,6 +376,14 @@ object Atlas {
         tile(T.LOOM); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8A6438, 0.8f + n(x, y, 150) * 0.2f))
         for (y in 2..13) for (x in 2..13) set(x, y, if (x % 2 == 0) rgb(0xE0D8C0, 0.9f) else rgb(0xB8A880, 0.9f))
         for (x in 2..13) { set(x, 7, rgb(0xC84A4A)); set(x, 8, rgb(0xC84A4A)) }
+        // cloth, hides and metal for the camp's furniture
+        tile(T.STEEL); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8E969E, 0.72f + n(x, y / 3, 180) * 0.35f)); for (x in 0 until 16) set(x, 0, rgb(0xC8D0D8))
+        tile(T.HIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xC09468, 0.82f + n(x / 3, y / 3, 181) * 0.3f)); for (k in 0 until 9) set((n(k, 1, 182) * 14).toInt() + 1, (n(k, 2, 182) * 14).toInt() + 1, rgb(0x8A6238))
+        tile(T.JERKY); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(if (n(x, y / 2, 183) < 0.18f) 0xE0A890 else 0xA8402E, 0.8f + n(x, y, 184) * 0.3f))
+        tile(T.WARP); for (y in 0 until 16) for (x in 0 until 16) set(x, y, if (x % 2 == 0) rgb(0xF2EAD2, 0.92f + n(x, y, 185) * 0.1f) else rgb(0x9A8A68, 0.85f))
+        tile(T.WEAVE); for (y in 0 until 16) for (x in 0 until 16) { val band = (y / 2) % 6; val c = when (band) { 0 -> 0xC84A4A; 1, 5 -> 0xE8DCC0; 2, 4 -> 0x3A7A9A; else -> 0xE0A840 }; set(x, y, rgb(if (band == 3 && x % 4 < 2) 0xC84A4A else c, 0.88f + ((x + y) % 2) * 0.12f)) }
+        tile(T.CANVAS); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xE6DCC4, 0.86f + n(x, y, 186) * 0.1f + ((x + y) % 2) * 0.05f))
+        tile(T.DEEP); for (y in 0 until 16) for (x in 0 until 16) { val a = kotlin.math.atan2(y - 7.5f, x - 7.5f); val d = kotlin.math.sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)); val k = kotlin.math.sin(a * 3f + d * 0.9f) * 0.5f + 0.5f; set(x, y, mix(0x1A0E3A, if (n(x, y, 187) > 0.93f) 0xFFFFFF else 0x9A5AE8, k * (1f - d / 14f))) }
         tile(T.GATE); clear(); for (y in 0 until 16) { set(0, y, rgb(0x6B4A2B)); set(1, y, rgb(0x8A6438)); set(14, y, rgb(0x8A6438)); set(15, y, rgb(0x6B4A2B)) }
         for (x in 0 until 16) { set(x, 2, rgb(0x9A7448)); set(x, 3, rgb(0x6B4A2B)); set(x, 12, rgb(0x9A7448)); set(x, 13, rgb(0x6B4A2B)) }
         for (k in 0 until 12) { set(2 + k, 3 + k * 9 / 12, rgb(0x9A7448)); set(3 + k, 3 + k * 9 / 12, rgb(0x6B4A2B)) }

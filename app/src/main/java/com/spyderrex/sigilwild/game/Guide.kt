@@ -30,7 +30,7 @@ object Guide {
     fun step(g: Game, goal: Goal): Step = when (goal) {
         is Goal.Place -> place(g, goal.id)
         is Goal.Have -> have(g, goal.id, goal.n, 0) ?: Step("You have enough ${I.name(goal.id)}.", null, NONE)
-        is Goal.Hearth -> if (g.hasHome) Step("Your Hearth burns.", null, NONE) else place(g, B.HEARTH, "A Hearth makes this place home: your people gather there and your stockpile lives there. Hold the Hearthstone, aim at flat ground where you want your town, and tap Use.")
+        is Goal.Hearth -> if (g.hasHome) Step("Your Hearth burns.", null, NONE) else place(g, B.HEARTH, "A Hearth makes this place home: your people gather there and your stockpile lives there. Hold the Hearthstone, aim at flat ground where you want your town, and tap Place.")
         is Goal.Build -> build(g, goal.plan)
         is Goal.Till -> if (g.inv.count(I.HOE) == 0) have(g, I.HOE, 1, 0)!! else Step("Hold the Hoe, aim at grass or dirt and tap Till. Make a few rows.", "Hold the Hoe", HOLD, item = I.HOE)
         is Goal.Plant -> {
@@ -52,7 +52,7 @@ object Guide {
     }
 
     private fun place(g: Game, id: Int, how: String? = null): Step {
-        if (g.inv.count(id) > 0) return Step(how ?: "Hold the ${I.name(id)}, aim at the ground where you want it and tap Use.", "Hold it", HOLD, item = id)
+        if (g.inv.count(id) > 0) return Step(how ?: "Hold the ${I.name(id)}, aim at the ground where you want it and tap Place.", "Hold it", HOLD, item = id)
         return have(g, id, 1, 0) ?: Step("Hold the ${I.name(id)} and place it.", "Hold it", HOLD, item = id)
     }
 

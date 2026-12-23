@@ -111,6 +111,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     val id = nextId++
     val maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     var npc: Npc? = null
+    /** Someone who has noticed you want to talk stands still for a moment. */
+    var attend = 0f
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var allyCd = 0f
     var barkT = 0f
     var raider = false; var archer = false
@@ -248,8 +250,9 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
             if (gd > 1.6f) { wantX = gx / gd; wantZ = gz / gd; if (gd > 6f) speed *= 1.5f } else { wantX = 0f; wantZ = 0f }
         }
-        if (type.person && !hasGoal && dist < 3.5f) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
-        if (wantX == 0f && wantZ == 0f && !aggro && !(type.person && (hasGoal || dist < 3.5f))) {
+        if (attend > 0f) attend -= dt
+        if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
+        if (wantX == 0f && wantZ == 0f && !aggro && !(type.person && (hasGoal || attend > 0f || dist < 3.5f))) {
             wanderT -= dt
             if (wanderT <= 0) { wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f }
             if (!wanderYaw.isNaN()) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }

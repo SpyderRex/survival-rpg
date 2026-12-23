@@ -27,10 +27,11 @@ object T {
     const val WELL_TOP = 96; const val WELL_SIDE = 97; const val SMELTER = 98; const val SMELTER_TOP = 99; const val TANNING = 100; const val DRYING = 101
     const val LOOM = 102; const val GATE = 103; const val GATE_OPEN = 104; const val SPIKES = 105; const val SPROUT = 106; const val ROOTS = 107
     const val PEBBLES = 108; const val BRANCH = 109; const val AETHER_LAMP = 110; const val BRASS = 111; const val SKYGLASS = 112; const val FORGE_SIDE = 113; const val FORGE_TOP = 114; const val CLOCK = 115; const val WAYSTONE = 116
-    const val COUNT = 117
+    const val STEEL = 117; const val HIDE = 118; const val JERKY = 119; const val WARP = 120; const val WEAVE = 121; const val CANVAS = 122; const val DEEP = 123
+    const val COUNT = 124
 }
 
-object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4 }
+object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4; const val PROP = 5 }
 object Tool { const val NONE = 0; const val PICK = 1; const val AXE = 2; const val SHOVEL = 3 }
 
 class BlockDef(
@@ -72,7 +73,7 @@ object B {
     const val ASH = 75; const val BASALT = 76; const val EMBER_VENT = 77; const val MYCEL = 78; const val STEM = 79; const val CAP_RED = 80; const val CAP_BLUE = 81; const val BLOSSOM_LEAVES = 82
     const val WELL = 83; const val SMELTER = 84; const val TANNING_RACK = 85; const val DRYING_RACK = 86; const val LOOM = 87
     const val GATE = 88; const val GATE_OPEN = 89; const val SPIKES = 90; const val SPROUT_WHEAT = 91; const val SPROUT_ROOT = 92; const val ROOTS = 93
-    const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100; const val WAYSTONE = 101
+    const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100; const val WAYSTONE = 101; const val DEEP_GATE = 102
     const val COUNT = 102
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
@@ -99,9 +100,9 @@ object B {
         d(BlockDef(CLAY, "Clay", hardness = 0.7f, tool = Tool.SHOVEL, top = T.CLAY))
         d(BlockDef(BRICK, "Brick", hardness = 2.2f, tool = Tool.PICK, tier = 1, top = T.BRICK))
         d(BlockDef(TORCH, "Torch", shape = Shape.TORCH, solid = false, opaque = false, light = 14, hardness = 0.05f, top = T.TORCH))
-        d(BlockDef(BENCH, "Workbench", hardness = 1.2f, tool = Tool.AXE, top = T.BENCH_TOP, side = T.BENCH_SIDE, bottom = T.PLANKS, interact = true))
-        d(BlockDef(FURNACE, "Furnace", hardness = 2.2f, tool = Tool.PICK, tier = 1, top = T.FURNACE_SIDE, side = T.FURNACE_FRONT, light = 6, interact = true))
-        d(BlockDef(CHEST, "Chest", hardness = 1.2f, tool = Tool.AXE, top = T.CHEST_SIDE, side = T.CHEST_FRONT, interact = true))
+        d(BlockDef(BENCH, "Workbench", shape = Shape.PROP, opaque = false, hardness = 1.2f, tool = Tool.AXE, top = T.BENCH_TOP, side = T.BENCH_SIDE, bottom = T.PLANKS, interact = true))
+        d(BlockDef(FURNACE, "Furnace", shape = Shape.PROP, opaque = false, hardness = 2.2f, tool = Tool.PICK, tier = 1, top = T.FURNACE_SIDE, side = T.FURNACE_FRONT, light = 6, interact = true))
+        d(BlockDef(CHEST, "Chest", shape = Shape.PROP, opaque = false, hardness = 1.2f, tool = Tool.AXE, top = T.CHEST_SIDE, side = T.CHEST_FRONT, interact = true))
         d(BlockDef(ANCIENT, "Ancient Stone", hardness = 99f, top = T.ANCIENT, breakable = false))
         d(BlockDef(ANCIENT_FLOOR, "Ancient Floor", hardness = 99f, top = T.ANCIENT_FLOOR, breakable = false))
         d(BlockDef(GLYPH_OFF, "Dim Glyph", hardness = 99f, top = T.GLYPH_OFF, breakable = false, interact = true))
@@ -117,9 +118,9 @@ object B {
         d(BlockDef(CACTUS, "Cactus", opaque = false, hardness = 0.5f, top = T.CACTUS_TOP, side = T.CACTUS_SIDE))
         d(BlockDef(BERRY_BUSH, "Duskberry Bush", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.1f, top = T.BERRY, drop = 140, replaceable = true))
         d(BlockDef(BEDROCK, "Bedrock", top = T.BEDROCK, breakable = false, hardness = 99f))
-        d(BlockDef(LANTERN, "Lantern", opaque = false, light = 15, hardness = 0.5f, top = T.LANTERN))
+        d(BlockDef(LANTERN, "Lantern", shape = Shape.PROP, opaque = false, light = 15, hardness = 0.5f, top = T.LANTERN))
         d(BlockDef(MOSSY, "Mossy Ancient Stone", hardness = 99f, top = T.MOSSY, breakable = false))
-        d(BlockDef(BED, "Bedroll", shape = Shape.FLAT, solid = false, opaque = false, hardness = 0.3f, top = T.BED_TOP, side = T.BED_SIDE, interact = true))
+        d(BlockDef(BED, "Bedroll", shape = Shape.PROP, opaque = false, solid = false, hardness = 0.3f, top = T.BED_TOP, side = T.BED_SIDE, interact = true))
         d(BlockDef(PLATE, "Pressure Plate", shape = Shape.FLAT, solid = false, opaque = false, hardness = 99f, top = T.PLATE, breakable = false))
         d(BlockDef(PALE_LOG, "Paleheart Log", hardness = 1.4f, tool = Tool.AXE, top = T.PALE_LOG_TOP, side = T.PALE_LOG))
         d(BlockDef(VIOLET_LEAVES, "Violet Leaves", opaque = false, light = 2, hardness = 0.25f, top = T.VIOLET_LEAVES, drop = -1))
@@ -130,17 +131,17 @@ object B {
         d(BlockDef(SANDSTONE, "Sandstone", hardness = 1.2f, tool = Tool.PICK, tier = 1, top = T.SANDSTONE))
         d(BlockDef(MUD, "Mud", hardness = 0.5f, tool = Tool.SHOVEL, top = T.MUD))
         d(BlockDef(REED, "Reed", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.REED, drop = 133, replaceable = true))
-        d(BlockDef(CAMPFIRE, "Campfire", shape = Shape.CROSS, solid = false, opaque = false, light = 13, hardness = 0.4f, top = T.CAMPFIRE, interact = true))
-        d(BlockDef(DOOR, "Door", opaque = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR, interact = true))
-        d(BlockDef(DOOR_OPEN, "Open Door", solid = false, opaque = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR_OPEN, drop = DOOR, interact = true))
-        d(BlockDef(LADDER, "Ladder", solid = false, opaque = false, hardness = 0.4f, tool = Tool.AXE, top = T.LADDER))
+        d(BlockDef(CAMPFIRE, "Campfire", shape = Shape.PROP, opaque = false, solid = false, light = 13, hardness = 0.4f, top = T.CAMPFIRE, interact = true))
+        d(BlockDef(DOOR, "Door", shape = Shape.PROP, opaque = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR, interact = true))
+        d(BlockDef(DOOR_OPEN, "Open Door", shape = Shape.PROP, opaque = false, solid = false, hardness = 1.0f, tool = Tool.AXE, top = T.DOOR_OPEN, drop = DOOR, interact = true))
+        d(BlockDef(LADDER, "Ladder", shape = Shape.PROP, opaque = false, solid = false, hardness = 0.4f, tool = Tool.AXE, top = T.LADDER))
         d(BlockDef(THATCH, "Thatch", hardness = 0.4f, top = T.THATCH, side = T.THATCH_SIDE))
         d(BlockDef(STONE_BRICK, "Stone Bricks", hardness = 2.0f, tool = Tool.PICK, tier = 1, top = T.STONE_BRICK))
         d(BlockDef(GRAVEL, "Gravel", hardness = 0.6f, tool = Tool.SHOVEL, top = T.GRAVEL))
         d(BlockDef(CAIRN, "Waycairn", hardness = 1.8f, tool = Tool.PICK, tier = 1, top = T.CAIRN_TOP, side = T.CAIRN, drop = COBBLE))
         d(BlockDef(CRACKED_BRICK, "Cracked Bricks", hardness = 1.4f, tool = Tool.PICK, tier = 1, top = T.CRACKED_BRICK, drop = COBBLE))
-        d(BlockDef(URN, "Old Urn", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.15f, top = T.URN, drop = -1))
-        d(BlockDef(HEARTH, "Hearthstone", hardness = 2.0f, tool = Tool.PICK, light = 13, top = T.HEARTH_TOP, side = T.HEARTH_SIDE, interact = true))
+        d(BlockDef(URN, "Old Urn", shape = Shape.PROP, opaque = false, solid = false, hardness = 0.15f, top = T.URN, drop = -1))
+        d(BlockDef(HEARTH, "Hearthstone", shape = Shape.PROP, opaque = false, hardness = 2.0f, tool = Tool.PICK, light = 13, top = T.HEARTH_TOP, side = T.HEARTH_SIDE, interact = true))
         d(BlockDef(ROOF_TILES, "Roof Tiles", hardness = 1.4f, tool = Tool.PICK, top = T.ROOF_TILES))
         d(BlockDef(PALE_PLANKS, "Paleheart Planks", hardness = 1.0f, tool = Tool.AXE, top = T.PALE_PLANKS))
         d(BlockDef(TIMBER, "Timber Frame", hardness = 1.2f, tool = Tool.AXE, top = T.TIMBER))
@@ -148,7 +149,7 @@ object B {
         d(BlockDef(BOOKSHELF, "Bookshelf", hardness = 1.0f, tool = Tool.AXE, top = T.PLANKS, side = T.BOOKSHELF))
         d(BlockDef(FARMLAND, "Farmland", hardness = 0.5f, tool = Tool.SHOVEL, top = T.FARMLAND, side = T.DIRT, drop = DIRT))
         d(BlockDef(CROPS, "Duskwheat", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.CROPS, drop = -1))
-        d(BlockDef(FENCE, "Fence", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.FENCE))
+        d(BlockDef(FENCE, "Fence", shape = Shape.PROP, opaque = false, solid = true, hardness = 0.8f, tool = Tool.AXE, top = T.FENCE))
         d(BlockDef(ASH, "Ash", hardness = 0.5f, tool = Tool.SHOVEL, top = T.ASH, drop = ASH))
         d(BlockDef(BASALT, "Basalt", hardness = 2.2f, tool = Tool.PICK, top = T.BASALT_TOP, side = T.BASALT, drop = BASALT))
         d(BlockDef(EMBER_VENT, "Ember Vent", hardness = 2.0f, tool = Tool.PICK, light = 11, top = T.EMBER_VENT, drop = BASALT))
@@ -157,13 +158,13 @@ object B {
         d(BlockDef(CAP_RED, "Red Cap", hardness = 0.4f, top = T.CAP_RED, drop = CAP_RED))
         d(BlockDef(CAP_BLUE, "Glowcap Crown", hardness = 0.4f, light = 8, top = T.CAP_BLUE, drop = CAP_BLUE))
         d(BlockDef(BLOSSOM_LEAVES, "Blossom", opaque = false, hardness = 0.25f, top = T.BLOSSOM, drop = -1))
-        d(BlockDef(WELL, "Well", hardness = 2.0f, tool = Tool.PICK, top = T.WELL_TOP, side = T.WELL_SIDE, bottom = T.COBBLE, interact = true))
-        d(BlockDef(SMELTER, "Smelter", hardness = 2.2f, tool = Tool.PICK, light = 10, top = T.SMELTER_TOP, side = T.SMELTER, bottom = T.COBBLE, interact = true))
-        d(BlockDef(TANNING_RACK, "Tanning Rack", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.TANNING, interact = true))
-        d(BlockDef(DRYING_RACK, "Drying Rack", shape = Shape.CROSS, solid = true, opaque = false, hardness = 0.8f, tool = Tool.AXE, top = T.DRYING, interact = true))
-        d(BlockDef(LOOM, "Loom", hardness = 1.2f, tool = Tool.AXE, top = T.PLANKS, side = T.LOOM, interact = true))
-        d(BlockDef(GATE, "Gate", opaque = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE, interact = true))
-        d(BlockDef(GATE_OPEN, "Open Gate", solid = false, opaque = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE_OPEN, drop = GATE, interact = true))
+        d(BlockDef(WELL, "Well", shape = Shape.PROP, opaque = false, hardness = 2.0f, tool = Tool.PICK, top = T.WELL_TOP, side = T.WELL_SIDE, bottom = T.COBBLE, interact = true))
+        d(BlockDef(SMELTER, "Smelter", shape = Shape.PROP, opaque = false, hardness = 2.2f, tool = Tool.PICK, light = 10, top = T.SMELTER_TOP, side = T.SMELTER, bottom = T.COBBLE, interact = true))
+        d(BlockDef(TANNING_RACK, "Tanning Rack", shape = Shape.PROP, opaque = false, solid = true, hardness = 0.8f, tool = Tool.AXE, top = T.TANNING, interact = true))
+        d(BlockDef(DRYING_RACK, "Drying Rack", shape = Shape.PROP, opaque = false, solid = true, hardness = 0.8f, tool = Tool.AXE, top = T.DRYING, interact = true))
+        d(BlockDef(LOOM, "Loom", shape = Shape.PROP, opaque = false, hardness = 1.2f, tool = Tool.AXE, top = T.PLANKS, side = T.LOOM, interact = true))
+        d(BlockDef(GATE, "Gate", shape = Shape.PROP, opaque = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE, interact = true))
+        d(BlockDef(GATE_OPEN, "Open Gate", shape = Shape.PROP, opaque = false, solid = false, hardness = 0.9f, tool = Tool.AXE, top = T.GATE_OPEN, drop = GATE, interact = true))
         d(BlockDef(SPIKES, "Spike Trap", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.6f, tool = Tool.AXE, top = T.SPIKES))
         d(BlockDef(SPROUT_WHEAT, "Duskwheat Sprouts", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.SPROUT, drop = -1))
         d(BlockDef(SPROUT_ROOT, "Emberroot Sprouts", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.SPROUT, drop = -1))
@@ -173,8 +174,9 @@ object B {
         d(BlockDef(AETHER_LAMP, "Aether Lamp", hardness = 1.0f, tool = Tool.PICK, light = 15, opaque = false, top = T.AETHER_LAMP))
         d(BlockDef(BRASS, "Brass Gearwork", hardness = 2.0f, tool = Tool.PICK, top = T.BRASS))
         d(BlockDef(SKYGLASS, "Skyglass", opaque = false, hardness = 0.5f, top = T.SKYGLASS))
-        d(BlockDef(AETHER_FORGE, "Aether Forge", hardness = 2.5f, tool = Tool.PICK, light = 12, top = T.FORGE_TOP, side = T.FORGE_SIDE, bottom = T.BRASS, interact = true))
-        d(BlockDef(WAYSTONE, "Waystone", hardness = 2.5f, tool = Tool.PICK, light = 8, top = T.WAYSTONE, side = T.WAYSTONE, bottom = T.COBBLE, interact = true))
+        d(BlockDef(AETHER_FORGE, "Aether Forge", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 12, top = T.FORGE_TOP, side = T.FORGE_SIDE, bottom = T.BRASS, interact = true))
+        d(BlockDef(WAYSTONE, "Waystone", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 8, top = T.WAYSTONE, side = T.WAYSTONE, bottom = T.COBBLE, interact = true))
+        d(BlockDef(DEEP_GATE, "Deepgate", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 11, top = T.DEEP, side = T.DEEP, interact = true))
         d(BlockDef(CLOCK, "Clock Face", hardness = 1.5f, tool = Tool.PICK, light = 6, top = T.BRASS, side = T.CLOCK))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }

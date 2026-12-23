@@ -76,6 +76,7 @@ class Mesher(private val world: World) {
             when (d.shape) {
                 Shape.CROSS, Shape.TORCH -> cross(x, y, z, d)
                 Shape.FLAT -> flat(x, y, z, d)
+                Shape.PROP -> prop(x, y, z, id)
                 else -> cube(x, y, z, id, d)
             }
         }
@@ -216,6 +217,68 @@ class Mesher(private val world: World) {
             for (k in 0 until 4) put(false, (x + cf[k * 3]) * 16, y * 16 + (if (cf[k * 3 + 1] == 1) h else 0), (z + cf[k * 3 + 2]) * 16, d.side, f * 4 + k, 3, s, b)
             outQuads++
         }
+    }
+
+    // ---- things with a shape of their own: a handful of boxes, turned to face the open side
+    private fun solidAt(x: Int, y: Int, z: Int): Boolean { val i = idAt(x, y, z); return B.solid[i] }
+    private fun propTurn(x: Int, y: Int, z: Int, id: Int): Int = when (Props.turn[id]) {
+        1 -> { fun s(a: Int, b: Int): Int { val n = idAt(x + a, y, z + b); return if (n == id) 2 else if (B.opaque[n]) 3 else if (B.solid[n]) 2 else 0 }
+            if (s(0, -1) + s(0, 1) > s(-1, 0) + s(1, 0)) 1 else 0 }
+        2 -> if (opq(x, y, z - 1)) 0 else if (opq(x - 1, y, z)) 3 else if (opq(x, y, z + 1)) 2 else if (opq(x + 1, y, z)) 1 else 0
+        else -> { var best = 0; var bs = -9
+            // turn 0 faces +z, 1 faces -x, 2 faces -z, 3 faces +x
+            for (t in 0..3) { val fx = if (t == 1) -1 else if (t == 3) 1 else 0; val fz = if (t == 0) 1 else if (t == 2) -1 else 0
+                val k = (if (opq(x + fx, y, z + fz)) -4 else if (solidAt(x + fx, y, z + fz)) -1 else 0) + (if (opq(x - fx, y, z - fz)) 2 else 0) + (if (opq(x + fx * 2, y, z + fz * 2) && kotlin.math.abs(fx * 2) + kotlin.math.abs(fz * 2) <= 2) -1 else 0)
+                if (k > bs) { bs = k; best = t } }
+            best }
+    }
+
+    private fun prop(x: Int, y: Int, z: Int, id: Int) {
+        val t = propTurn(x, y, z, id)
+        val s = maxOf(skyAt(x, y, z), skyAt(x, y + 1, z)); val b = maxOf(blkAt(x, y, z), blkAt(x, y + 1, z))
+        val fade = if (Fade.block[id]) 1 else 0
+        Props.boxes[id]?.let { for (q in it) box(x, y, z, q, t, s, b, fade) }
+        if (id == B.FENCE) {
+            // rails reach out to whatever they can hold on to
+            for (k in 0..3) { val dx = if (k == 0) 1 else if (k == 1) -1 else 0; val dz = if (k == 2) 1 else if (k == 3) -1 else 0
+                val n = idAt(x + dx, y, z + dz); if (n != B.FENCE && n != B.GATE && n != B.GATE_OPEN && !B.opaque[n]) continue
+                for (h in intArrayOf(5, 11)) box(x, y, z, Props.Box(if (dx > 0) 10 else if (dx < 0) 0 else 7, h, if (dz > 0) 10 else if (dz < 0) 0 else 7, if (dx > 0) 16 else if (dx < 0) 6 else 9, h + 2, if (dz > 0) 16 else if (dz < 0) 6 else 9, T.PLANKS), 0, s, b, fade) }
+        }
+        val fl = Props.flame[id]
+        if (fl >= 0) {
+            for (p in 0..1) for (side in 0..1) {
+                val x0 = if (side == 0) 3 else 13; val x1 = 16 - x0
+                val z0 = if (p == 0) x0 else 16 - x0; val z1 = 16 - z0
+                for (k in 0 until 4) { val r = k == 1 || k == 2; val u = k >= 2
+                    raw((x * 16) + (if (r) x1 else x0), y * 16 + fl + (if (u) 14 else 0), (z * 16) + (if (r) z1 else z0), T.CAMPFIRE, 6 * 4 + k, 3, s, 15, 0) }
+                outQuads++
+            }
+        }
+    }
+
+    private fun box(x: Int, y: Int, z: Int, q: Props.Box, turn: Int, s: Int, b: Int, fade: Int) {
+        var x0 = q.x0; var x1 = q.x1; var z0 = q.z0; var z1 = q.z1
+        repeat(turn) { val a0 = 16 - z1; val a1 = 16 - z0; val c0 = x0; val c1 = x1; x0 = a0; x1 = a1; z0 = c0; z1 = c1 }
+        val w = x1 - x0; val h = q.y1 - q.y0; val dp = z1 - z0
+        for (f in 0 until 6) {
+            if (f == 3 && q.y0 <= 0) continue        // never seen from below
+            val c = CORN[f]
+            val tile = if (f == 2) q.top else q.side
+            val uw = if (f < 2) dp else w; val uh = if (f == 2 || f == 3) dp else h
+            // texture keeps its grain: small boxes show a small piece of it
+            val tl = tile or ((if (uw >= 16) 0 else uw) shl 8) or ((if (uh >= 16) 0 else uh) shl 12)
+            for (k in 0 until 4) {
+                val lo = c[k * 3 + 1] == 0
+                raw(x * 16 + (if (c[k * 3] == 1) x1 else x0), y * 16 + (if (lo) q.y0 else q.y1), z * 16 + (if (c[k * 3 + 2] == 1) z1 else z0), tl, f * 4 + k, if (f != 2 && lo && q.y0 <= 1) 2 else 3, s, b, fade)
+            }
+            outQuads++
+        }
+    }
+
+    private fun raw(px: Int, py: Int, pz: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int, fade: Int) {
+        if (outN + VB > out.size) out = out.copyOf(out.size * 2)
+        write(out, outN, px + BIAS, py + BIAS, pz + BIAS, tile, info, ao, s, b)
+        out[outN + 8] = (info or (fade shl 5)).toByte(); outN += VB
     }
 
     /**

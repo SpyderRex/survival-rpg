@@ -58,11 +58,14 @@ void main(){
     vec3 q = p * 0.37;
     p += vec3(sin(q.z * 1.7 + q.y * 0.9) + 0.5 * sin(q.x * 2.3 + q.z * 0.7), 0.6 * sin(q.x * 1.3 + q.z * 1.9), sin(q.x * 1.9 + q.y * 1.1) + 0.5 * sin(q.z * 2.1 + q.x * 0.8)) * vec3(0.09, 0.05, 0.09) * uWarp;
   }
-  uint tile = aPos.w;
+  uint tile = aPos.w & 255u;
+  uint du = (aPos.w >> 8u) & 15u; uint dv = aPos.w >> 12u;     // how much of the tile this face shows, in sixteenths (0: all of it)
   uint corner = aInfo.x & 3u;
   uint nrm = (aInfo.x >> 2u) & 7u;
   vFade = float(aInfo.x >> 5u);      // 0 land, 1 fades when in the way, 2 only when right in the way (trunks)
   vec2 cuv = corner == 0u ? vec2(0.0, 1.0) : corner == 1u ? vec2(1.0, 1.0) : corner == 2u ? vec2(1.0, 0.0) : vec2(0.0, 0.0);
+  if (du > 0u) cuv.x *= float(du) / 16.0;
+  if (dv > 0u) cuv.y *= float(dv) / 16.0;
   // plants sway at the top
   if (nrm == 6u && corner >= 2u) { p.x += sin(uTime * 1.7 + p.x * 0.9 + p.z * 0.7) * 0.06; p.z += cos(uTime * 1.3 + p.x * 0.6) * 0.05; }
   // water surface breathes

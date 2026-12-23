@@ -1,7 +1,7 @@
 package com.spyderrex.sigilwild.game
 
 /** Fixed-size slots (arrays, so the UI can read them from another thread without crashing). */
-class Inventory(val size: Int) {
+class Inventory(val size: Int, private val quick: Int = 0) {
     val ids = IntArray(size)
     val counts = IntArray(size)
     val wear = IntArray(size)       // durability used, for tools and gear
@@ -15,7 +15,8 @@ class Inventory(val size: Int) {
         var left = n
         val max = I.def(id).stack
         for (i in 0 until size) if (left > 0 && ids[i] == id && meta[i] == m && counts[i] in 1 until max) { val k = minOf(left, max - counts[i]); counts[i] += k; left -= k }
-        for (i in 0 until size) if (left > 0 && counts[i] <= 0) { val k = minOf(left, max); ids[i] = id; counts[i] = k; wear[i] = w; meta[i] = m; left -= k }
+        // new things go in the pack; the quick access slots are yours to fill, and only take overflow
+        for (j in 0 until size) { val i = (j + quick) % size; if (left > 0 && counts[i] <= 0) { val k = minOf(left, max); ids[i] = id; counts[i] = k; wear[i] = w; meta[i] = m; left -= k } }
         return left
     }
 

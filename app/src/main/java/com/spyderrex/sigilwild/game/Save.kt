@@ -151,7 +151,7 @@ object Save {
             g.hp = i.readFloat(); g.hunger = i.readFloat(); g.thirst = i.readFloat(); g.warmth = i.readFloat(); g.mana = i.readFloat()
             g.level = i.readInt(); g.xp = i.readInt()
             g.spawnX = i.readFloat(); g.spawnY = i.readFloat(); g.spawnZ = i.readFloat()
-            g.equip[Slot.BODY] = i.readInt(); g.selected = i.readInt().coerceIn(0, 7); g.spell = i.readInt(); g.introSeen = i.readBoolean()
+            g.equip[Slot.BODY] = i.readInt(); val hadInHand = i.readInt(); g.spell = i.readInt(); g.introSeen = i.readBoolean()
             readInv(i, g.inv, version)
             val nr = i.readInt(); for (k in 0 until nr) { val r = i.readInt(); if (k < g.ranks.size) g.ranks[k] = r }
             repeat(i.readInt()) { g.solved.add(i.readLong()) }
@@ -236,6 +236,8 @@ object Save {
                 // chests already opened before caches existed keep what they hold
                 g.opened.addAll(g.chests.keys)
             }
+            // you begin with an empty hand; a blade you fought with from the old hotbar is properly equipped
+            if (g.equip[Slot.WEAPON] == 0 && hadInHand in 0 until g.inv.size && I.def(g.inv.ids[hadInHand]).slot == Slot.WEAPON && g.inv.counts[hadInHand] > 0) g.equipFrom(hadInHand)
             g.refreshGear(); g.applyDifficulty()
             readMap(g, File(file.path + ".map"))
             g.say("You remember where you were.")

@@ -92,7 +92,7 @@ class Hud(
     val quest: String?, val questGoal: String?, val questPointer: String?, val tasks: List<String>,
     val attackLabel: String, val targetChampion: Boolean, val skillUps: Int,
     val talk: String?, val homeText: String?, val targetFrac: Float,
-    val useLabel: String, val planTitle: String?, val planOk: Boolean, val planWhy: String, val townText: String?,
+    val useLabel: String?, val item: Game.ItemAct?, val planTitle: String?, val planOk: Boolean, val planWhy: String, val townText: String?,
     val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null, val act: String? = null,
     val objective: Objective? = null, val sneaking: Boolean = false, val burst: Float = 0f, val burstName: String = "", val auto: Boolean = false, val event: String? = null,
     val callName: String? = null, val dodgeReady: Boolean = true, val climbing: Boolean = false, val shield: Int = 0, val party: List<String> = emptyList(), val hidden: Boolean = true, val below: Boolean = false,
@@ -114,7 +114,7 @@ class Game(val seed: Int) {
     var level = 1; var xp = 0
     val maxHp get() = 100 + (level - 1) * 5 + gs.maxHp.toInt() + (if (perk(Skill.GUARD, 5)) 15 else 0)
     val maxMana get() = 40 + (level - 1) * 8 + gs.mana.toInt() + (if (perk(Skill.SORCERY, 5)) 10 else 0)
-    val inv = Inventory(32)
+    val inv = Inventory(32, 8)
     // ---- equipment and skills
     val equip = IntArray(Slot.COUNT); val equipMeta = IntArray(Slot.COUNT); val equipWear = IntArray(Slot.COUNT)
     val armor get() = equip[Slot.BODY]
@@ -339,7 +339,12 @@ class Game(val seed: Int) {
         val v = (1f - d / 28f).coerceIn(0f, 1f)
         if (v > 0.02f && sounds.size < 32) sounds.add(SoundEvent(id, v, pitch * (0.94f + rnd.nextFloat() * 0.12f)))
     }
-    @Volatile var selected = 0
+    /** Which slot of the pack your hand holds, or -1 for an empty hand. It follows the item, not the slot. */
+    var selected: Int
+        get() = handSlot
+        set(v) { handSlot = if (v in 0 until inv.size && inv.counts[v] > 0) v else -1; handId = if (handSlot >= 0) inv.ids[handSlot] else 0 }
+    @Volatile private var handSlot = -1
+    @Volatile private var handId = 0
     var spawnX = 0f; var spawnY = 60f; var spawnZ = 0f
     @Volatile var dead = false
     var deathTimer = 0f
@@ -433,6 +438,7 @@ class Game(val seed: Int) {
         inv.add(I.SKIN_FULL, 1); inv.add(I.DUSKBERRY, 4)
         giveStarterKit()
         hero.kit(this)
+        stockQuick()
         say("You wake by a cold hearth. Your chest holds a single thread of light.")
         say("Something old waits beneath the mossy pillars ahead.")
     }
@@ -456,7 +462,15 @@ class Game(val seed: Int) {
     val daylight: Float get() { val s = sin((time * 2 * PI).toFloat()); return ((s + 0.12f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } }
     val isNight get() = daylight < 0.25f
 
-    fun hotbarItem() = inv.ids[selected].takeIf { inv.counts[selected] > 0 } ?: 0
+    /** What is in your hand (0: nothing). When a stack runs out or moves, the hand finds the next one of the same thing. */
+    fun hotbarItem(): Int {
+        val id = handId; if (id == 0) return 0
+        val s = handSlot
+        if (s in 0 until inv.size && inv.counts[s] > 0 && inv.ids[s] == id) return id
+        val o = (0 until inv.size).firstOrNull { inv.counts[it] > 0 && inv.ids[it] == id } ?: -1
+        handSlot = o; if (o < 0) handId = 0
+        return if (o < 0) 0 else id
+    }
     fun wandPower(): Float = 1f + gs.power + skillLv(Skill.SORCERY) * 0.025f
 
     // ---- skills
@@ -475,7 +489,7 @@ class Game(val seed: Int) {
 
     /** The weapon you fight with: what you have equipped, or a weapon held in your hand. */
     fun weaponId(): Int = if (equip[Slot.WEAPON] != 0) equip[Slot.WEAPON] else hotbarItem().takeIf { I.def(it).slot == Slot.WEAPON } ?: 0
-    private fun weaponMeta(): Int = if (equip[Slot.WEAPON] != 0) equipMeta[Slot.WEAPON] else inv.meta[selected]
+    private fun weaponMeta(): Int = if (equip[Slot.WEAPON] != 0) equipMeta[Slot.WEAPON] else inv.meta[selected.coerceAtLeast(0)]
 
     val hero = Hero()
     /** An older save: ask who they are when it loads. */
@@ -500,6 +514,7 @@ class Game(val seed: Int) {
         if (burst.cinema > 0f && !paused) { burst.cinema -= dt; dt *= 0.35f }
         while (true) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
         world.update(player.x, player.z)
+        frameDt = dt
         refreshGear()
         applyDifficulty()
         if (!started) {
@@ -617,7 +632,7 @@ class Game(val seed: Int) {
         if (markT > 0f) markT -= dt
         while (true) {
             val t = input.taps.poll() ?: break
-            when (t) { "use" -> use(); "cast" -> cast(); "dodge" -> dodge(); "burst" -> burst.unleash(); "auto" -> auto.toggle(); "drop" -> {} }
+            when (t) { "use" -> useWorld(); "item" -> useItem(); "cast" -> cast(); "dodge" -> dodge(); "burst" -> burst.unleash(); "auto" -> auto.toggle(); "drop" -> {} }
         }
         // ---- magic timers
         if (wispT > 0) wispT -= dt
@@ -937,10 +952,11 @@ class Game(val seed: Int) {
         targetMob = null
         var best = if (ray.hit) ray.dist else (if (fpView) 0f else camBack) + 4.5f
         talkMob = null
+        if (lastTalkT > 0f) lastTalkT -= frameDt
         for (m in mobs) {
             if (m.dead) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) talkMob = m; continue }
+            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; m.attend = 1.6f }; continue }
             if (t in 0f..best && m.distTo(player) - m.halfW < gs.reach.coerceAtMost(7f) + 0.4f) { best = t; targetMob = m }
         }
         // where a held block would land
@@ -1024,7 +1040,7 @@ class Game(val seed: Int) {
         if (mineT >= 1f) {
             mineT = 0f
             breakBlock(ray.x, ray.y, ray.z, tierOk)
-            if (held.tool != Tool.NONE) wearTool(1, if (ts >= 0) ts else selected)
+            if (held.tool != Tool.NONE && (ts >= 0 || selected >= 0)) wearTool(1, if (ts >= 0) ts else selected)
         }
     }
 
@@ -1342,82 +1358,197 @@ class Game(val seed: Int) {
         for (i in 0 until n) particles.add(Particle(x + rnd.nextFloat() - 0.5f, y + rnd.nextFloat() - 0.5f, z + rnd.nextFloat() - 0.5f, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.6f + rnd.nextFloat() * 0.4f, col, 0.07f))
     }
 
-    // ================================================================= use
-    fun use() {
-        val held = hotbarItem()
-        val hd = I.def(held)
-        if (planMode != null) { placePlan(); return }
-        if (delve.climbing) return
-        if (mount != null && talkMob == null && !(ray.hit && B.def(ray.block).interact)) { val m = mount!!; mount = null; m.sitting = false; m.x += cos(player.yaw + 1.57f) * 1.2f; m.z += sin(player.yaw + 1.57f) * 1.2f; if (!m.free(world, m.x, m.y, m.z)) { m.x = player.x; m.z = player.z }; say("You slide down from ${m.petName}'s back."); return }
-        if (riding != null) {
-            if (held == I.ROD && ray.water) { /* fishing from the boat falls through below */ } else { dismount(); return }
+    // ================================================================= the big button and the thing in your hand
+    /**
+     * What the big button does right now, and its label. It only ever acts on the world around you (talk, open, climb,
+     * board, drink from a lake): it never eats, wears or places what you carry, whatever it happens to be pointing at.
+     */
+    class WorldAct(val label: String, val go: () -> Unit)
+    /** What the thing in your hand can do: its own button, shown only while you hold something. */
+    class ItemAct(val id: Int, val n: Int, val label: String, val ready: Boolean)
+
+    private var lastTalk: Mob? = null
+    private var lastTalkT = 0f
+    private var frameDt = 0f
+    private var actItem = false
+    /** Who you'd talk to: under the crosshair, or who was there a moment ago (people move; your thumb is slower). */
+    private fun talkTarget(): Mob? = talkMob ?: lastTalk?.takeIf { lastTalkT > 0f && !it.dead && it.distTo(player) < 7.5f && mobs.contains(it) }
+
+    private fun blockLabel(id: Int): String? = when (id) {
+        B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw\nwater"; B.WAYSTONE -> "Travel"; B.HEARTH -> "Hearth"
+        B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> "Craft"
+        B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
+    }
+
+    fun worldAct(near: Boolean = true): WorldAct? {
+        if (dead) return null
+        if (planMode != null) return WorldAct("Build") { placePlan() }
+        if (delve.climbing) return WorldAct("...") {}
+        val person = talkTarget()
+        val block = ray.hit && B.def(ray.block).interact
+        if (mount != null && person == null && !block) return WorldAct("Get\ndown") { getDown() }
+        if (riding != null) return WorldAct("Ashore") { dismount() }
+        if (person != null) return WorldAct(if (person.type == MobType.RAVEN) "Letter" else "Talk") { lastTalkT = 0f; talk(person) }
+        targetMob?.let { m ->
+            if (!m.dead && petFood(m.type).isNotEmpty() && dist2(m.x, m.z, player.x, player.z) < 20f) {
+                val hungry = !m.tame || m.hp < m.maxHp && (0 until inv.size).any { inv.counts[it] > 0 && inv.ids[it] in petFood(m.type) }
+                return WorldAct(if (hungry) "Feed" else if (m.type == MobType.STRIDER) "Ride" else if (m.sitting) "Follow" else "Stay") { petUse(m, hotbarItem()) }
+            }
         }
-        if (held == I.BOAT && ray.water) { placeBoat(); return }
-        if (riding == null && held != I.BOAT) nearestBoat(2.2f)?.let { if (!(ray.hit && B.def(ray.block).interact) && talkMob == null) { board(it); return } }
-        // people first, then interactive blocks
-        talkMob?.let { talk(it); return }
-        targetMob?.let { m -> if (!m.dead && petUse(m, held)) return }
-        if (ray.hit && B.def(ray.block).interact) { interact(ray.x, ray.y, ray.z, ray.block); return }
+        if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         // ladders: one tap climbs all the way
-        if (ray.hit && ray.block == B.LADDER && held != B.LADDER) { delve.startClimb(intArrayOf(ray.x, ray.y, ray.z)); return }
-        if (!(I.isPlaceable(held) && ghostY > -999)) delve.nearLadder()?.let { delve.startClimb(it); return }
-        if (gardenUse(held)) return
-        // nothing useful under the crosshair: reach for whatever is around you
-        if (!(ray.hit && ray.dist < camBack + 4f) && !ray.water && !I.isPlaceable(held) && hd.kind != Kind.FOOD && hd.kind != Kind.POTION && held != I.HEARTH_TOKEN && hd.slot == Slot.NONE && autoInteract()) return
-        // drinking or filling from water
+        if (ray.hit && ray.block == B.LADDER) { val l = intArrayOf(ray.x, ray.y, ray.z); return WorldAct(delve.climbLabel(l)) { delve.startClimb(l) } }
+        delve.nearLadder()?.let { l -> return WorldAct(delve.climbLabel(l)) { delve.startClimb(l) } }
+        nearestBoat(2.2f)?.let { b -> return WorldAct("Board") { board(b) } }
+        if (near) {
+            // nothing under the crosshair: whoever or whatever is right beside you
+            mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { m -> return WorldAct(if (m.type == MobType.RAVEN) "Letter" else "Talk") { talk(m) } }
+            nearBlock()?.let { q -> return WorldAct(blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
+            strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { petUse(m, 0) } }
+        }
+        if (ray.water && (!ray.hit || ray.dist > 0f)) return WorldAct("Drink") {
+            var filled = 0
+            for (i in 0 until inv.size) if (inv.counts[i] > 0 && inv.ids[i] == I.SKIN_EMPTY) { filled += inv.counts[i]; inv.ids[i] = I.SKIN_FULL; bump("fill_skin") }
+            thirst = min(100f, thirst + 25f); sound(Sfx.SPLASH)
+            say(if (filled > 0) "You drink, and fill your waterskin${if (filled > 1) "s" else ""}." else "You drink. Cold, and a little sweet.")
+        }
+        return null
+    }
+
+    fun useWorld(): Boolean { val a = worldAct() ?: return false; a.go(); return true }
+
+    /** One button for both, for keys and controllers: the world first, then what you hold. */
+    fun use() { (worldAct(false) ?: run { if (useItem()) return; worldAct() })?.go?.invoke() }
+
+    private fun getDown() {
+        val m = mount ?: return
+        mount = null; m.sitting = false; m.x += cos(player.yaw + 1.57f) * 1.2f; m.z += sin(player.yaw + 1.57f) * 1.2f
+        if (!m.free(world, m.x, m.y, m.z)) { m.x = player.x; m.z = player.z }
+        say("You slide down from ${m.petName}'s back.")
+    }
+
+    private var nearAt = 0L; private var nearWas: IntArray? = null
+    /** The closest thing you could use within arm's reach. */
+    private fun nearBlock(): IntArray? {
+        val now = System.nanoTime(); if (now - nearAt < 120_000_000L) return nearWas?.takeIf { world.get(it[0], it[1], it[2]) == it[3] }
+        nearAt = now
+        val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
+        var best: IntArray? = null; var bd = 1e9f
+        for (dy in -1..2) for (dz in -2..2) for (dx in -2..2) {
+            val id = world.get(px + dx, py + dy, pz + dz)
+            if (id <= 0 || !B.def(id).interact) continue
+            // prefer what you're facing
+            val a = atan2(dz.toFloat(), dx.toFloat()) - player.yaw
+            val d = (dx * dx + dz * dz + dy * dy * 0.5f) + (1f - cos(a)) * 1.5f
+            if (d < bd) { bd = d; best = intArrayOf(px + dx, py + dy, pz + dz, id) }
+        }
+        nearWas = best; return best
+    }
+
+    fun itemAct(): ItemAct? {
+        val held = hotbarItem(); if (held == 0) return null
+        val d = I.def(held); val n = inv.counts[selected]
+        fun a(label: String, ready: Boolean = true) = ItemAct(held, n, label, ready)
+        val up = if (ray.hit) world.get(ray.x, ray.y + 1, ray.z) else -1
+        val soil = ray.hit && ray.block == B.FARMLAND && up == B.AIR
+        return when {
+            held == I.BOAT -> a("Launch", ray.water)
+            held == I.HOE -> a("Till", ray.hit && ray.block in intArrayOf(B.GRASS, B.DIRT, B.SNOW_GRASS, B.MYCEL, B.MUD) && (up == B.AIR || up == B.TALL_GRASS || up == B.FLOWER_RED))
+            held == I.SEEDS -> a("Plant", soil)
+            held == I.EMBERROOT && soil -> a("Plant")
+            held == I.SKIN_EMPTY -> a("Fill", ray.water)
+            held == I.ROD -> a(if (fishT > 0f) "Reel in" else "Fish", ray.water || fishT > 0f)
+            held == I.HEARTH_TOKEN -> a("Go home")
+            d.slot != Slot.NONE -> a("Equip")
+            d.kind == Kind.FOOD -> a(if (d.thirst > 0 && d.hunger == 0) "Drink" else "Eat")
+            d.kind == Kind.POTION -> a("Drink")
+            I.isPlaceable(held) -> a("Place", ghostY > -999)
+            else -> a("In hand", false)
+        }
+    }
+
+    /** Uses what you hold. Returns false if there was nothing to do with it. */
+    fun useItem(): Boolean {
+        val held = hotbarItem(); if (held == 0 || dead || planMode != null || delve.climbing) return false
+        val hd = I.def(held)
+        if (gardenUse(held)) return true
+        if (held == I.BOAT) { if (ray.water) return placeBoat(); say("Aim at open water to launch the boat."); return false }
+        if (held == I.ROD && fishT > 0f) { fishT = 0f; say("You reel in your line."); return true }
         if (ray.water && (!ray.hit || ray.dist > 0f)) {
-            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); say("You fill the waterskin."); return }
+            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); sound(Sfx.SPLASH); say("You fill the waterskin."); return true }
             if (held == I.ROD) {
-                if (fishT > 0f) { fishT = 0f; say("You reel in your line."); return }
                 fishX = ray.wx + 0.5f; fishY = ray.wy.toFloat(); fishZ = ray.wz + 0.5f
                 fishT = 3f + rnd.nextFloat() * 6f
                 say("You cast your line. Wait for a bite...")
-                return
+                return true
             }
-            if (hd.kind != Kind.BLOCK) { thirst = min(100f, thirst + 25f); say("You drink. Cold, and a little sweet."); return }
         }
-        // consumables
-        if (held == I.HEARTH_TOKEN) { inv.takeFrom(selected); goHome(); return }
-        if ((hd.kind == Kind.FOOD || hd.kind == Kind.POTION) && eatCd <= 0f) {
-            eatCd = 0.6f
-            sound(Sfx.EAT)
-            hunger = min(100f, hunger + hd.hunger); thirst = min(100f, thirst + hd.thirst)
-            hp = (hp + hd.heal).coerceIn(1f, maxHp.toFloat()); mana = min(maxMana.toFloat(), mana + hd.mana)
-            inv.takeFrom(selected)
-            if (held == I.SKIN_FULL) inv.add(I.SKIN_EMPTY, 1)
-            say("You ${if (hd.kind == Kind.POTION) "drink" else "eat"} the ${hd.name.lowercase()}.")
-            return
-        }
-        if (hd.slot != Slot.NONE && !(ray.hit && B.def(ray.block).interact)) { equipFrom(selected); return }
+        if (held == I.HEARTH_TOKEN) { inv.takeFrom(selected); goHome(); return true }
+        if (hd.kind == Kind.FOOD || hd.kind == Kind.POTION) { if (eatCd <= 0f) useFromPack(selected); return true }
+        if (hd.slot != Slot.NONE) { equipFrom(selected); hotbarItem(); return true }
         // placing
-        if (I.isPlaceable(held) && ray.hit) {
-            var px = ray.x + ray.nx; var py = ray.y + ray.ny; var pz = ray.z + ray.nz
-            if (B.def(ray.block).replaceable && ray.block != B.WATER) { px = ray.x; py = ray.y; pz = ray.z }
-            val cur = world.get(px, py, pz)
-            if (cur < 0 || !B.def(cur).replaceable) return
-            if (B.solid[held]) {
-                // not inside the player or a creature
-                if (overlaps(player, px, py, pz)) return
-                for (m in mobs) if (!m.dead && overlaps(m, px, py, pz)) return
-            }
-            if (held == B.TORCH || held == B.BED) { val below = world.get(px, py - 1, pz); if (below < 0 || !B.solid[below]) { say("It needs solid ground beneath."); return } }
-            if (held == B.DOOR) {
-                val up = world.get(px, py + 1, pz)
-                if (up < 0 || !B.def(up).replaceable) { say("A door needs two blocks of space."); return }
-                world.set(px, py + 1, pz, B.DOOR)
-            }
-            if (world.set(px, py, pz, held)) {
-                trackPlaced(px, py, pz, held)
-                bump("place_$held")
-                sound(Sfx.PLACE, px + 0.5f, pz + 0.5f)
-                if (held == B.HEARTH) setHome(px, py, pz)
-                if (held in BUILD_BLOCKS) bump("build")
-                inv.takeFrom(selected)
-                if (B.light[held] > 0) lights.add(pack(px, py, pz))
-                chips(px + 0.5f, py + 0.5f, pz + 0.5f, held, 4)
-            }
+        if (!I.isPlaceable(held) || !ray.hit) return false
+        var px = ray.x + ray.nx; var py = ray.y + ray.ny; var pz = ray.z + ray.nz
+        if (B.def(ray.block).replaceable && ray.block != B.WATER) { px = ray.x; py = ray.y; pz = ray.z }
+        val cur = world.get(px, py, pz)
+        if (cur < 0 || !B.def(cur).replaceable) return false
+        if (B.solid[held]) {
+            // not inside the player or a creature
+            if (overlaps(player, px, py, pz)) return false
+            for (m in mobs) if (!m.dead && overlaps(m, px, py, pz)) return false
         }
+        if (held == B.TORCH || held == B.BED) { val below = world.get(px, py - 1, pz); if (below < 0 || !B.solid[below]) { say("It needs solid ground beneath."); return true } }
+        if (held == B.DOOR) {
+            val up = world.get(px, py + 1, pz)
+            if (up < 0 || !B.def(up).replaceable) { say("A door needs two blocks of space."); return true }
+            world.set(px, py + 1, pz, B.DOOR)
+        }
+        if (!world.set(px, py, pz, held)) return false
+        trackPlaced(px, py, pz, held)
+        bump("place_$held")
+        sound(Sfx.PLACE, px + 0.5f, pz + 0.5f)
+        if (held == B.HEARTH) setHome(px, py, pz)
+        if (held in BUILD_BLOCKS) bump("build")
+        inv.takeFrom(selected)
+        if (B.light[held] > 0) lights.add(pack(px, py, pz))
+        chips(px + 0.5f, py + 0.5f, pz + 0.5f, held, 4)
+        return true
     }
+
+    // ---- quick access: eight slots you choose, tucked away until you open them
+    /** Tapping something in quick access: food and drink are used at once, gear is worn, and the rest goes in your hand (tap it again to put it away). */
+    fun quickTap(i: Int) {
+        if (i !in 0 until inv.size || inv.counts[i] <= 0) return
+        val id = inv.ids[i]; val d = I.def(id)
+        val plant = id == I.EMBERROOT && ray.hit && ray.block == B.FARMLAND
+        if ((d.kind == Kind.FOOD || d.kind == Kind.POTION) && !plant) { if (eatCd <= 0f) useFromPack(i); return }
+        if (d.slot != Slot.NONE) { equipFrom(i); sound(Sfx.PICKUP); return }
+        if (hotbarItem() == id) putAway() else selected = i
+    }
+    /** An empty hand: nothing to place, eat or wear by accident. */
+    fun putAway() { selected = -1 }
+
+    /** Pack item to a quick access slot: a free one, or `to` to trade places with what's there. Returns false when all eight are taken. */
+    fun toQuick(slot: Int, to: Int = -1): Boolean {
+        if (slot !in 8 until inv.size || inv.counts[slot] <= 0) return true
+        val j = if (to in 0..7) to else (0..7).firstOrNull { inv.counts[it] <= 0 } ?: return false
+        inv.swap(slot, j); sound(Sfx.PICKUP)
+        return true
+    }
+    /** Quick access item back into the pack. */
+    fun fromQuick(slot: Int) {
+        if (slot !in 0..7 || inv.counts[slot] <= 0) return
+        val j = (8 until inv.size).firstOrNull { inv.counts[it] <= 0 } ?: run { say("Your pack is full: trade it with something instead."); return }
+        inv.swap(slot, j); sound(Sfx.PICKUP)
+    }
+    /** What a new traveler finds ready to hand. */
+    private fun stockQuick() {
+        for (id in intArrayOf(I.SKIN_FULL, I.COOKED_FISH, I.DUSKBERRY, B.TORCH, B.CAMPFIRE, I.BOAT, I.HOE, B.HEARTH)) (8 until inv.size).firstOrNull { inv.ids[it] == id && inv.counts[it] > 0 }?.let { toQuick(it) }
+    }
+
+    /** Take something in hand, wherever in the pack it is. */
+    fun holdItem(id: Int) { val s = (0 until inv.size).firstOrNull { inv.ids[it] == id && inv.counts[it] > 0 } ?: return; selected = s; say("You take the ${I.name(id).lowercase()} in hand.") }
+    fun holdInHand(slot: Int) { if (slot !in 0 until inv.size || inv.counts[slot] <= 0) return; selected = slot; say("In hand: ${I.name(inv.ids[slot])}.") }
 
     private fun overlaps(b: Body, bx: Int, by: Int, bz: Int): Boolean =
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
@@ -1425,7 +1556,7 @@ class Game(val seed: Int) {
     private fun interact(x: Int, y: Int, z: Int, id: Int) {
         val s = Sanctum.near(seed, x, z)
         when (id) {
-            B.BENCH, B.FURNACE, B.CAMPFIRE -> { craftStation = when (id) { B.BENCH -> Recipes.BENCH; B.FURNACE -> Recipes.FURNACE; else -> Recipes.FIRE }; post { openCraft = true }; tip("station", "This is a crafting station. Its recipes are listed first; tap Craft (or ×5). Things you make go straight into your hand.") }
+            B.BENCH, B.FURNACE, B.CAMPFIRE -> { craftStation = when (id) { B.BENCH -> Recipes.BENCH; B.FURNACE -> Recipes.FURNACE; else -> Recipes.FIRE }; post { openCraft = true }; tip("station", "This is a crafting station. Its recipes are listed first; tap Craft (or ×5). Things you can place go straight into your hand.") }
             B.HEARTH -> hearthDialog(x, y, z)
             B.WELL -> useWell()
             B.WAYSTONE -> waystoneDialog(x, y, z)
@@ -1630,7 +1761,7 @@ class Game(val seed: Int) {
         val b = Boat(ray.wx + 0.5f, top, ray.wz + 0.5f, camYaw)
         boats.add(b)
         sound(Sfx.SPLASH, b.x, b.z)
-        tip("boat", "Your boat floats. Tap Use near it to climb in, steer with the stick, and tap Use again to step ashore. Strike an empty boat to carry it away.")
+        tip("boat", "Your boat floats. Tap Board near it to climb in, steer with the stick, and tap Ashore to step onto land. Strike an empty boat to carry it away.")
         say("You set the boat on the water.")
         board(b)
         return true
@@ -1640,7 +1771,7 @@ class Game(val seed: Int) {
         riding = b; fishT = 0f
         player.x = b.x; player.z = b.z; player.y = b.y - 0.15f
         player.vx = 0f; player.vy = 0f; player.vz = 0f
-        say("You climb into the boat. Steer with the stick; tap Use to step ashore.")
+        say("You climb into the boat. Steer with the stick; tap Ashore to step onto land.")
     }
 
     private fun dismount() {
@@ -1796,7 +1927,7 @@ class Game(val seed: Int) {
             world.set(ray.x, ray.y, ray.z, B.FARMLAND)
             sound(Sfx.BREAK, ray.x + 0.5f, ray.z + 0.5f, 0.8f)
             bump("till"); wearTool()
-            tip("garden", "Farmland! Hold Duskwheat Seeds or an Emberroot, aim at it and tap Use to plant. Crops grow in about half a day, faster in rain or near water, slowly in winter. Strike them when they are ripe.")
+            tip("garden", "Farmland! Hold Duskwheat Seeds or an Emberroot, aim at it and tap Plant. Crops grow in about half a day, faster in rain or near water, slowly in winter. Strike them when they are ripe.")
             return true
         }
         if ((held == I.SEEDS || held == I.EMBERROOT) && ray.block == B.FARMLAND && top == B.AIR) {
@@ -1813,6 +1944,7 @@ class Game(val seed: Int) {
 
     private fun wearTool() {
         val slot = selected
+        if (slot < 0) return
         if (I.def(inv.ids[slot]).durability <= 0) return
         inv.wear[slot] = inv.wear[slot] + 1
         if (inv.wear[slot] >= I.def(inv.ids[slot]).durability) { say("Your ${I.name(inv.ids[slot]).lowercase()} breaks."); inv.takeFrom(slot) }
@@ -1869,14 +2001,18 @@ class Game(val seed: Int) {
     val pets: List<Mob> get() = mobs.filter { it.tame && !it.dead }
     private var hissT = 0f
 
+    private fun petFood(t: MobType): IntArray = when (t) {
+        MobType.CAT -> intArrayOf(I.RAW_FISH, I.COOKED_FISH, I.DRIED_FISH); MobType.DOG -> intArrayOf(I.RAW_MEAT, I.COOKED_MEAT, I.JERKY)
+        MobType.STRIDER -> intArrayOf(I.DUSKBERRY, I.WHEAT, I.BREAD, I.EMBERROOT); else -> IntArray(0) }
     private fun petUse(m: Mob, held: Int): Boolean {
         if (m.type != MobType.CAT && m.type != MobType.DOG && m.type != MobType.STRIDER) return false
         if (dist2(m.x, m.z, player.x, player.z) > 20f) return false
-        val catFood = held == I.RAW_FISH || held == I.COOKED_FISH || held == I.DRIED_FISH
-        val dogFood = held == I.RAW_MEAT || held == I.COOKED_MEAT || held == I.JERKY
-        val food = if (m.type == MobType.CAT) catFood else if (m.type == MobType.STRIDER) (held == I.DUSKBERRY || held == I.WHEAT || held == I.BREAD || held == I.EMBERROOT) else dogFood
+        // feed them from the pack: no need to hold the food
+        val fs = petFood(m.type).let { list -> if (held in list) selected else (0 until inv.size).firstOrNull { inv.counts[it] > 0 && inv.ids[it] in list } ?: -1 }
+        val held = if (fs >= 0) inv.ids[fs] else 0
+        val food = fs >= 0
         if (m.tame) {
-            if (food && m.hp < m.maxHp) { inv.takeFrom(selected); m.hp = m.maxHp; pop(m.x, m.y + 1f, m.z, "♥", 0xFFFF7AA0.toInt()); say("${m.petName} eats happily and looks healthier."); return true }
+            if (food && m.hp < m.maxHp) { inv.takeFrom(fs); m.hp = m.maxHp; pop(m.x, m.y + 1f, m.z, "♥", 0xFFFF7AA0.toInt()); say("${m.petName} eats happily and looks healthier."); return true }
             if (m.type == MobType.STRIDER) { if (riding != null || dead) return true; mount = m; m.sitting = false; m.hasGoal = false; player.x = m.x; player.z = m.z; player.y = m.y; cancelAct(); bump("ride"); say("You swing up onto ${m.petName}'s back."); tip("ride", "You're riding! A Strider runs much faster than you can, jumps higher, and you can fight from the saddle. Tap Get down to dismount, and Call (by the minimap) to whistle for your Strider from anywhere above ground."); return true }
             m.sitting = !m.sitting; m.hasGoal = false
             say(if (m.sitting) "${m.petName} sits and stays here." else "${m.petName} gets up to follow you.")
@@ -1886,7 +2022,7 @@ class Game(val seed: Int) {
         if (!food && m.type == MobType.STRIDER) { say("The Strider tilts its long head at you. It might like berries, wheat or bread."); return true }
         if (!food) { say(if (m.type == MobType.CAT) "The wild cat watches you. Perhaps it would like some fish." else "The stray hound eyes you. Perhaps it would like some meat."); return true }
         if (pets.size >= 4) { say("You already have four companions to feed."); return true }
-        inv.takeFrom(selected)
+        inv.takeFrom(fs)
         sound(Sfx.EAT, m.x, m.z)
         val cooked = held == I.COOKED_FISH || held == I.COOKED_MEAT || held == I.JERKY || held == I.DRIED_FISH
         if (rnd.nextFloat() < (if (cooked) 0.55f else 0.35f) + skillLv(Skill.SURVIVAL) * 0.02f) {
@@ -2046,18 +2182,6 @@ class Game(val seed: Int) {
     @Volatile var craftFocus = 0
     @Volatile var buildFocus: Plan? = null
 
-    /** Put an item from the pack into your hand (the selected hotbar slot). */
-    fun holdItem(id: Int) {
-        val from = (0 until inv.size).firstOrNull { inv.ids[it] == id } ?: return
-        if (from < 8) { selected = from; return }
-        val to = (0 until 8).firstOrNull { inv.ids[it] == 0 } ?: selected
-        val ti = inv.ids[to]; val tc = inv.counts[to]; val tm = inv.meta[to]; val tw = inv.wear[to]
-        inv.ids[to] = inv.ids[from]; inv.counts[to] = inv.counts[from]; inv.meta[to] = inv.meta[from]; inv.wear[to] = inv.wear[from]
-        inv.ids[from] = ti; inv.counts[from] = tc; inv.meta[from] = tm; inv.wear[from] = tw
-        selected = to
-        say("You take the ${I.name(id).lowercase()} in hand.")
-    }
-
     // ---- the market shop
     @Volatile var openShop = false
     fun shopLevel() = max(2, Settlement.level(this))
@@ -2136,6 +2260,7 @@ class Game(val seed: Int) {
             actMob = mb; actStuckT = 0f; actAge = 0f
             markX = mb.x; markY = mb.y + mb.height + 0.4f; markZ = mb.z; markT = 0.6f
             val pet = mb.type == MobType.CAT || mb.type == MobType.DOG || mb.type == MobType.STRIDER
+            actItem = false
             actKind = if (mb.type.person || mb.tame || (pet && !mb.aggro)) Act.USE else Act.STRIKE
             actLabel = when { mb.type.person -> "Going to talk to ${mb.title}"; actKind == Act.USE -> "Going to ${mb.title}"; mb.type.hostile -> "Fighting the ${mb.title.lowercase()}"; else -> "Hunting the ${mb.title.lowercase()}" }
             return
@@ -2143,13 +2268,14 @@ class Game(val seed: Int) {
         if (!hit.hit && !hit.water) return
         val bx: Int; val by: Int; val bz: Int
         if (hit.water && (!hit.hit || hit.dist > 0f) && (held == I.ROD || held == I.BOAT || held == I.SKIN_EMPTY || !hit.hit)) {
-            actWater = true; bx = hit.wx; by = hit.wy; bz = hit.wz
+            actItem = true; actWater = true; bx = hit.wx; by = hit.wy; bz = hit.wz
             actX = bx; actY = by; actZ = bz; actNx = 0; actNy = 1; actNz = 0
             actKind = if (held == I.ROD || held == I.BOAT || held == I.SKIN_EMPTY) Act.USE else Act.WALK
         } else {
             actWater = false; bx = hit.x; by = hit.y; bz = hit.z
             actX = bx; actY = by; actZ = bz; actNx = hit.nx; actNy = hit.ny; actNz = hit.nz
             val id = hit.block; val d = B.def(id); val hd = I.def(held)
+            actItem = planMode == null && !d.interact && id != B.LADDER && (I.isPlaceable(held) || held == I.HOE || held == I.SEEDS || held == I.EMBERROOT)
             actKind = when {
                 planMode != null -> Act.USE
                 d.interact -> Act.USE
@@ -2257,8 +2383,9 @@ class Game(val seed: Int) {
                 else if (actWater) { ray.hit = false; ray.water = true; ray.wx = actX; ray.wy = actY; ray.wz = actZ; ray.dist = 2f }
                 else { val id = world.get(actX, actY, actZ); ray.hit = id > 0; ray.x = actX; ray.y = actY; ray.z = actZ; ray.nx = actNx; ray.ny = actNy; ray.nz = actNz; ray.block = id; ray.dist = 2f; ray.water = false }
                 planMode?.let { computePlan(it) }
+                val thing = actItem
                 cancelAct()
-                use()
+                if (thing) useItem() else useWorld()
             }
         }
     }
@@ -2277,22 +2404,6 @@ class Game(val seed: Int) {
             if (score < bd) { bd = score; best = m }
         }
         return best
-    }
-
-    /** With nothing under the crosshair, Use reaches for the nearest person, station, chest or door around you. */
-    private fun autoInteract(): Boolean {
-        mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { talk(it); return true }
-        val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
-        var best: IntArray? = null; var bd = 1e9f
-        for (dy in -1..2) for (dz in -2..2) for (dx in -2..2) {
-            val id = world.get(px + dx, py + dy, pz + dz)
-            if (id <= 0 || !B.def(id).interact) continue
-            val d = (dx * dx + dz * dz + dy * dy * 0.5f)
-            if (d < bd) { bd = d; best = intArrayOf(px + dx, py + dy, pz + dz, id) }
-        }
-        best?.let { interact(it[0], it[1], it[2], it[3]); return true }
-        strider()?.let { if (it.distTo(player) < 3f && petUse(it, 0)) return true }
-        return false
     }
 
     private fun readTablet(s: Sanctum?) {
@@ -2731,6 +2842,7 @@ class Game(val seed: Int) {
         if (d.slot != Slot.NONE) { equipFrom(slot); return }
         when (d.kind) {
             Kind.FOOD, Kind.POTION -> {
+                eatCd = 0.6f; sound(Sfx.EAT)
                 hunger = min(100f, hunger + d.hunger); thirst = min(100f, thirst + d.thirst)
                 hp = (hp + d.heal).coerceIn(1f, maxHp.toFloat()); mana = min(maxMana.toFloat(), mana + d.mana)
                 inv.takeFrom(slot); if (id == I.SKIN_FULL) inv.add(I.SKIN_EMPTY, 1)
@@ -2918,7 +3030,7 @@ class Game(val seed: Int) {
         if (Gear.isGear(r.out)) give(r.out, 1, false, Gear.rollCrafted(rnd, r.out, skillLv(Skill.SURVIVAL))) else give(r.out, r.count + (if (hero.calling == Calling.HEARTHWRIGHT && rnd.nextFloat() < 0.3f) 1 else 0))
         // what you make goes into your hand, ready to use
         val slot = (0 until inv.size).firstOrNull { inv.ids[it] == r.out && inv.counts[it] > beforeSlots[it] }
-        if (slot != null) { if (slot >= 8) inv.swap(slot, selected); selected = if (slot < 8) slot else selected }
+        if (slot != null && (I.isPlaceable(r.out) || r.out == I.BOAT || r.out == I.HOE || r.out == I.ROD)) selected = slot
         bump("craft_${r.out}", r.count)
         if (r.station == Recipes.FIRE) { bump("cook"); train(Skill.SURVIVAL, 2) }
         gainXp(if (r.station == Recipes.HAND) 0 else 1)
@@ -3416,42 +3528,6 @@ class Game(val seed: Int) {
         if (l >= 0) stats["town_level"] = max(stat("town_level"), l)
     }
 
-    /** What the Use button will do right now. */
-    private fun useLabel(): String {
-        if (planMode != null) return "Build"
-        if (delve.climbing) return "..."
-        if (riding != null) return if (hotbarItem() == I.ROD && ray.water) "Fish" else "Ashore"
-        talkMob?.let { return if (it.type == MobType.RAVEN) "Letter" else "Talk" }
-        if (mount != null && !(ray.hit && B.def(ray.block).interact)) return "Get\ndown"
-        targetMob?.let { m -> if (!m.dead && (m.type == MobType.CAT || m.type == MobType.DOG || m.type == MobType.STRIDER) && dist2(m.x, m.z, player.x, player.z) < 20f) return if (m.tame) (if (m.type == MobType.STRIDER) "Ride" else "Sit/Follow") else "Feed" }
-        if (ray.hit && !B.def(ray.block).interact) {
-            val h = hotbarItem(); val up = world.get(ray.x, ray.y + 1, ray.z)
-            if (h == I.HOE && ray.block in intArrayOf(B.GRASS, B.DIRT, B.SNOW_GRASS, B.MYCEL, B.MUD) && (up == B.AIR || up == B.TALL_GRASS)) return "Till"
-            if ((h == I.SEEDS || h == I.EMBERROOT) && ray.block == B.FARMLAND && up == B.AIR) return "Plant"
-        }
-        if (ray.hit && ray.block == B.LADDER && hotbarItem() != B.LADDER) return delve.climbLabel(intArrayOf(ray.x, ray.y, ray.z))
-        if (!(ray.hit && B.def(ray.block).interact) && !(I.isPlaceable(hotbarItem()) && ghostY > -999)) delve.nearLadder()?.let { return delve.climbLabel(it) }
-        if (hotbarItem() == I.BOAT && ray.water) return "Launch"
-        if (hotbarItem() != I.BOAT && nearestBoat(2.2f) != null && !(ray.hit && B.def(ray.block).interact)) return "Board"
-        if (ray.hit && B.def(ray.block).interact) return when (ray.block) { B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw water"; B.WAYSTONE -> "Travel"; B.HEARTH -> "Hearth"; B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> "Craft"; B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.SEAL -> "Look"; else -> "Touch" }
-        val held = hotbarItem(); val d = I.def(held)
-        if (held == I.HEARTH_TOKEN) return "Home"
-        if (ray.water) { if (held == I.SKIN_EMPTY) return "Fill"; if (held == I.ROD) return "Fish"; if (d.kind != Kind.BLOCK) return "Drink" }
-        if (d.slot != Slot.NONE) return "Equip"
-        if (d.kind == Kind.FOOD) return if (d.thirst > 0 && d.hunger == 0) "Drink" else "Eat"
-        if (d.kind == Kind.POTION) return "Drink"
-        if (ghostY > -999) return "Place"
-        return "Use"
-    }
-
-    /** Puts a pack item into your hand (the selected hotbar slot). */
-    fun holdInHand(slot: Int) {
-        if (slot !in 0 until inv.size || inv.counts[slot] <= 0) return
-        if (slot < 8) { selected = slot; return }
-        inv.swap(slot, selected)
-        say("In hand: ${I.name(inv.ids[selected])}.")
-    }
-
     /** Gets you out of anywhere. */
     fun unstuck() {
         riding = null
@@ -3472,10 +3548,10 @@ class Game(val seed: Int) {
     private fun hints() {
         if (!tipsOn || tipNow != null || dead) return
         if (daylight < 0.3f && day >= 1) tip("night", "Night falls and the unraveled walk. Stay near light, build a shelter, or kindle a Hearth: nothing hostile comes within thirty paces of one.")
-        if (hunger < 30f) tip("hungry", "You're hungry. Hold food and tap Use to eat, or eat from your Pack. Cook raw meat and fish at a campfire: Use the campfire to craft there.")
-        if (thirst < 30f) tip("thirsty", "You're thirsty. Aim at water and tap Use to drink. A waterskin carries water with you.")
+        if (hunger < 30f) tip("hungry", "You're hungry. Tap food in your quick access or your Pack to eat it. Cook raw meat and fish at a campfire: tap the campfire to craft there.")
+        if (thirst < 30f) tip("thirsty", "You're thirsty. Aim at water and tap Drink. A waterskin carries water with you.")
         if (warmth < 30f) tip("cold", "You're getting cold. Stand by a fire or torch, sleep in a shelter, or wear a fur coat or hood.")
-        if (talkMob != null) tip("people", "Someone to talk to. Aim at them and tap Use (the button says Talk).")
+        if (talkMob != null) tip("people", "Someone to talk to. Tap them, or tap the Talk button: they stop and wait for you.")
         if (mobs.any { it.champion && it.aggro && !it.dead }) tip("champion", "A champion: glowing violet and far stronger than its kind. Fight it with your best gear, or run. It always carries fine loot.")
         if (inv.ids.any { Gear.isGear(it) } && stat("loot_gear") > 0) tip("gear", "You found gear! Open Pack and tap it to Equip, or open Hero to see everything you wear and compare.")
         if (inv.free() == 0) tip("full", "Your pack is full. Store things in a chest, or discard what you don't need from the Pack.")
@@ -3636,12 +3712,12 @@ class Game(val seed: Int) {
             currentQuest()?.pointer?.invoke(this)?.let { pt -> questTarget = pt; "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" } ?: run { questTarget = null; null },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
-            talkMob?.let { "Tap Use to talk to ${it.title}" },
+            talkTarget()?.let { if (it.type == MobType.RAVEN) "A letter for you" else it.title },
             if (underground && exitName != null) { val d = sqrt(dist2(player.x, player.z, exitX, exitZ)); if (d < 2.5f) "$exitName: here, climb!" else "$exitName ${d.toInt()}m ${dirName(exitX - player.x, exitZ - player.z)}" }
             else if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}") + (if (hasPin) "  ◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
             else if (hasPin) "◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
-            useLabel(), planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
+            worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> " · building ${b.plan.title.lowercase()}" } ?: "") else null,
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
             tipNow,
