@@ -62,7 +62,7 @@ class Space(private val g: Game) {
     private fun dayside(b: Orb, k: Float, d: Float, turn: Float): FloatArray { val l = sqrt(b.x * b.x + b.z * b.z).coerceAtLeast(1f); val a = atan2(-b.z / l, -b.x / l) + turn; val r = b.r * k + d; return floatArrayOf(b.x + cos(a) * r, b.y + b.r * 0.35f, b.z + sin(a) * r) }
     private var faceT = 0f
     private fun place(px: Float, py: Float, pz: Float) { x = px; y = py; z = pz }
-    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
+    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); faceT = 0f; foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
 
     private fun build() {
         val s = Noise.hashInt(sys.sx, sys.sy, 91 + sys.galaxy, g.homeSeed); val out = ArrayList<Orb>(); fun h(k: Int) = Noise.hash(k, 1, 1, s)
@@ -105,7 +105,8 @@ class Space(private val g: Game) {
             if (if (t.kind == Orb.WORLD) dist < 11f + speed * 0.08f else dist < reach(t) * 0.92f) { auto = false; want = 12f; faceT = 3f; g.say(when (t.kind) { Orb.WORLD -> "You slide into orbit around ${t.name}."; Orb.HOLE -> "The light bends. The Knot turns slowly in front of you."; else -> "You've reached ${t.name.replaceFirstChar { it.lowercase() }}." }) }
         } else {
             // having arrived, turn to look at it
-            if (faceT > 0f && t != null) { faceT -= dt; if (steer || g.input.jump) faceT = 0f else { val l = d(t).coerceAtLeast(1f); yaw += wrap(atan2(t.z - z, t.x - x) + 0.16f - yaw) * min(1f, dt * 1.8f); pitch += (asin(((t.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.8f); want = 0f } }
+            faceT -= dt; if (faceT > 0f && (steer || g.input.jump || g.input.attack || t == null)) faceT = 0f
+            if (faceT > 0f && t != null) { run { val l = d(t).coerceAtLeast(1f); yaw += wrap(atan2(t.z - z, t.x - x) + 0.16f - yaw) * min(1f, dt * 1.8f); pitch += (asin(((t.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.8f); want = 0f } }
             // with Fire held and your thumb off the stick, the ship leans toward the nearest black ship by itself
             if (g.input.attack && !steer) nearFoe()?.let { e -> val l = sqrt((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) + (e.z - z) * (e.z - z)).coerceAtLeast(1f); val da = wrap(atan2(e.z - z, e.x - x) - yaw); yaw += da.coerceIn(-1f, 1f) * dt * 1.8f; pitch += (asin(((e.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.6f); roll += ((da * 0.8f).coerceIn(-0.7f, 0.7f) - roll) * min(1f, dt * 3f) }
             yaw += mx * 1.5f * dt + lx * 0.0035f * g.lookSpeed; pitch = (pitch + my * 1.15f * dt - ly * 0.003f * g.lookSpeed).coerceIn(-1.3f, 1.3f)
@@ -252,7 +253,10 @@ class Space(private val g: Game) {
     private fun emerge() {
         val w = warpTo ?: return; warpTo = null; var s = Cosmos.system(g.homeSeed, w[0].toInt(), w[1].toInt(), w[2].toInt())
         if (s == null) { loop@ for (q in 0..6) for (dy in -q..q) for (dx in -q..q) { s = Cosmos.system(g.homeSeed, w[0].toInt(), dx, dy); if (s != null && s!!.star != StarKind.HOLE) break@loop } }
-        sys = s ?: return; build(); val p = bodies.firstOrNull { it.kind == Orb.WORLD }; val a = if (p != null) atan2(p.z, p.x) + 0.35f else 0.5f; val dist = 760f; place(cos(a) * dist, 60f, sin(a) * dist); yaw = if (p != null) atan2(p.z - z, p.x - x) else a + PI_F; camYaw = yaw; start(); speed = 160f
+        sys = s ?: return; build(); val p = bodies.firstOrNull { it.kind == Orb.WORLD }; val hole = bodies.firstOrNull { it.kind == Orb.HOLE }
+        // you come out where there's something to see: the Knot, or the bright side of the nearest world
+        if (hole != null && !knot || p == null) { place(980f, 130f, 0f); yaw = PI_F + 0.12f } else { val q = dayside(p, 3.2f, 90f, 0.8f); place(q[0], q[1], q[2]); yaw = atan2(p.z - z, p.x - x) + 0.2f }; camYaw = yaw
+        start(); speed = 60f
         val first = g.stat("sys_${sys.key}") == 0; if (first) { g.stats["sys_${sys.key}"] = 1; g.bump("systems"); g.gainXp(12) }
         g.sound(Sfx.LEVEL, pitch = 0.7f); if (knot) g.reading = "${Cosmos.galaxyName(sys.galaxy, g.homeSeed).uppercase()}\n\nEvery constellation you know is gone. In their place are ten thousand you don't, and not one of them has a name yet.\n\nBehind you, the Knot turns slowly, keeping your place."
         g.say("${sys.name}: ${sys.star.title.lowercase()}, ${sys.planets.size} world${if (sys.planets.size == 1) "" else "s"}." + (if (first) " Nobody from home has ever been here." else "")); g.saveRequested = true

@@ -187,7 +187,7 @@ private fun SystemMap(vm: GameVM, g: Game, sys: StarSystem) {
     fun scr(p: Planet, w: Float, h: Float, u: Float): Offset {
         val k = min(w / 1.9f, h) / 2f / span; val c = Offset(w / 2f, h / 2f)
         if (p.parent < 0) { val q = Cosmos.place(sys, p, t); return c + Offset(q[0] * k * 1.9f, q[2] * k) }
-        val o = scr(sys.planets[p.parent], w, h, u); val n = sys.planets.filter { it.parent == p.parent }.indexOf(p); val a = p.angle * 0.4f + n * 2.3f + t * 0.35f; val r = (46f + n * 13f) * u; return o + Offset(cos(a) * r * 1.35f, sin(a) * r * 0.8f)
+        val o = scr(sys.planets[p.parent], w, h, u); val n = sys.planets.filter { it.parent == p.parent }.indexOf(p); val a = n * 2.09f + t * 0.35f + 0.6f; val r = (46f + n * 13f) * u; return o + Offset(cos(a) * r * 1.35f, sin(a) * r * 0.8f)
     }
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().pointerInput(sys.key) { detectTapGestures { o -> sel = sys.planets.minByOrNull { (scr(it, size.width.toFloat(), size.height.toFloat(), density) - o).getDistance() }?.takeIf { (scr(it, size.width.toFloat(), size.height.toFloat(), density) - o).getDistance() < 60.dp.toPx() } } }) {
@@ -321,7 +321,7 @@ private fun Galaxies(g: Game, here: StarSystem) {
                 // each one a little farther along a rising thread
                 val k = if (n == 0) 0.5f else i / n.toFloat(); val o = Offset(size.width * (0.13f + 0.74f * k), size.height * (0.62f - 0.24f * sin(k * 5f + 0.6f))); val r = size.height * (if (i == here.galaxy) 0.23f else 0.16f)
                 if (i < n) { val k2 = (i + 1) / n.toFloat(); drawLine(Color(if (i < far) 0x88FFE8A0 else 0x33FFFFFF), o, Offset(size.width * (0.13f + 0.74f * k2), size.height * (0.62f - 0.24f * sin(k2 * 5f + 0.6f))), 2f) }
-                val known = i <= far; val a = Color.hsv(Noise.hash(i, 7, 2, g.homeSeed) * 360f, 0.5f, 1f); val arms = 2 + Noise.hashInt(i, 8, 2, g.homeSeed) % 3; val tilt = 0.35f + Noise.hash(i, 9, 2, g.homeSeed) * 0.4f
+                val known = i <= far; val a = Color.hsv((Noise.hash(3, 7, 2, g.homeSeed) + i * 0.382f) % 1f * 360f, 0.5f, 1f); val arms = 2 + Noise.hashInt(i, 8, 2, g.homeSeed) % 3; val tilt = 0.35f + Noise.hash(i, 9, 2, g.homeSeed) * 0.4f
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (known) 0.9f else 0.3f), a.copy(alpha = if (known) 0.35f else 0.12f), Color.Transparent), o, r * 0.55f), r * 0.55f, o)
                 for (q in 0 until 260) { val f = q / 260f; val th = f * 7f + (q % arms) * 6.283f / arms + Noise.hash(q, i, 5, 3) * 0.7f; val rr = r * (0.12f + f * 0.95f); drawCircle((if (q % 5 == 0) Color.White else a).copy(alpha = (if (known) 0.85f else 0.25f) * (1f - f * 0.6f)), 1.2f + Noise.hash(q, i, 6, 3) * 1.6f, o + Offset(cos(th) * rr, sin(th) * rr * tilt)) }
                 label(paint, if (known) Cosmos.galaxyName(i, g.homeSeed) else "?", o.x, o.y + r + 26f, if (i == here.galaxy) Gold else if (known) Bone else Color(0xFF8A8A98), 24f)
