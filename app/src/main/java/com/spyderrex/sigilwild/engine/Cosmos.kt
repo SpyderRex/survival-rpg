@@ -165,10 +165,10 @@ object Cosmos {
     /** The sky you can see from your own fields: two suns, a ringed giant, a blue-green neighbor and three moons. */
     private fun home(seed: Int): StarSystem {
         val sun = c(0xFFB080); val s = seed * 17 + 41
-        val w = Planet(0L, "Sigilwild", WorldKind.HOME, seed, 58f, 1250f, 0.4f, 1f, true, 0, 1f, ONE, ONE, ONE, ONE, ONE, c(0x4780DB), c(0xA8C7EB), ONE, false, 3, null)
+        val w = Planet(0L, "Sigilwild", WorldKind.HOME, seed, 58f, 1300f, 0.4f, 1f, true, 0, 1f, ONE, ONE, ONE, ONE, ONE, c(0x4780DB), c(0xA8C7EB), ONE, false, 3, null)
         fun p(i: Int, name: String, k: WorldKind, r: Float, o: Float, a: Float, race: Race?, parent: Int = -1) = planet(pack(0, 0, 0, i), name, k, Noise.hashInt(i, 3, 9, s) xor 0x2B3C4D5E, r, o, a, sun, k.heat, race, parent)
         return StarSystem(0, 0, 0, "Home", 0.5f, 0.5f, StarKind.TWIN, listOf(w,
-            p(1, "Palemoon", WorldKind.DUST, 20f, 165f, 0.9f, null, 0), p(2, "Rustmoon", WorldKind.EMBER, 15f, 235f, 3.4f, Race.GRUMM, 0), p(3, "Glimmermoon", WorldKind.CRYSTAL, 13f, 300f, 5.2f, Race.SELENAI, 0),
+            p(1, "Palemoon", WorldKind.DUST, 20f, 270f, 0.9f, null, 0), p(2, "Rustmoon", WorldKind.EMBER, 15f, 370f, 3.4f, Race.GRUMM, 0), p(3, "Glimmermoon", WorldKind.CRYSTAL, 13f, 470f, 5.2f, Race.SELENAI, 0),
             p(4, "Thalla", WorldKind.OCEAN, 52f, 2050f, 2.3f, Race.LUMEN), p(5, "Oroth", WorldKind.ISLES, 120f, 3000f, 4.4f, Race.VESHI)), Race.COGNI, true, c(0x5A2A7A))
     }
 

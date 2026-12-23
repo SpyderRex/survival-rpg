@@ -40,7 +40,7 @@ class Folk(private val g: Game) {
         effort -= price(p)
         g.startBuilding(p, s[0], s[1], s[2], s[3])
         val who = g.npcs.filter { !it.following }.random(g.rnd)
-        g.say("${who.name.substringBefore(' ')} and the others start on a ${p.title.lowercase()}.")
+        g.say("${who.name.substringBefore(' ')} and the others start on ${if (p.title[0] in "AEIOU") "an" else "a"} ${p.title.lowercase()}.")
         g.tip("folk", "Your people have started building on their own! They choose what the town needs, gather what it takes themselves, and never touch your stores or anything you've built by hand. You can ask them to stop at your Hearth.")
     }
     private var acc = 0f; private var grown = 0
@@ -126,7 +126,7 @@ class Folk(private val g: Game) {
         skip.clear(); for (n in g.npcs) n.lastWorkDay = g.day
         note.newcomers = 0
         val came = g.npcs.size - pop0; val lvl1 = Settlement.level(g)
-        if (built.isNotEmpty()) news += "They built " + built.groupingBy { it }.eachCount().entries.joinToString(", ") { (p, n) -> if (n > 1) "$n × ${p.title}" else "a ${p.title}" } + "."
+        if (built.isNotEmpty()) news += "They built " + built.groupingBy { it }.eachCount().entries.joinToString(", ") { (p, n) -> if (n > 1) "$n × ${p.title}" else (if (p.title[0] in "AEIOU") "an " else "a ") + p.title } + "."
         if (came > 0) news += "$came newcomer${if (came > 1) "s have" else " has"} moved in: " + g.npcs.takeLast(came).take(4).joinToString(", ") { it.name + (it.race?.let { r -> " (${r.one})" } ?: "") } + (if (came > 4) " and others." else ".")
         if (lvl1 > lvl0 && lvl1 >= 0) news += "${g.townName()} is a ${Settlement.levels[lvl1]} now."
         if (g.npcs.any { !it.following }) news += "The stockpile has been filling up."
@@ -141,5 +141,5 @@ class Folk(private val g: Game) {
         for (n in g.worlds.notes.values) { if (n.id == g.worlds.id || n.level < 0 || n.pop < 1 || g.rnd.nextFloat() > 0.3f) continue
             g.say("Word from ${n.colony} on ${n.name}: " + when (g.rnd.nextInt(5)) { 0 -> { n.newcomers++; "someone new has asked to stay." }; 1 -> "a good harvest, and too much soup."; 2 -> "they've started building again."; 3 -> "strange lights over the hill, and nobody minds."; else -> "all's well. They ask when you're coming back." }) }
     }
-    companion object { const val PER_DAY = 16f }
+    companion object { const val PER_DAY = 9f }
 }

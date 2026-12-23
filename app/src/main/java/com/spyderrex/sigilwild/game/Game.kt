@@ -3253,6 +3253,7 @@ class Game(val homeSeed: Int) {
         opts += "Open the stockpile ($stock)" to { g -> g.dialog = null; g.openChest = HOME_KEY; g.sound(Sfx.CHEST) }
         opts += "Rest here: wake at the Hearth" to { g -> g.spawnX = x + 1.5f; g.spawnY = y.toFloat(); g.spawnZ = z + 0.5f; g.say("You will wake by the Hearth."); g.dialog = null }
         if (npcs.any { it.following }) opts += "Send your party home" to { g -> g.npcs.forEach { it.following = false }; g.say("Your party heads home."); g.dialog = null }
+        if (npcs.isNotEmpty()) opts += (if (this.folk.on) "Ask your people to stop building on their own" else "Let your people build on their own again") to { g -> g.folk.on = !g.folk.on; g.say(if (g.folk.on) "\"Leave it to us,\" they say." else "They put down their hammers. You'll do the planning."); g.dialog = null }
         opts += "Pack up the Hearth (to move your home)" to { g -> g.dialog = Dialog("Pack up the Hearth?", "The fire will go out and you'll carry the Hearthstone. Your buildings, chests and stockpile stay. Your people wait for you to place it again.", listOf(
             "Yes, pack it up" to { gg: Game -> gg.dialog = null; if (gg.inv.free() == 0 && gg.inv.count(B.HEARTH) == 0) gg.say("Make room in your pack first.") else { gg.world.set(x, y, z, B.AIR); gg.lights.remove(pack(x, y, z)); gg.marks.remove(pack(x, y, z)); gg.hasHome = false; gg.give(B.HEARTH, 1); gg.say("Your Hearth goes cold. Place it where you want your home to be.") } },
             "No, stay here" to { gg: Game -> gg.dialog = null })) }
@@ -3800,7 +3801,7 @@ class Game(val homeSeed: Int) {
         val now = System.currentTimeMillis()
         hud = Hud(
             hp.toInt().coerceAtLeast(0), maxHp, hunger.toInt(), thirst.toInt(), warmth.toInt(), mana.toInt(), maxMana, air,
-            "Day $day · ${Seasons.names[season]}" + (if (weatherAmt > 0.3f) " · ${Weather.names[localWeather()]}" else "") + " · %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.entries[spell] else null,
+            "Day $day" + (if (worlds.away || space.active) "" else " · ${Seasons.names[season]}") + (if (weatherAmt > 0.3f) " · ${Weather.names[localWeather()]}" else "") + " · %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.entries[spell] else null,
             if (spell >= 0) (1f - spellCd / Sigil.entries[spell].cooldown).coerceIn(0f, 1f) else 0f, dead, !started,
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text }, "${floor(player.x).toInt()}, ${floor(player.y).toInt()}, ${floor(player.z).toInt()}",
@@ -3818,7 +3819,7 @@ class Game(val homeSeed: Int) {
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
             tipNow,
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
-            campLine(), guideNow, actLabel,
+            if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, events.line(),
             strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing, burst.shield.toInt(), party.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,

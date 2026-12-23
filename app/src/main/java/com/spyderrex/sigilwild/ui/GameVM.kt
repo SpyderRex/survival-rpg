@@ -26,7 +26,7 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, CREATE, INTRO, PLAY }
-enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP }
+enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP, STARS }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)
@@ -107,6 +107,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 hud = g.hud
                 tick++
                 if (g.openCraft) { g.openCraft = false; craftTab = 0; craftStation = g.craftStation; g.craftStation = -1; craftItemFocus = g.craftFocus; g.craftFocus = 0; openMenu(Menu.CRAFT) }
+                if (g.wantStars) { g.wantStars = false; openMenu(Menu.STARS) }
                 if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
                 g.tipsOn = tipsOn
@@ -160,7 +161,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         loading = true
         viewModelScope.launch {
             val diff = newDifficulty
-            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.hero.copyFrom(pendingHero); it.difficulty = diff; it.applyDifficulty(); it.newGame() } }
+            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.hero.copyFrom(pendingHero); it.difficulty = diff; it.applyDifficulty(); it.saveBase = saveFile; it.newGame() } }
             game?.world?.shutdown()
             applyTo(g)
             game = g
@@ -187,7 +188,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun nextIntro(pages: Int) {
-        if (introPage < pages - 1) introPage++ else { screen = Screen.PLAY; game?.let { it.introSeen = true; it.paused = false }; save() }
+        if (introPage < pages - 1) introPage++ else { screen = Screen.PLAY; game?.let { it.introSeen = true; it.paused = false; it.worlds.forgetAll() }; save() }
     }
 
     fun toTitle() {
