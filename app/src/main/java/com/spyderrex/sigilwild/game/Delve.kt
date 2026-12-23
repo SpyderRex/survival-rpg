@@ -79,6 +79,7 @@ class Delve(private val g: Game) {
         val solved = key in g.solved
         val onFloor = g.player.y < fy + 1.6f
         val inChamber = px in s.cx0..s.cx0 + 7 && pz in s.cz0..s.cz0 + 7 && onFloor
+        if (inChamber && !solved && g.started && !g.dead) explain(s)
         val steps = ArrayList<Objective.Step>()
         var target: IntArray? = null
         fun step(text: String, done: Boolean, at: IntArray?) { steps += Objective.Step(text, done); if (!done && target == null) target = at ?: intArrayOf(s.cx0 + 3, fy, s.cz0 + 1) }
@@ -96,7 +97,7 @@ class Delve(private val g: Game) {
             Sanctum.P_LATTICE -> {
                 var lit = 0; for (r in 0..3) for (c in 0..3) if (g.world.get(s.panelX0 + c, fy + 3 - r, s.panelZ) == B.GLYPH_ON) lit++
                 step("Find the heart of the maze", solved || inChamber || lit > 0 && read, null)
-                step("Light all 16 glyphs on the wall ($lit/16). Touching one flips it and its four neighbors", solved, intArrayOf(s.panelX0 + 1, fy + 1, s.panelZ))
+                step("Make all 16 glyphs glow ($lit/16). A touch flips a glyph and the ones above, below, left and right of it. About ${touchesLeft(s)} touch${if (touchesLeft(s) == 1) "" else "es"} to go" + (if (hintBlock == null) ". Hint shows you each one" else ": touch the marked one"), solved, intArrayOf(s.panelX0 + 1, fy + 1, s.panelZ))
             }
             Sanctum.P_RUNES -> {
                 step("Read the tablet in the heart of the maze", solved || read, tablet)
@@ -195,22 +196,40 @@ class Delve(private val g: Game) {
         val s = Sanctum.near(g.seed, floor(g.player.x).toInt(), floor(g.player.z).toInt()) ?: return
         val b = nextHint(s)
         if (b == null) { g.say("Nothing more to show you here."); return }
-        hintBlock = b; hintT = 45f
+        hintBlock = b; hintT = 600f
         g.say(when (s.puzzle) {
-            Sanctum.P_LATTICE -> "Your thread marks the next glyph to touch. Keep touching the one it marks."
+            Sanctum.P_LATTICE -> "A light marks the glyph to touch. Touch it, and the light moves to the next, until they all glow."
             Sanctum.P_RUNES -> "Your thread marks the next rune."
             Sanctum.P_WHEELS -> { val i = b[0] - s.panelX0; "This wheel should show the Rune of ${B.RUNE_NAMES[s.wheelTarget[i]]}. Keep tapping it." }
             else -> if (g.chimeReady(g.skey(s))) "Your thread marks the next stone to touch." else "Touch any stone to hear the song. Then the thread will mark each stone in turn."
         })
     }
 
+    private fun latticeState(s: Sanctum): Int { var state = 0; for (i in 0 until 16) if (g.world.get(s.panelX0 + i % 4, Sanctum.FY + 3 - i / 4, s.panelZ) == B.GLYPH_ON) state = state or (1 shl i); return state }
+    /** How few touches would finish the glyph wall from here. */
+    private fun touchesLeft(s: Sanctum) = Integer.bitCount(solveLattice(latticeState(s)))
+
+    /** The first time you stand before each kind of puzzle, it is explained, and you can ask to be shown the way through it. */
+    private fun explain(s: Sanctum) {
+        if (g.dialog != null || g.reading != null || !g.tipsShown.add("puzzle_${s.puzzle}")) return
+        val (title, text) = when (s.puzzle) {
+            Sanctum.P_LATTICE -> "The wall of glyphs" to "Make all 16 glyphs glow.\n\nTouching a glyph flips five of them: the one you touch, and the ones right above, below, left and right of it. Dark ones light up, and lit ones go dark. Little lights show which ones before you touch.\n\nThe order doesn't matter, and touching the same glyph twice undoes it. This wall is ${touchesLeft(s)} touches from done."
+            Sanctum.P_RUNES -> "The rune stones" to "Six runes stand around this room. Read the tablet: its riddle names some of them, in order. Touch those runes in that order. A wrong one starts you over, and that's all it does."
+            Sanctum.P_CHIMES -> "The singing stones" to "Touch any of the four stones and they'll play a short song, one stone lighting at a time. Then play it back: touch the stones in the same order. If you miss one, just listen again."
+            Sanctum.P_WHEELS -> "The rune wheels" to "Four wheels are set in the wall. Each tap turns a wheel to its next rune. The tablet tells you which rune belongs on each, from left to right."
+            else -> "The three echoes" to "The seal opens when you've lifted three echoes from their pedestals out in the maze. The thread of light leads you to each one."
+        }
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        if (s.puzzle != Sanctum.P_ECHOES) opts += "Guide me, one step at a time" to { it: Game -> it.dialog = null; hint() }
+        opts += (if (s.puzzle == Sanctum.P_ECHOES) "I'll find them" else "Let me work it out") to { it: Game -> it.dialog = null; if (s.puzzle != Sanctum.P_ECHOES) it.say("Tap Hint on the card whenever you'd like to be shown the next step.") }
+        g.dialog = Dialog(title, text, opts, 0xFFC89BFF)
+    }
+
     private fun nextHint(s: Sanctum): IntArray? {
         val fy = Sanctum.FY; val key = g.skey(s)
         return when (s.puzzle) {
             Sanctum.P_LATTICE -> {
-                var state = 0
-                for (i in 0 until 16) if (g.world.get(s.panelX0 + i % 4, fy + 3 - i / 4, s.panelZ) == B.GLYPH_ON) state = state or (1 shl i)
-                val sol = solveLattice(state)
+                val sol = solveLattice(latticeState(s))
                 if (sol == 0) null else { val i = Integer.numberOfTrailingZeros(sol); intArrayOf(s.panelX0 + i % 4, fy + 3 - i / 4, s.panelZ) }
             }
             Sanctum.P_RUNES -> s.runeOrder.getOrNull(g.runeProgress[key] ?: 0)?.let { intArrayOf(s.runeX[it], s.runeY, s.runeZ[it]) }

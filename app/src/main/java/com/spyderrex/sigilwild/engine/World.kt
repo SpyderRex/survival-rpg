@@ -10,8 +10,8 @@ import kotlin.math.floor
  * The endless world: chunks are generated and meshed on worker threads around the player.
  * Player edits are kept per chunk so the world remembers everything you change.
  */
-class World(val seed: Int) {
-    val gen = WorldGen(seed)
+class World(val seed: Int, val planet: Planet? = null) {
+    val gen = WorldGen(seed, planet)
     private val chunks = ConcurrentHashMap<Long, Chunk>()
     /** chunk key -> (local index -> block id) of every change ever made */
     val edits = ConcurrentHashMap<Long, ConcurrentHashMap<Int, Byte>>()

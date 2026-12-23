@@ -22,6 +22,8 @@ class Npc(
     var wantId: Int, var wantN: Int,
     var recruited: Boolean = false,
 ) {
+    /** Which people they belong to, if not yours. */
+    val race: com.spyderrex.sigilwild.engine.Race? get() = com.spyderrex.sigilwild.engine.Race.entries.getOrNull((look ushr 24) - 1)
     var hutBuilt = false
     var following = false
     var lastWorkDay = 0

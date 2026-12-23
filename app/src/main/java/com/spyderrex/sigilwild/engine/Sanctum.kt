@@ -23,6 +23,7 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
 
         /** The sanctum of a region, or null if that region has none. */
         fun of(seed: Int, rx: Int, rz: Int): Sanctum? {
+            if (Cosmos.isAlien(seed)) return null
             val k = Chunk.key(rx, rz) xor (seed.toLong() shl 20)
             val v = cache.getOrPut(k) {
                 val home = rx == 0 && rz == 0

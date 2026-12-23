@@ -24,6 +24,7 @@ object Caches {
     private object None
 
     fun of(gen: WorldGen, cx: Int, cz: Int): Cache? {
+        if (gen.planet != null) return null
         val k = Chunk.key(cx, cz) xor (gen.seed.toLong() shl 20)
         val hit = cache[k]
         if (hit != null) return hit as? Cache

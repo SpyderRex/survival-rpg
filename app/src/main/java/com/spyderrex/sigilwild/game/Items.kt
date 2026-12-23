@@ -45,6 +45,9 @@ object I {
     const val LEATHER = 216; const val CLOTH = 217; const val JERKY = 218; const val HOE = 219; const val SEEDS = 220; const val EMBERROOT = 221; const val ROAST_ROOT = 222
     const val STEEL = 223; const val LEATHER_VEST = 224; const val LEATHER_HOOD = 225; const val CLOTH_TUNIC = 226; const val STEEL_SWORD = 227; const val DRIED_FISH = 228; const val LEATHER_BOOTS = 229; const val STEEL_HELM = 230
     const val SILVER = 231; const val BRASS_INGOT = 232; const val STORMBRAND = 233; const val AETHER_LENS = 234
+    // from other worlds
+    const val STARFUEL = 235; const val STAR_METAL = 236; const val STARGLASS = 237; const val STAR_HEART = 238; const val WORLD_HEART = 239; const val POD_FRUIT = 240; const val STRANGE_MEAT = 241
+    const val STAR_JAM = 242;
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -148,6 +151,14 @@ object I {
         d(ItemDef(SEEDS, "Duskwheat Seeds", Kind.MATERIAL, "Hold them, aim at farmland and tap Plant. Shake them from tall grass, or thresh them from wheat.", glyph = "∴", color = 0xFFD8C070))
         d(ItemDef(EMBERROOT, "Emberroot", Kind.FOOD, "A hot orange root. Eat it, roast it, or plant it on farmland to grow more.", glyph = "♠", color = 0xFFE06A2A, hunger = 9, thirst = 2))
         d(ItemDef(ROAST_ROOT, "Roast Emberroot", Kind.FOOD, "Sweet and warming.", glyph = "♠", color = 0xFFC0501A, hunger = 16, heal = 3))
+        d(ItemDef(STARFUEL, "Star Fuel", Kind.MATERIAL, "Bottled daylight. One cell lifts a ship off a world; more carry it between the stars.", stack = 32, glyph = "✹", color = 0xFFFFC04A))
+        d(ItemDef(STAR_METAL, "Star Metal", Kind.MATERIAL, "Smelted from the ore of other worlds. Lighter than it should be, and always a little cold.", glyph = "▬", color = 0xFFBFD8FF))
+        d(ItemDef(STARGLASS, "Crystal Shard", Kind.MATERIAL, "A splinter of living crystal. It hums if you hum first.", glyph = "◆", color = 0xFFC8E8FF))
+        d(ItemDef(STAR_HEART, "Star Heart", Kind.MATERIAL, "The engine-soul of a ship that fell. It wants to go back up.", stack = 1, glyph = "✺", color = 0xFFFF9A5A))
+        d(ItemDef(WORLD_HEART, "World Heart", Kind.MATERIAL, "A thread from the heart of a world, freely given. It is warm, and it knows the way home.", stack = 32, glyph = "❤", color = 0xFFFF7AB0))
+        d(ItemDef(POD_FRUIT, "Starfruit", Kind.FOOD, "Sweet, fizzy, faintly glowing. Grows on nearly every world, and nobody knows why.", glyph = "∴", color = 0xFFFF8AB0, hunger = 16, thirst = 14))
+        d(ItemDef(STRANGE_MEAT, "Strange Meat", Kind.FOOD, "It's a color meat shouldn't be. Better cooked. Probably.", glyph = "◖", color = 0xFF7A9AE0, hunger = 12, heal = -2))
+        d(ItemDef(STAR_JAM, "Traveler's Jam", Kind.FOOD, "Starfruit boiled down thick. Keeps forever; tastes like leaving.", stack = 16, glyph = "◒", color = 0xFFE04A8A, hunger = 42, thirst = 20, heal = 15))
         d(ItemDef(STEEL, "Steel Ingot", Kind.MATERIAL, "Iron and charcoal, made at a Smelter. The best metal there is.", glyph = "▬", color = 0xFFB8C8D8))
         d(ItemDef(LEATHER_VEST, "Leather Jerkin", Kind.ARMOR, "Supple leather, tougher and warmer than raw hide.", stack = 1, color = 0xFF8A5A30, armor = 5, warmth = 4, slot = Slot.BODY))
         d(ItemDef(LEATHER_HOOD, "Leather Hood", Kind.ARMOR, "Keeps rain off your neck.", stack = 1, color = 0xFF8A5A30, armor = 2, warmth = 2, slot = Slot.HEAD))
@@ -310,6 +321,12 @@ object Recipes {
         Recipe(I.AETHER_LENS, 1, listOf(B.SKYGLASS to 1, I.GLIMMER to 1), FORGE),
         Recipe(B.AETHER_LAMP, 2, listOf(I.BRASS_INGOT to 1, I.AETHER_LENS to 1), FORGE),
         Recipe(B.CLOCK, 1, listOf(I.BRASS_INGOT to 3, I.AETHER_LENS to 1), FORGE),
+        Recipe(I.STARFUEL, 2, listOf(I.AETHER to 1, I.COAL to 2, I.GLIMMER to 1), BENCH),
+        Recipe(I.STAR_METAL, 1, listOf(B.STAR_ORE to 1, I.COAL to 1), FURNACE),
+        Recipe(I.STAR_JAM, 2, listOf(I.POD_FRUIT to 4), FIRE),
+        Recipe(I.COOKED_MEAT, 1, listOf(I.STRANGE_MEAT to 1), FIRE),
+        Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), FORGE),
+        Recipe(B.TELESCOPE, 1, listOf(I.BRASS_INGOT to 2, B.GLASS to 2, B.PLANKS to 4), BENCH),
         Recipe(I.STORMBRAND, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.AETHER to 2), FORGE),
         Recipe(B.AETHER_FORGE, 1, listOf(I.STEEL to 4, I.AETHER to 2, I.GLIMMER to 4, B.STONE_BRICK to 8), BENCH),
     ).filter { it.inputs.isNotEmpty() }

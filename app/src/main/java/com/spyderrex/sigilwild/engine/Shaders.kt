@@ -43,6 +43,10 @@ uniform vec3 uLeafTint;
 uniform vec3 uGrassTint;
 uniform float uSnow;
 uniform float uWarp;
+uniform vec3 uRockTint;
+uniform vec3 uSoilTint;
+uniform vec3 uWaterTint;
+uniform vec3 uLeafTint2;
 out float vFade;
 out vec3 vTint;
 out float vSnowK;
@@ -71,7 +75,7 @@ void main(){
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
   float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 8.0);
+  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 16.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;
@@ -82,6 +86,11 @@ void main(){
   vTint = vec3(1.0); vSnowK = 0.0;
   if (tile == 8u) vTint = uLeafTint;
   else if (tile == 0u || tile == 43u || tile == 1u) { vTint = uGrassTint; if (tile == 0u && nrm == 2u) vSnowK = uSnow * vSky; }
+  // every other world washes its own colors over stone, soil, sea and leaf
+  else if (tile == 3u || tile == 10u || tile == 13u || tile == 12u || tile == 70u || tile == 139u || tile == 87u || tile == 88u) vTint = uRockTint;
+  else if (tile == 2u || tile == 4u || tile == 61u || tile == 126u || tile == 134u || tile == 135u || tile == 86u || tile == 15u || tile == 17u) vTint = uSoilTint;
+  else if (tile == 5u) vTint = uWaterTint;
+  else if (tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u) vTint = uLeafTint2;
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """
@@ -297,6 +306,249 @@ void main(){
   c += vec3(0.4, 0.65, 1.0) * pow(max(sd2, 0.0), 300.0) * 0.45 * sunUp;
   if (sd2 > 0.99955) c = vec3(0.92, 0.97, 1.0);
   fragColor = vec4(c, 1.0);
+}
+"""
+
+    private const val NOISE = """
+float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vn(vec3 p){
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h(i), h(i + vec3(1.0,0.0,0.0)), f.x), mix(h(i + vec3(0.0,1.0,0.0)), h(i + vec3(1.0,1.0,0.0)), f.x), f.y),
+             mix(mix(h(i + vec3(0.0,0.0,1.0)), h(i + vec3(1.0,0.0,1.0)), f.x), mix(h(i + vec3(0.0,1.0,1.0)), h(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z);
+}
+vec3 rotY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
+"""
+
+    /** The sky over another world: its own colors, its own sun, whatever hangs over it, and stars at noon where there's no air. */
+    val ALIEN_SKY_FS = NOISE + """
+uniform mat4 uInvVP;
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform float uSunSize;     // cosine of its edge
+uniform float uTwin;
+uniform float uStars;
+uniform float uTime;
+uniform vec4 uBig;          // where the great body hangs, and how wide (0: none)
+uniform vec3 uBigA;
+uniform vec3 uBigB;
+uniform float uBigRing;
+uniform vec4 uMoon;
+uniform vec4 uMoon2;
+uniform vec3 uMoonCol;
+uniform vec3 uRing;         // the world's own ring, as an arch across the sky (0: none)
+uniform vec4 uAurora;
+in vec2 vP;
+out vec4 fragColor;
+vec2 orb(vec3 d, vec3 P, float R, vec3 L, out vec3 n){
+  float b = dot(d, P); float disc = b * b - (1.0 - R * R);
+  n = vec3(0.0, 1.0, 0.0);
+  if (disc < 0.0) return vec2(0.0);
+  n = normalize(d * (b - sqrt(disc)) - P);
+  return vec2(smoothstep(0.0, 0.0005, disc), max(dot(n, L), 0.0));
+}
+void main(){
+  vec4 a = uInvVP * vec4(vP, 1.0, 1.0);
+  vec3 d = normalize(a.xyz / a.w);
+  float up = d.y;
+  vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, up));
+  if (uStars > 0.02) {
+    float n = vn(d * 3.0) * 0.6 + vn(d * 7.0 + 4.0) * 0.4;
+    float q0 = dot(d, vec3(0.3, 0.5, 0.81)) * 2.4;
+    c += mix(vec3(0.3, 0.1, 0.45), vec3(0.08, 0.3, 0.42), vn(d * 2.0 + 9.0)) * smoothstep(0.42, 0.9, n) * exp(-q0 * q0) * 0.6 * uStars;
+    vec3 q = floor(d * 170.0); float s = h(q);
+    if (s > 0.995) c += mix(vec3(0.8, 0.86, 1.0), vec3(1.0, 0.76, 0.6), h(q + 3.0)) * (s - 0.995) * 210.0 * uStars;
+  }
+  if (uAurora.w > 0.01 && up > 0.05) {
+    float w = vn(vec3(d.x * 5.0 + uTime * 0.05, d.z * 5.0, uTime * 0.06)); float b = smoothstep(0.42, 0.55, w) * (1.0 - smoothstep(0.55, 0.75, w));
+    c += uAurora.rgb * b * uAurora.w * smoothstep(0.05, 0.3, up) * (0.6 + 0.4 * vn(vec3(d.x * 26.0, uTime * 0.3, d.z * 26.0)));
+  }
+  float sd = dot(d, uSunDir);
+  c += uSunCol * (pow(max(sd, 0.0), 40.0) * 0.4 + pow(max(sd, 0.0), 400.0) * 0.5) * smoothstep(-0.25, 0.1, uSunDir.y);
+  if (sd > uSunSize) c = mix(uSunCol, vec3(1.0), 0.55 * smoothstep(uSunSize, 1.0, sd));
+  if (uTwin > 0.5) { float s2 = dot(d, normalize(rotY(uSunDir, 0.36) + vec3(0.0, 0.08, 0.0))); c += vec3(0.4, 0.6, 1.0) * pow(max(s2, 0.0), 300.0) * 0.4; if (s2 > 0.9995) c = vec3(0.92, 0.97, 1.0); }
+  vec3 n;
+  if (uRing.x + uRing.y + uRing.z > 0.5) {
+    float w = dot(d, normalize(uRing)); float aw = abs(w - 0.12);
+    if (aw < 0.11 && up > 0.0) { float st = vn(vec3(w * 150.0, 1.0, 2.0)) * 0.7 + 0.3 * vn(vec3(w * 420.0, 5.0, 2.0)); c = mix(c, mix(uBigA, vec3(1.0, 0.95, 0.88), 0.5), smoothstep(0.11, 0.085, aw) * st * 0.6 * smoothstep(0.0, 0.15, up)); }
+  }
+  if (uMoon.w > 0.0) { vec2 o = orb(d, uMoon.xyz, uMoon.w, uSunDir, n); c = mix(c, uMoonCol * (0.1 + 0.9 * o.y) * (0.7 + 0.3 * vn(n * 11.0)), o.x * 0.95); }
+  if (uMoon2.w > 0.0) { vec2 o = orb(d, uMoon2.xyz, uMoon2.w, uSunDir, n); c = mix(c, uMoonCol.zxy * (0.12 + 0.88 * o.y), o.x * 0.95); }
+  if (uBig.w > 0.0) {
+    vec2 o = orb(d, uBig.xyz, uBig.w, uSunDir, n);
+    vec3 N = normalize(vec3(0.25, 0.8, 0.5)); float dn = dot(d, N); float tR = abs(dn) > 0.0001 ? dot(uBig.xyz, N) / dn : -1.0;
+    if (o.x > 0.0) { float k = uBigRing > 0.5 ? vn(vec3(dot(n, N) * 13.0, 0.0, 0.0)) * 0.7 + 0.3 * vn(vec3(dot(n, N) * 37.0, 3.0, 0.0)) : smoothstep(0.44, 0.58, vn(n * 3.0 + 7.0) * 0.65 + vn(n * 8.0) * 0.35);
+      vec3 pc = mix(uBigB, uBigA, k); if (uBigRing < 0.5) pc = mix(pc, vec3(1.0), smoothstep(0.55, 0.75, vn(n * 5.0 + vec3(uTime * 0.01, 0.0, 3.0))) * 0.7);
+      c = mix(c, pc * (0.17 + 0.95 * o.y), o.x); }
+    if (uBigRing > 0.5 && tR > 0.0) { float rr = length(d * tR - uBig.xyz) / uBig.w; float bb = dot(d, uBig.xyz); float dsc = bb * bb - (1.0 - uBig.w * uBig.w); float tP = dsc > 0.0 ? bb - sqrt(dsc) : 1e9;
+      if (rr > 1.35 && rr < 2.3 && tR < tP) c = mix(c, mix(uBigA, vec3(1.0, 0.94, 0.84), 0.6), (0.55 + 0.4 * sin(rr * 38.0)) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.15, 2.3, rr))); }
+  }
+  fragColor = vec4(c, 1.0);
+}
+"""
+
+    /** Between the worlds: stars without number, a nebula, and the long bright river of the galaxy. */
+    val SPACE_FS = NOISE + """
+uniform mat4 uInvVP;
+uniform vec3 uNeb;
+uniform float uTime;
+uniform float uWarp;
+in vec2 vP;
+out vec4 fragColor;
+void main(){
+  vec4 a = uInvVP * vec4(vP, 1.0, 1.0);
+  vec4 b0 = uInvVP * vec4(vP, -1.0, 1.0);
+  vec3 d = normalize(a.xyz / a.w - b0.xyz / b0.w);
+  vec3 c = vec3(0.008, 0.009, 0.02);
+  float q0 = dot(d, vec3(0.28, 0.83, -0.48)) * 2.6; float band = exp(-q0 * q0);
+  float n = vn(d * 3.1 + 2.0) * 0.6 + vn(d * 7.5) * 0.4;
+  c += mix(vec3(0.24, 0.18, 0.3), vec3(0.42, 0.34, 0.26), band) * band * smoothstep(0.25, 0.9, n) * 0.55;
+  float m = vn(d * 1.9 + uNeb * 9.0) * 0.6 + vn(d * 5.2 + 11.0) * 0.4;
+  c += uNeb * smoothstep(0.46, 0.95, m) * 1.0;
+  c += uNeb.zxy * smoothstep(0.55, 0.95, vn(d * 2.6 + 21.0)) * 0.35;
+  vec3 q = floor(d * 150.0); float s = h(q);
+  if (s > 0.994) c += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.75, 0.55), h(q + 3.0)) * (s - 0.994) * 190.0 * (0.8 + 0.2 * sin(uTime * 2.0 + s * 900.0));
+  q = floor(d * 330.0); s = h(q + 5.0);
+  if (s > 0.99 - band * 0.02) c += vec3(0.75, 0.78, 0.95) * 0.35 * h(q + 1.0);
+  if (uWarp > 0.01) {
+    float r = length(vP); float an = atan(vP.y, vP.x) * 24.0; float id = floor(an); float k = h(vec3(id, 1.0, 2.0));
+    float st = fract(k * 7.0 - uTime * (1.2 + k * 1.6) + r * 0.0); float ln = smoothstep(0.0, 0.25, r - st * 1.4) * (1.0 - smoothstep(0.25, 0.75, r - st * 1.4)) * (1.0 - abs(fract(an) - 0.5) * 2.0);
+    c = mix(c, c * 0.3 + mix(vec3(0.35, 0.6, 1.0), vec3(1.0, 0.8, 1.0), k) * ln * 1.3 + uNeb * 0.7 * (1.0 - r * 0.5) + vec3(0.7, 0.85, 1.0) * exp(-r * 9.0), uWarp);
+  }
+  fragColor = vec4(c, 1.0);
+}
+"""
+
+    /** A flat card in space, on which a world, a sun or something stranger is painted. */
+    val CARD_VS = """
+layout(location = 0) in vec2 aPos;
+uniform mat4 uViewProj;
+uniform vec3 uC;
+uniform vec3 uRight;
+uniform vec3 uUp;
+uniform float uHalf;
+out vec3 vWP;
+out vec2 vUV;
+void main(){ vWP = uC + (uRight * aPos.x + uUp * aPos.y) * uHalf; vUV = aPos; gl_Position = uViewProj * vec4(vWP, 1.0); }
+"""
+    val WORLD_FS = NOISE + """
+uniform vec3 uCam;
+uniform vec3 uC;
+uniform float uR;
+uniform vec3 uA;
+uniform vec3 uB;
+uniform vec3 uAtm;
+uniform vec3 uSunCol;
+uniform float uKind;
+uniform float uSeed;
+uniform float uSpin;
+uniform float uLights;
+in vec3 vWP;
+in vec2 vUV;
+out vec4 fragColor;
+void main(){
+  vec3 dir = normalize(vWP - uCam);
+  vec3 oc = (uCam - uC) / uR;
+  float b = dot(oc, dir); float cc = dot(oc, oc); float disc = b * b - cc + 1.0;
+  vec3 L = normalize(-uC);
+  if (disc < 0.0) {
+    float m = sqrt(max(cc - b * b, 0.0)) - 1.0; vec3 e = normalize(oc - dir * b);
+    float g = exp(-m * 16.0) * clamp(dot(e, L) * 0.7 + 0.45, 0.0, 1.0);
+    fragColor = vec4(uAtm * g, 0.0); return;
+  }
+  vec3 n = normalize(oc + dir * (-b - sqrt(disc)));
+  vec3 q = rotY(n, uSpin) + vec3(uSeed);
+  float lat = n.y;
+  float f = vn(q * 2.6) * 0.55 + vn(q * 6.1) * 0.3 + vn(q * 14.0) * 0.15;
+  vec3 c = mix(uB, uA, smoothstep(0.42, 0.58, f)); vec3 em = vec3(0.0); float spec = 0.0;
+  float cloud = 0.0;
+  if (uKind < 0.5) { float land = smoothstep(0.5, 0.53, f); c = mix(vec3(0.05, 0.2, 0.46), mix(vec3(0.2, 0.42, 0.16), vec3(0.5, 0.44, 0.26), vn(q * 9.0)), land); c = mix(c, vec3(0.95), smoothstep(0.78, 0.86, abs(lat) + f * 0.1)); spec = 1.0 - land; cloud = 0.75; }
+  else if (uKind < 1.5) { float cr = vn(q * 9.0); c = mix(uB, uA, f) * (0.72 + 0.5 * smoothstep(0.3, 0.36, cr) - 0.22 * smoothstep(0.36, 0.45, cr)); }
+  else if (uKind < 2.5) { float k = abs(vn(q * 5.0) - 0.5); c = mix(vec3(0.14, 0.09, 0.08), uA, f * 0.7); em = vec3(1.0, 0.36, 0.08) * smoothstep(0.05, 0.0, k) * smoothstep(0.35, 0.6, f); cloud = 0.25; }
+  else if (uKind < 3.5) { float k = vn(q * 18.0); c = mix(uB, uA, smoothstep(0.4, 0.6, f)) * (0.75 + 0.5 * k); em = uB * smoothstep(0.78, 0.9, k) * 0.5; }
+  else if (uKind < 4.5) { float k = vn(q * 11.0); c = mix(c, uB * 1.25, smoothstep(0.62, 0.7, k)); cloud = 0.35; }
+  else if (uKind < 5.5) { float k = abs(vn(q * 4.0) - 0.5); c = mix(uA, uB, smoothstep(0.06, 0.0, k) * 0.9 + (1.0 - f) * 0.25); }
+  else if (uKind < 6.5) { c = mix(uB, uA, f); c = mix(c, vec3(0.75, 0.7, 0.45), smoothstep(0.68, 0.72, f)); spec = 1.0; cloud = 0.7; }
+  else if (uKind < 7.5) { float w = lat * 9.0 + vn(q * 3.0) * 1.3; c = mix(uB, uA, vn(vec3(w, uSeed, 0.0)) * 0.75 + 0.25 * vn(vec3(w * 3.1, 2.0, uSeed))); c = mix(c, vec3(1.0, 0.85, 0.7), smoothstep(0.72, 0.8, vn(q * vec3(3.0, 9.0, 3.0))) * 0.5); }
+  else if (uKind < 8.5) { vec3 gq = abs(fract(q * 7.0) - 0.5); float ln = smoothstep(0.44, 0.49, max(gq.x, max(gq.y, gq.z))); c = mix(c, uB * 0.6, ln); em = vec3(0.4, 0.9, 1.0) * ln * step(0.62, vn(floor(q * 7.0))) * 0.6; }
+  else if (uKind < 9.5) { vec3 gq = floor(rotY(n, uSpin) * 6.0 + 20.0); float ck = mod(gq.x + gq.y + gq.z, 2.0); c = mix(uB, uA, ck); }
+  else { float k = dot(n, -dir); c = mix(vec3(0.95, 0.9, 0.86), uA, smoothstep(0.35, 0.75, f)); c = mix(c, vec3(0.7, 0.15, 0.15), smoothstep(0.03, 0.0, abs(vn(q * 5.0) - 0.5)) * 0.6);
+    if (k > 0.86) c = mix(uB, uB * 1.8, vn(vec3(k * 60.0, 3.0, 1.0))); if (k > 0.955) c = vec3(0.02, 0.01, 0.02); if (k > 0.86) em = c * 0.18; }
+  if (cloud > 0.0) { float w = smoothstep(0.5, 0.68, vn(rotY(n, uSpin * 1.4) * vec3(3.2, 5.5, 3.2) + 5.0) * 0.65 + vn(rotY(n, uSpin * 1.4) * 9.0) * 0.35); c = mix(c, vec3(0.97), w * cloud); em *= 1.0 - w * cloud; spec *= 1.0 - w; }
+  float df = dot(n, L); float lt = clamp(df * 1.15 + 0.05, 0.0, 1.0);
+  vec3 col = c * uSunCol * (lt * 1.12 + 0.018) + em;
+  if (uLights > 0.5) col += vec3(1.0, 0.78, 0.42) * step(0.86, h(floor(q * 46.0))) * smoothstep(0.5, 0.6, vn(q * 7.0)) * smoothstep(0.05, -0.15, df) * 0.9;
+  if (spec > 0.0) col += uSunCol * pow(max(dot(reflect(dir, n), L), 0.0), 40.0) * 0.55 * spec;
+  float rim = pow(1.0 - max(dot(n, -dir), 0.0), 3.0);
+  col += uAtm * rim * clamp(df + 0.35, 0.0, 1.0) * 0.95;
+  fragColor = vec4(col, 1.0);
+}
+"""
+    /** The ring of a ringed world, lying flat in its own plane. */
+    val RING_FS = NOISE + """
+uniform vec3 uCam;
+uniform vec3 uC;
+uniform float uR;
+uniform float uWide;
+uniform vec3 uA;
+in vec3 vWP;
+in vec2 vUV;
+out vec4 fragColor;
+void main(){
+  float r = length(vUV) * uWide;
+  if (r < 1.35 || r > uWide) discard;
+  vec3 v = vWP - uCam; float l = length(v); vec3 dir = v / l; vec3 oc = (uCam - uC) / uR;
+  float b = dot(oc, dir); float disc = b * b - dot(oc, oc) + 1.0;
+  if (disc > 0.0 && (-b - sqrt(disc)) * uR < l && b < 0.0) discard;
+  float k = vn(vec3(r * 26.0, 1.0, 4.0)) * 0.7 + 0.3 * vn(vec3(r * 80.0, 2.0, 1.0));
+  // the world's shadow falls across it
+  vec3 L = normalize(-uC); vec3 p = (vWP - uC) / uR; float al = dot(p, L); float sh = (al < 0.0 && length(p - L * al) < 1.0) ? 0.12 : 1.0;
+  float a = smoothstep(1.35, 1.45, r) * (1.0 - smoothstep(uWide - 0.15, uWide, r)) * (0.25 + 0.75 * k) * (r > 1.86 && r < 1.92 ? 0.15 : 1.0);
+  fragColor = vec4(mix(uA, vec3(1.0, 0.95, 0.86), 0.55) * sh * a, a * 0.9);
+}
+"""
+    val SUN_FS = NOISE + """
+uniform vec3 uSunCol;
+uniform float uTime;
+uniform float uBeam;
+in vec3 vWP;
+in vec2 vUV;
+out vec4 fragColor;
+void main(){
+  vec2 p = vUV * 5.0; float r = length(p); vec2 u = p / max(r, 0.001);
+  float g = 0.16 / max(r * r * 0.32, 0.05) * (1.0 - smoothstep(2.5, 5.0, r));
+  g *= 0.82 + 0.36 * vn(vec3(u * 4.0, uTime * 0.15 + r * 0.4));
+  vec3 c = uSunCol * g; float a = 0.0;
+  if (r < 1.0) { float z = sqrt(1.0 - r * r); vec3 n = vec3(p, z); float s = vn(n * 6.0 + vec3(0.0, uTime * 0.12, uTime * 0.05)) * 0.6 + vn(n * 14.0 - uTime * 0.1) * 0.4; c = mix(uSunCol * 0.85, vec3(1.0), z * 0.75) * (0.82 + 0.36 * s); a = smoothstep(1.0, 0.97, r); c = mix(uSunCol * g, c, a); }
+  if (uBeam > 0.5) { vec2 q = vec2(p.x * cos(uTime * 1.5) + p.y * sin(uTime * 1.5), -p.x * sin(uTime * 1.5) + p.y * cos(uTime * 1.5)); c += vec3(0.6, 0.85, 1.0) * exp(-abs(q.y) * (9.0 - min(abs(q.x), 4.0) * 1.2)) * (1.0 - smoothstep(3.0, 5.0, r)); }
+  fragColor = vec4(c, a);
+}
+"""
+    /** A knot in the sky: everything falls in, and the light goes round and round. */
+    val HOLE_FS = NOISE + """
+uniform float uTime;
+in vec3 vWP;
+in vec2 vUV;
+out vec4 fragColor;
+vec4 disk(vec2 p, float t){
+  float r = length(p); if (r < 1.5 || r > 4.7) return vec4(0.0);
+  float an = atan(p.y, p.x) + t * 2.2 / r; float k = vn(vec3(cos(an) * 3.0, sin(an) * 3.0, r * 5.0 - t * 0.5)) * 0.65 + vn(vec3(cos(an) * 9.0, sin(an) * 9.0, r * 11.0)) * 0.35;
+  vec3 c = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.45, 0.12), smoothstep(1.5, 3.2, r)); c = mix(c, vec3(0.5, 0.12, 0.35), smoothstep(3.0, 4.7, r));
+  float a = smoothstep(1.5, 1.75, r) * (1.0 - smoothstep(3.4, 4.7, r)) * (0.25 + 0.95 * k) * (1.15 - 0.45 * p.x / r);
+  return vec4(c * a * 1.25, clamp(a, 0.0, 1.0) * 0.85);
+}
+void main(){
+  vec2 p = vUV * 5.0; p = vec2(p.x * 0.97 + p.y * 0.24, -p.x * 0.24 + p.y * 0.97); float r = length(p);
+  vec4 o = vec4(0.0);
+  // the far side of the disk, bent up and over
+  float r2 = 1.0 + (r - 1.0) * 2.4; vec2 q = r > 1.0 ? p / max(r, 0.01) * r2 : vec2(0.0); vec4 back = disk(vec2(q.x, q.y), uTime); if (r > 1.0) o = back * 0.75;
+  vec4 flat0 = disk(vec2(p.x, p.y * 4.6), uTime);
+  if (r < 1.02) o = vec4(0.0, 0.0, 0.0, 1.0);
+  float ph = exp(-abs(r - 1.07) * 26.0); o.rgb += vec3(1.0, 0.86, 0.62) * ph * 1.1;
+  if (p.y < 0.0 || r > 1.02) o = vec4(flat0.rgb + o.rgb * (1.0 - flat0.a), flat0.a + o.a * (1.0 - flat0.a));
+  o.rgb += vec3(0.9, 0.5, 0.25) * 0.05 / max(r * r * 0.2, 0.1) * (1.0 - smoothstep(2.5, 5.0, r)) * step(1.0, r);
+  fragColor = o;
 }
 """
 

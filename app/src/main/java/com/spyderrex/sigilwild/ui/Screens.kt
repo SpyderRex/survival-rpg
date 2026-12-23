@@ -161,6 +161,7 @@ fun App(vm: GameVM) {
             Menu.MAP -> MapMenu(vm)
             Menu.SETTINGS -> SettingsMenu(vm)
             Menu.HELP -> HelpMenu(vm)
+            Menu.STARS -> StarMenu(vm)
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
@@ -223,6 +224,7 @@ private fun IntroScreen(vm: GameVM) {
 private fun PlayLayer(vm: GameVM) {
     val g = vm.game ?: return
     val hud = vm.hud ?: return
+    hud.space?.let { SpaceLayer(vm, g, hud, it); return }
     Box(Modifier.fillMaxSize()) {
         // look pad: drag anywhere that isn't a control
         // one finger looks around; two fingers pinch the camera in and out (out to a high overhead view)
@@ -286,8 +288,8 @@ private fun PlayLayer(vm: GameVM) {
             }
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = if (vm.quickOpen) 92.dp else 62.dp))
-        Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
-        if (hud.planTitle == null) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
+        if (!hud.riding) Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
+        if (hud.planTitle == null && !hud.riding) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
         hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             hud.bossName?.let { bn ->
@@ -304,7 +306,7 @@ private fun PlayLayer(vm: GameVM) {
             }
         }
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
-        ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
+        if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
@@ -326,7 +328,7 @@ private fun BoxScope.Crosshair(h: Hud) {
 }
 
 @Composable
-private fun Bar(label: String, v: Float, max: Float, col: Color, w: Int = 120) {
+internal fun Bar(label: String, v: Float, max: Float, col: Color, w: Int = 120) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Bone, fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(44.dp))
         Box(Modifier.width(w.dp).height(8.dp).background(Color(0x55000000), RoundedCornerShape(4.dp))) {
@@ -337,7 +339,7 @@ private fun Bar(label: String, v: Float, max: Float, col: Color, w: Int = 120) {
 
 /** A small gauge with its name inside. */
 @Composable
-private fun Mini(label: String, v: Float, col: Color) {
+internal fun Mini(label: String, v: Float, col: Color) {
     val low = v < 25f
     Box(Modifier.width(54.dp).height(13.dp).background(if (low) Color(0x88902020) else Color(0x66000000), RoundedCornerShape(4.dp)), contentAlignment = Alignment.CenterStart) {
         Box(Modifier.fillMaxHeight().fillMaxWidth((v / 100f).coerceIn(0f, 1f)).background(col.copy(alpha = 0.85f), RoundedCornerShape(4.dp)))
@@ -358,6 +360,7 @@ private fun Bars(h: Hud, modifier: Modifier) {
             Box(Modifier.width(120.dp).height(3.dp).background(Color(0x55000000))) { Box(Modifier.fillMaxHeight().fillMaxWidth(h.xpFrac.coerceIn(0f, 1f)).background(Gold)) }
         }
         if (h.shield > 0) Text("SHIELD ${h.shield}", color = Aether, fontSize = 10.sp)
+        if (h.breath >= 0f) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Mini("BREATH", h.breath * 100f, Color(0xFF5AC8E8)); Text(if (h.breath < 0.25f) "Back to the ship!" else "no air here", color = if (h.breath < 0.25f) Color(0xFFFF8A7A) else Dim, fontSize = 10.sp) }
         if (h.underwater) Text("AIR " + "●".repeat((h.air * 1.0f).toInt().coerceIn(0, 10)), color = Aether, fontSize = 10.sp)
         if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  "), color = Color(0xFF9AE08A), fontSize = 10.sp)
     }
@@ -379,7 +382,7 @@ private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective)
 }
 
 @Composable
-private fun CardButton(label: String, col: Color, onClick: () -> Unit) =
+internal fun CardButton(label: String, col: Color, onClick: () -> Unit) =
     Text(label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(col, RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp))
 
 /** The main quest, as a small line beside your stats. */
@@ -399,6 +402,7 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
         h.gifts?.let { gf -> Text("✦ $gf", color = Color(0xFFC8A8FF), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp).widthIn(max = 250.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp)) }
         return }
     h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
+    h.skyQuest?.let { Text("✺ $it", color = Color(0xFF9EC8E8), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp).widthIn(max = 262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.openMenu(if (vm.game?.voyage?.stage ?: 0 >= 3) Menu.STARS else Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.camp?.let { c ->
         Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             val st = if (vm.guideOn) h.guide else null
@@ -552,11 +556,11 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
 }
 
 @Composable
-private fun Pill(label: String, col: Color, onClick: () -> Unit) =
+internal fun Pill(label: String, col: Color, onClick: () -> Unit) =
     Text(label, color = col, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Glass, RoundedCornerShape(10.dp)).border(1.dp, col.copy(alpha = 0.4f), RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 10.dp, vertical = 6.dp))
 
 @Composable
-private fun Messages(h: Hud, modifier: Modifier) {
+internal fun Messages(h: Hud, modifier: Modifier) {
     Column(modifier.width(300.dp)) {
         for (m in h.messages.takeLast(4)) Text(m, color = Bone, fontSize = 12.sp, fontFamily = FontFamily.Serif, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 1.dp).background(Color(0x66000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
     }
@@ -564,7 +568,7 @@ private fun Messages(h: Hud, modifier: Modifier) {
 
 /** Analog thumb stick. */
 @Composable
-private fun Stick(g: Game, modifier: Modifier) {
+internal fun Stick(g: Game, modifier: Modifier) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     Box(modifier.pointerInput(g) {
         val r = size.width / 2f
@@ -595,7 +599,7 @@ private fun Stick(g: Game, modifier: Modifier) {
 }
 
 @Composable
-private fun HoldButton(label: String, size: Int, color: Color, modifier: Modifier = Modifier, small: Boolean = false, onDown: () -> Unit, onUp: () -> Unit = {}) {
+internal fun HoldButton(label: String, size: Int, color: Color, modifier: Modifier = Modifier, small: Boolean = false, onDown: () -> Unit, onUp: () -> Unit = {}) {
     var pressed by remember { mutableStateOf(false) }
     Box(modifier.size(size.dp).background(if (pressed) color.copy(alpha = 0.85f) else color.copy(alpha = 0.45f), CircleShape).border(2.dp, Color(0x88FFFFFF), CircleShape)
         .pointerInput(Unit) { detectTapGestures(onPress = { pressed = true; onDown(); tryAwaitRelease(); pressed = false; onUp() }) },
@@ -612,7 +616,7 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
         at(120, 104, 64) {
             val use = h.useLabel
             if (use != null) HoldButton(use, 64, Color(0xFF4A8A3A), onDown = { g.input.taps.add("use") })
-            else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape))
+            else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape).pointerInput(Unit) { detectTapGestures { } })      // a late tap lands here, not on the world behind it
         }
         if (h.flying) {
             at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
@@ -635,7 +639,6 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             HoldButton(if (full) h.burstName else "${h.burst.toInt()}%", 56, if (full) Color(0xFFE0A020) else Color(0xFF3A3420), small = true, onDown = { g.input.taps.add("burst") })
             Canvas(Modifier.fillMaxSize()) { drawArc(if (full) Color(0xFFFFF0B0) else Color(0xFFE8C46A), -90f, 3.6f * h.burst, false, style = Stroke(if (full) 9f else 6f)) }
         }
-        at(178, 152, 48) { HoldButton("Auto", 48, if (h.auto) Color(0xFF2FA060) else Color(0xFF33383F), small = true, onDown = { g.input.taps.add("auto") }) }
     }
 }
 
@@ -754,7 +757,7 @@ private fun ItemDetail(g: Game, id: Int, meta: Int, wear: Int, compare: Boolean 
 
 // ===================================================================== menus
 @Composable
-private fun FullPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun FullPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
@@ -1107,6 +1110,7 @@ private fun JournalMenu(vm: GameVM) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
+                    WorldStory(g)
                     val q = g.currentQuest()
                     if (q != null) {
                         Text("MAIN QUEST ${g.questIndex + 1} of ${com.spyderrex.sigilwild.game.Quests.main.size}", color = Dim, fontSize = 11.sp)
@@ -1168,7 +1172,7 @@ private fun JournalMenu(vm: GameVM) {
                     Text("Sanctums solved: ${g.solved.size}  ·  Sigils known: ${g.ranks.count { it > 0 }}/9", color = Bone)
                     Spacer(Modifier.height(8.dp))
                     Text("Lands you have walked:", color = Gold)
-                    for (b in g.biomesSeen.sorted()) Text("· ${Biome.names[b]}", color = Bone)
+                    for (b in g.biomesSeen.sorted()) Text("· ${Biome.nameOf(b)}", color = Bone)
                     Spacer(Modifier.height(8.dp))
                     Text("Tips", color = Gold)
                     Text("Hollows hunt at night and in the dark; they burn in sunlight. Torches keep them from gathering. Drink from water by tapping Use while aiming at it. Cook meat at a furnace. A bedroll sets where you wake.", color = Dim, fontSize = 13.sp)
@@ -1208,7 +1212,7 @@ private fun MapMenu(vm: GameVM) {
     val places = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - g.player.x) * (it.x - g.player.x) + (it.z - g.player.z) * (it.z - g.player.z) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
-    FullPanel("World Map", onClose = { vm.closeMenu() }) {
+    FullPanel(g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
@@ -1269,6 +1273,7 @@ private fun MapMenu(vm: GameVM) {
                 val explored = img?.chunks ?: 0
                 Text("Explored: ${explored * 256 / 1000}k square paces (${explored} chunks)", color = Dim, fontSize = 11.sp)
                 Text("The map grows as you explore. Drag to look around, pinch to zoom. Tap an icon to pick a place; press and hold anywhere to be guided there.", color = Dim, fontSize = 11.sp)
+                if (g.voyage.tier > 0 || g.worlds.away || g.buildings.any { it.plan == com.spyderrex.sigilwild.game.Plan.OBSERVATORY && it.done }) OutlinedButton(onClick = { vm.openMenu(Menu.STARS) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("✺ The star map", color = Color(0xFF9EC8E8), fontSize = 12.sp) }
                 selected?.let { pl ->
                     Spacer(Modifier.height(4.dp))
                     Column(Modifier.fillMaxWidth().background(Color(0x33FFFFFF), RoundedCornerShape(6.dp)).padding(6.dp)) {
@@ -1421,7 +1426,7 @@ private fun BuildMenu(vm: GameVM) {
     FullPanel(if (g.hasHome) "Build  ·  ${g.townName()}" else "Build", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            for ((i, n) in listOf("Plans", "Settlement").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
+            for ((i, n) in listOf("Plans", "Settlement", "Other worlds").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
             Spacer(Modifier.weight(1f))
             if (tab == 0) SearchBox(vm.buildSearch) { vm.buildSearch = it }
         }
@@ -1446,7 +1451,8 @@ private fun BuildMenu(vm: GameVM) {
                     }
                 }
             }
-        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        } else if (tab == 2) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { WorldsList(vm, g) }
+        else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (!g.hasHome) { Text("You have no home yet. Craft a Hearthstone (cobblestone, logs, fiber) and place it where you want your settlement to grow.", color = Bone); return@Column }
             Text("${g.townName()}, a ${com.spyderrex.sigilwild.game.Settlement.levels[lvl]}", color = Color(0xFFFF9A40), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text("People: ${g.npcs.size}  ·  Homes for ${g.housing()}  ·  Safe ground: ${g.safeRadius().toInt()} paces  ·  Building ground: ${g.townRadius().toInt()} paces", color = Bone, fontSize = 13.sp)
@@ -1457,6 +1463,11 @@ private fun BuildMenu(vm: GameVM) {
                 Text("TO BECOME A ${com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1].uppercase()}", color = Gold, fontSize = 12.sp)
                 for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
             } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Your people build on their own", color = Bone, fontSize = 13.sp); Text("They decide what's needed, gather it themselves, and keep at it while you're away. They never use your stores or touch what you've built.", color = Dim, fontSize = 11.sp, lineHeight = 14.sp) }
+                Switch(checked = g.folk.on, onCheckedChange = { v -> vm.post { it.folk.on = v } })
+            }
             Spacer(Modifier.height(8.dp))
             Text("PEOPLE", color = Gold, fontSize = 12.sp)
             if (g.npcs.isEmpty()) Text("No one yet. Find survivors in the wild.", color = Dim, fontSize = 12.sp)
@@ -1597,9 +1608,6 @@ Dodge rolls you the way you're moving (or backward): nothing can touch you mid-r
 
 THREADBURST AND ASPECTS
 Dealing and taking blows, and dodging them, fills your Threadburst gauge. When its button glows, tap it. Your weapon decides the finisher: blades dance through every foe near you, axes and maces break the ground, bows call a rain of arrows, wands bring down stars. Beat a Catacomb's guardian, or find a fallen star, and you can call that Aspect instead. Choose in Spells.
-
-AUTO
-Tap Auto and your character gathers wood, stone, sticks, berries and fiber nearby, picks up what falls, and fights what attacks. Move the stick whenever you like; Auto carries on when you let go. It never touches anything you've built, and stops if you're badly hurt or your pack is full (in camp it stashes things for you instead).
 
 LETTERS FROM THE WILD
 Every day or so a raven finds you with a letter. Tap it to read it. It might tell of a wrecked caravan, a fallen star, a named beast, a traveler in trouble, or a bounty. The place is marked on your map for two days. All of them pay in silver and more.
@@ -1797,7 +1805,7 @@ private fun ChestOverlay(vm: GameVM) {
 }
 
 @Composable
-private fun SmallButton(label: String, strong: Boolean, onClick: () -> Unit) =
+internal fun SmallButton(label: String, strong: Boolean, onClick: () -> Unit) =
     Text(label, color = if (strong) Color.Black else Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (strong) Gold else Color(0x33FFFFFF), RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 7.dp))
 
 @Composable
