@@ -3143,7 +3143,7 @@ class Game(val seed: Int) {
         riding = null; mount?.let { it.sitting = true }; mount = null; delve.climbing = false; cancelAct(); planMode = null; if (auto.on) auto.on = false
         player.x = x; player.y = y; player.z = z; player.vx = 0f; player.vy = 0f; player.vz = 0f; player.fallSpeed = 0f
         for (m in mobs) if (m.tame && !m.sitting || m.npc?.following == true) { m.x = x - 0.8f; m.z = z + 0.6f; m.y = y; m.hasGoal = false }
-        started = false; graceT = max(graceT, 3f); openChest = 0L
+        started = false; graceT = max(graceT, 3f); openChest = Long.MIN_VALUE
         burst.cinema = 0f
     }
     fun travelTo(x: Float, y: Float, z: Float, name: String) {
