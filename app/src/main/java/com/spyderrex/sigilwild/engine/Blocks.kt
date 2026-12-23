@@ -28,7 +28,11 @@ object T {
     const val LOOM = 102; const val GATE = 103; const val GATE_OPEN = 104; const val SPIKES = 105; const val SPROUT = 106; const val ROOTS = 107
     const val PEBBLES = 108; const val BRANCH = 109; const val AETHER_LAMP = 110; const val BRASS = 111; const val SKYGLASS = 112; const val FORGE_SIDE = 113; const val FORGE_TOP = 114; const val CLOCK = 115; const val WAYSTONE = 116
     const val STEEL = 117; const val HIDE = 118; const val JERKY = 119; const val WARP = 120; const val WEAVE = 121; const val CANVAS = 122; const val DEEP = 123
-    const val COUNT = 124
+    // other worlds
+    const val LAVA = 124; const val CRYSTAL = 125; const val DUST = 126; const val CORAL = 127; const val FROND = 128; const val BULB = 129; const val PODS = 130; const val GEAR = 131
+    const val MARBLE = 132; const val OBSIDIAN = 133; const val FLESH = 134; const val EYE = 135; const val OBELISK = 136; const val OBELISK_LIT = 137; const val HEART = 138; const val STAR_ORE = 139
+    const val HULL = 140; const val CONSOLE = 141; const val CLOUD = 142; const val LENS = 143
+    const val COUNT = 144
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4; const val PROP = 5 }
@@ -74,6 +78,9 @@ object B {
     const val WELL = 83; const val SMELTER = 84; const val TANNING_RACK = 85; const val DRYING_RACK = 86; const val LOOM = 87
     const val GATE = 88; const val GATE_OPEN = 89; const val SPIKES = 90; const val SPROUT_WHEAT = 91; const val SPROUT_ROOT = 92; const val ROOTS = 93
     const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100; const val WAYSTONE = 101; const val DEEP_GATE = 102
+    const val LAVA = 103; const val CRYSTAL = 104; const val DUST = 105; const val CORAL = 106; const val FROND = 107; const val BULB = 108; const val PODS = 109; const val GEAR = 110
+    const val MARBLE = 111; const val OBSIDIAN = 112; const val FLESH = 113; const val EYE = 114; const val OBELISK = 115; const val OBELISK_LIT = 116; const val HEART = 117; const val STAR_ORE = 118
+    const val HULL = 119; const val CONSOLE = 120; const val CLOUD = 121; const val TELESCOPE = 122; const val POD = 123
     const val COUNT = 102
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
@@ -177,6 +184,27 @@ object B {
         d(BlockDef(AETHER_FORGE, "Aether Forge", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 12, top = T.FORGE_TOP, side = T.FORGE_SIDE, bottom = T.BRASS, interact = true))
         d(BlockDef(WAYSTONE, "Waystone", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 8, top = T.WAYSTONE, side = T.WAYSTONE, bottom = T.COBBLE, interact = true))
         d(BlockDef(DEEP_GATE, "Deepgate", shape = Shape.PROP, opaque = false, hardness = 2.5f, tool = Tool.PICK, light = 11, top = T.DEEP, side = T.DEEP, interact = true))
+        d(BlockDef(LAVA, "Molten Rock", hardness = 99f, light = 14, top = T.LAVA, breakable = false))
+        d(BlockDef(CRYSTAL, "Living Crystal", opaque = false, hardness = 0.9f, tool = Tool.PICK, light = 8, top = T.CRYSTAL, drop = 237))
+        d(BlockDef(DUST, "Moon Dust", hardness = 0.5f, tool = Tool.SHOVEL, top = T.DUST))
+        d(BlockDef(CORAL, "Coral", hardness = 0.7f, tool = Tool.PICK, light = 4, top = T.CORAL))
+        d(BlockDef(FROND, "Strange Frond", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.05f, top = T.FROND, drop = 133, replaceable = true))
+        d(BlockDef(BULB, "Lantern Bulb", shape = Shape.CROSS, solid = false, opaque = false, light = 9, hardness = 0.05f, top = T.BULB, drop = 138, replaceable = true))
+        d(BlockDef(PODS, "Starfruit", shape = Shape.CROSS, solid = false, opaque = false, light = 3, hardness = 0.1f, top = T.PODS, drop = 240, replaceable = true))
+        d(BlockDef(GEAR, "Great Gear", hardness = 1.8f, tool = Tool.PICK, top = T.BRASS, side = T.GEAR))
+        d(BlockDef(MARBLE, "White Marble", hardness = 1.6f, tool = Tool.PICK, top = T.MARBLE))
+        d(BlockDef(OBSIDIAN, "Black Glass", hardness = 2.4f, tool = Tool.PICK, top = T.OBSIDIAN))
+        d(BlockDef(FLESH, "Soft Ground", hardness = 0.6f, tool = Tool.SHOVEL, top = T.FLESH))
+        d(BlockDef(EYE, "Watching Eye", hardness = 1.2f, light = 5, top = T.FLESH, side = T.EYE))
+        d(BlockDef(OBELISK, "Silent Obelisk", shape = Shape.PROP, opaque = false, hardness = 99f, light = 5, top = T.OBELISK, breakable = false, interact = true))
+        d(BlockDef(OBELISK_LIT, "Waking Obelisk", shape = Shape.PROP, opaque = false, hardness = 99f, light = 14, top = T.OBELISK_LIT, breakable = false, interact = true))
+        d(BlockDef(HEART, "World's Heart", shape = Shape.PROP, opaque = false, hardness = 99f, light = 15, top = T.HEART, breakable = false, interact = true))
+        d(BlockDef(STAR_ORE, "Star Metal Ore", hardness = 2.4f, tool = Tool.PICK, tier = 2, light = 4, top = T.STAR_ORE))
+        d(BlockDef(HULL, "Hull Plate", hardness = 2.4f, tool = Tool.PICK, top = T.HULL))
+        d(BlockDef(CONSOLE, "Harbor Console", shape = Shape.PROP, opaque = false, hardness = 2.4f, tool = Tool.PICK, light = 9, top = T.CONSOLE, interact = true))
+        d(BlockDef(CLOUD, "Cloud", hardness = 0.2f, top = T.CLOUD))
+        d(BlockDef(TELESCOPE, "Telescope", shape = Shape.PROP, opaque = false, hardness = 1.8f, tool = Tool.PICK, light = 4, top = T.BRASS, interact = true))
+        d(BlockDef(POD, "Sleeper's Pod", shape = Shape.PROP, opaque = false, hardness = 99f, light = 10, top = T.HULL, breakable = false, interact = true))
         d(BlockDef(CLOCK, "Clock Face", hardness = 1.5f, tool = Tool.PICK, light = 6, top = T.BRASS, side = T.CLOCK))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }

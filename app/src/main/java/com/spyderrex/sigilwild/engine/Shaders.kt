@@ -43,6 +43,10 @@ uniform vec3 uLeafTint;
 uniform vec3 uGrassTint;
 uniform float uSnow;
 uniform float uWarp;
+uniform vec3 uRockTint;
+uniform vec3 uSoilTint;
+uniform vec3 uWaterTint;
+uniform vec3 uLeafTint2;
 out float vFade;
 out vec3 vTint;
 out float vSnowK;
@@ -71,7 +75,7 @@ void main(){
   // water surface breathes
   if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
   float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 8.0);
+  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 16.0);
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;
@@ -82,6 +86,11 @@ void main(){
   vTint = vec3(1.0); vSnowK = 0.0;
   if (tile == 8u) vTint = uLeafTint;
   else if (tile == 0u || tile == 43u || tile == 1u) { vTint = uGrassTint; if (tile == 0u && nrm == 2u) vSnowK = uSnow * vSky; }
+  // every other world washes its own colors over stone, soil, sea and leaf
+  else if (tile == 3u || tile == 10u || tile == 13u || tile == 12u || tile == 70u || tile == 139u || tile == 87u || tile == 88u) vTint = uRockTint;
+  else if (tile == 2u || tile == 4u || tile == 61u || tile == 126u || tile == 134u || tile == 135u || tile == 86u || tile == 15u || tile == 17u) vTint = uSoilTint;
+  else if (tile == 5u) vTint = uWaterTint;
+  else if (tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u) vTint = uLeafTint2;
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """

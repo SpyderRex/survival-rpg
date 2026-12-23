@@ -9,11 +9,15 @@ object Biome {
     const val PLAINS = 0; const val FOREST = 1; const val DESERT = 2; const val TUNDRA = 3
     const val MARSH = 4; const val PEAKS = 5; const val WEIRDWOOD = 6; const val SHORE = 7
     const val ASHLANDS = 8; const val FUNGAL = 9; const val BLOSSOM = 10
+    /** Lands of other worlds are numbered from here: kind, then zone. */
+    const val ALIEN = 64
+    fun nameOf(b: Int): String = if (b >= ALIEN) WorldKind.entries.getOrNull((b - ALIEN) / 4)?.zones?.getOrNull((b - ALIEN) % 4) ?: "the wilds" else names.getOrElse(b) { "the wilds" }
     val names = listOf("Meadowlands", "Old Forest", "Glass Desert", "Whitefrost", "Drowned Marsh", "Spine Peaks", "Weirdwood", "Shore", "Ashlands", "Fungal Grove", "Blossom Vale")
 }
 
 /** Generates terrain from the seed. Stateless apart from the seed, so chunks can be built on any thread. */
-class WorldGen(val seed: Int) {
+class WorldGen(val seed: Int, val planet: Planet? = null) {
+    private val alien: AlienGen? = planet?.let { Cosmos.markAlien(seed); AlienGen(it, this) }
 
     private fun smooth(e0: Float, e1: Float, x: Float): Float { val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
 
@@ -38,10 +42,10 @@ class WorldGen(val seed: Int) {
         return h
     }
 
-    fun height(x: Int, z: Int): Int = (water(x, z) and 0xFFFF).toInt() - 1000
+    fun height(x: Int, z: Int): Int = alien?.height(x, z) ?: (water(x, z) and 0xFFFF).toInt() - 1000
 
     /** The surface of a river, creek or pond in this column, or -1 if there is none. */
-    fun waterLevel(x: Int, z: Int): Int = ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it }
+    fun waterLevel(x: Int, z: Int): Int = alien?.waterLevel(x, z) ?: ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it }
 
     /** Rivers, creeks and ponds shape the land. Packs (water level + 1000) shl 16 or (ground + 1000). */
     private fun water(x: Int, z: Int): Long {
@@ -101,6 +105,7 @@ class WorldGen(val seed: Int) {
     }
 
     fun biome(x: Int, z: Int, h: Int = height(x, z)): Int {
+        alien?.let { return Biome.ALIEN + it.p.kind.ordinal * 4 + it.zone(x, z) }
         if (h <= Chunk.SEA + 1) return if (moisture(x, z) > 0.18f && h >= Chunk.SEA - 2) Biome.MARSH else Biome.SHORE
         if (peaks(x, z) > 0.55f && h > 56) return Biome.PEAKS
         val t = temperature(x, z); val m = moisture(x, z)
@@ -135,6 +140,7 @@ class WorldGen(val seed: Int) {
 
     fun generate(c: Chunk) {
         if (DeepFloor.isDeep(c.cx * 16, c.cz * 16)) { generateDeep(c); return }
+        alien?.let { it.generate(c); c.recomputeHeights(); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
         val heights = IntArray(18 * 18)
         for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
@@ -200,7 +206,7 @@ class WorldGen(val seed: Int) {
         else -> B.DIRT
     }
 
-    private fun carveCaves(c: Chunk, heights: IntArray, nearWater: IntArray) {
+    internal fun carveCaves(c: Chunk, heights: IntArray, nearWater: IntArray) {
         val x0 = c.cx * 16; val z0 = c.cz * 16
         // sample the cave field every 4 blocks and interpolate, which is far cheaper than per block
         val gx = 5; val gy = Chunk.H / 4 + 1; val gz = 5
@@ -448,6 +454,7 @@ class WorldGen(val seed: Int) {
 
     /** A safe spawn point near the origin: on land, out of water. */
     fun spawnPoint(): IntArray {
+        alien?.let { val h = it.height(3, 3); return intArrayOf(3, h + 1, 3) }
         for (r in 0..64 step 4) for (a in 0 until 8) {
             val x = (r * kotlin.math.cos(a * 0.785f)).toInt(); val z = (r * kotlin.math.sin(a * 0.785f)).toInt()
             val h = height(x, z)

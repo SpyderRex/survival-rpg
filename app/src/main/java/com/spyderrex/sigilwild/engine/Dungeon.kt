@@ -21,6 +21,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
         fun regionOf(v: Int) = Math.floorDiv(v, REGION)
 
         fun of(seed: Int, rx: Int, rz: Int, gen: WorldGen): Dungeon? {
+            if (Cosmos.isAlien(seed)) return null
             val k = Chunk.key(rx, rz) xor (seed.toLong() shl 22)
             cache[k]?.let { return it as? Dungeon }
             val d = compute(seed, rx, rz, gen)

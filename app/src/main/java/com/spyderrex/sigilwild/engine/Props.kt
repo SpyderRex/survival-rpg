@@ -16,7 +16,7 @@ object Props {
     val flame = IntArray(128) { -1 }.also { it[B.CAMPFIRE] = 1; it[B.HEARTH] = 9 }
 
     /** Things more than a block and a half tall: looking at their upper half still means them. */
-    val tall = BooleanArray(128).also { for (id in intArrayOf(B.WELL, B.SMELTER, B.FURNACE, B.WAYSTONE, B.DEEP_GATE)) it[id] = true }
+    val tall = BooleanArray(128).also { for (id in intArrayOf(B.WELL, B.SMELTER, B.FURNACE, B.WAYSTONE, B.DEEP_GATE, B.OBELISK, B.OBELISK_LIT, B.HEART, B.TELESCOPE, B.POD)) it[id] = true }
 
     val boxes = arrayOfNulls<Array<Box>>(128)
     init {
@@ -71,6 +71,11 @@ object Props {
         boxes[B.DEEP_GATE] = arrayOf(
             b(-8, 0, 2, 24, 3, 14, T.STONE_BRICK, T.POLISHED), b(-8, 3, 5, -2, 34, 11, T.BASALT), b(18, 3, 5, 24, 34, 11, T.BASALT), b(-10, 34, 4, 26, 40, 12, T.STONE_BRICK, T.POLISHED),
             b(-2, 3, 7, 18, 34, 9, T.DEEP), b(5, 40, 6, 11, 46, 10, T.AETHER_LAMP), b(-6, 40, 6, -3, 43, 10, T.BASALT), b(19, 40, 6, 22, 43, 10, T.BASALT))
+        for ((id, t) in listOf(B.OBELISK to T.OBELISK, B.OBELISK_LIT to T.OBELISK_LIT)) boxes[id] = arrayOf(b(-3, 0, -3, 19, 3, 19, T.POLISHED), b(0, 3, 0, 16, 6, 16, T.OBSIDIAN), b(2, 6, 2, 14, 32, 14, t), b(3, 32, 3, 13, 50, 13, t), b(5, 50, 5, 11, 58, 11, if (id == B.OBELISK_LIT) T.HEART else T.OBSIDIAN))
+        boxes[B.HEART] = arrayOf(b(-4, 0, -4, 20, 3, 20, T.POLISHED), b(3, 3, 3, 13, 8, 13, T.OBSIDIAN), b(3, 14, 3, 13, 24, 13, T.HEART), b(5, 11, 5, 11, 27, 11, T.HEART), b(1, 17, 6, 15, 21, 10, T.HEART), b(6, 17, 1, 10, 21, 15, T.HEART))
+        boxes[B.CONSOLE] = arrayOf(b(1, 0, 3, 15, 9, 13, T.HULL), b(0, 9, 2, 16, 12, 15, T.HULL, T.CONSOLE), b(2, 12, 2, 14, 21, 4, T.CONSOLE, T.HULL))
+        boxes[B.TELESCOPE] = arrayOf(b(3, 0, 3, 13, 2, 13, T.PLANKS), b(7, 2, 7, 9, 14, 9, wood), b(5, 13, 1, 11, 19, 9, T.BRASS), b(4, 16, 7, 12, 24, 15, T.BRASS), b(5, 20, 13, 11, 26, 19, T.BRASS, T.LENS), b(6, 11, 0, 10, 15, 3, steel))
+        boxes[B.POD] = arrayOf(b(-4, 0, 1, 20, 5, 15, T.HULL), b(-3, 5, 2, 19, 11, 14, T.LENS), b(-5, 0, 0, -3, 12, 16, T.HULL), b(19, 0, 0, 21, 12, 16, T.HULL), b(-3, 11, 5, 19, 12, 11, T.HULL))
         boxes[B.LANTERN] = arrayOf(b(3, 0, 3, 13, 2, 13, steel), b(4, 2, 4, 12, 11, 12, T.LANTERN), b(3, 11, 3, 13, 13, 13, steel), b(6, 13, 6, 10, 15, 10, steel))
         boxes[B.URN] = arrayOf(b(5, 0, 5, 11, 2, 11, T.BRICK), b(3, 2, 3, 13, 9, 13, T.BRICK), b(5, 9, 5, 11, 11, 11, T.BRICK), b(4, 11, 4, 12, 13, 12, T.BRICK, T.BASALT))
         boxes[B.FENCE] = arrayOf(b(6, 0, 6, 10, 17, 10, wood, T.LOG_TOP))      // the rails reach out to neighbors in the mesher

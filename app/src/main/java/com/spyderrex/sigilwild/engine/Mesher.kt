@@ -15,7 +15,7 @@ class Mesher(private val world: World) {
         const val BIAS = 64                   // positions are stored +4 blocks so softened corners can reach past the chunk edge
         private val SMOOTH = BooleanArray(128).also { a ->
             for (id in intArrayOf(B.GRASS, B.DIRT, B.STONE, B.SAND, B.SNOW, B.SNOW_GRASS, B.GRAVEL, B.CLAY, B.MUD, B.SANDSTONE, B.ASH, B.BASALT, B.MYCEL,
-                B.COAL_ORE, B.IRON_ORE, B.AETHER_ORE, B.ICE, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.FARMLAND, B.CAP_RED, B.CAP_BLUE, B.EMBER_VENT)) a[id] = true
+                B.COAL_ORE, B.IRON_ORE, B.AETHER_ORE, B.ICE, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.FARMLAND, B.CAP_RED, B.CAP_BLUE, B.EMBER_VENT, B.LAVA, B.DUST, B.FLESH, B.CORAL, B.STAR_ORE, B.CLOUD)) a[id] = true
         }
         const val M = 15                      // light margin around the chunk
         const val RW = 16 + 2 * M             // region width

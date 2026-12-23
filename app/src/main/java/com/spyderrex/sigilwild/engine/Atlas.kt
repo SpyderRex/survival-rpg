@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 object Atlas {
     const val TILE = 16
     const val COLS = 16
-    const val ROWS = 8
+    const val ROWS = 16
     const val W = TILE * COLS
     const val H = TILE * ROWS
 
@@ -376,6 +376,27 @@ object Atlas {
         tile(T.LOOM); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8A6438, 0.8f + n(x, y, 150) * 0.2f))
         for (y in 2..13) for (x in 2..13) set(x, y, if (x % 2 == 0) rgb(0xE0D8C0, 0.9f) else rgb(0xB8A880, 0.9f))
         for (x in 2..13) { set(x, 7, rgb(0xC84A4A)); set(x, 8, rgb(0xC84A4A)) }
+        // ---- other worlds. Ground and stone are painted pale, so each world's own colors can wash over them
+        tile(T.LAVA); for (y in 0 until 16) for (x in 0 until 16) { val k = sn(x / 4f, y / 4f, 200) * 0.7f + n(x, y, 201) * 0.3f; set(x, y, mix(0x5A1408, if (k > 0.62f) 0xFFE070 else 0xFF7A1C, ((k - 0.25f) * 1.9f).coerceIn(0f, 1f))) }
+        tile(T.CRYSTAL); for (y in 0 until 16) for (x in 0 until 16) { val f = ((x + y) / 3) % 3; set(x, y, rgb(if ((x * 3 + y) % 11 == 0) 0xFFFFFF else 0xBCD8F0, 0.72f + f * 0.14f + n(x / 3, y / 5, 202) * 0.14f)) }
+        tile(T.DUST); base(0xBDB8B2, 0.12f, 0.28f, 203); speck(0x8E8A86, 0.05f, 204, 2); for (k in 0 until 3) { val cx = (n(k, 1, 205) * 13).toInt() + 1; val cy = (n(k, 2, 205) * 13).toInt() + 1; set(cx, cy, rgb(0x7E7A76)); set(cx + 1, cy + 1, rgb(0xD8D4CE)) }
+        tile(T.CORAL); for (y in 0 until 16) for (x in 0 until 16) { val k = sn(x / 2.2f, y / 2.2f, 206); set(x, y, if (k > 0.55f) rgb(0xFF9AB0, 0.85f + n(x, y, 207) * 0.25f) else rgb(0xC84A78, 0.75f + n(x, y, 207) * 0.3f)) }
+        tile(T.FROND); clear(); for (k in 0 until 5) { val x0 = 3 + k * 2.4f; val lean = (k - 2) * 0.32f; for (y in 2 + (k % 2) * 3 until 16) { val xx = (x0 + lean * (15 - y) * 0.55f).toInt(); set(xx, y, rgb(0x9AC0A0, 0.7f + (15 - y) * 0.035f)); if (y % 3 == k % 3) { set(xx - 1, y, rgb(0xC0E0C8)); set(xx + 1, y, rgb(0xC0E0C8)) } } }
+        tile(T.BULB); clear(); for (y in 6 until 16) set(7, y, rgb(0x7AA088)); for (y in 9 until 16) set(4 + (y - 9) / 3, y, rgb(0x7AA088)); for (y in 1..6) for (x in 4..10) { val d = (x - 7) * (x - 7) + (y - 4) * (y - 4); if (d < 11) set(x, y, mix(0xFFFFF0, 0xFFC860, d / 11f)) }; for (y in 7..9) for (x in 2..5) if ((x - 3) * (x - 3) + (y - 8) * (y - 8) < 4) set(x, y, rgb(0xFFE8A0))
+        tile(T.PODS); clear(); for (y in 4 until 16) { set(7 + (y % 5) / 3, y, rgb(0x6A9A70)) }; for ((cx, cy) in listOf(4 to 6, 10 to 5, 6 to 11, 11 to 11)) for (y in -2..2) for (x in -2..2) if (kotlin.math.abs(x) + kotlin.math.abs(y) < 3) set(cx + x, cy + y, mix(0xFFF0A0, 0xE85A9A, (kotlin.math.abs(x) + kotlin.math.abs(y)) / 3f))
+        tile(T.GEAR); for (y in 0 until 16) for (x in 0 until 16) { val dx = x - 7.5f; val dy = y - 7.5f; val d = sqrt(dx * dx + dy * dy); val a = kotlin.math.atan2(dy, dx); val tooth = 6.1f + (if (sin(a * 8) > 0) 1.5f else 0f); set(x, y, if (d < 2f) rgb(0x3A2C1C) else if (d < tooth) rgb(0xC89A48, 0.75f + n(x, y, 208) * 0.25f + (if (d > tooth - 1.2f) 0.15f else 0f)) else rgb(0x4A3A28, 0.8f + n(x, y, 209) * 0.2f)) }
+        tile(T.MARBLE); for (y in 0 until 16) for (x in 0 until 16) { val v = sn(x / 6f + sn(y / 4f, 1f, 210) * 1.6f, y / 7f, 211); set(x, y, rgb(if (v in 0.47f..0.52f) 0xC4C6CE else 0xF2F2F4, 0.95f + n(x, y, 212) * 0.05f)) }
+        tile(T.OBSIDIAN); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(if ((x + y * 2 + (n(x / 4, y / 4, 213) * 9).toInt()) % 13 == 0) 0x5A5A78 else 0x1E1E28, 0.8f + n(x / 2, y / 2, 214) * 0.5f))
+        tile(T.FLESH); base(0xD89A90, 0.1f, 0.35f, 215); for (y in 0 until 16) for (x in 0 until 16) if (sn(x / 3f, y / 3f, 216) in 0.48f..0.53f) set(x, y, rgb(0xA85A5E))
+        tile(T.EYE); base(0xD89A90, 0.1f, 0.3f, 215); for (y in 0 until 16) for (x in 0 until 16) { val dx = (x - 7.5f) / 7f; val dy = (y - 7.5f) / 4.6f; val d = dx * dx + dy * dy; val r = sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)); if (d < 1f) set(x, y, if (r < 1.7f) rgb(0x0A0A0E) else if (r < 3.7f) mix(0xFFD060, 0x3A7A4A, (r - 1.7f) / 2f) else rgb(0xF6F0E6)) else if (d < 1.35f) set(x, y, rgb(0x7A2E38)) }
+        tile(T.OBELISK); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x2A2E3E, 0.8f + n(x, y, 217) * 0.25f)); for (k in 0 until 4) for (x in 4..11) if (n(x, k, 218) > 0.45f) set(x, 2 + k * 4, rgb(0x5A6A9A))
+        tile(T.OBELISK_LIT); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x2E3450, 0.85f + n(x, y, 217) * 0.25f)); for (k in 0 until 4) for (x in 4..11) if (n(x, k, 218) > 0.45f) { set(x, 2 + k * 4, rgb(0xC8FFFF)); set(x, 3 + k * 4, rgb(0x5AC8F0)) }
+        tile(T.HEART); for (y in 0 until 16) for (x in 0 until 16) { val d = sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)); set(x, y, mix(0xFFFFF0, 0xFF6AB0, ((d - 1f) / 9f + n(x, y, 219) * 0.12f).coerceIn(0f, 1f))) }
+        ore(T.STONE, T.STAR_ORE, 220); blobs(0xBFD8FF, rgb(0xFFFFFF), 6, 221)
+        tile(T.HULL); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(if (y % 8 == 0 || x % 8 == 0) 0x6A7280 else 0xAEB6C2, 0.9f + n(x, y / 2, 222) * 0.14f)); for ((x, y) in listOf(2 to 2, 10 to 2, 2 to 10, 10 to 10)) set(x, y, rgb(0x5A6270))
+        tile(T.CONSOLE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x2A3040, 0.9f + n(x, y, 223) * 0.15f)); for (y in 2..9) for (x in 2..13) set(x, y, mix(0x0A2A3A, 0x5AE0F0, if ((x + y * 3) % 7 == 0) 0.9f else 0.15f + n(x, y, 224) * 0.15f)); for (x in 3..12 step 3) set(x, 12, rgb(if (x % 2 == 0) 0xFF8A4A else 0x8AF07A))
+        tile(T.CLOUD); base(0xF4F6FC, 0.03f, 0.1f, 225)
+        tile(T.LENS); for (y in 0 until 16) for (x in 0 until 16) { val d = sqrt((x - 7.5f) * (x - 7.5f) + (y - 7.5f) * (y - 7.5f)); set(x, y, if (d < 6f) mix(0xEAFBFF, 0x3A8AC8, d / 6f) else rgb(0xB8902A, 0.85f)) }
         // cloth, hides and metal for the camp's furniture
         tile(T.STEEL); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0x8E969E, 0.72f + n(x, y / 3, 180) * 0.35f)); for (x in 0 until 16) set(x, 0, rgb(0xC8D0D8))
         tile(T.HIDE); for (y in 0 until 16) for (x in 0 until 16) set(x, y, rgb(0xC09468, 0.82f + n(x / 3, y / 3, 181) * 0.3f)); for (k in 0 until 9) set((n(k, 1, 182) * 14).toInt() + 1, (n(k, 2, 182) * 14).toInt() + 1, rgb(0x8A6238))
