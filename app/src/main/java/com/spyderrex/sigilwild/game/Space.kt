@@ -54,9 +54,13 @@ class Space(private val g: Game) {
     fun enter(from: Long) {
         sys = Cosmos.system(g.homeSeed, Cosmos.galaxyOf(from), Cosmos.sxOf(from), Cosmos.syOf(from))!!
         build(); val b = bodies.firstOrNull { it.planet?.id == from } ?: bodies.first()
-        val l = sqrt(b.x * b.x + b.z * b.z).coerceAtLeast(1f); place(b.x - b.x / l * -(b.r * 1.3f + 26f), b.y + b.r * 0.4f, b.z - b.z / l * -(b.r * 1.3f + 26f)); yaw = atan2(b.z, b.x) + 0.7f; camYaw = yaw
+        // on the bright side, with the world you've just left filling half the window
+        val q = dayside(b, 1.6f, 30f, 0.9f); place(q[0], q[1], q[2]); yaw = atan2(b.z - z, b.x - x) + 0.62f; camYaw = yaw
         start(); g.say("The sky lets go of you."); g.tip("space", "You're flying! The stick steers; hold Boost to go faster, and the ship slows by itself near a world. Or tap a name on the screen, then Fly there, and it takes you. When you're close to a world, tap Land.")
     }
+    /** A place near a body, on the side its sun lights, a little round to one side. */
+    private fun dayside(b: Orb, k: Float, d: Float, turn: Float): FloatArray { val l = sqrt(b.x * b.x + b.z * b.z).coerceAtLeast(1f); val a = atan2(-b.z / l, -b.x / l) + turn; val r = b.r * k + d; return floatArrayOf(b.x + cos(a) * r, b.y + b.r * 0.35f, b.z + sin(a) * r) }
+    private var faceT = 0f
     private fun place(px: Float, py: Float, pz: Float) { x = px; y = py; z = pz }
     private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
 
@@ -78,7 +82,7 @@ class Space(private val g: Game) {
     // ------------------------------------------------------------------ flying
     fun fwd() = floatArrayOf(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch))
     private fun d(b: Orb) = sqrt((b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) + (b.z - z) * (b.z - z))
-    fun reach(b: Orb) = b.r + when (b.kind) { Orb.WORLD -> b.r * 0.9f + 34f; Orb.STATION -> 34f; Orb.HULK -> 26f; Orb.WHALE -> 40f; Orb.HOLE -> 170f; Orb.ROCKS -> 60f; else -> 120f }
+    fun reach(b: Orb) = b.r + when (b.kind) { Orb.WORLD -> b.r * 0.95f + 44f; Orb.STATION -> 34f; Orb.HULK -> 26f; Orb.WHALE -> 40f; Orb.HOLE -> 170f; Orb.ROCKS -> 60f; else -> 120f }
 
     fun step(dt: Float) {
         clock += dt; orbit()
@@ -90,20 +94,23 @@ class Space(private val g: Game) {
         var want = 26f
         if (auto && t != null) {
             // straight there, but never through a sun or a world
-            var tx = t.x; var ty = t.y; var tz = t.z; val dist = d(t); val ux = (t.x - x) / dist; val uy = (t.y - y) / dist; val uz = (t.z - z) / dist
-            for (b in bodies) { if (b === t || b.kind != Orb.STAR && b.kind != Orb.WORLD && b.kind != Orb.HOLE) continue; val k = (b.x - x) * ux + (b.y - y) * uy + (b.z - z) * uz; if (k < 0f || k > dist) continue
-                val ox = x + ux * k - b.x; val oy = y + uy * k - b.y; val oz = z + uz * k - b.z; val m = sqrt(ox * ox + oy * oy + oz * oz); val clear = b.r * 1.6f + 40f
+            val spot = if (t.kind == Orb.WORLD) dayside(t, 1.85f, 18f, 0.7f) else floatArrayOf(t.x, t.y, t.z)
+            var tx = spot[0]; var ty = spot[1]; var tz = spot[2]; val dist = sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y) + (tz - z) * (tz - z)).coerceAtLeast(0.1f); val ux = (tx - x) / dist; val uy = (ty - y) / dist; val uz = (tz - z) / dist
+            for (b in bodies) { if (b === t && t.kind != Orb.WORLD || b.kind != Orb.STAR && b.kind != Orb.WORLD && b.kind != Orb.HOLE) continue; val k = (b.x - x) * ux + (b.y - y) * uy + (b.z - z) * uz; if (k < 0f || k > dist) continue
+                val ox = x + ux * k - b.x; val oy = y + uy * k - b.y; val oz = z + uz * k - b.z; val m = sqrt(ox * ox + oy * oy + oz * oz); val clear = if (b === t) b.r * 1.3f + 12f else b.r * 1.6f + 40f
                 if (m < clear) { val q = if (m > 1f) 1f / m else 0f; tx = b.x + (if (q == 0f) 0f else ox * q) * clear * 1.25f; ty = b.y + (if (q == 0f) 1f else oy * q) * clear * 1.25f; tz = b.z + (if (q == 0f) 0f else oz * q) * clear * 1.25f; break } }
             val wy = atan2(tz - z, tx - x); val wp = asin(((ty - y) / sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y) + (tz - z) * (tz - z)).coerceAtLeast(0.1f)).coerceIn(-1f, 1f))
             val da = wrap(wy - yaw); yaw += da * min(1f, dt * 2.2f); pitch += (wp - pitch) * min(1f, dt * 2.2f); roll += ((da * 1.2f).coerceIn(-0.7f, 0.7f) - roll) * min(1f, dt * 3f)
             want = if (abs(da) > 0.6f) 40f else 460f
-            if (dist < reach(t) * 0.92f) { auto = false; want = 12f; g.say(when (t.kind) { Orb.WORLD -> "You slide into orbit around ${t.name}."; Orb.HOLE -> "The light bends. The Knot turns slowly in front of you."; else -> "You've reached ${t.name.replaceFirstChar { it.lowercase() }}." }) }
+            if (if (t.kind == Orb.WORLD) dist < 11f + speed * 0.08f else dist < reach(t) * 0.92f) { auto = false; want = 12f; faceT = 3f; g.say(when (t.kind) { Orb.WORLD -> "You slide into orbit around ${t.name}."; Orb.HOLE -> "The light bends. The Knot turns slowly in front of you."; else -> "You've reached ${t.name.replaceFirstChar { it.lowercase() }}." }) }
         } else {
+            // having arrived, turn to look at it
+            if (faceT > 0f && t != null) { faceT -= dt; if (steer || g.input.jump) faceT = 0f else { val l = d(t).coerceAtLeast(1f); yaw += wrap(atan2(t.z - z, t.x - x) + 0.16f - yaw) * min(1f, dt * 1.8f); pitch += (asin(((t.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.8f); want = 0f } }
             // with Fire held and your thumb off the stick, the ship leans toward the nearest black ship by itself
             if (g.input.attack && !steer) nearFoe()?.let { e -> val l = sqrt((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) + (e.z - z) * (e.z - z)).coerceAtLeast(1f); val da = wrap(atan2(e.z - z, e.x - x) - yaw); yaw += da.coerceIn(-1f, 1f) * dt * 1.8f; pitch += (asin(((e.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.6f); roll += ((da * 0.8f).coerceIn(-0.7f, 0.7f) - roll) * min(1f, dt * 3f) }
             yaw += mx * 1.5f * dt + lx * 0.0035f * g.lookSpeed; pitch = (pitch + my * 1.15f * dt - ly * 0.003f * g.lookSpeed).coerceIn(-1.3f, 1.3f)
             roll += ((mx * 0.75f + lx * 0.02f).coerceIn(-0.9f, 0.9f) - roll) * min(1f, dt * 4f)
-            want = if (g.input.jump) 460f else if (g.input.sink) 0f else 26f
+            want = if (faceT > 0f) 3f else if (g.input.jump) 460f else if (g.input.sink) 0f else 26f
         }
         // the ship won't let you hit anything big, nor hurry past it
         var lim = 460f; var nb: Orb? = null; var nd = 1e9f

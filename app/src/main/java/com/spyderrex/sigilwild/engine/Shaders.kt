@@ -310,7 +310,7 @@ void main(){
 """
 
     private const val NOISE = """
-float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float h(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vn(vec3 p){
   vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h(i), h(i + vec3(1.0,0.0,0.0)), f.x), mix(h(i + vec3(0.0,1.0,0.0)), h(i + vec3(1.0,1.0,0.0)), f.x), f.y),
@@ -391,6 +391,7 @@ void main(){
     /** Between the worlds: stars without number, a nebula, and the long bright river of the galaxy. */
     val SPACE_FS = NOISE + """
 uniform mat4 uInvVP;
+uniform sampler2D uSky;     // the nebula and the river of stars, painted once for each system
 uniform vec3 uNeb;
 uniform float uTime;
 uniform float uWarp;
@@ -398,15 +399,9 @@ in vec2 vP;
 out vec4 fragColor;
 void main(){
   vec4 a = uInvVP * vec4(vP, 1.0, 1.0);
-  vec4 b0 = uInvVP * vec4(vP, -1.0, 1.0);
-  vec3 d = normalize(a.xyz / a.w - b0.xyz / b0.w);
-  vec3 c = vec3(0.008, 0.009, 0.02);
+  vec3 d = normalize(a.xyz / a.w);
+  vec3 c = texture(uSky, vec2(atan(d.z, d.x) / 6.28318 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.14159)).rgb;
   float q0 = dot(d, vec3(0.28, 0.83, -0.48)) * 2.6; float band = exp(-q0 * q0);
-  float n = vn(d * 3.1 + 2.0) * 0.6 + vn(d * 7.5) * 0.4;
-  c += mix(vec3(0.24, 0.18, 0.3), vec3(0.42, 0.34, 0.26), band) * band * smoothstep(0.25, 0.9, n) * 0.55;
-  float m = vn(d * 1.9 + uNeb * 9.0) * 0.6 + vn(d * 5.2 + 11.0) * 0.4;
-  c += uNeb * smoothstep(0.46, 0.95, m) * 1.0;
-  c += uNeb.zxy * smoothstep(0.55, 0.95, vn(d * 2.6 + 21.0)) * 0.35;
   vec3 q = floor(d * 150.0); float s = h(q);
   if (s > 0.994) c += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.75, 0.55), h(q + 3.0)) * (s - 0.994) * 190.0 * (0.8 + 0.2 * sin(uTime * 2.0 + s * 900.0));
   q = floor(d * 330.0); s = h(q + 5.0);
@@ -455,7 +450,7 @@ void main(){
   if (disc < 0.0) {
     float m = sqrt(max(cc - b * b, 0.0)) - 1.0; vec3 e = normalize(oc - dir * b);
     float g = exp(-m * 16.0) * clamp(dot(e, L) * 0.7 + 0.45, 0.0, 1.0);
-    fragColor = vec4(uAtm * g, 0.0); return;
+    vec2 ed = abs(vUV); fragColor = vec4(uAtm * g * (1.0 - smoothstep(0.8, 1.0, max(ed.x, ed.y))), 0.0); return;
   }
   vec3 n = normalize(oc + dir * (-b - sqrt(disc)));
   vec3 q = rotY(n, uSpin) + vec3(uSeed);
@@ -477,7 +472,7 @@ void main(){
     if (k > 0.86) c = mix(uB, uB * 1.8, vn(vec3(k * 60.0, 3.0, 1.0))); if (k > 0.955) c = vec3(0.02, 0.01, 0.02); if (k > 0.86) em = c * 0.18; }
   if (cloud > 0.0) { float w = smoothstep(0.5, 0.68, vn(rotY(n, uSpin * 1.4) * vec3(3.2, 5.5, 3.2) + 5.0) * 0.65 + vn(rotY(n, uSpin * 1.4) * 9.0) * 0.35); c = mix(c, vec3(0.97), w * cloud); em *= 1.0 - w * cloud; spec *= 1.0 - w; }
   float df = dot(n, L); float lt = clamp(df * 1.15 + 0.05, 0.0, 1.0);
-  vec3 col = c * uSunCol * (lt * 1.12 + 0.018) + em;
+  vec3 col = c * uSunCol * (lt * 1.1 + 0.05) + c * vec3(0.02, 0.03, 0.06) * uLights + em;
   if (uLights > 0.5) col += vec3(1.0, 0.78, 0.42) * step(0.86, h(floor(q * 46.0))) * smoothstep(0.5, 0.6, vn(q * 7.0)) * smoothstep(0.05, -0.15, df) * 0.9;
   if (spec > 0.0) col += uSunCol * pow(max(dot(reflect(dir, n), L), 0.0), 40.0) * 0.55 * spec;
   float rim = pow(1.0 - max(dot(n, -dir), 0.0), 3.0);
@@ -533,7 +528,7 @@ in vec2 vUV;
 out vec4 fragColor;
 vec4 disk(vec2 p, float t){
   float r = length(p); if (r < 1.5 || r > 4.7) return vec4(0.0);
-  float an = atan(p.y, p.x) + t * 2.2 / r; float k = vn(vec3(cos(an) * 3.0, sin(an) * 3.0, r * 5.0 - t * 0.5)) * 0.65 + vn(vec3(cos(an) * 9.0, sin(an) * 9.0, r * 11.0)) * 0.35;
+  float an = atan(p.y, p.x) + 6.0 / r + t * 0.35; float k = vn(vec3(cos(an) * 3.0, sin(an) * 3.0, r * 5.0 - t * 0.2)) * 0.65 + vn(vec3(cos(an) * 9.0, sin(an) * 9.0, r * 11.0)) * 0.35;
   vec3 c = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.45, 0.12), smoothstep(1.5, 3.2, r)); c = mix(c, vec3(0.5, 0.12, 0.35), smoothstep(3.0, 4.7, r));
   float a = smoothstep(1.5, 1.75, r) * (1.0 - smoothstep(3.4, 4.7, r)) * (0.25 + 0.95 * k) * (1.15 - 0.45 * p.x / r);
   return vec4(c * a * 1.25, clamp(a, 0.0, 1.0) * 0.85);

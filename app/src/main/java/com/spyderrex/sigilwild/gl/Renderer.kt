@@ -84,6 +84,7 @@ private class GpuChunk(val key: Long) {
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog
     private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog
+    private var nebTex = 0; private var nebKey = 0L
     private var lastWorld: com.spyderrex.sigilwild.engine.World? = null
     private val dirVp = FloatArray(16); private val dirInv = FloatArray(16)
     private lateinit var skyP: Prog; private lateinit var lineP: Prog; private lateinit var blitP: Prog
@@ -107,7 +108,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     companion object { const val MAXQ = 16384 }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null
+        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null
         try {
             chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
@@ -474,7 +475,14 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, fbW, fbH); glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glDepthMask(false)
         val nb = s.sys.nebula
-        spaceP.use(); spaceP.m4("uInvVP", dirInv); spaceP.v3("uNeb", nb[0], nb[1], nb[2]); spaceP.f("uTime", time); spaceP.f("uWarp", warp); drawQuad()
+        if (nebTex == 0 || nebKey != s.sys.key) {
+            if (nebTex == 0) { val ids = IntArray(1); glGenTextures(1, ids, 0); nebTex = ids[0] }
+            val px = com.spyderrex.sigilwild.game.Nebula.paint(nb); val nw = com.spyderrex.sigilwild.game.Nebula.W; val nh = com.spyderrex.sigilwild.game.Nebula.H
+            val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder()); for (c in px) { bb.put(((c shr 16) and 255).toByte()); bb.put(((c shr 8) and 255).toByte()); bb.put((c and 255).toByte()); bb.put(-1) }; bb.flip()
+            glBindTexture(GL_TEXTURE_2D, nebTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, nw, nh, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); nebKey = s.sys.key
+        }
+        spaceP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, nebTex); spaceP.i("uSky", 0); spaceP.m4("uInvVP", dirInv); spaceP.v3("uNeb", nb[0], nb[1], nb[2]); spaceP.f("uTime", time); spaceP.f("uWarp", warp); drawQuad()
         if (warp <= 0f) {
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             for (c in com.spyderrex.sigilwild.game.Card.all(s, cp)) {
@@ -487,7 +495,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glDisable(GL_BLEND)
         }
         // ships, stations, rocks, whales
-        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(true); glEnable(GL_CULL_FACE)
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(true); glDisable(GL_CULL_FACE)
         com.spyderrex.sigilwild.game.Strange.space(s, inst, cp) { a, b, c -> s.hidden(a, b, c) }
         if (inst.n > 0) {
             val sx = -s.x; val sy = -s.y + 300f; val sz = -s.z; val l = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1f)

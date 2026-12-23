@@ -183,19 +183,23 @@ private fun SystemMap(vm: GameVM, g: Game, sys: StarSystem) {
     var sel by remember(sys.key) { mutableStateOf<Planet?>(sys.planets.firstOrNull { it.id == g.worlds.id }) }
     val paint = ink(); val t = g.day + g.time
     val span = remember(sys.key) { (sys.planets.filter { it.parent < 0 }.maxOfOrNull { it.orbit } ?: 800f) * 1.12f }
-    // moons are drawn a little farther out than they are, so you can tap them
-    fun pos(p: Planet): Offset { val q = Cosmos.place(sys, p, t); if (p.parent < 0) return Offset(q[0], q[2]); val b = Cosmos.place(sys, sys.planets[p.parent], t); val dx = q[0] - b[0]; val dz = q[2] - b[2]; val k = 1.6f; return Offset(b[0] + dx * k, b[2] + dz * k) }
+    // moons are drawn close round their world, evenly spaced, so you can see and tap them
+    fun scr(p: Planet, w: Float, h: Float, u: Float): Offset {
+        val k = min(w / 1.9f, h) / 2f / span; val c = Offset(w / 2f, h / 2f)
+        if (p.parent < 0) { val q = Cosmos.place(sys, p, t); return c + Offset(q[0] * k * 1.9f, q[2] * k) }
+        val o = scr(sys.planets[p.parent], w, h, u); val n = sys.planets.filter { it.parent == p.parent }.indexOf(p); val a = p.angle * 0.4f + n * 2.3f + t * 0.35f; val r = (46f + n * 13f) * u; return o + Offset(cos(a) * r * 1.35f, sin(a) * r * 0.8f)
+    }
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().pointerInput(sys.key) { detectTapGestures { o -> val k = min(size.width.toFloat() / 1.9f, size.height.toFloat()) / 2f / span; val c = Offset(size.width / 2f, size.height / 2f); sel = sys.planets.minByOrNull { val q = pos(it); val s = c + Offset(q.x * k * 1.9f, q.y * k); (s - o).getDistance() }?.takeIf { val q = pos(it); (c + Offset(q.x * k * 1.9f, q.y * k) - o).getDistance() < 60.dp.toPx() } } }) {
+        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().pointerInput(sys.key) { detectTapGestures { o -> sel = sys.planets.minByOrNull { (scr(it, size.width.toFloat(), size.height.toFloat(), density) - o).getDistance() }?.takeIf { (scr(it, size.width.toFloat(), size.height.toFloat(), density) - o).getDistance() < 60.dp.toPx() } } }) {
             Canvas(Modifier.fillMaxSize()) {
                 backdrop(sys.key.toInt() * 31 + 7, hue(sys.nebula)); val k = min(size.width / 1.9f, size.height) / 2f / span; val c = Offset(size.width / 2, size.height / 2)
                 val sc = Color(0xFF000000 or sys.star.color); drawCircle(Brush.radialGradient(listOf(sc, sc.copy(alpha = 0.25f), Color.Transparent), c, 60f), 60f, c)
                 if (sys.star == StarKind.HOLE) { drawCircle(Color.Black, 15f, c); drawOval(sc, Offset(c.x - 32f, c.y - 7f), Size(64f, 14f), style = Stroke(3f)) } else { drawCircle(Color.White, 13f * sys.star.size, c); if (sys.star == StarKind.TWIN) drawCircle(Color(0xFF9AC8FF), 6f, c + Offset(24f, -6f)) }
                 for (p in sys.planets) if (p.parent < 0) drawOval(Color(0x33FFFFFF), Offset(c.x - p.orbit * k * 1.9f, c.y - p.orbit * k), Size(p.orbit * k * 3.8f, p.orbit * k * 2f), style = Stroke(1.2f))
-                for (p in sys.planets) { val q = pos(p); val o = c + Offset(q.x * k * 1.9f, q.y * k); val r = (6f + p.radius * 0.16f).coerceAtMost(26f); ball(o, r, p, c - o); if (p === sel) drawCircle(Gold, r + 7f, o, style = Stroke(2.5f))
-                    label(paint, p.name, o.x, o.y + r + 22f, if (p.id == g.worlds.id && !g.space.active) Color(0xFF9AE8B0) else if (g.worlds.known(p.id)) Bone else Color(0xFFB0B4C0), 22f)
+                for (p in sys.planets) { val o = scr(p, size.width, size.height, density); val r = (6f + p.radius * 0.16f).coerceAtMost(26f); ball(o, r, p, c - o); if (p === sel) drawCircle(Gold, r + 7f, o, style = Stroke(2.5f))
+                    label(paint, p.name, o.x, o.y + r + 22f, if (p.id == g.worlds.id && !g.space.active) Color(0xFF9AE8B0) else if (g.worlds.known(p.id)) Bone else Color(0xFFB0B4C0), if (p.parent < 0) 22f else 18f)
                     if (p.id == g.worlds.id && !g.space.active) label(paint, "▼ you are here", o.x, o.y - r - 8f, Color(0xFF9AE8B0), 20f) }
-                if (g.space.active) { val o = c + Offset(g.space.x * k * 1.9f, g.space.z * k); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFFFFE8A0), 6f, o); label(paint, "you", o.x, o.y - 12f, Color(0xFFFFE8A0), 20f) }
+                if (g.space.active) { val near = sys.planets.firstOrNull { p -> val b = g.space.bodies.firstOrNull { it.planet === p }; b != null && (b.x - g.space.x) * (b.x - g.space.x) + (b.z - g.space.z) * (b.z - g.space.z) < (b.r * 2.4f + 60f) * (b.r * 2.4f + 60f) }; val o = if (near != null) scr(near, size.width, size.height, density) + Offset(-26f, -22f) else c + Offset(g.space.x * k * 1.9f, g.space.z * k); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFFFFE8A0), 6f, o); label(paint, "you", o.x, o.y - 12f, Color(0xFFFFE8A0), 20f) }
             }
             Text("${sys.name}  ·  ${sys.star.title.lowercase()}", color = Sky, fontFamily = FontFamily.Serif, fontSize = 14.sp, modifier = Modifier.padding(6.dp))
         }
