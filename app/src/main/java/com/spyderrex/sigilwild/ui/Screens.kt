@@ -1561,13 +1561,32 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Faint signs float over your stations, chests, buildings and people, so you always know what's what. Looms, racks, wells, forges, beds and chests have their own shapes now, too.
-· The green button is only for the world: Talk, Open, Climb, Drink. It never eats, wears or places anything, and people stop and wait for you.
-· Quick access is tucked into the Quick tab. Tap something there to eat, drink or wear it, or to hold it. What you hold gets its own gold button, with a ✕ to put it away.
-· In the Pack, tap anything to add it to quick access, take it out, or swap it.
-· Raise a Skydock (once your home is a village) and your people build you an airship. Fly anywhere, or let it fly itself to a pin.
-· The Deep: a dungeon with no bottom. Raise a Deepgate, or find one behind a Catacomb's guardian. Every floor is new, with a gift between floors and a guardian every fifth.
-· Pets eat straight from your pack, and drinking from a lake fills your waterskins.
+· The sky is open. From your second day, something falls out of it: watch for the message, then follow the ✺ line under your stats. Wake the pilot, mend her little ship, and fly.
+· Your own sun has five other worlds: three moons, a drowned world and a ringed giant with islands in its sky. Each has its own land, weather, gravity, creatures, story and guardian, and some have people.
+· Raise a Star Harbor at a village of yours and your people build a starship. Then every star on the map is somewhere you can go, and black holes lead to other galaxies.
+· Settle anywhere: kindle a Hearth on any world. Every world is kept exactly as you left it, and your people there keep building while you're gone.
+· Your people now decide what your town needs and build it themselves. You can turn that off in Build, under Settlement.
+· Six peoples live out there. Bring them what they ask for, trade with them, and ask them to come and live with you.
+· The Auto button is gone. The glyph wall and the other Sanctum puzzles explain themselves when you reach them, and Hint walks you through one step at a time.
+
+THE SKY AND YOUR SHIP
+Stand beside your ship and tap Board, then Lift off. Lifting off uses one star fuel; brew more at a workbench (aether, coal and glimmer) or buy it from people out there. In space the stick steers, or drag the screen. Hold Boost to go fast, Slow to stop. The ship slows down by itself near a world, so you can't crash. The easiest way to travel: tap Where to?, pick a place, and it flies itself there. When you're close, the green button says Land, Dock, Search or Listen.
+The hold is a chest that goes with you. Pack food, water, a pickaxe, wood and cobblestone for a new Hearth, and something to fight with. If your fuel runs out on another world, the ship can always follow the old thread home, slowly.
+
+BLACK SHIPS AND OTHER COMPANY
+Sometimes the Shear's black ships find you. Hold Fire: your ship turns toward the nearest one by itself. Or hold Boost and leave. If your hull gives out you come to in quiet orbit; you never lose your ship or your things. Shoot asteroids for iron, star metal and star glass. Stations sell fuel, mend your hull and have news. And if something very large is singing, go and listen.
+
+OTHER WORLDS
+Each world holds a story in three obelisks. They're marked on your map there. Wake all three, bring the World's Heart what it asks for, and face what rises to guard it. When a Heart wakes you gain 8 life for good, a gift that depends on the world, and a World Heart, which starships are built around.
+Some worlds have no air. Your suit holds a few minutes of breath; it fills again near your ship, by your Hearth, and beside glowing Lantern Bulbs. Low gravity lets you leap. Molten rock burns. Fall off a sky island and the clouds put you back.
+Creatures there are like nothing at home, and no two worlds have the same ones. Pod fruit and strange meat are good to eat; cook the meat.
+
+THE STARSHIP
+A Star Harbor needs a village. Your people build the ship in three parts, from hull plates (made at a Smelter), star metal (smelted from ore on other worlds), star glass, a little brass and skyglass, and one World Heart. If your town has no Aether Forge yet, the Cogni sell brass and the Lumen sell skyglass. After that the Harbor makes it better: a drive that jumps farther, a stronger hull, better lances, a better suit, a bigger hold.
+To jump, open the Star map from space, choose The stars, tap one inside the blue ring, and tap Jump. An Observatory on the ground lets you look at the maps any time.
+
+TOWNS THAT GROW BY THEMSELVES
+People who live by your Hearth build what the town needs next: homes, farms, wells, lamps, workshops, and later halls and towers. They gather what it takes themselves, pick open ground, and never touch your chests or anything you've placed. The more people, the faster. When you come back from a journey they tell you what they've done.
 
 HANDS AND QUICK ACCESS
 Your hands are empty unless you choose something. Open Quick at the bottom left and tap: food and drink are used at once, gear is put on, and anything else goes in your hand. The gold button then says what it will do (Place, Fish, Till, Plant, Launch) and lights up when it can. Tap ✕ to put it away. If you like it always on screen, turn on Keep quick access open in Settings.

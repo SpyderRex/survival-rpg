@@ -305,7 +305,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
         }
         if (hv != null) { zen = hv.zen; hor = hv.hor }
-        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES) 60 else 8)
+        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
         val fogCol = if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
         var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
