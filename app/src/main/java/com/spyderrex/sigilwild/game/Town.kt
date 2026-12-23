@@ -56,7 +56,11 @@ enum class Plan(
     SKYDOCK("Skydock", "A tower with a mooring at the top, and the airship that ties up to it. Fly anywhere, over anything. Your people sew the envelope themselves.", 5, 5, 12,
         listOf(B.PLANKS to 60, B.LOG to 16, I.CLOTH to 8, I.IRON to 8, I.AETHER to 3), 2),
     DEEPGATE("Deepgate", "A gate onto the Deep, the dungeon that has no bottom: a new floor every time, gifts between them, and a guardian every fifth. Leave whenever you like.", 5, 3, 5,
-        listOf(B.COBBLE to 24, I.GLIMMER to 4), 0);
+        listOf(B.COBBLE to 24, I.GLIMMER to 4), 0),
+    OBSERVATORY("Observatory", "A tower with a glass eye. Look up from here to see the worlds around your sun, the stars beyond them, and the galaxies beyond those.", 5, 5, 12,
+        listOf(B.STONE_BRICK to 40, B.PLANKS to 20, B.GLASS to 8, I.IRON to 4), 1),
+    STARHARBOR("Star Harbor", "A cradle as long as a street. Here your people build a ship that can cross between the stars, and make it better every time you come home.", 9, 9, 9,
+        listOf(B.STONE_BRICK to 60, I.STEEL to 10, B.PLANKS to 60, I.IRON to 12, B.LANTERN to 4), 2);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -199,6 +203,21 @@ enum class Plan(
                 for (z in 0..D) for (x in 0..W) if ((x == 0 || z == 0 || z == D) && !(x == 0 && z == 0) && !(x == 0 && z == D)) put(x, 10, z, B.FENCE)
                 for ((x, z) in listOf(0 to 0, 0 to D)) { put(x, 10, z, B.LOG); put(x, 11, z, B.LANTERN) }
                 put(1, 0, 3, B.LANTERN); box(1, 1, 4, 4, 0, 0, B.LOG); box(3, 3, 4, 4, D, D, B.LOG)
+            }
+            OBSERVATORY -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                walls(0, 6, B.STONE_BRICK, B.TIMBER)
+                for (y in 0..7) put(2, y, 1, B.LADDER); for (y in 0..7) put(2, y, 0, B.STONE_BRICK)
+                box(0, W, 7, 7, 0, D, B.PLANKS); put(2, 7, 1, B.LADDER)
+                for (z in 0..D) for (x in 0..W) if (x == 0 || z == 0 || x == W || z == D) put(x, 8, z, if ((x + z) % 2 == 0) B.STONE_BRICK else B.FENCE)
+                put(2, 8, 3, B.TELESCOPE); put(0, 9, 0, B.LANTERN); put(W, 9, D, B.LANTERN); put(1, 0, 3, B.BOOKSHELF); put(3, 0, 3, B.LANTERN)
+            }
+            STARHARBOR -> {
+                box(0, W, 0, 8, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.STONE_BRICK); box(2, 6, -1, -1, 0, D, B.POLISHED_STONE)
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { for (y in 0..6) put(x, y, z, if (y % 3 == 2) B.BRASS else B.STONE_BRICK); put(x, 7, z, B.LANTERN) }
+                box(0, 0, 5, 5, 1, D - 1, B.TIMBER); box(W, W, 5, 5, 1, D - 1, B.TIMBER); for (x in 1 until W) { put(x, 6, 4, B.TIMBER) }; put(0, 6, 4, B.TIMBER); put(W, 6, 4, B.TIMBER)
+                for (z in listOf(2, 6)) { put(2, 0, z, B.LOG); put(6, 0, z, B.LOG) }
+                put(0, 0, 4, B.CONSOLE); put(W, 0, 3, B.BENCH); put(W, 0, 5, B.CHEST)
             }
             DEEPGATE -> {
                 box(0, W, 0, 4, 0, D, B.AIR)

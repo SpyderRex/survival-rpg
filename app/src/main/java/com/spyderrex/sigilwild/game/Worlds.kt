@@ -104,7 +104,7 @@ class Worlds(private val g: Game) {
         g.seed = p?.seed ?: g.homeSeed
         g.world = World(g.seed, p).also { it.radius = old.radius }
         old.shutdown()
-        safe = null; breath = 1f; spawnT = 0f; g.refreshSky()
+        safe = null; breath = 1f; spawnT = 0f
     }
     /** A save that was made on another world: hand the edits read from it to the right land. */
     fun adopt(w: Long) { if (w == 0L) return; val p = Cosmos.planet(g.homeSeed, w) ?: return; val e = g.world.edits; val dry = g.world.gen.dryZones.toList(); become(p); g.world.edits.putAll(e); g.world.gen.dryZones.addAll(dry) }
@@ -333,7 +333,7 @@ class Worlds(private val g: Game) {
         val (id2, m) = Gear.loot(r, 3, 2, 3); g.give(id2, 1, false, m); g.stats.merge("gift_${p.kind.name}", 1, Int::plus); g.refreshGear(); g.hp = g.maxHp.toFloat()
         for (i in 0 until 90) { val a = r.nextFloat() * 6.283f; g.particles.add(Particle(x + 0.5f, y + 1.5f, z + 0.5f, cos(a) * (2 + r.nextFloat() * 6), 1f + r.nextFloat() * 6, sin(a) * (2 + r.nextFloat() * 6), 2.2f, 0xFFFF9AD0.toInt(), 0.1f, 1f, true)) }
         g.reading = "${t.title.uppercase()}\n\n${t.heart}\n\nThe Heart of ${p.name} is awake, and gives you a thread of itself. +8 life.\n${t.gift}."
-        g.saveRequested = true; g.refreshSky()
+        g.saveRequested = true
     }
     private fun heart(p: Planet) { if (here.brought == 1 && !here.titan) { val h = p.sites.firstOrNull { it.type == Planet.HEART } ?: return; val d = g.dist2(h.x.toFloat(), h.z.toFloat(), g.player.x, g.player.z); if (d < 14f * 14f && g.mobs.none { it.type == MobType.TITAN && !it.dead } && g.world.ready(h.x, h.z)) tale?.let { titan(p, it, h.x, g.world.gen.height(h.x, h.z) + 1, h.z) } } }
     fun onKill(m: Mob) {

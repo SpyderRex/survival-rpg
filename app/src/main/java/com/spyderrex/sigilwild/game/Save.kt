@@ -12,12 +12,13 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 11
+    private const val VERSION = 12
 
-    fun write(g: Game, file: File) {
+    fun write(g: Game, file: File) = synchronized(g.saveLock) { writeAll(g, file) }
+    private fun writeAll(g: Game, file: File) {
         val tmp = File(file.path + ".tmp")
         DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o ->
-            o.writeInt(MAGIC); o.writeInt(VERSION); o.writeInt(g.seed)
+            o.writeInt(MAGIC); o.writeInt(VERSION); o.writeInt(g.homeSeed)
             o.writeFloat(g.time); o.writeInt(g.day)
             val p = g.player
             o.writeFloat(p.x); o.writeFloat(p.y); o.writeFloat(p.z); o.writeFloat(g.camYaw); o.writeFloat(g.camPitch)
@@ -31,7 +32,7 @@ object Save {
             o.writeInt(g.tablets.size); for (t in g.tablets) o.writeInt(t)
             o.writeInt(g.tabletBySanctum.size); for ((k, v) in g.tabletBySanctum) { o.writeLong(k); o.writeInt(v) }
             o.writeInt(g.riddlesRead.size); for ((k, v) in g.riddlesRead) { o.writeLong(k); o.writeUTF(v) }
-            o.writeInt(g.chests.size); for ((k, inv) in g.chests) { o.writeLong(k); writeInv(o, inv) }
+            val ch = g.chests.filterKeys { it != Game.HOLD_KEY }; o.writeInt(ch.size); for ((k, inv) in ch) { o.writeLong(k); writeInv(o, inv) }
             o.writeInt(g.lights.size); for (k in g.lights) o.writeLong(k)
             o.writeInt(g.biomesSeen.size); for (b in g.biomesSeen) o.writeInt(b)
             val edits = g.world.edits
@@ -80,6 +81,8 @@ object Save {
             val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) { o.writeFloat(z[0]); o.writeFloat(z[1]); o.writeFloat(z[2]) }
             // v11: who you are
             val h = g.hero; o.writeUTF(h.name); o.writeInt(h.body); o.writeInt(h.skin); o.writeInt(h.hair); o.writeInt(h.hairColor); o.writeInt(h.eye); o.writeUTF(h.calling.name)
+            // v12: other worlds, your ship, and where you are in the sky
+            g.worlds.write(o); g.voyage.write(o); g.space.write(o); o.writeLong(System.currentTimeMillis())
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -145,7 +148,7 @@ object Save {
             if (i.readInt() != MAGIC) return null
             val version = i.readInt()
             if (version < 1 || version > VERSION) return null
-            val g = Game(i.readInt())
+            val g = Game(i.readInt()); var left = 0L
             g.time = i.readFloat(); g.day = i.readInt()
             val p = g.player
             p.x = i.readFloat(); p.y = i.readFloat(); p.z = i.readFloat(); g.camYaw = i.readFloat(); g.camPitch = i.readFloat()
@@ -226,6 +229,7 @@ object Save {
                         g.campLevel = i.readInt()
                         repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
                         if (version >= 11) { val h = g.hero; h.name = i.readUTF(); h.body = i.readInt(); h.skin = i.readInt(); h.hair = i.readInt(); h.hairColor = i.readInt(); h.eye = i.readInt(); h.calling = runCatching { Calling.valueOf(i.readUTF()) }.getOrDefault(Calling.THORNWARDEN) }
+                        if (version >= 12) { val w = g.worlds.read(i); g.voyage.read(i); g.space.read(i); left = i.readLong(); g.worlds.adopt(w) }
                     } else {
                         // keep the land around an older home as it was: no new rivers or ponds through it
                         if (g.hasHome) g.world.gen.dryZones.add(floatArrayOf(g.homeX.toFloat(), g.homeZ.toFloat(), 110f))
@@ -239,10 +243,13 @@ object Save {
             }
             // you begin with an empty hand; a blade you fought with from the old hotbar is properly equipped
             if (g.equip[Slot.WEAPON] == 0 && hadInHand in 0 until g.inv.size && I.def(g.inv.ids[hadInHand]).slot == Slot.WEAPON && g.inv.counts[hadInHand] > 0) g.equipFrom(hadInHand)
-            g.deep.load(); g.sky.load()
+            g.deep.load(); g.sky.load(); g.saveBase = file
             g.refreshGear(); g.applyDifficulty()
             readMap(g, File(file.path + ".map"))
             g.say("You remember where you were.")
+            // your people keep busy while the game is closed
+            val hours = if (left > 0L) (System.currentTimeMillis() - left) / 3_600_000L else 0L
+            if (hours >= 3 && g.hasHome && !g.space.active && g.npcs.any { !it.following }) g.folk.whileAway((hours / 3).toInt().coerceAtMost(4), g.worlds.here, asleep = true)
             g
         }
     }

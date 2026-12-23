@@ -105,6 +105,11 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     DOG("Stray Hound", 28, 6, 4.8f, false, 0.32f, 0.75f, neutral = true),
     STRIDER("Strider", 60, 0, 5.6f, false, 0.42f, 1.9f, skittish = true),
     RAVEN("Raven", 999, 0, 6f, false, 0.25f, 0.5f, flier = true, animal = false, person = true),
+    // creatures of other worlds: their names and bodies come from the world itself
+    GRAZER("Grazer", 26, 0, 3.0f, false, 0.4f, 1.0f, skittish = true),
+    GLIDER("Glider", 8, 0, 2.4f, false, 0.25f, 0.4f, flier = true),
+    STALKER("Stalker", 32, 8, 4.0f, true, 0.4f, 1.1f, animal = false),
+    TITAN("Titan", 420, 13, 2.8f, true, 0.8f, 3.4f, animal = false, boss = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
@@ -122,6 +127,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
     var burned = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
     var epithet: String? = null
+    var genome: Genome? = null
     val title: String get() = epithet ?: npc?.name ?: (if (tame) petName else baseTitle)
     private val baseTitle: String = if (champion) CHAMPION_NAMES[Math.floorMod(id * 7 + level, CHAMPION_NAMES.size)] + " " + type.title else type.title
     var hp = maxHp
@@ -136,6 +142,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var attackAnim = 0f
 
     companion object {
+        /** How hard this world pulls. */
+        var grav = 1f
         var nextId = 1
         @Volatile var tracker = false
         @Volatile var hpMul = 1f
@@ -160,7 +168,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         val accel = if (onGround) 10f else 3f
         vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
         vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
-        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt
+        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt * grav
         val blocked = move(w, dt)
         if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
         val sp = sqrt(vx * vx + vz * vz)
@@ -260,7 +268,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         val accel = if (onGround) 10f else 3f
         vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
         vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
-        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt
+        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt * grav
         val blocked = move(w, dt)
         if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
         val sp = sqrt(vx * vx + vz * vz)

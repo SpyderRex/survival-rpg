@@ -54,7 +54,7 @@ class Events(private val g: Game) {
         t -= dt; if (t > 0f) return; t = 0.5f
         if (kind == NONE) {
             // something new most mornings, once you've had a day to settle in
-            if (g.day >= 2 && get("day") != g.day && g.time in 0.02f..0.45f && !g.underground && g.riding == null) { put("day", g.day); if (g.rnd.nextFloat() < 0.75f) begin() }
+            if (g.day >= 2 && get("day") != g.day && g.time in 0.02f..0.45f && !g.underground && !g.worlds.away && g.riding == null) { put("day", g.day); if (g.rnd.nextFloat() < 0.75f) begin() }
             return
         }
         if (stage == 0) { ravenT += 0.5f
