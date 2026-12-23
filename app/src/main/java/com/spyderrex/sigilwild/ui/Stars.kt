@@ -98,6 +98,8 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
         }
         // where you're pointing
         Canvas(Modifier.align(Alignment.Center).offset(y = (-6).dp).size(46.dp)) { val c = Offset(size.width / 2, size.height / 2); val k = if (s.foes > 0) Color(0xCCFF8A6A) else Color(0x99FFFFFF); drawCircle(k, size.width * 0.34f, c, style = Stroke(2f)); for (a in 0 until 4) { val x = cos(a * 1.5708f); val y = sin(a * 1.5708f); drawLine(k, c + Offset(x, y) * (size.width * 0.34f), c + Offset(x, y) * (size.width * 0.48f), 2f) } }
+        s.foeAt?.let { v -> Canvas(Modifier.align(Alignment.Center).offset(y = (-6).dp).size(130.dp)) { val l = sqrt(v[0] * v[0] + v[1] * v[1]).coerceAtLeast(0.01f); val dx = v[0] / l; val dy = -v[1] / l; val c = Offset(size.width / 2, size.height / 2); val r = size.width / 2; val tip = c + Offset(dx, dy) * r
+            val path = androidx.compose.ui.graphics.Path().apply { moveTo(tip.x, tip.y); val b = c + Offset(dx, dy) * (r - 24f); lineTo(b.x - dy * 13f, b.y + dx * 13f); lineTo(b.x + dy * 13f, b.y - dx * 13f); close() }; drawPath(path, Color(0xFFFF5A7A)) } }
         // the ship, and you
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp).background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Bar("HULL", s.hull, s.hullMax, Color(0xFF6AB0E0)); Bar("LIFE", h.hp.toFloat(), h.maxHp.toFloat(), Color(0xFFD9473F))
@@ -276,7 +278,8 @@ private fun StarField(vm: GameVM, g: Game, here: StarSystem) {
             .pointerInput(here.key) { detectTapGestures { o -> val z = if (zoom == 0f) size.height / 6f else zoom; val cx = here.x + pan.x; val cy = here.y + pan.y; sel = near(cx + (o.x - size.width / 2f) / z, cy + (o.y - size.height / 2f) / z, 1).minByOrNull { val dx = (it.x - cx) * z + size.width / 2f - o.x; val dy = (it.y - cy) * z + size.height / 2f - o.y; dx * dx + dy * dy } } }) {
             Canvas(Modifier.fillMaxSize()) {
                 backdrop(here.galaxy * 77 + 5, hue(here.nebula)); val z = if (zoom == 0f) size.height / 6f else zoom; val cx = here.x + pan.x; val cy = here.y + pan.y
-                fun at(s: StarSystem) = Offset((s.x - cx) * z + size.width / 2, (s.y - cy) * z + size.height / 2); val me = at(here)
+                fun at(s: StarSystem) = Offset((s.x - cx) * z + size.width / 2, (s.y - cy) * z + size.height / 2)
+                val me = at(here)
                 if (g.voyage.range > 0f) { drawCircle(Color(0x1A5AE0F0), g.voyage.range * z, me); drawCircle(Color(0x885AE0F0), g.voyage.range * z, me, style = Stroke(2f)) }
                 val r = min(12, (size.width / z / 2f).toInt() + 2)
                 for (s in near(cx, cy, r)) { val o = at(s); if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue; val c = Color(0xFF000000 or s.star.color); val q = 5f + s.star.size * 4f
