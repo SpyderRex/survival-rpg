@@ -253,7 +253,10 @@ class Space(private val g: Game) {
     private fun emerge() {
         val w = warpTo ?: return; warpTo = null; var s = Cosmos.system(g.homeSeed, w[0].toInt(), w[1].toInt(), w[2].toInt())
         if (s == null) { loop@ for (q in 0..6) for (dy in -q..q) for (dx in -q..q) { s = Cosmos.system(g.homeSeed, w[0].toInt(), dx, dy); if (s != null && s!!.star != StarKind.HOLE) break@loop } }
-        sys = s ?: return; build(); val p = bodies.firstOrNull { it.kind == Orb.WORLD }; val a = if (p != null) atan2(p.z, p.x) + 0.35f else 0.5f; val dist = 760f; place(cos(a) * dist, 60f, sin(a) * dist); yaw = if (p != null) atan2(p.z - z, p.x - x) else a + PI_F; camYaw = yaw; start(); speed = 160f
+        sys = s ?: return; build(); val p = bodies.firstOrNull { it.kind == Orb.WORLD }; val hole = bodies.firstOrNull { it.kind == Orb.HOLE }
+        // you come out where there's something to see: the Knot, or the bright side of the nearest world
+        if (hole != null && !knot || p == null) { place(980f, 130f, 0f); yaw = PI_F + 0.12f } else { val q = dayside(p, 3.2f, 90f, 0.8f); place(q[0], q[1], q[2]); yaw = atan2(p.z - z, p.x - x) + 0.2f }; camYaw = yaw
+        start(); speed = 60f
         val first = g.stat("sys_${sys.key}") == 0; if (first) { g.stats["sys_${sys.key}"] = 1; g.bump("systems"); g.gainXp(12) }
         g.sound(Sfx.LEVEL, pitch = 0.7f); if (knot) g.reading = "${Cosmos.galaxyName(sys.galaxy, g.homeSeed).uppercase()}\n\nEvery constellation you know is gone. In their place are ten thousand you don't, and not one of them has a name yet.\n\nBehind you, the Knot turns slowly, keeping your place."
         g.say("${sys.name}: ${sys.star.title.lowercase()}, ${sys.planets.size} world${if (sys.planets.size == 1) "" else "s"}." + (if (first) " Nobody from home has ever been here." else "")); g.saveRequested = true
