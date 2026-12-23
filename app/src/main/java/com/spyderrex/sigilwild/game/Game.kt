@@ -1399,6 +1399,8 @@ class Game(val seed: Int) {
         B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
     }
 
+    private fun gateLabel(x: Int, z: Int, id: Int): String? { if (id != B.DEEP_GATE) return null; val u = deep.floor?.upGate() ?: return null; return if (x == u[0] && z == u[2]) "Go up" else "Go\ndown" }
+
     fun worldAct(near: Boolean = true): WorldAct? {
         if (dead) return null
         if (planMode != null) return WorldAct("Build") { placePlan() }
@@ -1415,7 +1417,7 @@ class Game(val seed: Int) {
                 return WorldAct(if (hungry) "Feed" else if (m.type == MobType.STRIDER) "Ride" else if (m.sitting) "Follow" else "Stay") { petUse(m, hotbarItem()) }
             }
         }
-        if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
+        if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
         // ladders: one tap climbs all the way
         if (ray.hit && ray.block == B.LADDER) { val l = intArrayOf(ray.x, ray.y, ray.z); return WorldAct(delve.climbLabel(l)) { delve.startClimb(l) } }
@@ -1424,7 +1426,7 @@ class Game(val seed: Int) {
         if (near) {
             // nothing under the crosshair: whoever or whatever is right beside you
             mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { m -> return WorldAct(if (m.type == MobType.RAVEN) "Letter" else "Talk") { talk(m) } }
-            nearBlock()?.let { q -> return WorldAct(blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
+            nearBlock()?.let { q -> return WorldAct(gateLabel(q[0], q[2], q[3]) ?: blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
             strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { petUse(m, 0) } }
         }
         if (ray.water && (!ray.hit || ray.dist > 0f)) return WorldAct("Drink") {

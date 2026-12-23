@@ -612,7 +612,7 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
         at(120, 104, 64) {
             val use = h.useLabel
             if (use != null) HoldButton(use, 64, Color(0xFF4A8A3A), onDown = { g.input.taps.add("use") })
-            else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape))
+            else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape).pointerInput(Unit) { detectTapGestures { } })      // a late tap lands here, not on the world behind it
         }
         if (h.flying) {
             at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
