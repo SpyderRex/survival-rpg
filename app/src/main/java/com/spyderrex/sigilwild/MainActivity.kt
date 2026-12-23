@@ -72,12 +72,28 @@ class MainActivity : ComponentActivity() {
             "deepgo" -> g.post { it.dialog!!.options[1].second(it) }
             "deeplook" -> g.post { val f = it.deep.floor!!; it.camYaw = kotlin.math.atan2(f.startZ - it.player.z + 1f, 1f); it.camPitch = -0.15f }
             "deepend" -> g.post { val f = it.deep.floor!!; it.graceT = 60f; val e = f.downGate(); it.player.x = e[0] + 0.5f; it.player.z = e[2] + 4.3f; it.player.y = 20.1f; it.camYaw = -1.57f; it.camPitch = -0.2f }
-            "closed" -> vm.closeDialog()
+            "closed" -> { vm.closeDialog(); vm.closeReading() }
+            "wren" -> g.post { val v = it.voyage; it.stats["star_stage"] = 3; it.stats["star_built"] = 1; v.tier = 1; v.fuel = 12; v.at = it.worlds.id; v.x = it.player.x + 1f; v.z = it.player.z - 5f; v.y = it.player.y; v.yaw = 0.7f; it.camYaw = -1.57f; it.camPitch = -0.15f; it.time = 0.3f; it.hunger = 100f; it.thirst = 100f; it.graceT = 9999f }
+            "board" -> g.post { it.voyage.shipDialog() }
+            "lift" -> g.post { it.voyage.launch() }
+            "starship" -> g.post { it.voyage.tier = 2; it.voyage.fit[0] = 3; it.voyage.fuel = 60; it.voyage.hull = 140f }
+            "flyto1" -> g.post { it.space.flyTo(it.space.bodies.first { b -> b.name == "Palemoon" }) }
+            "flyto2" -> g.post { it.space.flyTo(it.space.bodies.first { b -> b.name == "Oroth" }) }
+            "land" -> g.post { val b = it.space.bodies.filter { q -> q.planet != null }.minByOrNull { q -> (q.x - it.space.x) * (q.x - it.space.x) + (q.z - it.space.z) * (q.z - it.space.z) }!!; it.space.land(b.planet!!) }
+            "landon" -> g.post { it.space.land(it.space.sys.planets.last()) }
+            "foes" -> g.post { val q = it.space; val f = q.fwd(); q.foes.add(com.spyderrex.sigilwild.game.Foe(q.x + f[0] * 40, q.y + 4, q.z + f[2] * 40, false)); q.foes.add(com.spyderrex.sigilwild.game.Foe(q.x + f[0] * 50 + 14, q.y, q.z + f[2] * 50, true)); it.input.attack = true }
+            "calm" -> g.post { it.space.foes.clear(); it.input.attack = false }
+            "hole" -> g.post { val q = it.space; q.foes.clear(); val t = (-6..6).flatMap { a -> (-6..6).map { b -> a to b } }.mapNotNull { (a, b) -> com.spyderrex.sigilwild.engine.Cosmos.system(it.homeSeed, 0, a, b) }.filter { s -> s.star == com.spyderrex.sigilwild.engine.StarKind.HOLE }.minByOrNull { s -> q.distance(s) }!!; it.voyage.fuel = 60; q.jump(t) }
+            "tohole" -> g.post { it.space.flyTo(it.space.bodies.first { b -> b.kind == com.spyderrex.sigilwild.game.Orb.HOLE }) }
+            "stars" -> vm.openMenu(Menu.STARS)
+            "journal" -> vm.openMenu(Menu.JOURNAL)
+            "settle" -> g.post { val x = it.player.x.toInt() + 3; val z = it.player.z.toInt() + 3; val y = it.world.surfaceY(x, z) + 1; it.world.set(x, y, z, B.HEARTH); it.setHome(x, y, z); for (k in 0 until 6) it.npcs.add((if (k % 2 == 0) it.worlds.native(com.spyderrex.sigilwild.engine.Race.entries[k], it.rnd) else com.spyderrex.sigilwild.game.Npcs.make(it.rnd)).also { n -> n.recruited = true; n.hutBuilt = true }); it.stats["folk_work"] = 4000 }
+            "days" -> g.post { it.day += 8; it.folk.whileAway(8, it.worlds.here) }
             "deepdown" -> g.post { it.graceT = 60f; it.deep.open = true; val e = it.deep.floor!!.downGate(); it.deep.interact(e[0], e[1], e[2], B.DEEP_GATE) }
             "gift" -> g.post { it.dialog?.options?.get(0)?.second?.invoke(it) }
             "high" -> vm.setZoom(0.4f)
             "pack" -> vm.openMenu(Menu.PACK); "craft" -> vm.openMenu(Menu.CRAFT); "build" -> vm.openMenu(Menu.BUILD); "settings" -> vm.openMenu(Menu.SETTINGS)
-            "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title} planks ${it.inv.count(B.PLANKS)} torches ${it.inv.count(B.TORCH)} deep ${it.deep.depth} paused ${it.paused} started ${it.started}") }
+            "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title} planks ${it.inv.count(B.PLANKS)} torches ${it.inv.count(B.TORCH)} deep ${it.deep.depth} paused ${it.paused} started ${it.started} world ${it.worlds.id} kind ${it.worlds.planet?.kind} space ${it.space.active} ${it.space.hud().target} ${it.space.hud().act} errors ${vm.settings.errors}") }
         }
     }
 
