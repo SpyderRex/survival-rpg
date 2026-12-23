@@ -635,7 +635,6 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             HoldButton(if (full) h.burstName else "${h.burst.toInt()}%", 56, if (full) Color(0xFFE0A020) else Color(0xFF3A3420), small = true, onDown = { g.input.taps.add("burst") })
             Canvas(Modifier.fillMaxSize()) { drawArc(if (full) Color(0xFFFFF0B0) else Color(0xFFE8C46A), -90f, 3.6f * h.burst, false, style = Stroke(if (full) 9f else 6f)) }
         }
-        at(178, 152, 48) { HoldButton("Auto", 48, if (h.auto) Color(0xFF2FA060) else Color(0xFF33383F), small = true, onDown = { g.input.taps.add("auto") }) }
     }
 }
 
@@ -1597,9 +1596,6 @@ Dodge rolls you the way you're moving (or backward): nothing can touch you mid-r
 
 THREADBURST AND ASPECTS
 Dealing and taking blows, and dodging them, fills your Threadburst gauge. When its button glows, tap it. Your weapon decides the finisher: blades dance through every foe near you, axes and maces break the ground, bows call a rain of arrows, wands bring down stars. Beat a Catacomb's guardian, or find a fallen star, and you can call that Aspect instead. Choose in Spells.
-
-AUTO
-Tap Auto and your character gathers wood, stone, sticks, berries and fiber nearby, picks up what falls, and fights what attacks. Move the stick whenever you like; Auto carries on when you let go. It never touches anything you've built, and stops if you're badly hurt or your pack is full (in camp it stashes things for you instead).
 
 LETTERS FROM THE WILD
 Every day or so a raven finds you with a letter. Tap it to read it. It might tell of a wrecked caravan, a fallen star, a named beast, a traveler in trouble, or a bounty. The place is marked on your map for two days. All of them pay in silver and more.

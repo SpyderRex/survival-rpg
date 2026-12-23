@@ -106,6 +106,12 @@ object Models {
                 if (d0.hintBlock == null && !nearCam) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
             }
         }
+        // before you touch a glyph: small lights on every one it would flip
+        if (g.ray.hit && (g.ray.block == B.GLYPH_ON || g.ray.block == B.GLYPH_OFF)) for ((a, b) in listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+            val id = g.world.get(g.ray.x + a, g.ray.y + b, g.ray.z); if (id != B.GLYPH_ON && id != B.GLYPH_OFF) continue
+            begin(g.ray.x + a + 0.5f, g.ray.y + b + 0.5f, g.ray.z + 1.06f, 0f, 1f, 0f, 0f, 1f)
+            box(0f, 0f, 0f, if (a == 0 && b == 0) 0.13f else 0.09f, if (a == 0 && b == 0) 0.13f else 0.09f, 0.03f, 0.785f, if (id == B.GLYPH_ON) 0xFF8A6AL else 0x9AFFD0L, 1f)
+        }
         d0.hintBlock?.let { hb ->
             // a ring of light in front of the block, on whichever side is open
             val t = System.nanoTime() / 1e9f; val pul = 0.42f + sin(t * 5f) * 0.05f

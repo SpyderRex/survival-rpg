@@ -96,7 +96,7 @@ class Hud(
     val talk: String?, val homeText: String?, val targetFrac: Float,
     val useLabel: String?, val item: Game.ItemAct?, val planTitle: String?, val planOk: Boolean, val planWhy: String, val townText: String?,
     val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null, val act: String? = null,
-    val objective: Objective? = null, val sneaking: Boolean = false, val burst: Float = 0f, val burstName: String = "", val auto: Boolean = false, val event: String? = null,
+    val objective: Objective? = null, val sneaking: Boolean = false, val burst: Float = 0f, val burstName: String = "", val event: String? = null,
     val callName: String? = null, val dodgeReady: Boolean = true, val climbing: Boolean = false, val shield: Int = 0, val party: List<String> = emptyList(), val hidden: Boolean = true, val below: Boolean = false, val flying: Boolean = false, val shipCall: Boolean = false, val autopilot: String? = null, val gifts: String? = null,
 )
 
@@ -107,8 +107,8 @@ class Game(val seed: Int) {
     private val actions = ConcurrentLinkedQueue<(Game) -> Unit>()
     fun post(a: (Game) -> Unit) { actions.add(a) }
 
-    /** Below-ground guidance, ladders, Auto, Threadburst and the ravens' letters. */
-    val delve = Delve(this); val auto = Auto(this); val burst = Burst(this); val events = Events(this)
+    /** Below-ground guidance, ladders, Threadburst and the ravens' letters. */
+    val delve = Delve(this); val burst = Burst(this); val events = Events(this)
 
     // ---- player
     val player = Body(0.5f, 60f, 0.5f, 0.3f, 1.8f)
@@ -560,7 +560,6 @@ class Game(val seed: Int) {
         var mx = input.moveX; var my = input.moveY
         // touching the stick takes back control from tap-to-act
         if (actKind != Act.NONE && mx * mx + my * my > 0.06f) cancelAct()
-        auto.step(dt, mx * mx + my * my > 0.02f)
         actSteer(dt)?.let { mx = it[0]; my = it[1] }
         val mag = sqrt(mx * mx + my * my).coerceAtMost(1f)
         val sprint = mag > 0.93f && hunger > 10f
@@ -647,7 +646,7 @@ class Game(val seed: Int) {
         if (markT > 0f) markT -= dt
         while (true) {
             val t = input.taps.poll() ?: break
-            when (t) { "use" -> useWorld(); "item" -> useItem(); "cast" -> cast(); "dodge" -> dodge(); "burst" -> burst.unleash(); "auto" -> auto.toggle(); "drop" -> {} }
+            when (t) { "use" -> useWorld(); "item" -> useItem(); "cast" -> cast(); "dodge" -> dodge(); "burst" -> burst.unleash(); "drop" -> {} }
         }
         // ---- magic timers
         if (wispT > 0) wispT -= dt
@@ -918,7 +917,7 @@ class Game(val seed: Int) {
     private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f) die(by) }
 
     private fun die(by: String) {
-        sky.flying = false; riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; cancelAct(); if (auto.on) auto.on = false
+        sky.flying = false; riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; cancelAct()
         hp = 0f; dead = true; deathTimer = 4f
         sound(Sfx.MOB_DIE, pitch = 0.7f)
         if (dist2(player.x, player.z, lastDeathX, lastDeathZ) < 20f * 20f) deathsHere++ else deathsHere = 1
@@ -2270,7 +2269,6 @@ class Game(val seed: Int) {
         val hit = RayHit()
         Raycast.cast(world, ox, oy, oz, dx, dy, dz, camBack + 60f, hit) { x, y, z, id, _ -> faded(x, y, z, id) }
         mineLatch = 0
-        if (auto.on) auto.mine = false
         if (hit.hit) {
             // tapping near a stone or stick in the grass means the stone or stick
             val gp = mineGroup(hit.block)
@@ -2334,11 +2332,6 @@ class Game(val seed: Int) {
         for (k in 0 until 8) { val an = k * 0.785f; particles.add(Particle(markX + cos(an) * 0.4f, markY - 0.9f, markZ + sin(an) * 0.4f, cos(an) * 1.2f, 0.6f, sin(an) * 1.2f, 0.45f, 0xFF5AE0F0.toInt(), 0.06f, 0f, true)) }
     }
 
-    // ---- the same things, chosen by Auto instead of a tap
-    fun actOn(m: Mob) { actMob = m; actStuckT = 0f; actAge = 0f; actLastD = 1e9f; actKind = Act.STRIKE; mineLatch = 0; actLabel = "Fighting the ${m.title.lowercase()}" }
-    fun walkTo(x: Float, y: Float, z: Float, label: String) { actMob = null; actWater = false; actStuckT = 0f; actAge = 0f; actLastD = 1e9f; actX = floor(x).toInt(); actY = floor(y).toInt(); actZ = floor(z).toInt(); actWalkX = x; actWalkZ = z; actKind = Act.WALK; actLabel = label }
-    fun gatherAt(x: Int, y: Int, z: Int) { walkTo(x + 0.5f, y.toFloat(), z + 0.5f, ""); mineLatch = 0; actNx = 0; actNy = 1; actNz = 0; actKind = Act.STRIKE; val id = world.get(x, y, z); actLabel = if (id == B.LOG || id == B.PALE_LOG) "Chopping the tree" else "Gathering ${B.def(id).name.lowercase()}" }
-
     private fun rayBoxD(ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float, x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Float {
         var tmin = -1e9f; var tmax = 1e9f
         val o = floatArrayOf(ox, oy, oz); val d = floatArrayOf(dx, dy, dz); val lo = floatArrayOf(x0, y0, z0); val hi = floatArrayOf(x1, y1, z1)
@@ -2377,7 +2370,7 @@ class Game(val seed: Int) {
         // stuck?
         if (d < actLastD - 0.02f) actStuckT = 0f else actStuckT += dt
         actLastD = d
-        if (actStuckT > 2.2f) { if (auto.on && auto.mine) auto.failed() else say("Can't find a way there."); cancelAct(); return null }
+        if (actStuckT > 2.2f) { say("Can't find a way there."); cancelAct(); return null }
         val wx = dx / d; val wz = dz / d
         val fwX = cos(camYaw); val fwZ = sin(camYaw); val rtX = -sin(camYaw); val rtZ = cos(camYaw)
         val k = if (d > 6f) 1f else 0.75f
@@ -3142,7 +3135,7 @@ class Game(val seed: Int) {
     }
     /** In or out of the Deep: you, your pets and your party. */
     fun travelDeep(x: Float, y: Float, z: Float) {
-        riding = null; mount?.let { it.sitting = true }; mount = null; delve.climbing = false; cancelAct(); planMode = null; if (auto.on) auto.on = false
+        riding = null; mount?.let { it.sitting = true }; mount = null; delve.climbing = false; cancelAct(); planMode = null
         player.x = x; player.y = y; player.z = z; player.vx = 0f; player.vy = 0f; player.vz = 0f; player.fallSpeed = 0f
         for (m in mobs) if (m.tame && !m.sitting || m.npc?.following == true) { m.x = x - 0.8f; m.z = z + 0.6f; m.y = y; m.hasGoal = false }
         started = false; graceT = max(graceT, 3f); openChest = Long.MIN_VALUE
@@ -3774,7 +3767,7 @@ class Game(val seed: Int) {
             tipNow,
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
             campLine(), guideNow, actLabel,
-            delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, auto.on, events.line(),
+            delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, events.line(),
             strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing, burst.shield.toInt(), party.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,
             sky.flying, sky.callable, if (!sky.flying) null else if (sky.auto) "Flying itself" else if (hasPin) "Fly to $pinName" else if (hasHome) "Fly home" else null,
