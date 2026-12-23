@@ -85,6 +85,9 @@ class MainActivity : ComponentActivity() {
             "calm" -> g.post { it.space.foes.clear(); it.input.attack = false }
             "hole" -> g.post { val q = it.space; q.foes.clear(); val t = (-6..6).flatMap { a -> (-6..6).map { b -> a to b } }.mapNotNull { (a, b) -> com.spyderrex.sigilwild.engine.Cosmos.system(it.homeSeed, 0, a, b) }.filter { s -> s.star == com.spyderrex.sigilwild.engine.StarKind.HOLE }.minByOrNull { s -> q.distance(s) }!!; it.voyage.fuel = 60; q.jump(t) }
             "tohole" -> g.post { it.space.flyTo(it.space.bodies.first { b -> b.kind == com.spyderrex.sigilwild.game.Orb.HOLE }) }
+            "knot" -> g.post { it.space.act()!!.second(); it.dialog!!.options[0].second(it) }
+            "village" -> g.post { val q = it.worlds.planet!!.sites.firstOrNull { q -> q.type == com.spyderrex.sigilwild.engine.Planet.VILLAGE } ?: it.worlds.planet!!.sites[1]; it.player.x = q.x + 0.5f; it.player.z = q.z + 12.5f; it.player.y = 93f; it.started = false; it.camYaw = -1.57f; it.camPitch = -0.12f }
+            "talkto" -> g.post { it.mobs.firstOrNull { m -> m.npc?.race != null }?.let { m -> it.worlds.nativeDialog(m, m.npc!!) } }
             "stars" -> vm.openMenu(Menu.STARS)
             "journal" -> vm.openMenu(Menu.JOURNAL)
             "settle" -> g.post { val x = it.player.x.toInt() + 3; val z = it.player.z.toInt() + 3; val y = it.world.surfaceY(x, z) + 1; it.world.set(x, y, z, B.HEARTH); it.setHome(x, y, z); for (k in 0 until 6) it.npcs.add((if (k % 2 == 0) it.worlds.native(com.spyderrex.sigilwild.engine.Race.entries[k], it.rnd) else com.spyderrex.sigilwild.game.Npcs.make(it.rnd)).also { n -> n.recruited = true; n.hutBuilt = true }); it.stats["folk_work"] = 4000 }
