@@ -12,10 +12,9 @@ sc quick 2; shot 03_quick
 # tap Choose items area is hard to hit by number; open the pack directly
 sc pack 4; shot 04_pack; adb shell input tap 420 330; sleep 2; shot 05_packsel
 sc hold 5; shot 06_hold; sc log 1
-sc talk 4; shot 07_talk; sc log 1
-sc ship 22; shot 08_ship
-sc fly 14; shot 09_fly; sleep 8; shot 10_fly2; sc log 1
-sc deep 4; shot 11_gate; sc deepgo 4; shot 12_gift; sc gift 3; sc gift 3; sc gift 3; sc gift 40; shot 13_deep; sc log 1
-sc settings 4; shot 14_settings
+sc ship 20
+sc fly 16; shot 09_fly; adb shell input tap 1350 560; sleep 14; shot 10_land; sc log 1
+sc deep 4; sc deepgo 4; sc gift 3; sc gift 30; shot 13_deep; sc log 1; sc deeplook 3; shot 13b_deep
+sc deepend 25; shot 15_deepend; sc high 5; shot 16_deephigh; sc log 1
 adb logcat -d | grep SigilTest > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime" | tail -60 > shots/log.txt

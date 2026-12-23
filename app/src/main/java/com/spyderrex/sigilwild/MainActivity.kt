@@ -70,7 +70,10 @@ class MainActivity : ComponentActivity() {
             "fly" -> g.post { it.sky.board(); it.sky.y += 12f; it.hasPin = true; it.pinX = it.player.x + 400f; it.pinZ = it.player.z - 100f; it.sky.auto = true; it.camYaw = -0.4f; it.camPitch = -0.3f }
             "deep" -> g.post { it.sky.flying = false; it.stats["deep_best"] = 11; it.deep.gateDialog() }
             "deepgo" -> g.post { it.dialog!!.options[1].second(it) }
+            "deeplook" -> g.post { val f = it.deep.floor!!; it.camYaw = kotlin.math.atan2(f.startZ - it.player.z + 1f, 1f); it.camPitch = -0.15f }
+            "deepend" -> g.post { val f = it.deep.floor!!; it.graceT = 60f; val e = f.downGate(); it.player.x = e[0] + 0.5f; it.player.z = e[2] + 4.3f; it.player.y = 20.1f; it.camYaw = -1.57f; it.camPitch = -0.2f }
             "gift" -> g.post { it.dialog?.options?.get(0)?.second?.invoke(it) }
+            "high" -> vm.setZoom(0.4f)
             "pack" -> vm.openMenu(Menu.PACK); "craft" -> vm.openMenu(Menu.CRAFT); "build" -> vm.openMenu(Menu.BUILD); "settings" -> vm.openMenu(Menu.SETTINGS)
             "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title}") }
         }
