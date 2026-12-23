@@ -341,9 +341,10 @@ class Game(val homeSeed: Int) {
 
     /** Which music suits where you are: 0 day, 1 night, 2 the deep places. */
     fun musicWant(): Int {
+        if (space.active) return 3
         val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
         if (player.y < world.surfaceY(px, pz) - 7 || (Sanctum.near(seed, px, pz) != null && player.y < Sanctum.FY + 6)) return 2
-        return if (daylight < 0.35f) 1 else 0
+        return if (worlds.away) 4 else if (daylight < 0.35f) 1 else 0
     }
 
     fun applyDifficulty() { Mob.hpMul = Difficulty.hp[difficulty]; Mob.dmgMul = Difficulty.dmg[difficulty] }

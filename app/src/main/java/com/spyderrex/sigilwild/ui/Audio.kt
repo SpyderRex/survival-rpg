@@ -15,7 +15,7 @@ class Audio(private val ctx: Context) {
         val r = ctx.resources.getIdentifier("sfx_" + Sfx.names[i], "raw", ctx.packageName)
         if (r != 0) pool.load(ctx, r, 1) else 0
     }
-    private val trackRes = listOf("music_day", "music_night", "music_deep").map { ctx.resources.getIdentifier(it, "raw", ctx.packageName) }
+    private val trackRes = listOf("music_day", "music_night", "music_deep", "music_space", "music_strange").map { ctx.resources.getIdentifier(it, "raw", ctx.packageName) }
     var sfxVol = 0.8f
     var musicVol = 0.5f
     private var cur: MediaPlayer? = null; private var curTrack = -1; private var curV = 0f
@@ -50,7 +50,7 @@ class Audio(private val ctx: Context) {
 
     fun click() = play(SoundEvent(Sfx.CLICK, 0.6f, 1f))
 
-    /** Call often (about 60 times a second) with the track wanted: 0 day, 1 night, 2 deep, -1 silence. */
+    /** Call often (about 60 times a second) with the track wanted: 0 day, 1 night, 2 deep, 3 between the stars, 4 other worlds, -1 silence. */
     fun update(want: Int, dt: Float) {
         if (paused) return
         try {
