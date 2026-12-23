@@ -1767,7 +1767,7 @@ private fun HelpMenu(vm: GameVM) {
 private fun ChestOverlay(vm: GameVM) {
     val g = vm.game ?: return
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
-    val c = g.chests[g.openChest] ?: return
+    val c = g.openBox() ?: return
     val st = remember { DragState() }
     var selO by remember { mutableIntStateOf(-1) }; var selI by remember { mutableIntStateOf(-1) }
     var page by remember { mutableIntStateOf(0) }
@@ -1776,7 +1776,7 @@ private fun ChestOverlay(vm: GameVM) {
     Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
             Spacer(Modifier.width(6.dp))
@@ -1788,7 +1788,7 @@ private fun ChestOverlay(vm: GameVM) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.width(290.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else "In the chest", color = Gold, fontSize = 13.sp)
+                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else if (g.openChest == Game.HOLD_KEY) "In the hold" else "In the chest", color = Gold, fontSize = 13.sp)
                         if (pages > 1) for (p in 0 until pages) Text("${p + 1}", color = if (page == p) Color.Black else Bone, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).width(26.dp).background(if (page == p) Gold else Color(0x33FFFFFF), RoundedCornerShape(6.dp)).clickable { page = p; selO = -1 }.padding(vertical = 3.dp))
                     }
                     for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {

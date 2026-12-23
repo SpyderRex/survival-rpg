@@ -315,6 +315,8 @@ class Game(val homeSeed: Int) {
             val inCamp = home && dist2(x + 0.5f, z + 0.5f, homeX + 0.5f, homeZ + 0.5f) < r * r && marks.containsKey(k)
             if (near || inCamp) out.add(c)
         }
+        // the ship's hold counts when it stands beside you, or in your camp
+        if (voyage.parkedHere && (dist2(voyage.x, voyage.z, player.x, player.z) < 144f || home && dist2(voyage.x, voyage.z, homeX + 0.5f, homeZ + 0.5f) < r * r)) out.add(voyage.hold)
         storesCache = out; storesAt = now
         return out
     }
@@ -404,6 +406,8 @@ class Game(val homeSeed: Int) {
     val messages = CopyOnWriteArrayList<Message>()
     val mapColors = ConcurrentHashMap<Long, IntArray>()
     @Volatile var openChest: Long = Long.MIN_VALUE
+    /** What's inside whatever is open: a chest, the stockpile, or your ship's hold. */
+    fun openBox(): Inventory? = if (openChest == HOLD_KEY) voyage.hold else chests[openChest]
     @Volatile var paused = false
     @Volatile var started = false
     @Volatile var hud: Hud? = null
@@ -3005,7 +3009,7 @@ class Game(val homeSeed: Int) {
 
     /** Moves a whole stack between the open chest and the pack. */
     fun chestMove(fromChest: Boolean, slot: Int) {
-        val c = chests[openChest] ?: return
+        val c = openBox() ?: return
         val src = if (fromChest) c else inv; val dst = if (fromChest) inv else c
         if (src.counts[slot] <= 0) return
         val id = src.ids[slot]
@@ -3020,7 +3024,7 @@ class Game(val homeSeed: Int) {
     /** Drag and drop. Places: 0 your pack, 1 the open chest, 2 what you wear. */
     fun moveStack(from: Int, i: Int, to: Int, j: Int) {
         if (from == to && i == j) return
-        val c = chests[openChest]
+        val c = openBox()
         if (from == 2 && to == 2) return
         if (from == 2) {
             val d = (if (to == 0) inv else c) ?: return
@@ -3053,7 +3057,7 @@ class Game(val homeSeed: Int) {
     }
     /** Splits a stack in two: the half goes to the other side if a chest is open, or to an empty pack slot. */
     fun splitStack(from: Int, i: Int) {
-        val c = chests[openChest]; val a = (if (from == 0) inv else c) ?: return
+        val c = openBox(); val a = (if (from == 0) inv else c) ?: return
         val n = a.counts[i] / 2; if (n <= 0) return
         val b = if (from == 1) inv else c ?: inv
         val j = (if (b === inv) (8 until b.size) + (0 until 8) else (0 until b.size).toList()).firstOrNull { b.counts[it] <= 0 } ?: run { say("No empty space for the other half."); return }
@@ -3062,10 +3066,10 @@ class Game(val homeSeed: Int) {
     }
 
     /** Takes everything from the open chest that fits. */
-    fun chestTakeAll() { val c = chests[openChest] ?: return; for (i in 0 until c.size) if (c.counts[i] > 0) chestMove(true, i) }
+    fun chestTakeAll() { val c = openBox() ?: return; for (i in 0 until c.size) if (c.counts[i] > 0) chestMove(true, i) }
 
     /** Puts everything from the pack (not the hotbar) into the open chest. */
-    fun chestStoreAll() { if (chests[openChest] == null) return; for (i in 8 until inv.size) if (inv.counts[i] > 0) chestMove(false, i) }
+    fun chestStoreAll() { if (openBox() == null) return; for (i in 8 until inv.size) if (inv.counts[i] > 0) chestMove(false, i) }
 
     // ================================================================= crafting
     fun stationsNear(): Set<Int> {

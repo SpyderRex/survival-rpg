@@ -111,7 +111,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
                 g.tipsOn = tipsOn
-                if (g.openChest != Long.MIN_VALUE && !chestOpen) { chestOpen = true; g.paused = true }
+                if (g.openChest != Long.MIN_VALUE && !chestOpen) { if (g.openBox() == null) g.openChest = Long.MIN_VALUE else { chestOpen = true; g.paused = true } }
                 g.reading?.let { reading = it; g.reading = null; g.paused = true }
                 val d = g.dialog
                 if (d !== dialog) { dialog = d; g.paused = d != null || menu != Menu.NONE || chestOpen || reading != null }

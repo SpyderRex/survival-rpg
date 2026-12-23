@@ -62,7 +62,7 @@ class Space(private val g: Game) {
     private fun dayside(b: Orb, k: Float, d: Float, turn: Float): FloatArray { val l = sqrt(b.x * b.x + b.z * b.z).coerceAtLeast(1f); val a = atan2(-b.z / l, -b.x / l) + turn; val r = b.r * k + d; return floatArrayOf(b.x + cos(a) * r, b.y + b.r * 0.35f, b.z + sin(a) * r) }
     private var faceT = 0f
     private fun place(px: Float, py: Float, pz: Float) { x = px; y = py; z = pz }
-    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
+    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); faceT = 0f; foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
 
     private fun build() {
         val s = Noise.hashInt(sys.sx, sys.sy, 91 + sys.galaxy, g.homeSeed); val out = ArrayList<Orb>(); fun h(k: Int) = Noise.hash(k, 1, 1, s)
@@ -105,7 +105,8 @@ class Space(private val g: Game) {
             if (if (t.kind == Orb.WORLD) dist < 11f + speed * 0.08f else dist < reach(t) * 0.92f) { auto = false; want = 12f; faceT = 3f; g.say(when (t.kind) { Orb.WORLD -> "You slide into orbit around ${t.name}."; Orb.HOLE -> "The light bends. The Knot turns slowly in front of you."; else -> "You've reached ${t.name.replaceFirstChar { it.lowercase() }}." }) }
         } else {
             // having arrived, turn to look at it
-            if (faceT > 0f && t != null) { faceT -= dt; if (steer || g.input.jump) faceT = 0f else { val l = d(t).coerceAtLeast(1f); yaw += wrap(atan2(t.z - z, t.x - x) + 0.16f - yaw) * min(1f, dt * 1.8f); pitch += (asin(((t.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.8f); want = 0f } }
+            faceT -= dt; if (faceT > 0f && (steer || g.input.jump || g.input.attack || t == null)) faceT = 0f
+            if (faceT > 0f && t != null) { run { val l = d(t).coerceAtLeast(1f); yaw += wrap(atan2(t.z - z, t.x - x) + 0.16f - yaw) * min(1f, dt * 1.8f); pitch += (asin(((t.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.8f); want = 0f } }
             // with Fire held and your thumb off the stick, the ship leans toward the nearest black ship by itself
             if (g.input.attack && !steer) nearFoe()?.let { e -> val l = sqrt((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) + (e.z - z) * (e.z - z)).coerceAtLeast(1f); val da = wrap(atan2(e.z - z, e.x - x) - yaw); yaw += da.coerceIn(-1f, 1f) * dt * 1.8f; pitch += (asin(((e.y - y) / l).coerceIn(-1f, 1f)) - pitch) * min(1f, dt * 1.6f); roll += ((da * 0.8f).coerceIn(-0.7f, 0.7f) - roll) * min(1f, dt * 3f) }
             yaw += mx * 1.5f * dt + lx * 0.0035f * g.lookSpeed; pitch = (pitch + my * 1.15f * dt - ly * 0.003f * g.lookSpeed).coerceIn(-1.3f, 1.3f)
