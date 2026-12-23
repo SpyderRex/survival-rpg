@@ -371,7 +371,7 @@ class Game(val seed: Int) {
     val fpView get() = firstPerson && camZoom < 0.02f
     /** Underground and pulled back, everything above your head is cut away so you can see the rooms around you. */
     val cutY: Float get() = if (underground && camZoom > 0.1f) player.y + 2.7f else 1e6f
-    val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (sky.flying) 9f else 0f)
+    val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (sky.flying) 13f else 0f)
     @Volatile var lookSpeed = 1f
     val camPos = FloatArray(3); val camDir = FloatArray(3)
 
@@ -666,7 +666,9 @@ class Game(val seed: Int) {
             val sr = safeRadius()
             val atHome = hasHome && m.type.hostile && !m.raider && dist2(m.x, m.z, homeX + 0.5f, homeZ + 0.5f) < sr * sr
             val wasAggro = m.aggro
-            val d = if (atHome) m.think(world, player, dt, daylight, rnd, true, homeX + 0.5f, homeZ + 0.5f, sr) else m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
+            // nothing in the Deep follows you into the first room: a place to catch your breath
+            val haven = deep.floor?.takeIf { m.type.hostile && !m.type.boss }
+            val d = if (haven != null) m.think(world, player, dt, daylight, rnd, true, haven.startX, haven.startZ, 6.4f) else if (atHome) m.think(world, player, dt, daylight, rnd, true, homeX + 0.5f, homeZ + 0.5f, sr) else m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
             if (!wasAggro && m.aggro && m.type.hostile) {
                 if (m.champion) { sound(Sfx.ROAR, m.x, m.z); say("${m.title} has seen you!") }
                 else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
@@ -754,10 +756,10 @@ class Game(val seed: Int) {
         val pitch = camPitch + ((-1.15f + camPitch * 0.5f).coerceIn(-1.5f, -0.35f) - camPitch) * tilt
         val cp = cos(pitch)
         camDir[0] = cos(camYaw) * cp; camDir[1] = sin(pitch); camDir[2] = sin(camYaw) * cp
-        val ex = player.x; val ey = player.y + 1.62f + (if (mount != null) 0.8f else 0f); val ez = player.z
+        val ex = player.x; val ey = player.y + 1.62f + (if (mount != null) 0.8f else if (sky.flying && !fpView) 2.6f else 0f); val ez = player.z
         if (fpView) { camPos[0] = ex; camPos[1] = ey; camPos[2] = ez; camBack = 0f; return }
         // over the right shoulder, pulled in by walls
-        val sh = 0.55f * (1f - tilt)
+        val sh = if (sky.flying) 0f else 0.55f * (1f - tilt)
         val rx = -sin(camYaw) * sh; val rz = cos(camYaw) * sh
         val tx = ex + rx; val ty = ey + 0.15f; val tz = ez + rz
         var d = 0.3f
@@ -3022,7 +3024,7 @@ class Game(val seed: Int) {
         val c = chests[openChest]; val a = (if (from == 0) inv else c) ?: return
         val n = a.counts[i] / 2; if (n <= 0) return
         val b = if (from == 1) inv else c ?: inv
-        val j = (0 until b.size).firstOrNull { b.counts[it] <= 0 } ?: run { say("No empty space for the other half."); return }
+        val j = (if (b === inv) (8 until b.size) + (0 until 8) else (0 until b.size).toList()).firstOrNull { b.counts[it] <= 0 } ?: run { say("No empty space for the other half."); return }
         b.ids[j] = a.ids[i]; b.counts[j] = n; b.meta[j] = a.meta[i]; b.wear[j] = a.wear[i]; a.counts[i] -= n
         storesAt = 0L; sound(Sfx.PICKUP)
     }

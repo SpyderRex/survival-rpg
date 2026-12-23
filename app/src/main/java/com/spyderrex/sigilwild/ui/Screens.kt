@@ -296,7 +296,7 @@ private fun PlayLayer(vm: GameVM) {
             }
             hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
             hud.tip?.let { tp ->
-                Row(Modifier.padding(top = 30.dp).widthIn(max = 340.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 30.dp).widthIn(max = 310.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✦ ", color = Gold, fontSize = 16.sp)
                     Text(tp, color = Bone, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { vm.post { it.tipNow = null } }) { Text("Got it") }
@@ -1565,7 +1565,7 @@ THE AIRSHIP
 Climb the Skydock and tap Board, or tap Call ship by the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
 
 THE DEEP
-Step into a Deepgate. On every floor something keeps the way down shut: a Warden to beat, three runes to wake in the right order, three shards to find, or a guardian. The thread of light shows the way. Between floors you choose one of three gifts, which last until you leave. Go up through the gate behind you, or tap Surface, whenever you like: you keep everything you found, and lose nothing if you fall. Every fifth floor you pass becomes a place you can start from.
+Step into a Deepgate. On every floor something keeps the way down shut: a Warden to beat, three runes to wake in the right order, three shards to find, or a guardian. The thread of light shows the way. Nothing follows you into the first room of a floor, so rest there if you need to. Between floors you choose one of three gifts, which last until you leave. Go up through the gate behind you, or tap Surface, whenever you like: you keep everything you found, and lose nothing if you fall. Every fifth floor you pass becomes a place you can start from.
 
 THE WORLD
 Sigilwild goes on forever. Every direction holds new land: meadows, old forests, glass deserts, frozen wastes, drowned marshes, mountain spines, and the strange violet Weirdwood.

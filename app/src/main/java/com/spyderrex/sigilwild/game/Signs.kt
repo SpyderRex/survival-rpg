@@ -46,7 +46,7 @@ class Signs(private val g: Game) {
                 if (twin != null) { if (k == aimed) out.remove(twin) else continue }
                 val s = old[k]?.takeIf { it.text == t } ?: Sign(k, t, px + dx + 0.5f, py + dy + height(id), pz + dz + 0.5f, 10f, if (id == B.DEEP_GATE) 0xFFC8A8FF.toInt() else 0xFFF2E6C8.toInt(), intArrayOf(px + dx, py + dy, pz + dz, id))
                 val d = sqrt((s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z))
-                s.want = if (k == aimed) 1f else (0.62f * (1f - ((d - 5f) / 5f).coerceIn(0f, 1f))) * (if (seen(s.block!!)) 1f else 0f)
+                s.want = if (k == aimed) 1f else (0.75f * (1f - ((d - 6f) / 4f).coerceIn(0f, 1f))) * (if (seen(s.block!!)) 1f else 0f)
                 out.add(s)
             }
         }
