@@ -46,6 +46,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); intent.getStringExtra("scene")?.let { scene(it) } }
+    private fun scene(n: String) {
+        val B = com.spyderrex.sigilwild.engine.B; val I = com.spyderrex.sigilwild.game.I
+        if (n == "start") { vm.newGame(); return }
+        if (n == "play") { vm.nextIntro(1); return }
+        val g = vm.game ?: return
+        vm.closeMenu(); vm.closeChest()
+        when (n) {
+            "notips" -> vm.changeTips(false)
+            "camp" -> g.post { val x = it.player.x.toInt(); val z = it.player.z.toInt(); val y = it.world.surfaceY(x, z) + 1
+                for (dz in -12..12) for (dx in -14..14) { for (dy in 0..24) it.world.set(x + dx, y + dy, z + dz, B.AIR); for (k in 1..3) it.world.set(x + dx, y - k, z + dz, if (k == 1) B.GRASS else B.DIRT) }
+                for ((i, id) in listOf(B.BENCH, B.FURNACE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.CHEST).withIndex()) it.world.set(x - 6 + i * 2, y, z - 5, id)
+                for ((i, id) in listOf(B.WELL, B.CAMPFIRE, B.BED, B.WAYSTONE, B.AETHER_FORGE).withIndex()) it.world.set(x - 9 + i * 2, y, z - 8, id)
+                for (dx in 3..9) it.world.set(x + dx, y, z - 8, B.FENCE); it.world.set(x + 6, y, z - 8, B.GATE)
+                val m = com.spyderrex.sigilwild.game.Mob(com.spyderrex.sigilwild.game.MobType.SURVIVOR, x + 2.5f, y.toFloat(), z - 2.5f); m.npc = com.spyderrex.sigilwild.game.Npc("Mira Ashby", com.spyderrex.sigilwild.game.Trade.COOK, 3, 0, 0, true); it.mobs.add(m)
+                it.player.y = y.toFloat(); it.player.x = x + 0.5f; it.player.z = z + 0.5f; it.camYaw = -1.57f; it.camPitch = -0.2f; it.time = 0.3f; it.inv.add(B.PLANKS, 30); it.inv.add(I.IRON, 4) }
+            "quick" -> vm.quickOpen = true
+            "hold" -> g.post { it.holdItem(B.PLANKS); it.camPitch = -0.35f }
+            "talk" -> g.post { it.putAway(); val m = it.mobs.first { q -> q.type.person }; it.camYaw = kotlin.math.atan2(m.z - it.player.z, m.x - it.player.x) - 0.02f; it.camPitch = -0.12f }
+            "ship" -> g.post { val x = it.player.x.toInt(); val z = it.player.z.toInt(); val y = it.player.y.toInt(); val b = com.spyderrex.sigilwild.game.Building(com.spyderrex.sigilwild.game.Plan.SKYDOCK, x - 7, y, z - 12, 0); it.buildings.add(b); for (q in b.plan.blocks(0)) it.world.set(b.x + q[0], b.y + q[1], b.z + q[2], q[3])
+                for (q in com.spyderrex.sigilwild.game.Plan.DEEPGATE.blocks(0)) it.world.set(x + 5 + q[0], y + q[1], z - 6 + q[2], q[3]); it.sky.moor(b); it.camYaw = -1.57f; it.camPitch = 0.1f }
+            "fly" -> g.post { it.sky.board(); it.sky.y += 12f; it.hasPin = true; it.pinX = it.player.x + 400f; it.pinZ = it.player.z - 100f; it.sky.auto = true; it.camYaw = -0.4f; it.camPitch = -0.3f }
+            "deep" -> g.post { it.sky.flying = false; it.stats["deep_best"] = 11; it.deep.gateDialog() }
+            "deepgo" -> g.post { it.dialog!!.options[1].second(it) }
+            "gift" -> g.post { it.dialog?.options?.get(0)?.second?.invoke(it) }
+            "pack" -> vm.openMenu(Menu.PACK); "craft" -> vm.openMenu(Menu.CRAFT); "build" -> vm.openMenu(Menu.BUILD); "settings" -> vm.openMenu(Menu.SETTINGS)
+            "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title}") }
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         if (vm.screen == Screen.PLAY) vm.saveNow()
