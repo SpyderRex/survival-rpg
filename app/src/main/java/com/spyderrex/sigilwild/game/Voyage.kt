@@ -105,7 +105,7 @@ class Voyage(private val g: Game) {
     fun act(): Game.WorldAct? {
         if (lifting || landing) return Game.WorldAct("...") {}
         if (nearWreck() && !(g.ray.hit && g.ray.block == B.POD)) return Game.WorldAct(if (stage == 1) "Look" else "Mend") { mendDialog() }
-        if (parkedHere && g.dist2(x, z, g.player.x, g.player.z) < 5.2f * 5.2f && abs(g.player.y - y) < 4f) return Game.WorldAct("Board\nship") { shipDialog() }
+        if (parkedHere && g.dist2(x, z, g.player.x, g.player.z) < (if (tier >= 2) 72f else 27f) && abs(g.player.y - y) < 4f) return Game.WorldAct("Board\nship") { shipDialog() }
         return null
     }
     fun shipDialog() {
@@ -149,7 +149,7 @@ class Voyage(private val g: Game) {
         }
     }
     private var fallT = 12f
-    private fun step0() { val p = g.player; for (k in 0 until 16) { val a = yaw + 1.57f + k * 0.4f; val px = x + cos(a) * 3.2f; val pz = z + sin(a) * 3.2f; val py = solidTop(floor(px).toInt(), floor(pz).toInt()) + 1f; if (abs(py - y) < 2.5f && p.free(g.world, px, py, pz)) { p.x = px; p.y = py; p.z = pz; g.camYaw = atan2(z - pz, x - px) + 2.6f; for (m in g.mobs) if (m.tame && !m.sitting) { m.x = px + 1f; m.z = pz; m.y = py }; return } }; p.y = y + 1.6f }
+    private fun step0() { val p = g.player; for (k in 0 until 16) { val a = yaw + 1.57f + k * 0.4f; val far = if (tier >= 2) 5.6f else 3.9f; val px = x + cos(a) * far; val pz = z + sin(a) * far; val py = solidTop(floor(px).toInt(), floor(pz).toInt()) + 1f; if (abs(py - y) < 2.5f && p.free(g.world, px, py, pz)) { p.x = px; p.y = py; p.z = pz; g.camYaw = atan2(z - pz, x - px) + 0.75f; g.player.yaw = g.camYaw; for (m in g.mobs) if (m.tame && !m.sitting) { m.x = px + 1f; m.z = pz; m.y = py }; return } }; p.y = y + 1.6f }
     private fun flames(py: Float, dt: Float) { for (i in 0 until 3) g.particles.add(Particle(x + g.rnd.nextFloat() * 1.6f - 0.8f, py, z + g.rnd.nextFloat() * 1.6f - 0.8f, g.rnd.nextFloat() * 3 - 1.5f, -5f - g.rnd.nextFloat() * 4, g.rnd.nextFloat() * 3 - 1.5f, 0.7f, if (i == 0) 0xFFFFFFE0.toInt() else 0xFFFFA040.toInt(), 0.16f, 0f, true)) }
 
     // ------------------------------------------------------------------ the Star Harbor
