@@ -72,10 +72,12 @@ class MainActivity : ComponentActivity() {
             "deepgo" -> g.post { it.dialog!!.options[1].second(it) }
             "deeplook" -> g.post { val f = it.deep.floor!!; it.camYaw = kotlin.math.atan2(f.startZ - it.player.z + 1f, 1f); it.camPitch = -0.15f }
             "deepend" -> g.post { val f = it.deep.floor!!; it.graceT = 60f; val e = f.downGate(); it.player.x = e[0] + 0.5f; it.player.z = e[2] + 4.3f; it.player.y = 20.1f; it.camYaw = -1.57f; it.camPitch = -0.2f }
+            "closed" -> vm.closeDialog()
+            "deepdown" -> g.post { it.graceT = 60f; it.deep.open = true; val e = it.deep.floor!!.downGate(); it.deep.interact(e[0], e[1], e[2], B.DEEP_GATE) }
             "gift" -> g.post { it.dialog?.options?.get(0)?.second?.invoke(it) }
             "high" -> vm.setZoom(0.4f)
             "pack" -> vm.openMenu(Menu.PACK); "craft" -> vm.openMenu(Menu.CRAFT); "build" -> vm.openMenu(Menu.BUILD); "settings" -> vm.openMenu(Menu.SETTINGS)
-            "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title}") }
+            "log" -> g.post { android.util.Log.i("SigilTest", "at ${it.player.x},${it.player.y},${it.player.z} fps ${vm.settings.fps} act ${it.worldAct()?.label} item ${it.itemAct()?.label} dialog ${it.dialog?.title} planks ${it.inv.count(B.PLANKS)} torches ${it.inv.count(B.TORCH)} deep ${it.deep.depth} paused ${it.paused} started ${it.started}") }
         }
     }
 
