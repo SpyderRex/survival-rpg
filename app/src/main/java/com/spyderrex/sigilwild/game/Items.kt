@@ -325,7 +325,7 @@ object Recipes {
         Recipe(I.STAR_METAL, 1, listOf(B.STAR_ORE to 1, I.COAL to 1), FURNACE),
         Recipe(I.STAR_JAM, 2, listOf(I.POD_FRUIT to 4), FIRE),
         Recipe(I.COOKED_MEAT, 1, listOf(I.STRANGE_MEAT to 1), FIRE),
-        Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), FORGE),
+        Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), SMELTER),
         Recipe(B.TELESCOPE, 1, listOf(I.BRASS_INGOT to 2, B.GLASS to 2, B.PLANKS to 4), BENCH),
         Recipe(I.STORMBRAND, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.AETHER to 2), FORGE),
         Recipe(B.AETHER_FORGE, 1, listOf(I.STEEL to 4, I.AETHER to 2, I.GLIMMER to 4, B.STONE_BRICK to 8), BENCH),

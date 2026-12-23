@@ -74,7 +74,7 @@ class Card(val type: Int, val x: Float, val y: Float, val z: Float, val r: Float
                     else -> { val p = b.planet!!; val q = b.r / d; val half = b.r / sqrt((1f - q * q).coerceAtLeast(0.03f)) * Heavens.GLOW + b.r * 0.05f
                         val atm = if (!p.air) none else if (p.isHome) floatArrayOf(0.35f, 0.6f, 1f) else floatArrayOf(p.horizon[0] * 0.75f, p.horizon[1] * 0.75f, p.horizon[2] * 0.8f)
                         val nk = p.kind.ordinal.toFloat(); val se = (p.seed and 1023) / 16f
-                        val sun = floatArrayOf(0.35f + sc[0] * 0.65f, 0.35f + sc[1] * 0.65f, 0.35f + sc[2] * 0.65f)
+                        val sun = floatArrayOf(0.62f + sc[0] * 0.38f, 0.62f + sc[1] * 0.38f, 0.62f + sc[2] * 0.38f)
                         out += Card(WORLD, b.x, b.y, b.z, b.r, half, rt, up, p.colA, p.colB, atm, nk, se, t * 0.012f + p.angle, if (p.race != null || p.isHome) 1f else 0f, d).also { it.sun = sun }
                         if (p.ring || p.kind == WorldKind.ISLES && p.radius > 90f) { val n = Heavens.norm(floatArrayOf(0.32f * cos(p.angle), 0.93f, 0.32f * sin(p.angle * 2f))); val r2 = Heavens.norm(cross(n, floatArrayOf(0f, 0f, 1f))); val u2 = cross(n, r2); out += Card(RING, b.x, b.y, b.z, b.r, b.r * 2.3f, r2, u2, p.colA, p.colB, none, 0f, se, 0f, 2.3f, d - 0.01f) } }
                 }
@@ -83,4 +83,28 @@ class Card(val type: Int, val x: Float, val y: Float, val z: Float, val r: Float
         }
     }
     var sun = floatArrayOf(1f, 1f, 1f)
+}
+
+/** The deep background of a system: its nebula and the galaxy's bright river, painted once into a small picture that wraps all the way round. */
+object Nebula {
+    const val W = 256; const val H = 128
+    private fun n(x: Float, y: Float, z: Float): Float { val xi = kotlin.math.floor(x).toInt(); val yi = kotlin.math.floor(y).toInt(); val zi = kotlin.math.floor(z).toInt()
+        fun s(t: Float) = t * t * (3 - 2 * t)
+        val u = s(x - xi); val v = s(y - yi); val w = s(z - zi)
+        fun h(a: Int, b: Int, c: Int) = Noise.hash(xi + a, yi + b, zi + c, 911)
+        fun l(a: Float, b: Float, t: Float) = a + (b - a) * t
+        return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w) }
+    private fun st(a: Float, b: Float, t: Float): Float { val k = ((t - a) / (b - a)).coerceIn(0f, 1f); return k * k * (3 - 2 * k) }
+    fun paint(neb: FloatArray): IntArray {
+        val px = IntArray(W * H)
+        for (y in 0 until H) { val th = (y + 0.5f) / H * 3.14159f; val dy = cos(th); val r = sin(th)
+            for (x in 0 until W) { val a = ((x + 0.5f) / W - 0.5f) * 6.28318f; val dx = cos(a) * r; val dz = sin(a) * r
+                val q = (dx * 0.28f + dy * 0.83f - dz * 0.48f) * 2.6f; val band = kotlin.math.exp(-q * q)
+                val n1 = n(dx * 3.1f + 2f, dy * 3.1f + 2f, dz * 3.1f + 2f) * 0.55f + n(dx * 7.5f, dy * 7.5f, dz * 7.5f) * 0.3f + n(dx * 17f, dy * 17f, dz * 17f) * 0.15f; val k1 = band * st(0.25f, 0.9f, n1) * 0.55f
+                val ox = neb[0] * 9f; val oy = neb[1] * 9f; val oz = neb[2] * 9f
+                val m = n(dx * 1.9f + ox, dy * 1.9f + oy, dz * 1.9f + oz) * 0.55f + n(dx * 5.2f + 11f, dy * 5.2f + 11f, dz * 5.2f + 11f) * 0.32f + n(dx * 13f, dy * 13f + 5f, dz * 13f) * 0.13f; val k2 = st(0.44f, 0.95f, m); val k3 = st(0.55f, 0.95f, n(dx * 2.6f + 21f, dy * 2.6f + 21f, dz * 2.6f + 21f)) * 0.35f
+                fun c(i: Int, a0: Float, b0: Float, base: Float) = ((base + (a0 + (b0 - a0) * band) * k1 + neb[i] * k2 + neb[(i + 2) % 3] * k3) * 255f + ((x * 7 + y * 13) and 3) * 0.25f).toInt().coerceIn(0, 255)
+                px[y * W + x] = (0xFF shl 24) or (c(0, 0.24f, 0.42f, 0.008f) shl 16) or (c(1, 0.18f, 0.34f, 0.009f) shl 8) or c(2, 0.3f, 0.26f, 0.02f) } }
+        return px
+    }
 }
