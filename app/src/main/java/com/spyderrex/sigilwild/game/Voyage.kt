@@ -1,0 +1,176 @@
+package com.spyderrex.sigilwild.game
+
+import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Cosmos
+import com.spyderrex.sigilwild.engine.Race
+import com.spyderrex.sigilwild.engine.Sanctum
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Something on your ship that can be made better, and what each step costs. */
+enum class Fit(val title: String, val desc: List<String>, val cost: List<List<Pair<Int, Int>>>) {
+    DRIVE("Loomdrive", listOf("Jump farther between stars", "Farther still", "The whole sky is your neighborhood"), listOf(listOf(I.STAR_METAL to 6, I.AETHER to 4, I.WORLD_HEART to 1), listOf(I.STAR_METAL to 12, I.AETHER to 8, I.WORLD_HEART to 2), listOf(I.STAR_METAL to 20, I.AETHER to 14, I.WORLD_HEART to 4))),
+    HULL("Hull", listOf("+50 hull", "+50 hull", "+50 hull, and it mends itself quickly"), listOf(listOf(B.HULL to 12, I.STEEL to 4), listOf(B.HULL to 24, I.STAR_METAL to 6), listOf(B.HULL to 36, I.STAR_METAL to 14))),
+    GUNS("Lamplances", listOf("Hit harder", "A second pair", "They seek what they're fired at"), listOf(listOf(I.STEEL to 6, I.AETHER_LENS to 2), listOf(I.STAR_METAL to 6, I.AETHER_LENS to 4), listOf(I.STAR_METAL to 12, I.AETHER_LENS to 6, I.STARGLASS to 8))),
+    SUIT("Suit", listOf("Twice the breath on airless worlds", "Three times the breath, and heat hardly hurts", "Breathe anywhere, always"), listOf(listOf(I.CLOTH to 6, B.GLASS to 4, I.GLIMMER to 4), listOf(I.LEATHER to 6, I.STARGLASS to 6, I.GLIMMER to 6), listOf(I.STAR_METAL to 6, I.STARGLASS to 10, I.WORLD_HEART to 1))),
+    HOLD("Hold and tanks", listOf("9 more spaces, 10 more fuel", "9 more spaces, 10 more fuel", "9 more spaces, 20 more fuel"), listOf(listOf(B.PLANKS to 40, I.IRON to 8), listOf(B.HULL to 12, I.STEEL to 6), listOf(B.HULL to 24, I.STAR_METAL to 8))),
+}
+
+/** Your ship: how you come by it, what it can do, and where it's waiting. */
+class Voyage(private val g: Game) {
+    /** 0 none, 1 the Wren (the worlds of your own sun), 2 a starship (everywhere else). */
+    @Volatile var tier = 0
+    val fit = IntArray(Fit.entries.size)
+    var fuel = 0; var hull = 100f
+    var hold = Inventory(18)
+    var at = 0L; var x = 0f; var y = 0f; var z = 0f; var yaw = 0f
+    val suit get() = fit[Fit.SUIT.ordinal]
+    val hullMax get() = (if (tier >= 2) 140f else 100f) + 50f * fit[Fit.HULL.ordinal]
+    val tank get() = (if (tier >= 2) 30 else 12) + intArrayOf(0, 10, 20, 40)[fit[Fit.HOLD.ordinal]]
+    val range get() = if (tier < 2) 0f else floatArrayOf(1.7f, 2.8f, 4.5f, 8f)[fit[Fit.DRIVE.ordinal]]
+    val shipName get() = if (tier >= 2) "the Longthread" else "the Wren"
+    val parkedHere get() = tier > 0 && at == g.worlds.id && !g.space.active
+    /** Rising off a world, or coming down onto one: seconds into it. */
+    @Volatile var lifting = false; private var liftT = 0f
+    @Volatile var landing = false; var landT = 0f; private var settle = false
+    var bob = 0f
+
+    // ------------------------------------------------------------------ the fallen star
+    /** 0 nothing yet, 1 something fell, 2 found and its pilot woken, 3 flying again. */
+    val stage get() = g.stat("star_stage")
+    private val wx get() = g.stat("star_x"); private val wz get() = g.stat("star_z")
+    private fun fall() {
+        val b0 = (g.seed and 1023) / 163f
+        for (k in 0 until 40) {
+            val a = b0 + k * 0.7f; val d = 170f + (k % 8) * 26f; val x0 = (g.player.x + cos(a) * d).toInt(); val z0 = (g.player.z + sin(a) * d).toInt(); val gen = g.world.gen
+            val h = gen.height(x0, z0); if (h <= 32 || gen.waterLevel(x0, z0) > 0 || abs(gen.height(x0 + 7, z0) - h) > 4 || abs(gen.height(x0, z0 + 7) - h) > 4 || abs(gen.height(x0 - 7, z0) - h) > 4) continue
+            if (Sanctum.near(g.seed, x0, z0) != null || g.hasHome && g.dist2(x0.toFloat(), z0.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < 90f * 90f) continue
+            if (g.marks.keys.any { val (mx, _, mz) = Game.unpack(it); abs(mx - x0) < 24 && abs(mz - z0) < 24 }) continue
+            g.stats["star_x"] = x0; g.stats["star_z"] = z0; g.stats["star_stage"] = 1; g.flash = 1.2f; g.sound(Sfx.THUNDER, pitch = 0.6f)
+            g.reading = "A light goes over, low and fast, throwing your shadow the wrong way round. A long moment later the ground jumps.\n\nSomething has fallen out of the sky, ${d.toInt()} paces to the ${g.dirName(x0 - g.player.x, z0 - g.player.z)}.\n\nIt wasn't a star. Stars don't try to pull up."
+            return
+        }
+    }
+    private fun crater() {
+        val y0 = g.world.surfaceY(wx, wz); g.stats["star_built"] = 1; g.stats["star_y"] = y0 - 2
+        for (dz in -9..9) for (dx in -9..9) { val d = sqrt((dx * dx + dz * dz).toFloat()); if (d > 9f) continue; val fy = y0 - 2 + (if (d > 6f) ((d - 6f) * 0.9f).toInt() else 0)
+            for (y in fy + 1..y0 + 9) g.world.set(wx + dx, y, wz + dz, B.AIR); g.world.set(wx + dx, fy, wz + dz, if (d < 3f) B.OBSIDIAN else if ((dx * 7 + dz * 3) % 5 == 0) B.BASALT else B.DIRT); if (d < 6f) g.world.set(wx + dx, fy - 1, wz + dz, B.BASALT) }
+        g.world.set(wx + 4, y0 - 1, wz + 3, B.POD); for ((dx, dz) in listOf(-5 to 2, 3 to -5, -3 to -4, 5 to -1)) g.world.set(wx + dx, y0 - 1, wz + dz, B.HULL)
+        g.world.set(wx - 5, y0 - 1, wz - 2, B.EMBER_VENT); g.lights.add(Game.pack(wx + 4, y0 - 1, wz + 3))
+    }
+    /** Something of the sky to do next, and where. */
+    fun quest(): Pair<String, FloatArray?>? {
+        if (g.worlds.away) return null
+        val here = floatArrayOf(wx + 0.5f, wz + 0.5f)
+        return when (stage) { 1 -> "Find what fell from the sky" to here; 2 -> "Mend the fallen ship (${mended()}/${MEND.size} parts)" to here
+            3 -> if (g.stat("launches") == 0) "Board the Wren and fly" to floatArrayOf(x, z) else if (tier == 1 && g.worlds.healedCount == 0) "Wake the Heart of a world out there" to null else if (tier == 1) (if (g.buildings.any { it.plan == Plan.STARHARBOR && it.done }) "Build a starship at your Star Harbor (${g.stat("star_parts")}/3)" else "Raise a Star Harbor at a village of yours") to null else null
+            else -> null }
+    }
+    private val MEND = listOf(I.IRON to 8, B.PLANKS to 20, I.CLOTH to 4, B.GLASS to 4, I.GLIMMER to 4, I.AETHER to 2)
+    private fun gave(i: Int) = g.stat("mend_$i"); private fun mended() = MEND.indices.count { gave(it) >= MEND[it].second }
+
+    /** The one who fell. */
+    fun wakePilot() {
+        if (stage != 1) { g.say("The pod is empty now, and already growing moss."); return }
+        g.stats["star_stage"] = 2; g.sound(Sfx.CHIME, pitch = 0.7f); g.gainXp(20)
+        val n = Npc("Ixa", Trade.MYSTIC, ((Race.SELENAI.ordinal + 1) shl 24) or 7, 0, 0, true); n.hutBuilt = true; n.following = g.party.size < g.partyMax(); g.npcs.add(n); g.bump("recruit")
+        g.dialog = Dialog("The sleeper", "The lid lifts with a sigh. Whoever is inside is taller than you, and pale blue, and has been asleep for what the frost says is a very long time.\n\nShe looks at the sky, then at you, then at the sky again.\n\n\"Oh, no,\" she says, in a voice like a wet finger on a glass. \"I missed.\"", listOf("Are you hurt?" to { _: Game ->
+            g.dialog = Dialog("Ixa", "\"Only in the ship.\" She pats the hull. \"I'm Ixa, of the Selenai. We used to go from world to world the way you go from house to house. Then something began cutting the threads between them. The Shear. World after world, gone quiet, each one thinking it was alone.\"\n\n\"I was coming to see if yours still had anyone in it.\"\n\nShe smiles, a bit crookedly. \"It does.\"", listOf("What do you need?" to { _: Game ->
+                g.dialog = Dialog("Ixa", "\"The Wren is small, but she's stubborn. She can reach the worlds around your own sun: your three moons, the sea-world, the big one with the rings. For other stars you'd need a real ship, and a town that could build one.\"\n\n\"Help me mend her. Iron and planks for the hull, cloth, glass, glimmer, a little aether. Put it in as you find it. Then we'll go and knock on some doors.\"", listOf("Let's mend her" to { _: Game -> g.dialog = null; g.say(if (n.following) "Ixa travels with you." else "Ixa will wait at your home.") }), Race.SELENAI.skin) }), Race.SELENAI.skin) }), Race.SELENAI.skin)
+    }
+    private fun nearWreck() = !g.worlds.away && stage in 1..2 && g.stat("star_built") == 1 && g.dist2(wx + 0.5f, wz + 0.5f, g.player.x, g.player.z) < 22f && abs(g.player.y - g.stat("star_y")) < 5f
+    private fun mendDialog() {
+        if (stage == 1) { g.dialog = Dialog("A fallen ship", "It's about the size of a hay cart, and shaped like something that would rather be moving. One wing is under it. A pod has been thrown clear, and there's a light on inside.", listOf("Look closer" to { it: Game -> it.dialog = null }), 0xFF9EC8E8); return }
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>()
+        val can = MEND.indices.filter { gave(it) < MEND[it].second && have(MEND[it].first) > 0 }
+        if (can.isNotEmpty()) opts += "Put in what I have" to { _ -> for (i in can) { val (id, n) = MEND[i]; val k = min(n - gave(i), have(id)); take(id, k); g.bump("mend_$i", k) }; g.sound(Sfx.PLACE); if (mended() == MEND.size) mendDone() else mendDialog() }
+        opts += "Not yet" to { _ -> g.dialog = null }
+        g.dialog = Dialog("Mending the Wren", MEND.indices.joinToString("\n") { i -> (if (gave(i) >= MEND[i].second) "✓ " else "· ") + "${I.name(MEND[i].first)}: ${gave(i)} of ${MEND[i].second}" + (if (gave(i) < MEND[i].second && have(MEND[i].first) > 0) "   (you have ${have(MEND[i].first)})" else "") }, opts, 0xFF9EC8E8)
+    }
+    private fun mendDone() {
+        g.stats["star_stage"] = 3; tier = 1; at = 0L; x = wx + 0.5f; z = wz + 0.5f; y = g.stat("star_y") + 1f; yaw = 0.6f; fuel = 6; hull = hullMax; g.sound(Sfx.LEVEL); g.gainXp(40); g.saveRequested = true
+        g.dialog = Dialog("The Wren", "Something under the deck catches, coughs, and begins to hum. The hull lifts a hand's width off the ground and hangs there, pleased with itself.\n\n\"There you are,\" says Ixa, to the ship.\n\nThen, to you: \"She has six cells of star fuel. It takes one to leave a world. You can brew more at a workbench: aether, coal and a bit of glimmer. Pack some food and water. And bring something to fight with. Most worlds are kind. Not all of them, and not all night.\"\n\nStand beside the Wren and tap Board.", listOf("Let's fly" to { it: Game -> it.dialog = null }), 0xFF9EC8E8)
+    }
+    private fun have(id: Int) = g.craftHave(id); private fun take(id: Int, n: Int) = g.takeForCraft(id, n)
+
+    // ------------------------------------------------------------------ aboard
+    fun act(): Game.WorldAct? {
+        if (lifting || landing) return Game.WorldAct("...") {}
+        if (nearWreck() && !(g.ray.hit && g.ray.block == B.POD)) return Game.WorldAct(if (stage == 1) "Look" else "Mend") { mendDialog() }
+        if (parkedHere && g.dist2(x, z, g.player.x, g.player.z) < 5.2f * 5.2f && abs(g.player.y - y) < 4f) return Game.WorldAct("Board\nship") { shipDialog() }
+        return null
+    }
+    fun shipDialog() {
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val inPack = g.inv.count(I.STARFUEL)
+        opts += (if (fuel > 0) "Lift off" else "✗ Lift off (needs 1 star fuel)") to { _ -> if (fuel > 0) launch() else g.dialog = Dialog("Dry tanks", "The ship hums, and doesn't move.\n\nStar fuel is brewed at a workbench from 1 aether shard, 2 coal and 1 glimmer. Every people out there sells it, too." + (if (g.worlds.away) "\n\nIf you're truly stranded, there's always the old thread home: it's slow, but it never breaks." else ""), listOf("All right" to { _: Game -> g.dialog = null }) + (if (g.worlds.away) listOf("Follow the thread home" to { _: Game -> g.dialog = null; g.time = 0.02f; g.day++; g.worlds.go(0L); arrive() }) else emptyList()), 0xFFFFC04A) }
+        if (inPack > 0 && fuel < tank) opts += "Fill the tanks (+${min(inPack, tank - fuel)})" to { _ -> val k = min(inPack, tank - fuel); g.inv.remove(I.STARFUEL, k); fuel += k; g.sound(Sfx.SPLASH); shipDialog() }
+        opts += "Open the hold" to { _ -> g.dialog = null; g.openChest = Game.HOLD_KEY; g.sound(Sfx.CHEST) }
+        opts += "Look at the star map" to { _ -> g.dialog = null; g.wantStars = true }
+        if (g.isNight) opts += "Sleep aboard until morning" to { _ -> g.dialog = null; g.time = 0.02f; g.day++; g.hp = min(g.maxHp.toFloat(), g.hp + 40f); g.say("You sleep to the small sounds of the ship. Morning comes.") }
+        opts += "Step away" to { _ -> g.dialog = null }
+        g.dialog = Dialog(shipName.replaceFirstChar { it.uppercase() }, "Star fuel: $fuel of $tank\nHull: ${hull.toInt()} of ${hullMax.toInt()}" + (if (range > 0) "\nReach: ${"%.1f".format(range)} light-years" else "\nReach: the worlds of your own sun") + "\n\nFood aboard: ${g.inv.count(I.STAR_JAM) + g.inv.count(I.STEW) + g.inv.count(I.BREAD) + g.inv.count(I.COOKED_MEAT)} meals. Waterskins: ${g.inv.count(I.SKIN_FULL)}." + (if (g.party.isNotEmpty()) "\nCrew: ${g.party.joinToString(", ") { it.name }}." else ""), opts, 0xFFFFE8A0)
+    }
+    fun launch() { g.dialog = null; fuel--; lifting = true; liftT = 0f; g.leaveMount(); g.cancelAct(); g.bump("launches"); g.sound(Sfx.ROAR, pitch = 1.6f); if (g.deep.active) g.deep.leave(true) }
+
+    /** Down onto the world you've chosen: beside your town if you have one there. */
+    fun arrive() { at = g.worlds.id; settle = true; landing = true; landT = 3.4f; if (g.hasHome) { x = g.homeX + 13.5f; z = g.homeZ + 4.5f } else { x = g.player.x + 4f; z = g.player.z + 1f } }
+
+    private fun ground(cx: Float, cz: Float): FloatArray {
+        val bx = floor(cx).toInt(); val bz = floor(cz).toInt(); var best = floatArrayOf(cx, g.world.surfaceY(bx, bz) + 1f, cz); var bs = 1e9f
+        for (r in 0..22 step 2) { if (bs < 1.5f) break
+            for (k in 0 until 12) { val x0 = bx + (cos(k * 0.524f) * r).toInt(); val z0 = bz + (sin(k * 0.524f) * r).toInt(); if (!g.world.ready(x0 - 3, z0 - 3) || !g.world.ready(x0 + 3, z0 + 3)) continue; var lo = 999; var hi = -1; var bad = 0f
+                for (dz in -2..2) for (dx in -2..2) { val h = solidTop(x0 + dx, z0 + dz); lo = min(lo, h); hi = max(hi, h); val b = g.world.get(x0 + dx, h, z0 + dz); if (b == B.WATER || b == B.LAVA) bad += 1f; if (g.buildings.any { x0 + dx in it.x - 1..it.x + it.plan.footW(it.rot) && z0 + dz in it.z - 1..it.z + it.plan.footD(it.rot) }) bad += 2f }
+                val s = (hi - lo) * 1f + bad * 3f + r * 0.08f + (if (lo < 7) 20f else 0f); if (s < bs) { bs = s; best = floatArrayOf(x0 + 0.5f, hi + 1f, z0 + 0.5f) } } }
+        return best
+    }
+    private fun solidTop(x0: Int, z0: Int): Int { for (yy in 92 downTo 1) { val b = g.world.get(x0, yy, z0); if (b > 0 && (B.solid[b] || b == B.WATER)) return yy }; return 0 }
+
+    fun step(dt: Float) {
+        bob += dt; val p = g.player
+        // the sky has something for you, once you've found your feet
+        if (stage == 0 && !g.worlds.away && !g.underground && !g.sky.flying && g.dialog == null && g.reading == null && g.day >= 2 && g.stat("place_${B.TORCH}") + g.level >= 2) { fallT -= dt; if (fallT <= 0f) { fallT = 30f; fall() } }
+        if (stage >= 1 && g.stat("star_built") == 0 && !g.worlds.away && g.dist2(wx.toFloat(), wz.toFloat(), p.x, p.z) < 48f * 48f && g.world.ready(wx - 10, wz - 10) && g.world.ready(wx + 10, wz + 10)) crater()
+        if (lifting) {
+            liftT += dt; val up = liftT * liftT * liftT * 2.2f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true
+            flames(p.y - 0.8f, dt); if (liftT > 3.3f) { lifting = false; g.space.enter(g.worlds.id) }
+        } else if (landing) {
+            if (settle) { val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; yaw = g.camYaw + 1.2f; settle = false }
+            landT -= dt; val up = max(0f, landT) * max(0f, landT) * 5.5f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true; flames(p.y - 0.8f, dt)
+            if (landT <= 0f) { landing = false; step0(); g.sound(Sfx.BREAK, pitch = 0.5f); g.saveRequested = true
+                val n = g.worlds.here; val t = g.worlds.tale; if (g.worlds.away && !n.healed && g.stat("seen_${g.worlds.id}") == 0) { g.stats["seen_${g.worlds.id}"] = 1; val pl = g.worlds.planet!!; g.reading = "${pl.name.uppercase()}\n${pl.kind.title}\n\n${pl.kind.blurb}\n\n" + (if (!pl.air) "There is no air here.  " else "") + (if (pl.gravity < 0.75f) "You feel light on your feet.  " else "") + (if (pl.heat > 1) "It's very hot.  " else if (pl.heat < -1) "It's bitterly cold.  " else "") + (if (pl.race != null) "Smoke rises from a village not far off." else "Nobody has walked here for a long time.") + "\n\nThree obelisks stand somewhere on this world. ${t?.let { "This is its story: ${it.title}." } ?: ""}" } }
+        }
+    }
+    private var fallT = 12f
+    private fun step0() { val p = g.player; for (k in 0 until 16) { val a = yaw + 1.57f + k * 0.4f; val px = x + cos(a) * 3.2f; val pz = z + sin(a) * 3.2f; val py = solidTop(floor(px).toInt(), floor(pz).toInt()) + 1f; if (abs(py - y) < 2.5f && p.free(g.world, px, py, pz)) { p.x = px; p.y = py; p.z = pz; g.camYaw = atan2(z - pz, x - px) + 2.6f; for (m in g.mobs) if (m.tame && !m.sitting) { m.x = px + 1f; m.z = pz; m.y = py }; return } }; p.y = y + 1.6f }
+    private fun flames(py: Float, dt: Float) { for (i in 0 until 3) g.particles.add(Particle(x + g.rnd.nextFloat() * 1.6f - 0.8f, py, z + g.rnd.nextFloat() * 1.6f - 0.8f, g.rnd.nextFloat() * 3 - 1.5f, -5f - g.rnd.nextFloat() * 4, g.rnd.nextFloat() * 3 - 1.5f, 0.7f, if (i == 0) 0xFFFFFFE0.toInt() else 0xFFFFA040.toInt(), 0.16f, 0f, true)) }
+
+    // ------------------------------------------------------------------ the Star Harbor
+    private val PARTS = listOf("Hull" to listOf(B.HULL to 16, I.STEEL to 6, B.PLANKS to 40), "Loomdrive" to listOf(I.STAR_METAL to 6, I.BRASS_INGOT to 4, I.WORLD_HEART to 1), "Glass and sails" to listOf(I.STARGLASS to 8, B.SKYGLASS to 6, I.CLOTH to 8))
+    fun harborDialog() {
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val k = g.stat("star_parts")
+        fun line(c: List<Pair<Int, Int>>) = c.joinToString(", ") { "${it.second} ${I.name(it.first)} (${min(have(it.first), it.second)})" }
+        if (tier == 0) { g.dialog = Dialog("Star Harbor", "The cradle stands empty, and everyone is looking up. Nobody here knows how to begin.\n\n(Find the ship that fell from the sky first. Its pilot will know.)", listOf("Soon" to { _: Game -> g.dialog = null }), 0xFFFFE8A0); return }
+        if (tier == 1) {
+            val (nm, c) = PARTS[k]; val ok = c.all { have(it.first) >= it.second }
+            opts += (if (ok) "Build it" else "✗ Build it") to { _ -> if (ok) { for ((id, n) in c) take(id, n); g.bump("star_parts"); g.sound(Sfx.QUEST); g.gainXp(30); if (k + 1 >= PARTS.size) { tier = 2; hull = hullMax; val keep = hold; hold = Inventory(27); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]); g.bump("starship"); g.saveRequested = true
+                g.dialog = Dialog("The Longthread", "They launch her at dusk, because that's when you can see where she's going.\n\nShe's as long as a street, with room for a crew and a hold and a kettle. The Wren's old heart beats in the middle of her.\n\n\"Every star you can see,\" says Ixa. \"And then the ones behind those.\"\n\nYour ship can now jump between the stars. Open the star map, choose a star within reach, and go. Black holes are knots in the thread: fly into one, and you'll come out in another galaxy.", listOf("To the stars" to { _: Game -> g.dialog = null }), 0xFFFFE8A0) } else harborDialog() } else harborDialog() }
+            opts += "Later" to { _ -> g.dialog = null }
+            g.dialog = Dialog("Building a starship  ·  part ${k + 1} of 3", "$nm\n\nNeeds: ${line(c)}.\n\n(What's in your pack and your camp's stores is counted. World Hearts come from waking the Heart of another world. Star metal is smelted from the ore out there.)", opts, 0xFFFFE8A0); return
+        }
+        for (f in Fit.entries) { val l = fit[f.ordinal]; if (l >= 3) { opts += "(${f.title}: as good as it gets)" to { _ -> harborDialog() }; continue }; val c = f.cost[l]; val ok = c.all { have(it.first) >= it.second }
+            opts += "${if (ok) "" else "✗ "}${f.title} ${Cosmos.roman(l + 1)}: ${f.desc[l].replaceFirstChar { it.lowercase() }}. ${line(c)}" to { _ -> if (ok) { for ((id, n) in c) take(id, n); fit[f.ordinal]++; hull = hullMax; if (f == Fit.HOLD) { val keep = hold; hold = Inventory(27 + 9 * fit[f.ordinal]); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]) }; g.sound(Sfx.QUEST); g.bump("ship_fit"); g.say("${f.title} improved.") }; harborDialog() } }
+        opts += "Done" to { _ -> g.dialog = null }
+        g.dialog = Dialog("Star Harbor", "The yard is loud and cheerful. What should they work on?", opts, 0xFFFFE8A0)
+    }
+
+    fun write(o: DataOutputStream) { o.writeInt(tier); o.writeInt(fit.size); for (v in fit) o.writeInt(v); o.writeInt(fuel); o.writeFloat(hull); o.writeLong(at); o.writeFloat(x); o.writeFloat(y); o.writeFloat(z); o.writeFloat(yaw); o.writeInt(hold.size); for (k in 0 until hold.size) { o.writeShort(hold.ids[k]); o.writeShort(hold.counts[k]); o.writeShort(hold.wear[k]); o.writeInt(hold.meta[k]) } }
+    fun read(i: DataInputStream) { tier = i.readInt(); repeat(i.readInt()) { k -> val v = i.readInt(); if (k < fit.size) fit[k] = v }; fuel = i.readInt(); hull = i.readFloat(); at = i.readLong(); x = i.readFloat(); y = i.readFloat(); z = i.readFloat(); yaw = i.readFloat(); val n = i.readInt(); hold = Inventory(n); for (k in 0 until n) { hold.ids[k] = i.readShort().toInt(); hold.counts[k] = i.readShort().toInt(); hold.wear[k] = i.readShort().toInt(); hold.meta[k] = i.readInt() } }
+}
