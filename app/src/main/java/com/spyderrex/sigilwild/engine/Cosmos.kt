@@ -150,13 +150,15 @@ object Cosmos {
         val sky = hsv(hue + 0.35f + h(12) * 0.3f, 0.45f + h(13) * 0.35f, 0.95f)
         // each kind keeps its character; its colors are its own
         val (rock, soil) = when (kind) {
-            WorldKind.DUST -> v(0.16f, 2) to v(0.14f, 3); WorldKind.EMBER -> hsv(h(2) * 0.12f, 0.25f, 1.1f) to hsv(h(3) * 0.15f, 0.2f, 1.1f); WorldKind.ICE -> hsv(0.5f + h(2) * 0.2f, 0.18f, 1.1f) to hsv(0.45f + h(3) * 0.3f, 0.15f, 1.08f)
+            WorldKind.DUST -> v(0.09f, 2) to v(0.07f, 3); WorldKind.EMBER -> hsv(h(2) * 0.12f, 0.25f, 1.1f) to hsv(h(3) * 0.15f, 0.2f, 1.1f); WorldKind.ICE -> hsv(0.5f + h(2) * 0.2f, 0.18f, 1.1f) to hsv(0.45f + h(3) * 0.3f, 0.15f, 1.08f)
             WorldKind.AXIOM -> ONE to v(0.12f, 3); else -> v(0.34f, 2) to v(0.38f, 3)
         }
         val plant = hsv(hue + 0.5f * h(4), 0.6f, 1.35f); val leaf = hsv(hue + 0.3f + 0.5f * h(5), 0.65f, 1.4f); val water = hsv(0.35f + h(6) * 0.75f, 0.5f, 1.3f)
-        val zen = when (kind) { WorldKind.DUST -> c(0x020306); WorldKind.EMBER -> hsv(0.02f + h(12) * 0.06f, 0.6f, 0.34f); WorldKind.CLOCKWORK -> hsv(0.1f + h(12) * 0.06f, 0.35f, 0.62f); WorldKind.AXIOM -> hsv(hue, 0.08f, 0.95f); else -> floatArrayOf(sky[0] * 0.55f, sky[1] * 0.55f, sky[2] * 0.7f) }
-        val hor = when (kind) { WorldKind.DUST -> c(0x0A0B10); WorldKind.EMBER -> hsv(0.05f + h(12) * 0.05f, 0.75f, 0.75f); WorldKind.AXIOM -> hsv(hue, 0.05f, 1f); else -> floatArrayOf(sky[0] * 0.6f + 0.38f, sky[1] * 0.6f + 0.36f, sky[2] * 0.55f + 0.36f) }
-        val sun = floatArrayOf(0.55f + sunC[0] * 0.45f, 0.55f + sunC[1] * 0.45f, 0.55f + sunC[2] * 0.45f)
+        val zen = when (kind) { WorldKind.DUST -> c(0x020306); WorldKind.EMBER -> hsv(0.02f + h(12) * 0.06f, 0.6f, 0.34f); WorldKind.CLOCKWORK -> hsv(0.1f + h(12) * 0.06f, 0.35f, 0.62f); WorldKind.AXIOM -> hsv(hue, 0.08f, 0.95f); WorldKind.ICE -> hsv(0.5f + h(12) * 0.22f, 0.5f, 0.6f); else -> floatArrayOf(sky[0] * 0.55f, sky[1] * 0.55f, sky[2] * 0.7f) }
+        val hor = when (kind) { WorldKind.DUST -> c(0x0A0B10); WorldKind.EMBER -> hsv(0.05f + h(12) * 0.05f, 0.75f, 0.75f); WorldKind.AXIOM -> hsv(hue, 0.05f, 1f); WorldKind.ICE -> hsv(0.5f + h(12) * 0.22f, 0.16f, 0.92f); else -> floatArrayOf(sky[0] * 0.6f + 0.38f, sky[1] * 0.6f + 0.36f, sky[2] * 0.55f + 0.36f) }
+        val sk = when (kind) { WorldKind.ICE -> 0.12f; WorldKind.DUST -> 0.22f; else -> 0.42f }   // how much of its star's color its light keeps
+        val cool = if (kind == WorldKind.ICE) floatArrayOf(0.86f, 0.94f, 1.04f) else ONE
+        val sun = floatArrayOf((1f - sk + sunC[0] * sk) * cool[0], (1f - sk + sunC[1] * sk) * cool[1], (1f - sk + sunC[2] * sk) * cool[2])
         return Planet(id, name, kind, ps, radius, orbit, angle, (kind.gravity * (0.85f + h(8) * 0.3f)), kind.air, heat, 0.7f + h(9) * 0.9f, rock, soil, plant, leaf, water, zen, hor, sun, h(10) < 0.25f, (h(11) * 3.5f).toInt(), race, parent)
     }
 

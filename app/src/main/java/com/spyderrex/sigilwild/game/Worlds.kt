@@ -199,7 +199,7 @@ class Worlds(private val g: Game) {
     }
 
     fun step(dt: Float) {
-        val p = planet ?: return; val pl = g.player
+        Mob.grav = gravity(); val p = planet ?: return; val pl = g.player
         if (g.deep.active) return
         // ---- air
         if (airless) {

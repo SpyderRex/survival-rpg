@@ -82,7 +82,7 @@ class Space(private val g: Game) {
 
     fun step(dt: Float) {
         clock += dt; orbit()
-        if (warpT > 0f) { warpT -= dt; streaks(dt, 14f); if (warpT <= 0f) emerge(); return }
+        if (warpT > 0f) { warpT -= dt; streaks(dt, 14f); camera(); if (warpT <= 0f) emerge(); return }
         val (lx, ly) = g.input.takeLook(); val mx = g.input.moveX; val my = g.input.moveY
         val steer = abs(mx) + abs(my) > 0.12f || abs(lx) + abs(ly) > 2f
         if (steer && auto && abs(mx) + abs(my) > 0.25f) { auto = false; g.say("You take the wheel.") }
@@ -112,7 +112,7 @@ class Space(private val g: Game) {
         val f = fwd(); x += f[0] * speed * dt; y += f[1] * speed * dt; z += f[2] * speed * dt
         for (b in bodies) if (b.kind != Orb.ROCKS) { val m = d(b); val mn = b.r * 1.08f + 3f; if (m < mn) { val k = mn / m.coerceAtLeast(0.1f); x = b.x + (x - b.x) * k; y = b.y + (y - b.y) * k; z = b.z + (z - b.z) * k } }
         camYaw += wrap(yaw - camYaw) * min(1f, dt * 3.2f); camPitch += (pitch - camPitch) * min(1f, dt * 3.2f)
-        streaks(dt, speed / 130f)
+        streaks(dt, speed / 130f); camera()
         // too near a sun is too near a sun
         bodies.firstOrNull { it.kind == Orb.STAR }?.let { if (d(it) < it.r * 1.45f) { harm(dt * 9f); if (r.nextFloat() < dt) g.say("The hull is blistering. Turn away from the sun!") } }
         combat(dt); lootStep(dt)
@@ -123,6 +123,20 @@ class Space(private val g: Game) {
         calmT += dt; if (calmT > 7f && v.hull < v.hullMax) v.hull = min(v.hullMax, v.hull + dt * (if (v.fit[Fit.HULL.ordinal] >= 3) 8f else 2.2f))
         humT -= dt; if (humT <= 0f) { humT = 1.3f; g.sound(Sfx.PADDLE, pitch = 0.3f + speed * 0.0012f) }
         while (true) { when (g.input.taps.poll() ?: break) { "use" -> act()?.second?.invoke() } }
+    }
+    /** Hangs the camera behind the ship, trailing a little on the turns, and never inside anything. */
+    fun camera() {
+        val big = v.tier >= 2; val back = (if (big) 19f else 11.5f) * (1f + min(0.35f, speed / 1300f)); val cp = cos(camPitch); val fx = cos(camYaw) * cp; val fy = sin(camPitch); val fz = sin(camYaw) * cp
+        var cx = x - fx * back; var cy = y - fy * back + (if (big) 5.2f else 3.1f); var cz = z - fz * back
+        for (b in bodies) if (b.kind == Orb.WORLD || b.kind == Orb.STAR || b.kind == Orb.HOLE) { val dx = cx - b.x; val dy = cy - b.y; val dz = cz - b.z; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.1f); val m = b.r * 1.03f + 1.5f; if (l < m) { cx = b.x + dx / l * m; cy = b.y + dy / l * m; cz = b.z + dz / l * m } }
+        g.camPos[0] = cx; g.camPos[1] = cy; g.camPos[2] = cz; val tilt = camPitch - 0.09f; g.camDir[0] = cos(camYaw) * cos(tilt); g.camDir[1] = sin(tilt); g.camDir[2] = sin(camYaw) * cos(tilt); g.camBack = 0f
+    }
+    /** Is this spot behind a world or a sun, seen from the camera? */
+    fun hidden(px: Float, py: Float, pz: Float): Boolean {
+        val c = g.camPos; val dx = px - c[0]; val dy = py - c[1]; val dz = pz - c[2]; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f)
+        for (b in bodies) { if (b.kind != Orb.WORLD && b.kind != Orb.STAR && b.kind != Orb.HOLE) continue; val k = ((b.x - c[0]) * dx + (b.y - c[1]) * dy + (b.z - c[2]) * dz) / l; if (k < 0f || k > l) continue
+            val ox = c[0] + dx / l * k - b.x; val oy = c[1] + dy / l * k - b.y; val oz = c[2] + dz / l * k - b.z; if (ox * ox + oy * oy + oz * oz < b.r * b.r) return true }
+        return false
     }
     private fun toward(b: Orb): Boolean { val f = fwd(); return (b.x - x) * f[0] + (b.y - y) * f[1] + (b.z - z) * f[2] > 0f }
     private fun wrap(a0: Float): Float { var a = a0; while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a }
@@ -233,6 +247,7 @@ class Space(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ for the screen
+    fun colorOf(b: Orb): Int = 0xFF000000.toInt() or when (b.kind) { Orb.STAR, Orb.HOLE -> 0xFFD890; Orb.STATION -> b.race!!.skin.toInt(); Orb.ROCKS -> 0xC8B8A0; Orb.HULK -> 0x9AA8B8; Orb.WHALE -> 0x9AC8FF; else -> if (b.planet!!.isHome) 0x9AE8B0 else 0xE8ECF4 }
     fun aim(b: Orb) { target = b; auto = false }
     fun flyTo(b: Orb) { target = b; auto = true; g.say("Course set for ${b.name}.") }
     fun card(b: Orb): List<String> {
@@ -245,6 +260,6 @@ class Space(private val g: Game) {
     fun hud(): SpaceHud { val t = target ?: near; return SpaceHud(sys.name + " · " + Cosmos.galaxyName(sys.galaxy, g.homeSeed), t?.name, t?.let { max(0f, d(it) - it.r) } ?: 0f, speed, v.hull, v.hullMax, v.fuel, if (warpT > 0f) null else act()?.first, bodies, auto, warpT > 0f, foes.size, t?.let { card(it) } ?: emptyList()) }
 
     fun write(o: DataOutputStream) { o.writeBoolean(active); o.writeInt(sys.galaxy); o.writeInt(sys.sx); o.writeInt(sys.sy); o.writeFloat(x); o.writeFloat(y); o.writeFloat(z); o.writeFloat(yaw) }
-    fun read(i: DataInputStream) { val a = i.readBoolean(); val gx = i.readInt(); val sx = i.readInt(); val sy = i.readInt(); val px = i.readFloat(); val py = i.readFloat(); val pz = i.readFloat(); val yw = i.readFloat(); if (a) { Cosmos.system(g.homeSeed, gx, sx, sy)?.let { sys = it }; build(); start(); place(px, py, pz); yaw = yw; camYaw = yw } }
+    fun read(i: DataInputStream) { val a = i.readBoolean(); val gx = i.readInt(); val sx = i.readInt(); val sy = i.readInt(); val px = i.readFloat(); val py = i.readFloat(); val pz = i.readFloat(); val yw = i.readFloat(); if (a) { Cosmos.system(g.homeSeed, gx, sx, sy)?.let { sys = it }; build(); start(); place(px, py, pz); yaw = yw; camYaw = yw; camera() } }
     private val PI_F = Math.PI.toFloat()
 }

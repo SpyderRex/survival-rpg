@@ -83,6 +83,9 @@ private class GpuChunk(val key: Long) {
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog
+    private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog
+    private var lastWorld: com.spyderrex.sigilwild.engine.World? = null
+    private val dirVp = FloatArray(16); private val dirInv = FloatArray(16)
     private lateinit var skyP: Prog; private lateinit var lineP: Prog; private lateinit var blitP: Prog
     private var atlasTex = 0; private var indexBuf = 0
     private var cubeVbo = 0; private var quadVbo = 0; private var fsVbo = 0; private var lineVbo = 0
@@ -109,6 +112,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
             lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
+            alienP = Prog(Shaders.SKY_VS, Shaders.ALIEN_SKY_FS); spaceP = Prog(Shaders.SKY_VS, Shaders.SPACE_FS); worldP = Prog(Shaders.CARD_VS, Shaders.WORLD_FS)
+            ringP = Prog(Shaders.CARD_VS, Shaders.RING_FS); sunP = Prog(Shaders.CARD_VS, Shaders.SUN_FS); holeP = Prog(Shaders.CARD_VS, Shaders.HOLE_FS)
         } catch (e: Exception) { Log.e("Sigilwild", "shader", e); failed = true; com.spyderrex.sigilwild.ui.CrashLog.nonFatal("shaders", e); return }
         // atlas
         val ids = IntArray(1)
@@ -230,8 +235,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (g == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         g.world.radius = settings.radius
         g.update(dt)
+        // stepping onto another world: the old one's land goes, all at once
+        val w0 = g.world; if (w0 !== lastWorld) { for (c in chunks.values) free(c); chunks.clear(); lastWorld = w0; w0.radius = settings.radius }
         adapt(dt)
         ensureFbo()
+        if (g.space.active) { spaceFrame(g, now, dt); return }
         // ---- upload finished meshes (a few per frame to avoid hitches)
         var uploads = 0
         while (uploads < 6) {
@@ -253,6 +261,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         mul(proj, view, vp)
         invert(vp, invVp)
         System.arraycopy(invVp, 0, g.invVP, 0, 16)
+        // the sky turns with you but never comes nearer: directions only
+        mul(perspective(fovy.coerceIn(0.7f, 1.3f), aspect, 0.5f, 50f), lookAt(0f, 0f, 0f, cd[0], cd[1], cd[2]), dirVp); invert(dirVp, dirInv)
         // floating numbers: project them for the UI to draw
         run {
             val out = ArrayList<com.spyderrex.sigilwild.game.PopScreen>()
@@ -278,8 +288,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             g.signScreen = so
         }
         val dl = g.daylight
+        val hv = g.worlds.planet?.let { com.spyderrex.sigilwild.game.Heavens(g, it) }
         val sunA = (g.time * 2 * PI).toFloat()
-        val sunX = cos(sunA); val sunY = sin(sunA); val sunZ = 0.25f
+        val sunX = hv?.sun?.get(0) ?: cos(sunA); val sunY = hv?.sun?.get(1) ?: sin(sunA); val sunZ = hv?.sun?.get(2) ?: 0.25f
         val sl = sqrt(sunX * sunX + sunY * sunY + sunZ * sunZ)
         val dusk = (1f - kotlin.math.abs(sunY) * 3f).coerceIn(0f, 1f) * (if (sunY > -0.2f) 1f else 0f)
         var zen = mix3(floatArrayOf(0.02f, 0.025f, 0.06f), floatArrayOf(0.28f, 0.5f, 0.86f), dl)
@@ -293,9 +304,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             val k = wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.9f else 0.7f)
             zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
         }
-        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - 8
+        if (hv != null) { zen = hv.zen; hor = hv.hor }
+        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES) 60 else 8)
         val fogCol = if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
         var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
+        if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
         val weatherFog = when (g.weather) { com.spyderrex.sigilwild.game.Weather.FOG -> 0.75f; com.spyderrex.sigilwild.game.Weather.STORM -> 0.5f; com.spyderrex.sigilwild.game.Weather.SNOW -> 0.45f; com.spyderrex.sigilwild.game.Weather.RAIN -> 0.3f; else -> 0f } * wa
@@ -330,8 +343,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         // sky first (no depth write)
         if (!underground && !g.player.headInWater) {
             glDepthMask(false)
-            skyP.use(); skyP.m4("uInvVP", invVp); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
-            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
+            if (hv != null) alienSky(hv, zen, hor, now) else {
+            skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
+            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f) }
             glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
             glDepthMask(true)
         }
@@ -345,6 +359,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         chunkP.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
         val st = g.seasonTints
         chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
+        val pw = hv?.p
+        fun tint(n: String, c: FloatArray?) { if (c == null) chunkP.v3(n, 1f, 1f, 1f) else chunkP.v3(n, c[0], c[1], c[2]) }
+        tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
@@ -414,15 +431,84 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST)
 
+        finish(g, dt)
+    }
+
+    private fun finish(g: Game, dt: Float) {
         // ---- upscale to the screen with vignette, hurt flash and underwater tint
-        if (lastHp >= 0f && g.hp < lastHp - 0.5f) hurtFlash = 0.6f
+        if (lastHp >= 0f && g.hp < lastHp - 0.5f || g.hurtFlashAsk) { hurtFlash = 0.6f; g.hurtFlashAsk = false }
         lastHp = g.hp
         hurtFlash = max(0f, hurtFlash - dt * 1.5f)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(0, 0, vw, vh)
         blitP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
-        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater) 0.5f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
+        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater && !g.space.active) 0.5f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
         drawQuad()
+    }
+
+    private fun alienSky(v: com.spyderrex.sigilwild.game.Heavens, zen: FloatArray, hor: FloatArray, now: Long) {
+        val q = alienP; q.use(); q.m4("uInvVP", dirInv); q.v3("uZenith", zen[0], zen[1], zen[2]); q.v3("uHorizon", hor[0], hor[1], hor[2]); q.v3("uSunDir", v.sun[0], v.sun[1], v.sun[2]); q.v3("uSunCol", v.sunCol[0], v.sunCol[1], v.sunCol[2])
+        q.f("uSunSize", v.sunSize); q.f("uTwin", v.twin); q.f("uStars", v.stars); q.f("uTime", now / 1e9f % 1000f)
+        q.v4("uBig", v.big[0], v.big[1], v.big[2], v.big[3]); q.v3("uBigA", v.bigA[0], v.bigA[1], v.bigA[2]); q.v3("uBigB", v.bigB[0], v.bigB[1], v.bigB[2]); q.f("uBigRing", v.bigRing)
+        q.v4("uMoon", v.moon[0], v.moon[1], v.moon[2], v.moon[3]); q.v4("uMoon2", v.moon2[0], v.moon2[1], v.moon2[2], v.moon2[3]); q.v3("uMoonCol", v.moonCol[0], v.moonCol[1], v.moonCol[2])
+        q.v3("uRing", v.ring[0], v.ring[1], v.ring[2]); q.v4("uAurora", v.aurora[0], v.aurora[1], v.aurora[2], v.aurora[3])
+    }
+
+    /** Out between the worlds: the painted heavens first, then everything solid. */
+    private fun spaceFrame(g: Game, now: Long, dt: Float) {
+        val s = g.space; val aspect = vw.toFloat() / vh; val cp = g.camPos; val cd = g.camDir; val warp = if (s.warpT > 0f) min(1f, s.warpT) else 0f; val time = now / 1e9f % 1000f
+        val fov = 0.98f + min(0.22f, s.speed / 2200f) + warp * 0.35f
+        mul(perspective(fov, aspect, 1.2f, 7000f), lookAt(cp[0], cp[1], cp[2], cp[0] + cd[0], cp[1] + cd[1], cp[2] + cd[2]), vp)
+        mul(perspective(fov, aspect, 0.5f, 50f), lookAt(0f, 0f, 0f, cd[0], cd[1], cd[2]), dirVp); invert(dirVp, dirInv)
+        // names over what's out there, for the UI
+        val out = ArrayList<com.spyderrex.sigilwild.game.SpaceLabel>()
+        if (warp <= 0f) for (b in s.bodies) {
+            val cx = vp[0] * b.x + vp[4] * b.y + vp[8] * b.z + vp[12]; val cy = vp[1] * b.x + vp[5] * b.y + vp[9] * b.z + vp[13]; val cw = vp[3] * b.x + vp[7] * b.y + vp[11] * b.z + vp[15]
+            if (cw <= 2f || s.hidden(b.x, b.y, b.z) && b.kind > 1) continue
+            val fx = 0.5f + cx / cw * 0.5f; val fy = 0.5f - cy / cw * 0.5f; if (fx < 0.02f || fx > 0.98f || fy < 0.03f || fy > 0.97f) continue
+            val d = max(0f, sqrt((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y) + (b.z - s.z) * (b.z - s.z)) - b.r)
+            out.add(com.spyderrex.sigilwild.game.SpaceLabel(fx, fy, b.name, if (d >= 1000f) "${(d / 100f).toInt() / 10f}k" else "${d.toInt()}", s.colorOf(b), b, b === s.target))
+        }
+        s.labels = out
+        g.signScreen = emptyList(); g.popScreen = emptyList()
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, fbW, fbH); glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glDepthMask(false)
+        val nb = s.sys.nebula
+        spaceP.use(); spaceP.m4("uInvVP", dirInv); spaceP.v3("uNeb", nb[0], nb[1], nb[2]); spaceP.f("uTime", time); spaceP.f("uWarp", warp); drawQuad()
+        if (warp <= 0f) {
+            glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+            for (c in com.spyderrex.sigilwild.game.Card.all(s, cp)) {
+                val q = when (c.type) { com.spyderrex.sigilwild.game.Card.WORLD -> worldP; com.spyderrex.sigilwild.game.Card.RING -> ringP; com.spyderrex.sigilwild.game.Card.SUN -> sunP; else -> holeP }
+                q.use(); q.m4("uViewProj", vp); q.v3("uC", c.x, c.y, c.z); q.v3("uRight", c.right[0], c.right[1], c.right[2]); q.v3("uUp", c.up[0], c.up[1], c.up[2]); q.f("uHalf", c.half); q.f("uTime", time); q.v3("uCam", cp[0], cp[1], cp[2]); q.f("uR", c.r)
+                q.v3("uA", c.a[0], c.a[1], c.a[2]); q.v3("uB", c.b[0], c.b[1], c.b[2]); q.v3("uAtm", c.atm[0], c.atm[1], c.atm[2]); if (c.type == com.spyderrex.sigilwild.game.Card.SUN) q.v3("uSunCol", c.a[0], c.a[1], c.a[2]) else q.v3("uSunCol", c.sun[0], c.sun[1], c.sun[2])
+                q.f("uKind", c.kind); q.f("uSeed", c.seed); q.f("uSpin", c.spin); q.f("uLights", c.extra); q.f("uWide", c.extra); q.f("uBeam", c.extra)
+                drawQuad()
+            }
+            glDisable(GL_BLEND)
+        }
+        // ships, stations, rocks, whales
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(true); glEnable(GL_CULL_FACE)
+        com.spyderrex.sigilwild.game.Strange.space(s, inst, cp) { a, b, c -> s.hidden(a, b, c) }
+        if (inst.n > 0) {
+            val sx = -s.x; val sy = -s.y + 300f; val sz = -s.z; val l = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1f)
+            boxP.use(); boxP.m4("uViewProj", vp); boxP.f("uDaylight", 1f); boxP.v3("uSunLight", 1f, 0.98f, 0.94f); boxP.v3("uFogCol", 0f, 0f, 0f); boxP.v2("uFog", 5000f, 6000f); boxP.v3("uCam", cp[0], cp[1], cp[2]); boxP.i("uDynCount", 0); boxP.v4a("uDyn", dyn, 4); boxP.v4a("uDynCol", dynCol, 4); boxP.f("uBright", settings.brightness); boxP.f("uCutY", 1e6f)
+            boxP.v3("uSunDir", sx / l, sy / l, sz / l)
+            upload(instVbo, inst.a, inst.n, GL_STREAM_DRAW)
+            glBindBuffer(GL_ARRAY_BUFFER, cubeVbo); fa(0, 3, 6, 0, 0); fa(1, 3, 6, 3, 0)
+            glBindBuffer(GL_ARRAY_BUFFER, instVbo); fa(2, 4, 16, 0, 1); fa(3, 4, 16, 4, 1); fa(4, 4, 16, 8, 1); fa(5, 4, 16, 12, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 36, inst.n / 16); off(6)
+        }
+        parts.clear()
+        for (pt in s.dust) { val a = (pt.life / pt.maxLife).coerceIn(0f, 1f); val c = pt.color; parts.add(pt.x); parts.add(pt.y); parts.add(pt.z); parts.add(pt.size); parts.add(((c shr 16) and 255) / 255f); parts.add(((c shr 8) and 255) / 255f); parts.add((c and 255) / 255f); parts.add(a * 0.8f) }
+        if (parts.n > 0) {
+            glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE)
+            partP.use(); partP.m4("uViewProj", vp); val h = max(0.01f, sqrt(cd[0] * cd[0] + cd[2] * cd[2])); partP.v3("uRight", -cd[2] / h, 0f, cd[0] / h); partP.v3("uUp", -cd[0] * cd[1] / h, h, -cd[2] * cd[1] / h)
+            upload(partVbo, parts.a, parts.n, GL_STREAM_DRAW)
+            glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0); glBindBuffer(GL_ARRAY_BUFFER, partVbo); fa(1, 4, 8, 0, 1); fa(2, 4, 8, 4, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, parts.n / 8); off(3)
+        }
+        glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST)
+        finish(g, dt)
     }
 
     private fun drawChunk(c: GpuChunk, vbo: Int, quads: Int) {

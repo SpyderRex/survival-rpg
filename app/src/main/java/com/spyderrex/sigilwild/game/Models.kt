@@ -22,9 +22,9 @@ class FloatList(cap: Int = 4096) {
  * Local space: +x is forward, +y up, +z to the body's right.
  */
 object Models {
-    private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f
-    private var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
-    private lateinit var out: FloatList
+    private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f; private var pit = 0f
+    internal var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
+    internal lateinit var out: FloatList
     /** While set, everything drawn is a ghost of light in this color (the Aspects). */
     private var ghost = -1L
 
@@ -34,20 +34,21 @@ object Models {
     }
 
     /** A box whose top hangs from a pivot (lx,ly,lz) in body space, swung by `swing` about the side axis. */
-    private fun limb(px: Float, py: Float, pz: Float, len: Float, hx: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
+    internal fun limb(px: Float, py: Float, pz: Float, len: Float, hx: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
         val ox = len / 2 * sin(swing); val oy = -len / 2 * cos(swing)
         box(px + ox, py + oy, pz, hx, len / 2, hz, swing, col, emis)
     }
 
-    private fun box(lx: Float, ly: Float, lz: Float, hx: Float, hy: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
+    internal fun box(lx: Float, ly: Float, lz: Float, hx: Float, hy: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) {
         // roll (death tip-over) turns the whole body about its forward axis
-        var yy = ly * scale; var zz = lz * scale; val xx = lx * scale
+        var yy = ly * scale; var zz = lz * scale; var xx = lx * scale
+        if (pit != 0f) { val cp = cos(pit); val sp = sin(pit); val nx = xx * cp - yy * sp; yy = xx * sp + yy * cp; xx = nx }
         if (roll != 0f) { val cr = cos(roll); val sr = sin(roll); val ny = yy * cr - zz * sr; val nz = yy * sr + zz * cr; yy = ny; zz = nz }
         val c = cos(byaw); val s = sin(byaw)
         val wx = bx + xx * c - zz * s; val wz = bz + xx * s + zz * c
         val k = if (ghost >= 0L) { val a = rgb(col); val gc = rgb(ghost); floatArrayOf(a[0] * 0.25f + gc[0] * 0.75f, a[1] * 0.25f + gc[1] * 0.75f, a[2] * 0.25f + gc[2] * 0.75f) } else rgb(col)
         out.add(wx); out.add(by + yy); out.add(wz); out.add(byaw)
-        out.add(hx); out.add(hy); out.add(hz); out.add(swing)
+        out.add(hx); out.add(hy); out.add(hz); out.add(swing + pit)
         out.add(k[0]); out.add(k[1]); out.add(k[2]); out.add(light)
         out.add(if (ghost >= 0L) max(0.5f, emis * 0.8f) else emis); out.add(roll); out.add(scale); out.add(0f)
     }
@@ -56,7 +57,7 @@ object Models {
         out = o
         o.clear()
         val p = g.player
-        if (!g.fpView && !g.dead) {
+        if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing) {
             val lift = if (g.mount != null) 0.92f else 0f
             // a dodge is a low, quick tumble
             val low = if (g.dodgeT > 0f) 0.72f else if (g.sneaking) 0.88f else 1f
@@ -158,6 +159,7 @@ object Models {
         }
         if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
             if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
+        Strange.ships(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
@@ -197,7 +199,9 @@ object Models {
                 MobType.DOG -> dog(m)
                 MobType.STRIDER -> strider(m, m === g.mount || m.tame)
                 MobType.RAVEN -> raven(m)
-                else -> person(m)
+                MobType.GRAZER, MobType.GLIDER, MobType.STALKER -> Strange.critter(m)
+                MobType.TITAN -> Strange.titan(m)
+                else -> { val rc = m.npc?.race; if (rc != null && m.type == MobType.SURVIVOR) Strange.people(m, rc) else person(m) }
             }
             if (m.champion && !m.dead) {
                 // a crown of violet sparks marks a champion
@@ -226,8 +230,14 @@ object Models {
         }
     }
 
-    private fun begin(x: Float, y: Float, z: Float, yaw: Float, l: Float, hurt: Float, r: Float, s: Float) {
-        bx = x; by = y; bz = z; byaw = yaw; light = l; hurtT = hurt; roll = r; scale = s
+    internal fun begin(x: Float, y: Float, z: Float, yaw: Float, l: Float, hurt: Float, r: Float, s: Float) {
+        bx = x; by = y; bz = z; byaw = yaw; light = l; hurtT = hurt; roll = r; scale = s; pit = 0f
+    }
+    /** Like [begin], for things that fly: heading, then nose up or down, then bank. */
+    internal fun fly(x: Float, y: Float, z: Float, yaw: Float, pitch: Float, bank: Float, l: Float, s: Float) {
+        val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = sin(pitch); val cr = cos(bank); val sr = sin(bank)
+        begin(x, y, z, kotlin.math.atan2(-(cy * sp * sr - sy * cr), sy * sp * sr + cy * cr), l, 0f, kotlin.math.asin((cp * sr).coerceIn(-1f, 1f)), s)
+        pit = kotlin.math.atan2(sp, cp * cr)
     }
 
     fun lightAt(g: Game, x: Float, y: Float, z: Float): Float {
