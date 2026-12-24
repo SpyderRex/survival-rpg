@@ -47,6 +47,9 @@ uniform vec3 uRockTint;
 uniform vec3 uSoilTint;
 uniform vec3 uWaterTint;
 uniform vec3 uLeafTint2;
+uniform float uWet;         // how rain-soaked the open ground is
+uniform vec3 uEye;
+out float vWet;
 out float vFade;
 out vec3 vTint;
 out float vSnowK;
@@ -82,6 +85,9 @@ void main(){
   vSky = float(aInfo.z) / 15.0;
   vBlk = float(aInfo.w) / 15.0;
   vWP = p;
+  // rain darkens what lies open to the sky, and makes it shine a little where you look along it
+  vWet = 0.0;
+  if (uWet > 0.0 && tile != 5u) { vec3 e = normalize(uEye - p); float open = smoothstep(0.86, 1.0, vSky); vWet = uWet * open * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); }
   // seasons: leaves turn and grass browns; winter lays snow on open grass
   vTint = vec3(1.0); vSnowK = 0.0;
   if (tile == 8u) vTint = uLeafTint;
@@ -106,6 +112,7 @@ in vec3 vWP;
 in vec3 vTint;
 in float vSnowK;
 in float vFade;
+in float vWet;
 uniform vec4 uSee;          // the player's chest, and how wide to clear the view around it
 out vec4 fragColor;
 void main(){
@@ -128,6 +135,7 @@ void main(){
   vec3 torch = vec3(1.0, 0.76, 0.48) * b * 1.15;
   vec3 L = max(sky, torch) + vec3(0.07, 0.072, 0.09) + dynLight(vWP);
   vec3 c = t.rgb * L * vShade * uBright;
+  if (vWet > 0.0) c = c * (1.0 - 0.26 * min(vWet, 1.0)) + uFogCol * max(vWet - 1.0, 0.0) * 0.11;
   fragColor = vec4(fogged(c, vWP), uTrans > 0.5 ? t.a : 1.0);
 }
 """
@@ -210,6 +218,56 @@ void main(){
 }
 """
 
+    /** Rain and snow: three drops to a column, falling by themselves. Hidden once they'd be under the ground, the water or a roof. */
+    val RAIN_VS = """
+layout(location = 0) in float aId;    // which corner of which drop
+layout(location = 1) in vec4 iCol;    // x, z, ground, seed
+uniform mat4 uViewProj;
+uniform vec3 uEye;
+uniform vec3 uRight;
+uniform float uTime;
+uniform float uSnow;
+uniform float uSplash;
+out vec2 vUV;
+out float vA;
+void main(){
+  int id = int(aId + 0.5); int q = id / 6; int v = id - q * 6;
+  vec2 c = vec2((v == 1 || v == 2 || v == 4) ? 1.0 : -1.0, (v == 2 || v == 4 || v == 5) ? 1.0 : -1.0);
+  float top = uEye.y + 11.0; float H = 20.0;
+  float s = fract(iCol.w * 7.31 + float(q) * 0.333);
+  float speed = uSnow > 0.5 ? 1.7 + s * 0.9 : 17.0 + s * 5.0;
+  float turn = s + (uTime * speed + top) / H; float n = floor(turn); float y = top - (turn - n) * H;
+  vec2 j = fract(vec2(n * 0.618 + iCol.w * 3.1, n * 0.377 + iCol.w * 5.7)) - 0.5;
+  vec3 p = vec3(iCol.x + j.x * 0.8, y, iCol.y + j.y * 0.8);
+  vUV = c; vA = 1.0; bool gone = y < iCol.z;
+  if (uSplash > 0.5) {
+    // a small ring where the last drop landed
+    float since = (iCol.z - y) / speed;
+    gone = q > 0 || since < 0.0 || since > 0.22 || top < iCol.z;
+    float k = since / 0.22; p.y = iCol.z + 0.1; p.xz += c * (0.05 + 0.2 * k); vA = 1.0 - k;
+  } else if (uSnow > 0.5) {
+    p.x += sin(uTime * 0.9 + s * 20.0) * 0.35; p.z += cos(uTime * 0.7 + s * 31.0) * 0.35;
+    float d = distance(p, uEye); float w = max(0.035, d * 0.0028);
+    p += uRight * c.x * w; p.y += c.y * w; vA = smoothstep(0.6, 1.6, d);
+  } else {
+    float d = distance(p, uEye); float w = max(0.010, d * 0.0013);
+    p += uRight * c.x * w; p.y += c.y * 0.42; vA = smoothstep(0.8, 2.2, d) * (0.65 + 0.35 * s);
+  }
+  gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(p, 1.0);
+}
+"""
+    val RAIN_FS = """
+uniform vec4 uColor;
+uniform float uSplash;
+in vec2 vUV;
+in float vA;
+out vec4 fragColor;
+void main(){
+  float a = uSplash > 0.5 ? smoothstep(0.55, 0.8, length(vUV)) * (1.0 - smoothstep(0.85, 1.0, length(vUV))) : 1.0 - abs(vUV.x) * 0.5;
+  fragColor = vec4(uColor.rgb, uColor.a * a * vA);
+}
+"""
+
     val SKY_VS = """
 layout(location = 0) in vec2 aPos;
 out vec2 vP;
@@ -222,6 +280,7 @@ uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform float uDaylight;
 uniform float uTime;
+uniform vec4 uBow;      // the middle of the rainbow, and how bright it is
 in vec2 vP;
 out vec4 fragColor;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -296,6 +355,14 @@ void main(){
   vec2 o2 = orb(d, m2, 0.032, uSunDir, pn); c = mix(c, vec3(0.95, 0.55, 0.45) * (0.15 + 0.85 * o2.y), o2.x * mv);
   vec2 o3 = orb(d, m3, 0.018, uSunDir, pn); c = mix(c, vec3(0.6, 0.75, 1.0) * (0.2 + 0.8 * o3.y), o3.x * mv);
   c += vec3(0.5, 0.55, 0.7) * pow(max(dot(d, m1), 0.0), 600.0) * night * 0.4;
+  // after rain, across from the sun
+  if (uBow.w > 0.01) {
+    float k = (acos(clamp(dot(d, uBow.xyz), -1.0, 1.0)) - 0.62) / 0.085;
+    if (k > 0.0 && k < 1.0) {
+      vec3 rb = clamp(abs(fract(vec3(max(0.0, 0.76 - k * 0.88)) + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+      c = mix(c, mix(rb, vec3(1.0), 0.25), uBow.w * 0.55 * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.75, 1.0, k)) * smoothstep(-0.12, 0.05, d.y));
+    }
+  }
   // two suns: a great red sun and a small fierce blue one that trails it
   float sd = dot(d, uSunDir);
   float sunUp = 0.3 + uDaylight;

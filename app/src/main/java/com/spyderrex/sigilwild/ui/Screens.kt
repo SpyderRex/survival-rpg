@@ -403,7 +403,7 @@ internal fun CardButton(label: String, col: Color, onClick: () -> Unit) =
 private fun QuestChip(vm: GameVM, h: Hud) {
     if (h.objective != null) return
     val q = h.quest ?: return
-    Column(Modifier.widthIn(max = 150.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 7.dp, vertical = 4.dp)) {
+    Column(Modifier.widthIn(max = 150.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.journalTab = 0; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 7.dp, vertical = 4.dp)) {
         Text("◆ $q" + (h.questPointer?.let { "  ·  $it" } ?: ""), color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         h.questGoal?.let { Text(it, color = Bone, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
@@ -412,19 +412,21 @@ private fun QuestChip(vm: GameVM, h: Hud) {
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
     h.objective?.let { Row { ObjectiveCard(vm, it); PictureGrid(vm) }
+        if (vm.game?.picture?.wall == null) h.need?.let { n -> NeedCard(vm, n) }
         h.gifts?.let { gf -> Text("✦ $gf", color = Color(0xFFC8A8FF), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp).widthIn(max = 250.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp)) }
         return }
     h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.skyQuest?.let { Text("✺ $it", color = Color(0xFF9EC8E8), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp).widthIn(max = 262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.openMenu(if (vm.game?.voyage?.stage ?: 0 >= 3) Menu.STARS else Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
+    h.need?.let { NeedCard(vm, it) }
     h.camp?.let { c ->
-        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.journalTab = 2; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             val st = if (vm.guideOn) h.guide else null
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 // up here, clear of the thumb stick
                 st?.button?.let { b -> Spacer(Modifier.width(6.dp)); CardButton(b, Color(0xFF5AE0F0)) { vm.audio.click(); vm.post { it.doGuide(st) } } }
             }
-            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
+            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = if (h.need != null) 2 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
         }
     }
 }
@@ -860,7 +862,7 @@ private fun PackMenu(vm: GameVM) {
 
 /** A search field with a ✕ to clear it. */
 @Composable
-private fun SearchBox(value: String, onChange: (String) -> Unit) {
+internal fun SearchBox(value: String, onChange: (String) -> Unit) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Row(Modifier.width(170.dp).background(Color(0x33FFFFFF), RoundedCornerShape(12.dp)), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.text.BasicTextField(value = value, onValueChange = { onChange(it.take(20)) }, singleLine = true,
@@ -937,7 +939,8 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                     }
                     Button(onClick = { doCraft(1) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
                     Spacer(Modifier.width(4.dp))
-                    OutlinedButton(onClick = { doCraft(5) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("×5", fontSize = 12.sp, color = Bone) }
+                    if (!ok && r.inputs.any { (id, n) -> g.craftHave(id) < n }) ListButton(vm, g, "make|${r.out}", I.name(r.out))
+                    else OutlinedButton(onClick = { doCraft(5) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("×5", fontSize = 12.sp, color = Bone) }
                 }
             }
         }
@@ -1012,6 +1015,7 @@ private fun HeroMenu(vm: GameVM) {
                         val can = forge in st && g.canPay(cost) && Gear.upgrade(m) < Gear.MAX_UPGRADE
                         Button(onClick = { vm.post { it.reinforce(true, slot) } }, enabled = can, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Reinforce", fontSize = 12.sp) }
                         CostRow(vm, g, cost)
+                        if (!g.canPay(cost) && Gear.upgrade(m) < Gear.MAX_UPGRADE) ListButton(vm, g, "up|$slot", "Reinforcing your ${I.name(id).lowercase()}")
                     }
                     if (g.equipWear[slot] > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val cost = Gear.repairCost(id)
@@ -1066,7 +1070,7 @@ private fun CostRow(vm: GameVM, g: Game, cost: List<Pair<Int, Int>>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         for ((id, n) in cost) {
             Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
-            val hv = g.have(id)
+            val hv = g.craftHave(id)
             Text(" $hv/$n  ", color = if (hv >= n) Bone else Color(0xFFD08080), fontSize = 11.sp)
         }
     }
@@ -1148,10 +1152,10 @@ private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
 @Composable
 private fun JournalMenu(vm: GameVM) {
     val g = vm.game ?: return
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Quests", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1177,7 +1181,8 @@ private fun JournalMenu(vm: GameVM) {
                     Text("COMPLETED", color = Gold, fontSize = 13.sp)
                     for (i in (g.questIndex - 1).coerceAtMost(com.spyderrex.sigilwild.game.Quests.main.size - 1) downTo 0) Text("✓ ${com.spyderrex.sigilwild.game.Quests.main[i].title}", color = Dim, fontSize = 13.sp)
                 }
-                1 -> {
+                1 -> NeedsTab(vm, g)
+                2 -> {
                     val cl = g.campLevel
                     Text("YOUR CAMP · level ${cl} of ${g.campLevels.size}", color = Dim, fontSize = 11.sp)
                     val c = g.campCurrent()
@@ -1196,8 +1201,8 @@ private fun JournalMenu(vm: GameVM) {
                     Spacer(Modifier.height(10.dp))
                     Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
                 }
-                2 -> AnimalsTab(vm, g)
-                3 -> {
+                3 -> AnimalsTab(vm, g)
+                4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
                         if (mt.person || mt.swimmer) continue
@@ -1209,10 +1214,11 @@ private fun JournalMenu(vm: GameVM) {
                         }
                     }
                 }
-                4 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                5 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                5 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                6 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
+                8 -> LogTab(g)
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
                     Text("Sanctums solved: ${g.solved.size}  ·  Sigils known: ${g.ranks.count { it > 0 }}/9", color = Bone)
@@ -1493,6 +1499,7 @@ private fun BuildMenu(vm: GameVM) {
                             }
                             if (!unlocked) Text("Unlocks when your home becomes a ${com.spyderrex.sigilwild.game.Settlement.levels[p.minLevel]}.", color = Gold, fontSize = 11.sp)
                         }
+                        if (!afford || g.needs.has("plan|${p.ordinal}")) { ListButton(vm, g, "plan|${p.ordinal}", p.title); Spacer(Modifier.width(6.dp)) }
                         Button(onClick = { vm.post { it.planMode = p; it.planRot = 0 }; vm.closeMenu() }, enabled = unlocked) { Text("Plan") }
                     }
                 }
@@ -1607,16 +1614,20 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Everything that lives now knows what water is. Cats, hares, foxes, rams and most others keep out of it and go around. Hounds, bears, elk and people swim across when they need to and climb out on the other side. Nobody gets stuck.
-· Wild cats can be won over. Hold a fish, stand still or walk softly, and the cat comes to you a few steps at a time. Two or three meals and it's yours. You can also run after one until it tires.
-· Your cat won't touch water: she rides on your shoulder when you swim, sail or ride. Hounds and people climb into your boat with you.
-· River otters live by rivers and ponds. A tame one brings you fish.
-· Give each companion a treat a day and grow closer: closer friends help you more. The Journal has an Animals page where you can call them, send them home or rename them.
-· Rams and duskfowl can be yours too. Lead them home with wheat or seeds, keep them behind a fence or in the new Pasture, and take wool and eggs. Your people help, and lambs are born.
-· Fences really do keep animals in, and out.
-· The glyph puzzle is gone. In its place is a picture wall: it shows you a picture in gold, and you touch the same stones to draw it again.
-· People open doors, go indoors at night, and keep away from old stairwells. Anyone who falls down one finds the way home.
-· The wild is livelier: fish in every river, ducklings and fawns behind their mothers, foxes hunting hares, animals coming down to the water to drink.
+· A list of everything you still need to gather, wherever you are: open the Journal and tap Needs. The ship, the starship, a world's Heart, somebody who asked you for something: they're all on it by themselves, with how many you have, what's lying at home, and where to find the rest.
+· Add your own. Tap ＋ List beside anything you can't make yet in Craft or Build, or under gear in Hero. When you make it, it comes off the list.
+· The job you're on shows small under your stats, with only what's still missing. Picking something up tells you how far along you are, and you're told when you have it all.
+· In camp, Take from camp packs what a job needs. A chest has Take what I need. Stash in camp leaves those things with you.
+· Your people help: each dawn they put some of the plainer things on your list in the stockpile. They can also carry what's in store out to the fallen ship.
+· Where did I put it? At the bottom of the Needs page you can search your pack, every chest, the stockpile and your ship.
+· The Journal has a Log: messages and letters you want to read again.
+· Reinforcing, repairing and enchanting use what's in your camp's stores too.
+· Rain is smooth now, and looks like rain: it runs off roofs, rings the puddles and darkens the ground. Fish bite faster in it, and your people wait it out indoors.
+· After rain, look for a rainbow. If you reach the place where it touches the ground, it leaves something behind.
+· Walking into new land is smoother in any weather.
+
+WHAT YOU NEED, AND WHERE IT IS
+The Needs page in the Journal keeps every job that wants things gathered. Orange numbers are what's missing. "With you" is your pack; "at home" is your stockpile and the chests in your camp; "elsewhere" is any other chest of yours. Things for the ship, for a world's Heart and for people have to be in your pack when you get there. For building, crafting and upgrades, what's in your camp counts where it lies. The blue button points the way or opens the right page. Tap On screen to choose which job is shown while you play.
 
 THE SKY AND YOUR SHIP
 Stand beside your ship and tap Board, then Lift off. Lifting off uses one star fuel; brew more at a workbench (aether, coal and glimmer) or buy it from people out there. In space the stick steers, or drag the screen. Hold Boost to go fast, Slow to stop. The ship slows down by itself near a world, so you can't crash. The easiest way to travel: tap Where to?, pick a place, and it flies itself there. When you're close, the green button says Land, Dock, Search or Listen.
@@ -1831,6 +1842,8 @@ private fun ChestOverlay(vm: GameVM) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            val wanted = remember(vm.tick / 5, g.openChest) { g.needs.wantedFrom(c).sumOf { it.second } }
+            if (wanted > 0) { Button(onClick = { vm.audio.click(); selO = -1; vm.post { p -> p.openBox()?.let { b -> p.needs.takeWanted(b) } } }) { Text("Take what I need ($wanted)") }; Spacer(Modifier.width(6.dp)) }
             OutlinedButton(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
             Spacer(Modifier.width(6.dp))
             val any = (0 until c.size).any { c.counts[it] > 0 }

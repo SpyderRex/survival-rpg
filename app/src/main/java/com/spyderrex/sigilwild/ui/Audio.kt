@@ -26,16 +26,19 @@ class Audio(private val ctx: Context) {
     private val ambV = FloatArray(2)
 
     /** Weather ambience: rain and wind loops, faded to the volumes given (0..1). */
+    private var ambT = 0f; private val ambSet = floatArrayOf(-1f, -1f); private val ambWas = arrayOfNulls<MediaPlayer>(2)
     fun ambience(rain: Float, wind: Float, dt: Float) {
         if (paused) return
         try {
+            // telling the phone's sound service takes time, so only a few times a second and only when it changes
+            if (ambT <= 0f) ambT = 0.12f; ambT -= dt
             for (k in 0..1) {
                 val want = (if (k == 0) rain else wind).coerceIn(0f, 1f)
                 ambV[k] += (want - ambV[k]) * minOf(1f, dt * 1.5f)
                 if (ambV[k] > 0.01f && amb[k] == null && ambRes[k] != 0) amb[k] = MediaPlayer.create(ctx, ambRes[k])?.also { it.isLooping = true; it.setVolume(0f, 0f); it.start() }
                 if (ambV[k] <= 0.005f && amb[k] != null) { amb[k]?.release(); amb[k] = null }
                 val v = ambV[k] * sfxVol
-                amb[k]?.setVolume(v, v)
+                if (ambT <= 0f && kotlin.math.abs(v - ambSet[k]) > 0.004f || amb[k] !== ambWas[k]) { ambSet[k] = v; ambWas[k] = amb[k]; amb[k]?.setVolume(v, v) }
             }
         } catch (_: Exception) {}
     }

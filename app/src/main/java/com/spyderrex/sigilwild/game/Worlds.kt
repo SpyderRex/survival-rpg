@@ -272,13 +272,13 @@ class Worlds(private val g: Game) {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         val done = g.stat("gift_${n.name}_$id") > 0
         if (n.wantN > 0 && !done) opts += "Is there anything you need?" to { _ -> g.dialog = Dialog(n.name, "\"${n.wantN} ${I.name(n.wantId)}, if you can spare it. We'd remember it.\"\n\nYou have ${g.inv.count(n.wantId)}.", if (g.inv.count(n.wantId) >= n.wantN) listOf("Here you are" to { _: Game ->
-                g.inv.remove(n.wantId, n.wantN); g.bump("gift_${n.name}_$id"); g.bump("alien_gift"); befriend(race, 2); g.give(I.SILVER, 10 + n.wantN * 3 + f); g.give(if (r.nextBoolean()) I.STARFUEL else I.GLIMMER, 2); g.gainXp(12); g.sound(Sfx.QUEST)
-                g.dialog = Dialog(n.name, "\"You kept your word. That's rarer than star metal out here.\"\n\nThe ${race.folk} think well of you.", listOf("Good" to { _: Game -> g.dialog = null }), col) }, "Not now" to { _: Game -> g.dialog = null }) else listOf("I'll look for some" to { _: Game -> g.dialog = null }), col) }
+                g.inv.remove(n.wantId, n.wantN); g.needs.answered(n.name); g.bump("gift_${n.name}_$id"); g.bump("alien_gift"); befriend(race, 2); g.give(I.SILVER, 10 + n.wantN * 3 + f); g.give(if (r.nextBoolean()) I.STARFUEL else I.GLIMMER, 2); g.gainXp(12); g.sound(Sfx.QUEST)
+                g.dialog = Dialog(n.name, "\"You kept your word. That's rarer than star metal out here.\"\n\nThe ${race.folk} think well of you.", listOf("Good" to { _: Game -> g.dialog = null }), col) }, "Not now" to { _: Game -> g.dialog = null }) else listOf("I'll look for some" to { _: Game -> g.dialog = null; g.needs.asked(n, m) }), col) }
         opts += "Trade" to { _ -> trade(n, race) }
         opts += "Tell me about this world" to { _ -> val t = tale; g.dialog = Dialog(n.name, "\"${planet?.kind?.blurb ?: "It's the one with the good bread."}\"\n\n" + (if (t == null) "" else "\"The old stones remember more than we do. There are three, and then there's the Heart. " + (if (here.healed) "You woke it! We all felt it.\"" else "Nobody's been able to wake it.\"")) + "\n\nThey mark the nearest one on your map.", listOf("Thank you" to { _: Game -> g.dialog = null }), col) }
         opts += (if (f >= 3 || done) "Would you come and live with us?" else "(They don't know you well enough to join you yet)") to { _ -> if (f >= 3 || done) {
             if (g.party.size >= g.partyMax()) g.dialog = Dialog(n.name, "\"I would. But look at all of you already! Let someone settle down first, and ask me again.\"\n\n(Your party is full.)", listOf("Fair enough" to { _: Game -> g.dialog = null }), col)
-            else { n.recruited = true; n.wantN = 0; n.following = true; n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); g.bump("alien_recruit"); m.dead = true; m.deathT = 0.79f; g.sound(Sfx.QUEST); g.dialog = Dialog(n.name, "\"Yes. Show me everything.\"\n\n${n.name} joins your party. Take them to any world where you've kindled a Hearth, and tell them to go home: they'll settle there. ${n.trade.desc}", listOf("Welcome aboard" to { _: Game -> g.dialog = null }), col) } } else g.dialog = null }
+            else { g.needs.answered(n.name); n.recruited = true; n.wantN = 0; n.following = true; n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); g.bump("alien_recruit"); m.dead = true; m.deathT = 0.79f; g.sound(Sfx.QUEST); g.dialog = Dialog(n.name, "\"Yes. Show me everything.\"\n\n${n.name} joins your party. Take them to any world where you've kindled a Hearth, and tell them to go home: they'll settle there. ${n.trade.desc}", listOf("Welcome aboard" to { _: Game -> g.dialog = null }), col) } } else g.dialog = null }
         opts += "Farewell" to { _ -> g.dialog = null }
         val gr = Tales.greetings[race]!!; g.dialog = Dialog("${n.name}, one of the ${race.folk}", "${race.blurb}\n\n\"${gr[(n.look + n.talks) % gr.size]}\"", opts, col)
     }
@@ -353,6 +353,7 @@ class Worlds(private val g: Game) {
         return c
     }
 
+    fun heartSpot(): FloatArray? = planet?.sites?.firstOrNull { it.type == Planet.HEART }?.let { floatArrayOf(it.x + 0.5f, it.z + 0.5f) }
     /** What to do on this world, and where. */
     fun objective(): Pair<String, FloatArray?>? {
         val p = planet ?: return null; val t = tale ?: return null; val n = here
