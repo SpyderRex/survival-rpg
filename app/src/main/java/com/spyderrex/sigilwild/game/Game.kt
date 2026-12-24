@@ -427,7 +427,7 @@ class Game(val homeSeed: Int) {
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
     val deep = Deep(this); val sky = Sky(this); val signs = Signs(this)
-    val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this); val picture = Picture(this); val rain = Rain(this); val needs = Needs(this)
+    val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this); val picture = Picture(this); val rain = Rain(this); val needs = Needs(this); val making = Making(this)
     fun dayMul() = worlds.planet?.dayMul ?: 1f
     /** Blessings of the worlds whose Hearts you've woken. */
     fun gift(k: com.spyderrex.sigilwild.engine.WorldKind) = min(3, stat("gift_${k.name}"))
@@ -495,7 +495,8 @@ class Game(val homeSeed: Int) {
     val log = java.util.concurrent.ConcurrentLinkedDeque<Line>(); private var logN = 0
     private fun clock(): String { val h = (time * 24 + 6) % 24; return "%02d:%02d".format(h.toInt(), ((h - h.toInt()) * 60).toInt()) }
     fun remember(t: String, read: Boolean = false) { if (t.isBlank() || log.peekLast()?.text == t) return; log.addLast(Line(day, clock(), t, read)); if (++logN > 160) { log.pollFirst(); logN-- } }
-    fun say(t: String) { if (!t.startsWith("+")) remember(t)
+    var hush = false
+    fun say(t: String) { if (hush && t.startsWith("+")) return; if (!t.startsWith("+")) remember(t)
          messages.add(Message(t, System.currentTimeMillis())); while (messages.size > 6) messages.removeAt(0) }
 
     val daylight: Float get() { val s = sin((time * 2 * PI).toFloat()); return ((s + 0.12f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } }

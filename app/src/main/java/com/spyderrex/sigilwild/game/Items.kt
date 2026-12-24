@@ -174,6 +174,9 @@ object I {
     }
 
     fun def(id: Int): ItemDef = defs[id and 255] ?: defs[B.DIRT]!!
+    private val ONES = setOf("Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic")
+    /** "4 Aether Shards", "1 Log", "20 Planks". */
+    fun many(n: Int, id: Int): String { val s = name(id); val last = s.substringAfterLast(' '); return "$n " + if (n == 1) s else if (last in ONES) s + "s" else if (last == "Torch" || last == "Lens") s + "es" else if (last == "Bookshelf") "Bookshelves" else s }
     fun name(id: Int) = def(id).name
     fun isPlaceable(id: Int) = id in 1 until 128 && def(id).kind == Kind.BLOCK
 }

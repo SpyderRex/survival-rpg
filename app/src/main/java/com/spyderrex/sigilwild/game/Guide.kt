@@ -90,7 +90,7 @@ object Guide {
                     return Step("${I.name(id)} is made at a ${Recipes.stationNames[r.station]}, and you need one nearby. ", null, NONE).let { place(g, sb).let { p -> Step("First, a ${Recipes.stationNames[r.station]}: " + p.text.replaceFirstChar { c -> c.lowercase() }, p.button, p.kind, p.x, p.z, p.item, p.station, p.plan, p.name) } }
                 }
             }
-            return Step("Craft ${if (times * r.count > 1) "${times * r.count} " else "a "}${I.name(id)}${if (r.station != Recipes.HAND) " at the ${Recipes.stationNames[r.station]}" else ""}: " + r.inputs.joinToString(", ") { (iid, k) -> "${k * times} ${I.name(iid)}" } + ".", "Open Craft", CRAFT, item = id, station = r.station)
+            return Step("Craft ${if (times * r.count > 1) I.many(times * r.count, id) else "a ${I.name(id)}"}${if (r.station != Recipes.HAND) " at the ${Recipes.stationNames[r.station]}" else ""}: " + r.inputs.joinToString(", ") { (iid, k) -> I.many(k * times, iid) } + ".", "Open Craft", CRAFT, item = id, station = r.station)
         }
         // something to gather
         return gather(g, id, need)
@@ -143,7 +143,7 @@ object Guide {
 
     private fun gather(g: Game, id: Int, need: Int): Step {
         val src = sourceOf(g, id)
-        val label = "Gather $need ${I.name(id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
+        val label = "Gather ${I.many(need, id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
         if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }
         if (src.mobs.isNotEmpty()) g.mobs.filter { !it.dead && !it.tame && it.type in src.mobs }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }?.let { return Step(label, "Show me", GO, it.x, it.z, name = it.type.title) }
         return Step(label + (if (src.blocks.isNotEmpty() || src.mobs.isNotEmpty()) " None close by: explore a little." else ""), null, NONE)

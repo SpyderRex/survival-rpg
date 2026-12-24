@@ -50,14 +50,14 @@ private val Short = Color(0xFFFFB070)
 internal fun NeedCard(vm: GameVM, t: Track) {
     Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, if (t.ready) Color(0x889AE08A) else Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.openNeeds() }.padding(horizontal = 8.dp, vertical = 5.dp)) {
         Text((if (t.ready) "✓ " else "☰ ") + t.title, color = if (t.ready) Green else Color(0xFF9EC8E8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (t.items.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-            for (i in t.items) {
+        for (row in t.items.chunked(3)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            for (i in row) Row(Modifier.width(82.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(vm.icon(i[0]), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
-                Text(" ${i[1]}/${i[2]}", color = Bone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text((if (i[3] > 0) "+${i[3]}⌂" else "") + "   ", color = Green, fontSize = 10.sp)
+                Text(" ${i[1]}/${i[2]}", color = Bone, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                if (i[3] > 0) Text(" +${i[3]}⌂", color = Green, fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
-            if (t.more > 0) Text("+${t.more} more", color = Dim, fontSize = 10.sp)
         }
+        if (t.more > 0) Text("and ${t.more} more", color = Dim, fontSize = 10.sp)
         t.line?.let { Text(it, color = Bone, fontSize = 11.sp) }
     }
 }
@@ -71,7 +71,8 @@ internal fun NeedsTab(vm: GameVM, g: Game) {
         Text("Nothing to gather right now.", color = Bone, fontSize = 15.sp)
         Text("Jobs that need things show up here by themselves: mending a ship, raising a starship, waking a world, something somebody asked you for. To add your own, tap ＋ List beside anything in Craft or Build, or under a piece of gear in Hero.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
     }
-    for (p in jobs) JobCard(vm, g, p, beat)
+    val near = remember(beat) { g.stationsNear() to g.making.stock() }
+    for (p in jobs) JobCard(vm, g, p, beat, near)
     if (g.needs.hands() > 0) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Your people help gather", color = Bone, fontSize = 13.sp)
@@ -84,7 +85,8 @@ internal fun NeedsTab(vm: GameVM, g: Game) {
 }
 
 @Composable
-private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int) {
+private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int, near: Pair<Set<Int>, Map<Int, Int>>) {
+    val whole = remember(beat, p.key) { g.needs.recipeOf(p)?.let { (r, n) -> g.making.chain(r, n, near.first, near.second) } }
     val task = p.key.startsWith("task_")
     val rows = remember(beat, p.key) { p.items.map { n -> Triple(n, g.needs.got(p, n), if (g.needs.got(p, n) >= n.n && !(p.carry && g.inv.count(n.id) < n.left)) null else g.needs.how(p, n)) } }
     val ready = rows.all { it.second >= it.first.n }
@@ -97,6 +99,7 @@ private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int) {
                 else if (far.isNotEmpty()) Text("${p.place.replaceFirstChar { it.uppercase() }}$far", color = Dim, fontSize = 11.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (whole != null) CardButton("Make it", Green) { vm.audio.click(); vm.post { it.making.make(whole); it.needs.look() } }
                 if (g.needs.canTake(p)) CardButton("Take from camp", Green) { vm.audio.click(); vm.post { it.needs.takeAlong(p) } }
                 if (p.hasSpot) CardButton("Show the way", Cyan) { vm.audio.click(); vm.post { it.guideTo(p.place.ifEmpty { p.title }, p.x, p.z) }; vm.closeMenu() }
                 if (!task) { val on = g.needs.shown(p.key) || remember(beat) { g.stat("see_${p.key}") > 0 && g.needs.trackKey == p.key }
@@ -115,6 +118,9 @@ private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int) {
                 }
                 Text(st.text, color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
             }
+            // enough here to make some of it on the spot
+            val make = if (n.fresh || whole != null) null else remember(beat, p.key, n.id) { val lack = n.left - g.inv.count(n.id) - g.needs.stored(n.id).sumOf { it.n }; if (lack > 0) g.making.most(n.id, lack, near.first, near.second) else null }
+            if (make != null) { Spacer(Modifier.width(8.dp)); CardButton("Make ${make.made}", Green) { vm.audio.click(); vm.post { it.making.make(make); it.needs.look() } } }
             st.button?.let { b -> Spacer(Modifier.width(8.dp)); CardButton(b, Cyan) { vm.audio.click(); vm.post { it.doGuide(st) }; if (st.kind == Guide.GO || st.kind == Guide.HOLD) vm.closeMenu() } }
         }
         val have = rows.filter { it.third == null }
