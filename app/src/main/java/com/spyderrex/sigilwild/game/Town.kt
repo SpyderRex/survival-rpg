@@ -60,7 +60,9 @@ enum class Plan(
     OBSERVATORY("Observatory", "A tower with a glass eye. Look up from here to see the worlds around your sun, the stars beyond them, and the galaxies beyond those.", 5, 5, 12,
         listOf(B.STONE_BRICK to 40, B.PLANKS to 20, B.GLASS to 8, I.IRON to 4), 1),
     STARHARBOR("Star Harbor", "A cradle as long as a street. Here your people build a ship that can cross between the stars, and make it better every time you come home.", 9, 9, 9,
-        listOf(B.STONE_BRICK to 60, I.STEEL to 10, B.PLANKS to 60, I.IRON to 12, B.LANTERN to 4), 2);
+        listOf(B.STONE_BRICK to 60, I.STEEL to 10, B.PLANKS to 60, I.IRON to 12, B.LANTERN to 4), 2),
+    PASTURE("Pasture", "A fenced yard with a trough, hay and a roof against the rain. Lead animals here with wheat or seeds in your hand; if you have people, they'll find some of their own. Rams give wool, duskfowl give eggs, and your people gather both.", 9, 9, 4,
+        listOf(I.STICK to 20, B.LOG to 6, B.THATCH to 8), 0);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -211,6 +213,13 @@ enum class Plan(
                 box(0, W, 7, 7, 0, D, B.PLANKS); put(2, 7, 1, B.LADDER)
                 for (z in 0..D) for (x in 0..W) if (x == 0 || z == 0 || x == W || z == D) put(x, 8, z, if ((x + z) % 2 == 0) B.STONE_BRICK else B.FENCE)
                 put(2, 8, 3, B.TELESCOPE); put(0, 9, 0, B.LANTERN); put(W, 9, D, B.LANTERN); put(1, 0, 3, B.BOOKSHELF); put(3, 0, 3, B.LANTERN)
+            }
+            PASTURE -> {
+                box(0, W, 0, 3, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.GRASS)
+                for (z in 0..D) for (x in 0..W) if (x == 0 || x == W || z == 0 || z == D) put(x, 0, z, if (z == D && x == W / 2) B.GATE else B.FENCE)
+                put(1, -1, 2, B.WATER); put(1, -1, 3, B.WATER)                                       // the trough
+                for ((x, z) in listOf(5 to 1, 7 to 1, 5 to 3, 7 to 3)) { put(x, 0, z, B.LOG); put(x, 1, z, B.LOG) }
+                box(4, 8, 2, 2, 0, 4, B.THATCH); put(6, 0, 2, B.THATCH); put(0, 1, D, B.LANTERN)
             }
             STARHARBOR -> {
                 box(0, W, 0, 8, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.STONE_BRICK); box(2, 6, -1, -1, 0, D, B.POLISHED_STONE)

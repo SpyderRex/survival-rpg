@@ -107,11 +107,16 @@ object Models {
                 if (d0.hintBlock == null && !nearCam) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
             }
         }
-        // before you touch a glyph: small lights on every one it would flip
-        if (g.ray.hit && (g.ray.block == B.GLYPH_ON || g.ray.block == B.GLYPH_OFF)) for ((a, b) in listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
-            val id = g.world.get(g.ray.x + a, g.ray.y + b, g.ray.z); if (id != B.GLYPH_ON && id != B.GLYPH_OFF) continue
-            begin(g.ray.x + a + 0.5f, g.ray.y + b + 0.5f, g.ray.z + 1.06f, 0f, 1f, 0f, 0f, 1f)
-            box(0f, 0f, 0f, if (a == 0 && b == 0) 0.13f else 0.09f, if (a == 0 && b == 0) 0.13f else 0.09f, 0.03f, 0.785f, if (id == B.GLYPH_ON) 0xFF8A6AL else 0x9AFFD0L, 1f)
+        // the picture wall: gold light over the stones of the picture, an outline to trace, red over a wrong touch
+        g.picture.wall?.let { s ->
+            val pic = g.picture; val t = System.nanoTime() / 1e9f
+            for (i in 0 until 16) {
+                val o = pic.over(s, i); if (o == 0) continue
+                begin(s.panelX0 + i % 4 + 0.5f, com.spyderrex.sigilwild.engine.Sanctum.FY + 3 - i / 4 + 0.5f, s.panelZ + 1.13f, 0f, 1f, 0f, 0f, 1f)
+                val k = if (o == Picture.GOLD) min(1f, pic.showT * 2f) else 1f
+                if (o == Picture.FAINT) { val w = 0.4f; val c = 0xE8C46AL; box(0f, w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(0f, -w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f); box(-w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f) }
+                else { val w = (0.4f + sin(t * 4f + i) * 0.015f) * k; box(0f, 0f, 0f, w, w, 0.025f, 0f, if (o == Picture.RED) 0xFF5A4AL else 0xFFC840L, 1f); box(0f, 0f, 0.02f, w * 0.55f, w * 0.55f, 0.025f, 0f, if (o == Picture.RED) 0xFFB0A0L else 0xFFF2B0L, 1f) }
+            }
         }
         d0.hintBlock?.let { hb ->
             // a ring of light in front of the block, on whichever side is open
@@ -162,10 +167,12 @@ object Models {
         Strange.ships(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
-            if (dx * dx + dz * dz > maxDist * maxDist) continue
+            if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView) continue
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
-            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
+            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
             begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
+            // head down to drink or graze; nose up a little when swimming
+            if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
             when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
                 MobType.HOLLOW -> hollow(m)
@@ -197,6 +204,7 @@ object Models {
                 MobType.HERON -> heron(m)
                 MobType.CAT -> cat(m)
                 MobType.DOG -> dog(m)
+                MobType.OTTER -> otter(m)
                 MobType.STRIDER -> strider(m, m === g.mount || m.tame)
                 MobType.RAVEN -> raven(m)
                 MobType.GRAZER, MobType.GLIDER, MobType.STALKER -> Strange.critter(m)
@@ -809,9 +817,31 @@ object Models {
         box(0.36f, 0.27f, 0f, 0.05f, 0.035f, 0.07f, 0.2f, 0xF0E8D0L, 0.35f)      // the letter
     }
 
+    private fun otter(m: Mob) {
+        val fur = longArrayOf(0x5A4030L, 0x6A4A34L, 0x4A3A30L)[m.id % 3]; val pale = 0xC8AE8CL; val t = System.nanoTime() / 1e9f
+        val sit = m.tame && m.sitting && !m.inWater; val swim = m.inWater && !m.onGround
+        val run = min(1f, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.4f); val lope = sin(m.walkPhase * 2.6f) * 0.05f * run
+        if (sit) {
+            box(-0.06f, 0.2f, 0f, 0.09f, 0.2f, 0.09f, 0.12f, fur); box(0.03f, 0.22f, 0f, 0.03f, 0.15f, 0.06f, 0.12f, pale)
+            box(0.0f, 0.46f, 0f, 0.09f, 0.07f, 0.075f, 0f, fur); box(0.1f, 0.44f, 0f, 0.04f, 0.035f, 0.05f, 0f, pale); box(0.145f, 0.455f, 0f, 0.01f, 0.014f, 0.016f, 0f, 0x1A1210L)
+            for (z in listOf(-0.05f, 0.05f)) { box(0.08f, 0.28f + sin(t * 3f) * 0.01f, z, 0.05f, 0.022f, 0.022f, 0.3f, fur); box(0.085f, 0.49f, z * 0.9f, 0.006f, 0.014f, 0.014f, 0f, 0x101010L); box(-0.03f, 0.52f, z * 1.4f, 0.015f, 0.018f, 0.012f, 0f, fur); box(0.04f, 0.03f, z * 1.4f, 0.06f, 0.025f, 0.03f, 0f, fur) }
+            box(-0.25f, 0.05f, 0f, 0.17f, 0.03f, 0.04f, 0.1f, fur)
+        } else {
+            val y = if (swim) 0.2f else 0.17f
+            if (!swim) for ((x, z, p) in listOf(Triple(0.17f, -0.07f, 0f), Triple(0.17f, 0.07f, 0.5f), Triple(-0.17f, -0.07f, 3.1f), Triple(-0.17f, 0.07f, 3.6f))) limb(x, 0.12f, z, 0.12f, 0.028f, 0.03f, sin(m.walkPhase * 2.6f + p) * 0.8f * run, fur)
+            box(0.12f, y + lope, 0f, 0.14f, 0.075f, 0.08f, 0.08f, fur); box(-0.12f, y - lope * 0.6f + 0.01f, 0f, 0.15f, 0.08f, 0.085f, -0.06f, fur)
+            box(0.16f, y - 0.05f + lope, 0f, 0.12f, 0.03f, 0.06f, 0f, pale)
+            box(0.32f, y + 0.07f + lope, 0f, 0.085f, 0.06f, 0.07f, 0f, fur); box(0.41f, y + 0.05f + lope, 0f, 0.035f, 0.032f, 0.05f, 0f, pale); box(0.45f, y + 0.065f + lope, 0f, 0.01f, 0.013f, 0.016f, 0f, 0x1A1210L)
+            for (z in listOf(-0.05f, 0.05f)) { box(0.395f, y + 0.1f + lope, z * 0.9f, 0.006f, 0.013f, 0.013f, 0f, 0x101010L); box(0.28f, y + 0.13f + lope, z * 1.3f, 0.015f, 0.016f, 0.012f, 0f, fur) }
+            val w = sin(t * (if (swim) 6f else 2.5f) + m.id) * 0.05f
+            box(-0.38f, y + (if (swim) 0f else -0.03f), w, 0.15f, 0.028f, 0.04f, 0.12f, fur)
+        }
+        if (m.tame) box(if (sit) -0.03f else 0.23f, if (sit) 0.385f else 0.21f + lope, 0f, 0.02f, 0.028f, 0.082f, 0f, 0x3A7AC0L)
+    }
+
     private fun cat(m: Mob) {
         val fur = longArrayOf(0x8A7A6AL, 0x2A2A2AL, 0xD8904AL, 0xC8C0B0L)[m.id % 4]
-        val sit = m.tame && m.sitting
+        val sit = m.tame && (m.sitting || m.perch > 0 && m.hop <= 0f)
         if (!sit) quad(m, 0.17f, 0.15f, 0.07f, 0.03f, shadeL(fur, 0.8f), 3.4f) else { box(0.12f, 0.08f, -0.05f, 0.03f, 0.08f, 0.03f, 0f, fur); box(0.12f, 0.08f, 0.05f, 0.03f, 0.08f, 0.03f, 0f, fur) }
         val by = if (sit) 0.18f else 0.26f
         box(if (sit) -0.04f else 0f, by, 0f, 0.2f, 0.08f, 0.08f, if (sit) 0.5f else 0f, fur)
@@ -824,7 +854,7 @@ object Models {
 
     private fun dog(m: Mob) {
         val fur = longArrayOf(0x8A6A4AL, 0x5A4A3AL, 0xC8B090L, 0x3A3A3AL)[m.id % 4]
-        val sit = m.tame && m.sitting
+        val sit = m.tame && (m.sitting || m.perch > 0)
         if (!sit) quad(m, 0.28f, 0.22f, 0.1f, 0.045f, shadeL(fur, 0.8f), 3f) else { box(0.18f, 0.14f, -0.07f, 0.04f, 0.14f, 0.04f, 0f, fur); box(0.18f, 0.14f, 0.07f, 0.04f, 0.14f, 0.04f, 0f, fur) }
         val by = if (sit) 0.32f else 0.42f
         box(if (sit) -0.05f else 0f, by, 0f, 0.3f, 0.12f, 0.12f, if (sit) 0.45f else 0f, fur)

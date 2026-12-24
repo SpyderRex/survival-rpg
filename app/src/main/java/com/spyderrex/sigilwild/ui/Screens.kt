@@ -381,6 +381,19 @@ private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective)
     }
 }
 
+/** The picture wall, small enough to see all at once: gold while it shows, blue for what you've drawn. Tap here or on the wall itself. */
+@Composable
+private fun PictureGrid(vm: GameVM) {
+    @Suppress("UNUSED_VARIABLE") val live = vm.tick
+    val g = vm.game ?: return; val s = g.picture.wall ?: return; val lit = g.picture.lit(s)
+    Column(Modifier.padding(start = 6.dp, top = 6.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        for (r in 0..3) Row { for (c in 0..3) { val i = r * 4 + c; val on = lit and (1 shl i) != 0; val o = g.picture.over(s, i)
+            Box(Modifier.padding(1.5.dp).size(23.dp).background(if (on) Color(0xFF7AE0FF) else when (o) { com.spyderrex.sigilwild.game.Picture.GOLD -> Color(0xFFFFC840); com.spyderrex.sigilwild.game.Picture.RED -> Color(0xFFE0503A); else -> Color(0xFF2A2C3C) }, RoundedCornerShape(4.dp))
+                .border(1.dp, if (!on && o == com.spyderrex.sigilwild.game.Picture.FAINT) Color(0xFFFFC840) else Color(0x44FFFFFF), RoundedCornerShape(4.dp)).clickable { vm.audio.click(); vm.post { p -> p.picture.wall?.let { w -> p.picture.touch(w, i) } } }) } }
+        Text(if (g.picture.showT > 0f) "Look!" else "Draw it", color = if (g.picture.showT > 0f) Color(0xFFFFC840) else Aether, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 internal fun CardButton(label: String, col: Color, onClick: () -> Unit) =
     Text(label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(col, RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp))
@@ -398,7 +411,7 @@ private fun QuestChip(vm: GameVM, h: Hud) {
 
 @Composable
 private fun QuestTracker(vm: GameVM, h: Hud) {
-    h.objective?.let { ObjectiveCard(vm, it)
+    h.objective?.let { Row { ObjectiveCard(vm, it); PictureGrid(vm) }
         h.gifts?.let { gf -> Text("✦ $gf", color = Color(0xFFC8A8FF), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 4.dp).widthIn(max = 250.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp)) }
         return }
     h.event?.let { Text(it, color = Color(0xFFFFD070), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFD070), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
@@ -1100,13 +1113,45 @@ private fun SpellMenu(vm: GameVM) {
     }
 }
 
+/** Your companions and your herd: how close you are, where they are, and a whistle for each. */
+@Composable
+private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
+    val w = g.wild; val friends = w.friends; val herd = w.herd
+    if (friends.isEmpty() && herd.isEmpty()) {
+        Text("No animals yet.", color = Bone, fontSize = 15.sp)
+        Text("Wild cats and stray hounds wander the meadows and forests, otters live by rivers and ponds, and Striders run on open ground. Hold out what they like, stand still, and let them come to you. Two or three meals and they're yours.\n\nCats and otters: any fish.  Hounds: any meat.  Striders: berries, wheat or bread.\n\nRams and duskfowl can be led home with wheat or seeds, for wool and eggs. A fence keeps them in; so does a Pasture (Build menu).", color = Dim, fontSize = 13.sp, lineHeight = 19.sp)
+        return
+    }
+    @Composable fun row(m: com.spyderrex.sigilwild.game.Mob) {
+        var name by remember(m.id, m.petName) { mutableStateOf(m.petName) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(value = name, onValueChange = { name = it.take(14) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.width(120.dp).background(Color(0x33000000), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
+                    if (name.trim() != m.petName && name.isNotBlank()) Text("Save name", color = Gold, fontSize = 12.sp, modifier = Modifier.clickable { val n = name; vm.audio.click(); vm.post { it.wild.rename(m, n) } }.padding(horizontal = 8.dp, vertical = 4.dp))
+                    else Text("  ${m.type.title}  ${w.heartsOf(m)}", color = Color(0xFFFFA8C0), fontSize = 13.sp)
+                }
+                Text(w.where(m).replaceFirstChar { it.uppercase() } + (if (m.herd) "" else "  ·  health ${maxOf(0, m.hp)}/${m.maxHp}"), color = Aether, fontSize = 12.sp)
+                Text(w.helps(m.type), color = Dim, fontSize = 11.sp)
+            }
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
+            OutlinedButton(onClick = { vm.audio.click(); vm.post { it.wild.call(m) }; vm.closeMenu() }, contentPadding = pad) { Text("Call", color = Bone, fontSize = 12.sp) }
+            Spacer(Modifier.width(6.dp))
+            if (g.hasHome) OutlinedButton(onClick = { vm.audio.click(); vm.post { it.wild.sendHome(m) } }, contentPadding = pad) { Text("Send home", color = Bone, fontSize = 12.sp) }
+        }
+    }
+    if (friends.isNotEmpty()) { Text("COMPANIONS", color = Gold, fontSize = 13.sp); for (m in friends) row(m); Text("Once a day, hold a companion's favorite food and tap Treat. Tap a name to change it.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(10.dp)) }
+    if (herd.isNotEmpty()) { Text("HERD  ·  ${herd.size}", color = Gold, fontSize = 13.sp); for (m in herd) row(m) }
+}
+
 @Composable
 private fun JournalMenu(vm: GameVM) {
     val g = vm.game ?: return
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Quests", "Camp", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row { for ((i, n) in listOf("Quests", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1151,7 +1196,8 @@ private fun JournalMenu(vm: GameVM) {
                     Spacer(Modifier.height(10.dp))
                     Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
                 }
-                2 -> {
+                2 -> AnimalsTab(vm, g)
+                3 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
                         if (mt.person || mt.swimmer) continue
@@ -1163,9 +1209,9 @@ private fun JournalMenu(vm: GameVM) {
                         }
                     }
                 }
-                3 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                4 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                4 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                5 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
@@ -1561,13 +1607,16 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· The sky is open. From your second day, something falls out of it: watch for the message, then follow the ✺ line under your stats. Wake the pilot, mend her little ship, and fly.
-· Your own sun has five other worlds: three moons, a drowned world and a ringed giant with islands in its sky. Each has its own land, weather, gravity, creatures, story and guardian, and some have people.
-· Raise a Star Harbor at a village of yours and your people build a starship. Then every star on the map is somewhere you can go, and black holes lead to other galaxies.
-· Settle anywhere: kindle a Hearth on any world. Every world is kept exactly as you left it, and your people there keep building while you're gone.
-· Your people now decide what your town needs and build it themselves. You can turn that off in Build, under Settlement.
-· Six peoples live out there. Bring them what they ask for, trade with them, and ask them to come and live with you.
-· The Auto button is gone. The glyph wall and the other Sanctum puzzles explain themselves when you reach them, and Hint walks you through one step at a time.
+· Everything that lives now knows what water is. Cats, hares, foxes, rams and most others keep out of it and go around. Hounds, bears, elk and people swim across when they need to and climb out on the other side. Nobody gets stuck.
+· Wild cats can be won over. Hold a fish, stand still or walk softly, and the cat comes to you a few steps at a time. Two or three meals and it's yours. You can also run after one until it tires.
+· Your cat won't touch water: she rides on your shoulder when you swim, sail or ride. Hounds and people climb into your boat with you.
+· River otters live by rivers and ponds. A tame one brings you fish.
+· Give each companion a treat a day and grow closer: closer friends help you more. The Journal has an Animals page where you can call them, send them home or rename them.
+· Rams and duskfowl can be yours too. Lead them home with wheat or seeds, keep them behind a fence or in the new Pasture, and take wool and eggs. Your people help, and lambs are born.
+· Fences really do keep animals in, and out.
+· The glyph puzzle is gone. In its place is a picture wall: it shows you a picture in gold, and you touch the same stones to draw it again.
+· People open doors, go indoors at night, and keep away from old stairwells. Anyone who falls down one finds the way home.
+· The wild is livelier: fish in every river, ducklings and fawns behind their mothers, foxes hunting hares, animals coming down to the water to drink.
 
 THE SKY AND YOUR SHIP
 Stand beside your ship and tap Board, then Lift off. Lifting off uses one star fuel; brew more at a workbench (aether, coal and glimmer) or buy it from people out there. In space the stick steers, or drag the screen. Hold Boost to go fast, Slow to stop. The ship slows down by itself near a world, so you can't crash. The easiest way to travel: tap Where to?, pick a place, and it flies itself there. When you're close, the green button says Land, Dock, Search or Listen.
@@ -1632,7 +1681,7 @@ LETTERS FROM THE WILD
 Every day or so a raven finds you with a letter. Tap it to read it. It might tell of a wrecked caravan, a fallen star, a named beast, a traveler in trouble, or a bounty. The place is marked on your map for two days. All of them pay in silver and more.
 
 STRIDERS
-Tall slate-blue birds with coral crests roam meadows, blossom valleys, shores and deserts. Hold berries, wheat or bread and feed one, gently, until it trusts you. Tap it to ride: fast, high-jumping, and you can fight from the saddle. Tap Call by the minimap to whistle for it from anywhere above ground.
+Tall slate-blue birds with coral crests roam meadows, blossom valleys, shores and deserts. Hold out berries, wheat or bread and wait for one to come to you; feed it two or three times and it trusts you. Tap it to ride: fast, high-jumping, and you can fight from the saddle. Tap Call by the minimap to whistle for it from anywhere above ground.
 
 YOUR PARTY
 Ask people at your home to come with you: two at a time, three once your home is a town. Wardens and Masons soften the blows you take, Hunters shoot, Mystics heal you, Cooks feed you, Smiths make you hit harder, and Foragers find extra when you gather.
@@ -1693,13 +1742,17 @@ GARDENS
 Make a hoe (sticks and flint, or sticks and cobblestone at a bench). Aim at grass or dirt and tap Till. Hold Duskwheat Seeds (from tall grass, or wheat) or an Emberroot, aim at the farmland and tap Plant. Crops ripen in about half a day: faster in rain or with water (or a well) within four blocks, slowly in winter. Strike ripe crops to harvest: wheat gives seeds back. Fence your garden; gates open and close with Use.
 
 DEFENSES
-Fences and gates keep beasts out. Spike Traps hurt and slow anything hostile that walks over them, but never you or your people.
+Fences and gates keep beasts out, and keep your own animals in. Cinder hounds and crawlers won't cross water, so a stream is a fair hiding place. Spike Traps hurt and slow anything hostile that walks over them, but never you or your people.
 
 RIVERS, PONDS AND FISH
 Rivers and creeks wind through the land, and ponds lie in the meadows. Silverfin swim in them (fish with a rod, or strike them from the bank). Herons and turtles live by the water.
 
 PETS
-Wild cats and stray hounds wander the meadows and forests. Hold fish and tap Feed on a cat, or meat on a hound; it may take a few tries (cooked food works better). A hound fights beside you. A cat purrs and slowly heals you when you rest near it, and hisses when danger comes. Tap your pet to make it sit and stay, or follow. Feed it to heal it. Up to four.
+Wild cats and stray hounds wander the meadows and forests, and otters live by rivers and ponds. Hold what they like (any fish for cats and otters, any meat for hounds) and stand still, or push the stick only partway. They grow curious and come to you a few steps at a time; tap Feed when they're close. Cooked food wins them over faster: two meals instead of three. Rushing scares them off, but they tire if you keep after them. The words over a wild one tell you how it feels.
+A hound fights beside you. A cat purrs and slowly heals you when you rest near it, hisses when danger comes, and rides on your shoulder over water. An otter brings you fish. Tap one to make it stay or follow. Once a day, hold its favorite food and tap Treat: the more hearts, the more it helps. Open the Journal's Animals page to call them from anywhere, send them home, or change their names. Up to five, and a Strider besides.
+
+THE HERD
+Hold wheat, seeds or (for rams) berries, and a ram or duskfowl will follow you. Feed it twice and it's yours. It stays where you leave it, so lead it into a fenced yard or a Pasture (Build menu). Tap it to shear wool every two days or take eggs every day; if people live at your home, they gather both into the stockpile. Two of a kind may have young. In a finished Pasture, your people bring in animals themselves.
 
 THE SKY
 This is not our world. A great red sun and a small blue one cross the sky by day; three moons rise at night, and a ringed giant hangs always in the north-east.
@@ -1711,7 +1764,7 @@ FAR LANDS
 Travel more than about 300 paces from where you woke to find stranger country. The Ashlands: black basalt and ash, ember vents that glow and warm you, and cinder hounds at night. The Fungal Grove: giant red and blue mushrooms, glowing caps, shamblers and owls. Blossom Vale: pink trees, flowers, rams and crabs by the water. Ember glands from cinder hounds make torches by the handful.
 
 SANCTUM PUZZLES
-Every Sanctum's seal is bound to a puzzle; the tablet in its chamber tells you which. Glyph Lattice: wake every glyph. Rune Riddle: touch the runes the riddle names, in order. Wandering Echoes: lift all three echoes from their pedestals and the seal opens. Singing Stones: touch a stone to hear their song, then touch them back in the same order (a wrong note starts it over). Rune Wheels: tap each wheel to turn it until all four match the tablet's clue.
+Every Sanctum's seal is bound to a puzzle; the tablet in its chamber tells you which. Picture Wall: the wall shines a picture in gold, then hides it; touch the same stones to draw it again (a wrong touch costs nothing, and it shows you again). Rune Riddle: touch the runes the riddle names, in order. Wandering Echoes: lift all three echoes from their pedestals and the seal opens. Singing Stones: touch a stone to hear their song, then touch them back in the same order (a wrong note starts it over). Rune Wheels: tap each wheel to turn it until all four match the tablet's clue.
 
 BOATS
 Craft a boat at a workbench (6 planks, 2 sticks, 2 fiber). Hold it, aim at open water and tap Launch. Steer with the stick: boats are fast. Tap Ashore to step onto the nearest land; the boat stays where you left it. Walk up to it and tap Board to sail again. Strike an empty boat to pick it up. You can fish from a boat: hold the rod and aim at the water.
@@ -1746,7 +1799,7 @@ When the sun sets, the Hollows walk. They burn in daylight and avoid torchlight.
 
 SANCTUMS
 Beneath rings of mossy pillars, spiral stairs lead down into labyrinths. At the heart of each is a sealed altar and a puzzle:
-· Glyph panels: touching a glyph flips it and its four neighbors. Light them all.
+· Picture walls: watch the gold picture, then touch the same stones. Wait, and it shows again.
 · Runes: a tablet's riddle names the order to wake them. Read the rune names as you aim at them.
 · Echoes: three echoes sit on pedestals in the maze's dead ends. Lift all three and the seal opens by itself.
 Beware the pressure plates. Each altar gives you a Sigil: a new spell. Further Sanctums are harder, and deepen the spells you know.

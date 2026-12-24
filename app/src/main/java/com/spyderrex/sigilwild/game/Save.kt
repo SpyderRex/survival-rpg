@@ -223,7 +223,7 @@ object Save {
                         repeat(i.readInt()) { g.planted[i.readLong()] = i.readFloat() }
                         repeat(i.readInt()) {
                             val t = MobType.valueOf(i.readUTF()); val m = Mob(t, i.readFloat(), i.readFloat(), i.readFloat())
-                            m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = i.readBoolean(); m.tame = true
+                            m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = i.readBoolean(); m.tame = true; m.homeX = m.x; m.homeZ = m.z
                             g.mobs.add(m)
                         }
                         g.campLevel = i.readInt()

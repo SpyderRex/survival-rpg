@@ -286,6 +286,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             }
             for (s in g.signs.list) if (s.a > 0.03f) sign(s.x, s.y, s.z, s.text, s.color, s.a, true)
             for (m in g.signs.people()) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
+            for (n in g.wild.notes()) sign(n.x, n.y, n.z, n.text, n.color, n.a, false)
             g.signScreen = so
         }
         val dl = g.daylight
