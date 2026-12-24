@@ -418,7 +418,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             face = atan2(dz, dx); lureP += dt
             val near = if (herd) 1.9f else 2.3f
             if (lure > 0.35f && dist > near && (dist > 6f && (herd || ps > 1f) || lureP % 2.4f < 1.5f)) {
-                val a = toward(w, p.x, p.z, dt); purpose = false
+                // to your side, where you can see it, not behind your back
+                val a = toward(w, p.x - sin(p.yaw) * 1.1f, p.z + cos(p.yaw) * 1.1f, dt); purpose = false
                 if (!a.isNaN()) { val k = if (dist > 5f && (herd || ps > 1f)) 1.15f else if (herd) 0.7f else 0.45f; wantX = cos(a) * k; wantZ = sin(a) * k; face = Float.NaN; sure = path != null }
             }
             if (herd) { homeX = x; homeZ = z }

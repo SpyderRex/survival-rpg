@@ -1130,7 +1130,7 @@ private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
                     androidx.compose.foundation.text.BasicTextField(value = name, onValueChange = { name = it.take(14) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
                         textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.width(120.dp).background(Color(0x33000000), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
                     if (name.trim() != m.petName && name.isNotBlank()) Text("Save name", color = Gold, fontSize = 12.sp, modifier = Modifier.clickable { val n = name; vm.audio.click(); vm.post { it.wild.rename(m, n) } }.padding(horizontal = 8.dp, vertical = 4.dp))
-                    else Text("  ${m.type.title}  ${w.heartsOf(m)}", color = Color(0xFFFFA8C0), fontSize = 13.sp)
+                    else Text("  ${m.type.title.substringAfterLast(' ')}  ${w.heartsOf(m)}", color = Color(0xFFFFA8C0), fontSize = 13.sp)
                 }
                 Text(w.where(m).replaceFirstChar { it.uppercase() } + (if (m.herd) "" else "  ·  health ${maxOf(0, m.hp)}/${m.maxHp}"), color = Aether, fontSize = 12.sp)
                 Text(w.helps(m.type), color = Dim, fontSize = 11.sp)

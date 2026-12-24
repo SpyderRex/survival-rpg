@@ -691,6 +691,7 @@ class Game(val homeSeed: Int) {
         val inHand = hotbarItem()
         for (m in mobs) {
             if (m === mount) continue
+            if (m.type == MobType.RAVEN && underground) continue      // ravens wait for you up in the light
             m.bait = wild.baits(m, inHand)
             if (m.tame && dist2(m.x, m.z, player.x, player.z) > 60f * 60f) continue
             if (m.type.hostile && !m.dead && world.get(floor(m.x).toInt(), floor(m.y + 0.1f).toInt(), floor(m.z).toInt()) == B.SPIKES) {
@@ -3802,7 +3803,7 @@ class Game(val homeSeed: Int) {
             worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> " · building ${b.plan.title.lowercase()}" } ?: "") else null,
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
-            tipNow,
+            if (picture.wall != null) null else tipNow,      // nothing in front of the picture
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, events.line(),
