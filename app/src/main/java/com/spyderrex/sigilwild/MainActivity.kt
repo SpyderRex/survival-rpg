@@ -55,6 +55,26 @@ class MainActivity : ComponentActivity() {
         vm.closeMenu(); vm.closeChest()
         when (n) {
             "notips" -> vm.changeTips(false)
+            "need0" -> g.post { it.stats["star_stage"] = 2; it.stats["star_x"] = it.player.x.toInt() + 180; it.stats["star_z"] = it.player.z.toInt() + 60; it.graceT = 900f; it.difficulty = 0; it.time = 0.2f; it.hunger = 100f; it.thirst = 100f
+                val x = it.player.x.toInt() + 3; val z = it.player.z.toInt() + 3; val y = it.world.surfaceY(x, z) + 1; it.world.set(x, y, z, B.HEARTH); it.setHome(x, y, z); it.stockpile.add(B.PLANKS, 34); it.stockpile.add(I.IRON, 5)
+                val cx = x + 2; val cy = it.world.surfaceY(cx, z) + 1; val k = com.spyderrex.sigilwild.game.Game.pack(cx, cy, z); it.world.set(cx, cy, z, B.CHEST); it.marks[k] = B.CHEST; it.chests[k] = com.spyderrex.sigilwild.game.Inventory(18).also { c -> c.add(I.CLOTH, 3); c.add(B.GLASS, 7); c.add(I.COAL, 12) }
+                for (q in 0 until 4) it.npcs.add(com.spyderrex.sigilwild.game.Npcs.make(kotlin.random.Random(q)).also { n -> n.recruited = true; n.hutBuilt = true }) }
+            "need1" -> { g.post { it.give(I.IRON, 3) } }
+            "needs" -> vm.openNeeds()
+            "pins" -> g.post { it.needs.pin("make|${I.STEEL_SWORD}", 1, "Steel Longsword"); it.needs.pin("plan|${com.spyderrex.sigilwild.game.Plan.HOUSE.ordinal}", 1, "House"); it.needs.show("wren") }
+            "craft" -> { vm.openMenu(Menu.CRAFT); vm.craftTab = 2 }
+            "build" -> vm.openMenu(Menu.BUILD)
+            "box" -> g.post { it.openChest = it.chests.keys.first { k -> it.marks.containsKey(k) } }
+            "take" -> g.post { it.needs.takeAlong(it.needs.list().first()) }
+            "send" -> g.post { it.needs.send(it.needs.list().first()) }
+            "log" -> { vm.journalTab = 8; vm.openMenu(Menu.JOURNAL) }
+            "rain" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.RAIN; it.weatherAmt = 1f; it.camPitch = -0.25f }
+            "storm" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.STORM; it.weatherAmt = 1f; it.camPitch = -0.05f }
+            "snow" -> g.post { it.day = 24; it.weather = com.spyderrex.sigilwild.game.Weather.SNOW; it.weatherAmt = 1f; it.camPitch = -0.2f }
+            "clear" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.CLEAR; it.weatherAmt = 0f }
+            "bow" -> g.post { it.rain.begin(); it.camYaw = it.rain.bowYaw; it.camPitch = 0.12f }
+            "walk" -> g.post { it.input.moveY = 0.8f }
+            "fps" -> android.util.Log.i("SigilTest", "fps ${vm.settings.fps} scale ${vm.settings.scaleNow} errors ${vm.settings.errors} rain ${g.rain.count} weather ${g.weather} ${g.weatherAmt} hud=${g.hud?.need?.title} pin=${g.needs.trackKey}")
             "camp" -> g.post { val x = it.player.x.toInt(); val z = it.player.z.toInt(); val y = it.world.surfaceY(x, z) + 1
                 for (dz in -12..12) for (dx in -14..14) { for (dy in 0..24) it.world.set(x + dx, y + dy, z + dz, B.AIR); for (k in 1..3) it.world.set(x + dx, y - k, z + dz, if (k == 1) B.GRASS else B.DIRT) }
                 for ((i, id) in listOf(B.BENCH, B.FURNACE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.CHEST).withIndex()) it.world.set(x - 6 + i * 2, y, z - 5, id)
