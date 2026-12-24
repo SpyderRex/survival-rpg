@@ -67,10 +67,14 @@ class MainActivity : ComponentActivity() {
             "box" -> g.post { it.openChest = it.chests.keys.first { k -> it.marks.containsKey(k) } }
             "take" -> g.post { it.needs.takeAlong(it.needs.list().first()) }
             "send" -> g.post { it.needs.send(it.needs.list().first()) }
+            "logs" -> g.post { it.give(B.LOG, 12); it.give(B.COBBLE, 14); it.give(I.FIBER, 20); val x = it.player.x.toInt(); val z = it.player.z.toInt(); val y = it.world.surfaceY(x + 1, z + 1) + 1; it.world.set(x + 1, y, z + 1, B.BENCH); it.marks[com.spyderrex.sigilwild.game.Game.pack(x + 1, y, z + 1)] = B.BENCH; it.world.set(x, y, z + 1, B.LOOM); it.marks[com.spyderrex.sigilwild.game.Game.pack(x, y, z + 1)] = B.LOOM }
+            "tools" -> { vm.openMenu(Menu.CRAFT); vm.craftTab = 3 }
+            "make" -> g.post { val c = it.making.chain(com.spyderrex.sigilwild.game.Recipes.all.first { r -> r.out == I.STONE_PICK }, 1, it.stationsNear()); android.util.Log.i("SigilTest", "chain ${c?.before()}"); if (c != null) it.making.make(c) }
+            "roof" -> g.post { val x = it.player.x.toInt(); val z = it.player.z.toInt(); val y = it.player.y.toInt(); for (dz in -2..2) for (dx in -3..1) it.world.set(x + dx, y + 4, z + dz, B.PLANKS); it.camPitch = -0.1f }
             "log" -> { vm.journalTab = 8; vm.openMenu(Menu.JOURNAL) }
             "rain" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.RAIN; it.weatherAmt = 1f; it.camPitch = -0.25f }
             "storm" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.STORM; it.weatherAmt = 1f; it.camPitch = -0.05f }
-            "snow" -> g.post { it.day = 24; it.weather = com.spyderrex.sigilwild.game.Weather.SNOW; it.weatherAmt = 1f; it.camPitch = -0.2f }
+            "snow" -> g.post { it.day = 32; it.weather = com.spyderrex.sigilwild.game.Weather.SNOW; it.weatherAmt = 1f; it.camPitch = -0.2f }
             "clear" -> g.post { it.weather = com.spyderrex.sigilwild.game.Weather.CLEAR; it.weatherAmt = 0f }
             "bow" -> g.post { it.rain.begin(); it.camYaw = it.rain.bowYaw; it.camPitch = 0.12f }
             "walk" -> g.post { it.input.moveY = 0.8f }
