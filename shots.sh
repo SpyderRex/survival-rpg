@@ -6,9 +6,10 @@ adb install -r app/build/outputs/apk/release/*.apk
 shot() { adb exec-out screencap -p > shots/$1.png; }
 sc() { adb shell am start -n $A --activity-single-top --es scene $1 >/dev/null; sleep ${2:-4}; }
 adb shell am start -n $A; sleep 12; shot 00_title
-sc start 8; sc play 60; adb shell cmd statusbar collapse; sc notips 1; sc closed 2; sc wren 5; sc lift 28; shot 01_enter; sc starship 1; adb shell input tap 1510 100; sleep 2; shot 02_where; adb shell input tap 1510 100; sleep 1
-sc hole 3; sleep 20; shot 03_hole; sc tohole 20; sc knot 35; sc closed 2; shot 04_galaxy; sc stars 3; shot 05_sys; adb shell input keyevent BACK; sleep 1; sc landon 35; sc closed 4; shot 06_far; sc log 1
-adb shell input tap 1340 24; sleep 1; adb shell input keyevent HOME; sleep 6; adb shell am force-stop com.spyderrex.sigilwild; sleep 2; adb shell am start -n $A; sleep 12; adb shell input tap 1296 178; sleep 45; shot 07_back; sc log 1
-sc board 2; adb shell input tap 1170 280; sleep 4; shot 08_hold; adb shell input keyevent BACK; sleep 2; sc lift 28; adb shell input keyevent HOME; sleep 6; adb shell am force-stop com.spyderrex.sigilwild; sleep 2; adb shell am start -n $A; sleep 12; adb shell input tap 1296 178; sleep 20; shot 09_backspace; sc log 1
+sc start 8; sc play 60; adb shell cmd statusbar collapse; sc closed 2; sc shore 14; shot 01_wary; sc closed 1; sleep 6; shot 02_coming; sc feed 4; shot 03_ate; sc feed 5; sc closed 1; shot 04_tamed; sc log 1
+sc swim 4; shot 05_swim; sleep 3; sc stop 4; sc closed 1; shot 06_across; sc journal 2; adb shell input tap 330 118; sleep 2; shot 07_journal; adb shell input keyevent BACK; sleep 1
+sc pasture 6; sc closed 1; shot 08_pasture; sc journal 2; adb shell input tap 330 118; sleep 2; shot 09_animals; adb shell input keyevent BACK; sleep 1; sc log 1
+sc picture 22; shot 10_explain; sc closed 3; shot 11_shows; sleep 5; sc tap3 1; shot 12_drawing; sc wrong 1; shot 13_wrong; sleep 6; sc wrong 1; sleep 6; shot 14_outline; sc log 1
+adb shell input keyevent HOME; sleep 6; adb shell am force-stop com.spyderrex.sigilwild; sleep 2; adb shell am start -n $A; sleep 12; adb shell input tap 1296 178; sleep 25; shot 15_back; sc log 1
 adb logcat -d | grep SigilTest > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime" | tail -60 > shots/log.txt

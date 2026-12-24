@@ -62,6 +62,20 @@ class MainActivity : ComponentActivity() {
                 for (dx in 3..9) it.world.set(x + dx, y, z - 8, B.FENCE); it.world.set(x + 6, y, z - 8, B.GATE)
                 val m = com.spyderrex.sigilwild.game.Mob(com.spyderrex.sigilwild.game.MobType.SURVIVOR, x + 2.5f, y.toFloat(), z - 2.5f); m.npc = com.spyderrex.sigilwild.game.Npc("Mira Ashby", com.spyderrex.sigilwild.game.Trade.COOK, 3, 0, 0, true); it.mobs.add(m)
                 it.player.y = y.toFloat(); it.player.x = x + 0.5f; it.player.z = z + 0.5f; it.camYaw = -1.57f; it.camPitch = -0.2f; it.time = 0.3f; it.inv.add(B.PLANKS, 30); it.inv.add(I.IRON, 4) }
+            "shore" -> g.post { val q = it; val x = q.player.x.toInt(); val z = q.player.z.toInt(); val y = 60; fun set(a: Int, b: Int, c: Int, d: Int) { q.world.set(a, b, c, d) }
+                for (dz in -20..20) for (dx in -20..20) { for (yy in y - 4..y) set(x + dx, yy, z + dz, if (yy == y) B.GRASS else B.DIRT); for (yy in y + 1..95) set(x + dx, yy, z + dz, B.AIR) }
+                for (dz in -20..20) for (dx in 4..9) { set(x + dx, y, z + dz, B.WATER); set(x + dx, y - 1, z + dz, B.WATER); set(x + dx, y - 2, z + dz, B.SAND) }
+                q.player.x = x - 4.5f; q.player.y = y + 1.1f; q.player.z = z + 0.5f; q.mobs.clear(); q.time = 0.3f; q.camYaw = 0f; q.camPitch = -0.28f; q.hunger = 100f; q.thirst = 100f; q.graceT = 600f; q.difficulty = 0
+                fun add(t: com.spyderrex.sigilwild.game.MobType, a: Float, b: Float) = com.spyderrex.sigilwild.game.Mob(t, x + a, y + 1f, z + b).also { m -> q.mobs.add(m) }
+                add(com.spyderrex.sigilwild.game.MobType.CAT, 2.5f, 0.5f); val d = add(com.spyderrex.sigilwild.game.MobType.DUSKFOWL, 6f, -2f); for (k in 1..3) add(com.spyderrex.sigilwild.game.MobType.DUSKFOWL, 6f, -2f - k * 0.5f).also { m -> m.young = true; m.leader = d }; add(com.spyderrex.sigilwild.game.MobType.OTTER, 5.5f, 3f); add(com.spyderrex.sigilwild.game.MobType.RAM, 2f, -5f); add(com.spyderrex.sigilwild.game.MobType.HERON, 2.5f, 5f)
+                q.inv.add(I.COOKED_FISH, 9); q.inv.add(I.WHEAT, 9); q.holdItem(I.COOKED_FISH) }
+            "feed" -> g.post { it.wild.near()?.go?.invoke() }
+            "swim" -> g.post { it.camYaw = 0.9f; it.input.moveY = 0.8f; it.player.x += 6f }
+            "stop" -> g.post { it.input.moveY = 0f }
+            "pasture" -> g.post { val x = it.player.x.toInt(); val z = it.player.z.toInt(); val b = com.spyderrex.sigilwild.game.Building(com.spyderrex.sigilwild.game.Plan.PASTURE, x + 2, 61, z - 10, 1); b.remaining = 0; it.setHome(x - 3, 61, z + 4); it.world.set(x - 3, 61, z + 4, B.HEARTH); it.buildings.add(b); for (q in com.spyderrex.sigilwild.game.Plan.PASTURE.blocks(1)) it.world.set(b.x + q[0], b.y + q[1], b.z + q[2], q[3]); repeat(6) { _ -> it.day++; it.wild.dawn() }; it.camYaw = -0.9f; it.camPitch = -0.35f }
+            "picture" -> g.post { val s = com.spyderrex.sigilwild.engine.Sanctum.of(it.seed, 0, 0)!!; it.player.x = s.cx0 + 1.2f; it.player.z = s.cz0 + 2.6f; it.player.y = 12f; it.started = false; it.camYaw = -1.1f; it.camPitch = -0.05f }
+            "tap3" -> g.post { val p = it.picture; p.wall?.let { w -> val m = com.spyderrex.sigilwild.game.Picture.of(w).mask; (0 until 16).filter { i -> m and (1 shl i) != 0 }.take(4).forEach { i -> p.touch(w, i) } } }
+            "wrong" -> g.post { val p = it.picture; p.wall?.let { w -> val m = com.spyderrex.sigilwild.game.Picture.of(w).mask; p.touch(w, (0 until 16).first { i -> m and (1 shl i) == 0 }) } }
             "quick" -> vm.quickOpen = true
             "hold" -> g.post { it.holdItem(B.PLANKS); it.camPitch = -0.35f }
             "talk" -> g.post { it.putAway(); val m = it.mobs.first { q -> q.type.person }; it.camYaw = kotlin.math.atan2(m.z - it.player.z, m.x - it.player.x) - 0.02f; it.camPitch = -0.12f }
