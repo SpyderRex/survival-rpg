@@ -914,19 +914,21 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
         val focus = vm.craftStation
         val want = vm.craftItemFocus
         val q = vm.craftSearch.trim().lowercase()
-        val list = Recipes.all.filter { if (q.isNotEmpty()) I.name(it.out).lowercase().contains(q) else (tab == 0 || craftCategory(it.out) == tab || it.out == want) }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) }, { it.station !in stations }, { it.station }))
+        // what could be made from what you have, parts and all
+        val chains = remember(vm.tick / 8, stations) { val have = g.making.stock(); val m = HashMap<com.spyderrex.sigilwild.game.Recipe, com.spyderrex.sigilwild.game.Making.Chain>(); for (r in Recipes.all) if (r.station in stations && !r.inputs.all { (id, n) -> (have[id] ?: 0) >= n }) g.making.chain(r, 1, stations, have)?.let { m[r] = it }; m }
+        val list = Recipes.all.filter { if (q.isNotEmpty()) I.name(it.out).lowercase().contains(q) else (tab == 0 || craftCategory(it.out) == tab || it.out == want) }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) && it !in chains }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
-                val ok = g.canCraft(r, stations)
+                val ok = g.canCraft(r, stations); val chain = if (ok) null else chains[r]
                 val here = r.station in stations
                 val flash = remember { androidx.compose.animation.core.Animatable(0f) }
                 val scope = rememberCoroutineScope()
-                fun doCraft(n: Int) { vm.audio.click(); vm.post { it.craftMany(r, n) }; scope.launch { flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(600)) } }
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (flash.value > 0.01f) Color(0xFF7AD86A).copy(alpha = flash.value * 0.5f) else if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (want != 0 && r.out == want) 2.dp else 0.dp, if (want != 0 && r.out == want) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                fun doCraft(n: Int) { vm.audio.click(); if (chain != null) vm.post { it.making.make(chain) } else vm.post { it.craftMany(r, n) }; scope.launch { flash.snapTo(1f); flash.animateTo(0f, androidx.compose.animation.core.tween(600)) } }
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (flash.value > 0.01f) Color(0xFF7AD86A).copy(alpha = flash.value * 0.5f) else if (ok || chain != null) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (want != 0 && r.out == want) 2.dp else 0.dp, if (want != 0 && r.out == want) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(vm.icon(r.out), null, Modifier.size(30.dp), filterQuality = FilterQuality.None)
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${I.name(r.out)}" + (if (r.count > 1) " x${r.count}" else ""), color = if (ok) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("${I.name(r.out)}" + (if (r.count > 1) " x${r.count}" else ""), color = if (ok || chain != null) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         if (Gear.isGear(r.out)) Text(Gear.describe(r.out, 0).drop(1).take(2).joinToString("  ·  "), color = Dim, fontSize = 10.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             for ((id, n) in r.inputs) {
@@ -936,10 +938,11 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                             }
                             if (!here) Text("needs a " + Recipes.stationNames[r.station], color = Gold, fontSize = 11.sp)
                         }
+                        if (chain != null) Text("Makes ${chain.before()} first, from what you have", color = Color(0xFF9AE08A), fontSize = 11.sp)
                     }
-                    Button(onClick = { doCraft(1) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
+                    Button(onClick = { doCraft(1) }, enabled = ok || chain != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
                     Spacer(Modifier.width(4.dp))
-                    if (!ok && r.inputs.any { (id, n) -> g.craftHave(id) < n }) ListButton(vm, g, "make|${r.out}", I.name(r.out))
+                    if (chain == null && !ok && r.inputs.any { (id, n) -> g.craftHave(id) < n }) ListButton(vm, g, "make|${r.out}", I.name(r.out))
                     else OutlinedButton(onClick = { doCraft(5) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("×5", fontSize = 12.sp, color = Bone) }
                 }
             }
@@ -1619,6 +1622,7 @@ const val HELP = """NEW IN THIS VERSION
 · The job you're on shows small under your stats, with only what's still missing. Picking something up tells you how far along you are, and you're told when you have it all.
 · In camp, Take from camp packs what a job needs. A chest has Take what I need. Stash in camp leaves those things with you.
 · Your people help: each dawn they put some of the plainer things on your list in the stockpile. They can also carry what's in store out to the fallen ship.
+· Craft does the steps in between. If you have the logs and the stone for a pick, tap Craft and the planks and sticks are made on the way. The Needs page has Make buttons that do the same. Rare things are never used up without asking.
 · Where did I put it? At the bottom of the Needs page you can search your pack, every chest, the stockpile and your ship.
 · The Journal has a Log: messages and letters you want to read again.
 · Reinforcing, repairing and enchanting use what's in your camp's stores too.

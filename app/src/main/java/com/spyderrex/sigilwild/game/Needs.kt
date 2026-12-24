@@ -32,6 +32,7 @@ class Needs(private val g: Game) {
         private val WORTH = mapOf(B.LOG to 0.5f, B.PALE_LOG to 0.7f, B.PLANKS to 0.4f, I.STICK to 0.2f, B.COBBLE to 0.3f, B.STONE_BRICK to 0.5f, B.SAND to 0.3f, B.CLAY to 0.4f, B.GRAVEL to 0.3f, B.DIRT to 0.2f, B.THATCH to 0.4f, B.TIMBER to 0.5f, B.ROOF_TILES to 0.6f,
             I.FIBER to 0.4f, I.FLINT to 0.6f, I.COAL to 0.9f, B.IRON_ORE to 1.4f, I.IRON to 1.9f, B.GLASS to 1f, I.CLOTH to 2f, I.HIDE to 1.4f, I.LEATHER to 2f, I.WOOL to 1.4f, I.FEATHER to 0.8f, I.BONE to 0.8f, I.WHEAT to 0.6f, I.DUSKBERRY to 0.4f, B.TORCH to 0.4f, I.GLIMMER to 3.5f)
         const val DAY = 8f
+        private const val TIP = "Everything you still have to gather is in your Journal, on the Needs page, wherever you are. It knows what you carry and what's in your chests, and shows where to find the rest. Tap the list under your stats to open it."
     }
 
     // ------------------------------------------------------------------ the jobs
@@ -57,6 +58,8 @@ class Needs(private val g: Game) {
         for (t in g.tasks) if (!t.done && t.key.startsWith("gather_")) { val id = t.key.substring(7).toIntOrNull() ?: continue; out += Project("task_${t.key}", "Hearth task: ${t.title.replaceFirstChar { it.lowercase() }}", "today's task", "", listOf(Need(id, t.target, (g.stat(t.key) - t.start).coerceIn(0, t.target), true)), true, false) }
         return out.sortedBy { if (it.key.startsWith("task_")) 2 else if (it.pinned) 1 else 0 }
     }
+    /** For something you put on the list to make: what makes it, and how many times. */
+    fun recipeOf(p: Project): Pair<Recipe, Int>? = if (!p.key.startsWith("${PIN}make|")) null else recipe(p.key.substringAfterLast('|').toInt())?.let { it to max(1, g.stat(p.key)) }
     private fun recipe(id: Int) = Recipes.all.filter { it.out == id }.minByOrNull { it.station }
 
     // ------------------------------------------------------------------ putting things on the list
@@ -64,7 +67,7 @@ class Needs(private val g: Game) {
     fun pin(key: String, n: Int = 1, title: String) {
         val fresh = !has(key); g.stats[PIN + key] = if (fresh) n else g.stat(PIN + key) + n; show(PIN + key); stale()
         g.sound(Sfx.PICKUP); g.say(if (fresh) "$title is on your list." else "$title: ${g.stat(PIN + key)} on your list now.")
-        g.tip("needs", "Everything you still have to gather is in your Journal, on the Needs page, wherever you are. It knows what you carry and what's in your chests, and shows where to find the rest. Tap the list under your stats to open it.")
+        g.tip("needs", TIP)
     }
     fun drop(key: String) { g.stats.remove(if (key.startsWith(PIN)) key else PIN + key); g.stats.remove(SEE + (if (key.startsWith(PIN)) key else PIN + key)); stale() }
     /** Done with one of these: it comes off the list by itself. */
@@ -75,7 +78,7 @@ class Needs(private val g: Game) {
         if (g.stats.keys.any { it.startsWith("${PIN}ask|${n.name}|") }) return
         val k = "ask|${n.name}|${n.wantId}|${n.trade.ordinal}|${n.look}|${m.x.toInt()}.5|${m.z.toInt()}.5|${g.worlds.id}|${g.day}"
         g.stats[PIN + k] = n.wantN; show(PIN + k); stale(); g.say("${n.name.substringBefore(' ')}'s ${name(n.wantId).lowercase()}: it's on your list.")
-        g.tip("needs", "Everything you still have to gather is in your Journal, on the Needs page, wherever you are. It knows what you carry and what's in your chests, and shows where to find the rest. Tap the list under your stats to open it.")
+        g.tip("needs", TIP)
     }
     fun answered(name: String) { for (k in g.stats.keys.filter { it.startsWith("${PIN}ask|$name|") }) drop(k) }
     private fun keepWaiting() {
@@ -115,14 +118,14 @@ class Needs(private val g: Game) {
         if (pack >= n.left) return Guide.Step(if (n.left == 0) "Already put in." else "You have this with you.", null, Guide.NONE)
         val st = stored(n.id); val all = st.sumOf { it.n }
         if (all > 0 && p.carry) { val s = st.first(); val k = min(all, n.left - pack)
-            val txt = "$k more ${if (k == 1) "is" else "are"} in ${s.what}" + (if (st.size > 1) " and ${st.size - 1} other place${if (st.size > 2) "s" else ""}" else "") + ". Take ${if (k == 1) "it" else "them"} along."
+            val txt = "$k more ${if (k == 1) "is" else "are"} in ${s.what}" + (if (st.size > 1) " and ${st.size - 1} other place${if (st.size > 2) "s" else ""}" else "") + ". Take ${if (k == 1) "it" else "them"} along." + (if (all < n.left - pack) " That leaves ${n.left - pack - all} still to find or make." else "")
             return Guide.Step(txt, if (s.x.isNaN()) null else "Show me", Guide.GO, s.x, s.z, name = s.what) }
         if (pack + st.sumOf { if (it.home) it.n else 0 } >= n.left) return Guide.Step("You have this in store.", null, Guide.NONE)
         if (pack + all >= n.left) { val s = st.first { !it.home }; return Guide.Step("${s.n} in ${s.what} away from camp. Bring ${if (s.n == 1) "it" else "them"} home.", if (s.x.isNaN()) null else "Show me", Guide.GO, s.x, s.z, name = s.what) }
         val s = Guide.have(g, n.id, g.have(n.id) + n.left - pack - all, 0, true) ?: return Guide.Step("", null, Guide.NONE)
         // something you make: say from what, then where to start
-        val r = recipe(n.id); if (r == null || s.kind == Guide.CRAFT || s.text.startsWith("Gather") && s.text.contains(" ${name(n.id)}.")) return s
-        return Guide.Step("Made ${if (r.station == Recipes.HAND) "by hand" else "at a ${Recipes.stationNames[r.station]}"} from ${r.inputs.joinToString(" and ") { "${it.second} ${name(it.first)}" }}${if (r.count > 1) " (makes ${r.count})" else ""}. ${s.text}", s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
+        val r = recipe(n.id); if (r == null || s.kind == Guide.CRAFT || s.text.startsWith("Gather") && s.text.contains(" ${name(n.id)}")) return s
+        return Guide.Step("Made ${if (r.station == Recipes.HAND) "by hand" else "at a ${Recipes.stationNames[r.station]}"} from ${r.inputs.joinToString(" and ") { I.many(it.second, it.first) }}${if (r.count > 1) " (makes ${r.count})" else ""}. ${s.text}", s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
     }
 
     /** Fills your pack from the camp's stores with what a job wants carried. */
@@ -166,11 +169,12 @@ class Needs(private val g: Game) {
         // that's everything: say so once
         for (p in l) { val r = ready(p) && !p.key.startsWith("task_") && p.items.isNotEmpty(); if (r && done.add(p.key) && !first) { g.sound(Sfx.CHIME); g.say("That's everything for ${p.short}! ${p.then}") } else if (!r) done.remove(p.key) }
         first = false
+        if (l.any { !it.key.startsWith("task_") }) g.tip("needs", TIP)
         val p = l.filter { !it.key.startsWith("task_") }.maxByOrNull { g.stats[SEE + it.key] ?: if (it.pinned) 0 else 1 }?.takeIf { (g.stats[SEE + it.key] ?: if (it.pinned) 0 else 1) > 0 }
         trackKey = p?.key
         track = p?.let { pr ->
             val miss = pr.items.filter { got(pr, it) < it.n }; val spot = if (pr.hasSpot) "${sqrt(g.dist2(g.player.x, g.player.z, pr.x, pr.z)).toInt()}m ${g.dirName(pr.x - g.player.x, pr.z - g.player.z)}" else null
-            Track(pr.title, miss.take(4).map { intArrayOf(it.id, got(pr, it), it.n, if (pr.carry) stored(it.id).sumOf { s -> s.n } else 0) }, max(0, miss.size - 4), if (miss.isEmpty()) pr.then else null, miss.isEmpty()).let { tr -> if (spot != null) Track("${pr.title}  ·  $spot", tr.items, tr.more, tr.line, tr.ready) else tr }
+            Track(pr.title, miss.take(6).map { intArrayOf(it.id, got(pr, it), it.n, if (pr.carry) stored(it.id).sumOf { s -> s.n } else 0) }, max(0, miss.size - 6), if (miss.isEmpty()) pr.then else null, miss.isEmpty()).let { tr -> if (spot != null) Track("${pr.title}  ·  $spot", tr.items, tr.more, tr.line, tr.ready) else tr }
         }
     }
 
@@ -189,12 +193,13 @@ class Needs(private val g: Game) {
     fun dawn(days: Int = 1): String? {
         if (!help || !g.hasHome) return null
         var time = hands() * DAY * min(days, 6); if (time <= 0f) return null
-        val out = LinkedHashMap<Int, Int>(); var whose: Project? = null
-        for (p in list().sortedBy { if (it.key == trackKey) 0 else 1 }) { if (p.key.startsWith("task_")) continue
+        val news = ArrayList<String>()
+        for (p in list().sortedBy { if (it.key == trackKey) 0 else 1 }) { if (p.key.startsWith("task_")) continue; val out = ArrayList<String>()
             for (n in p.items) { val w = WORTH[n.id] ?: continue; val lack = n.left - g.inv.count(n.id) - stored(n.id).sumOf { it.n }; val k = min(lack, (time / w).toInt()); if (k <= 0) continue
-                val left = g.stockpile.add(n.id, k); if (k - left <= 0) continue; time -= (k - left) * w; out[n.id] = (out[n.id] ?: 0) + k - left; if (whose == null) whose = p } }
-        stale(); if (out.isEmpty()) return null
-        return "Your people gathered ${out.entries.joinToString(", ") { "${it.value} ${name(it.key)}" }} for ${whose!!.short}. It's in the stockpile."
+                val left = g.stockpile.add(n.id, k); if (k - left <= 0) continue; time -= (k - left) * w; out += I.many(k - left, n.id) }
+            if (out.isNotEmpty()) news += "${out.joinToString(", ")} for ${p.short}" }
+        stale(); if (news.isEmpty()) return null
+        return "Your people gathered ${news.joinToString("; ")}. It's in the stockpile."
     }
 
     /** Somebody carries what's in store out to the fallen ship for you. */
@@ -212,7 +217,7 @@ class Needs(private val g: Game) {
         val took = ArrayList<String>()
         for ((i, n) in p.items.withIndex()) { val ask = max(0, n.left - g.inv.count(n.id)); var want = ask; val a = min(want, g.stockpile.count(n.id)); g.stockpile.remove(n.id, a); want -= a
             for ((k, c) in g.chests) { if (want <= 0) break; if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue; val b = min(c.count(n.id), want); if (b > 0) { c.remove(n.id, b); want -= b } }
-            val k = ask - want; if (k > 0) { g.bump("run_$i", k); took += "$k ${name(n.id)}" } }
+            val k = ask - want; if (k > 0) { g.bump("run_$i", k); took += I.many(k, n.id) } }
         val far = sqrt(g.dist2(g.homeX.toFloat(), g.homeZ.toFloat(), p.x, p.z)); runT = (far / 3.5f).coerceIn(40f, 240f); g.stats["run_t"] = (runT * 10).toInt()
         val who = g.npcs.filter { !it.following }.random(g.rnd).name.substringBefore(' ')
         g.sound(Sfx.TALK); g.say("$who sets off for the ship with ${took.joinToString(", ")}."); stale()
@@ -220,7 +225,7 @@ class Needs(private val g: Game) {
     private fun arrive() {
         val v = g.voyage; for ((i, n) in v.mending().withIndex()) { val k = g.stat("run_$i"); if (k > 0) { g.stats.remove("run_$i"); g.bump("mend_$i", k); val over = max(0, n.put + k - n.n); if (over > 0) g.stockpile.add(n.id, over) } }
         stale(); val left = v.mending().filter { it.left > 0 }
-        g.sound(Sfx.CHIME); g.say(if (left.isEmpty()) "Everything has reached the ship. Go to her and tap Mend: she's ready to wake." else "Your things have reached the ship. She still needs ${left.joinToString(", ") { "${it.left} ${name(it.id)}" }}.")
+        g.sound(Sfx.CHIME); g.say(if (left.isEmpty()) "Everything has reached the ship. Go to her and tap Mend: she's ready to wake." else "Your things have reached the ship. She still needs ${left.joinToString(", ") { I.many(it.left, it.id) }}.")
     }
 
     // ------------------------------------------------------------------ where did I put it?
