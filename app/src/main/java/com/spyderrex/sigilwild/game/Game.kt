@@ -2396,7 +2396,7 @@ class Game(val homeSeed: Int) {
         val fy = if (fpView) camYaw else player.yaw
         var best: Mob? = null; var bd = 1e9f
         for (m in mobs) {
-            if (m.dead || m.type.person || m.tame) continue
+            if (m.dead || m.type.person || m.tame || m.bait || m.trust > 0f) continue
             val dx = m.x - player.x; val dz = m.z - player.z; val d = sqrt(dx * dx + dz * dz)
             if (d - m.halfW > gs.reach.coerceAtMost(4f) + 0.8f || abs(m.y - player.y) > 2.5f) continue
             var da = abs(atan2(dz, dx) - fy) % 6.2832f; if (da > 3.1416f) da = 6.2832f - da
