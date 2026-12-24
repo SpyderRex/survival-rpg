@@ -305,7 +305,7 @@ private fun PlayLayer(vm: GameVM) {
                 }
             }
         }
-        hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
+        hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).widthIn(max = 176.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
