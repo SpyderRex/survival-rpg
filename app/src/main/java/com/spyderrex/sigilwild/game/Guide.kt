@@ -43,10 +43,13 @@ object Guide {
             else Step("Your crops are still growing (about half a day; faster with rain or water close by). Plant more while you wait.", null, NONE)
         }
         is Goal.Tame -> {
-            val m = g.mobs.filter { !it.tame && !it.dead && (it.type == MobType.CAT || it.type == MobType.DOG) }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }
-            val food = if (m?.type == MobType.CAT) "fish" else "meat"
-            if (m != null) Step("A ${m.type.title.lowercase()} is nearby. Hold some $food, walk up to it and tap Feed (it may take a few tries).", "Show me", GO, m.x, m.z, name = m.type.title)
-            else Step("Wild cats and stray hounds roam meadows and forests. Carry fish (cats) or meat (hounds) and look around.", null, NONE)
+            val m = g.mobs.filter { !it.tame && !it.dead && (it.type == MobType.CAT || it.type == MobType.DOG || it.type == MobType.OTTER) }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }
+            val food = if (m?.type == MobType.DOG) "meat" else "fish"
+            if (m != null && !g.wild.has(m.type)) Step("A ${m.type.title.lowercase()} is nearby. Bring some $food and it will come to you.", "Show me", GO, m.x, m.z, name = m.type.title)
+            else if (m != null && m.distTo(g.player) > 12f) Step("A ${m.type.title.lowercase()} is nearby. Go toward it gently; rushing at it scares it off.", "Show me", GO, m.x, m.z, name = m.type.title)
+            else if (m != null && !m.bait) Step("Hold your $food in your hand, so the ${m.type.title.lowercase()} can see it.", "Hold it", HOLD, item = (0 until g.inv.size).firstOrNull { g.inv.counts[it] > 0 && g.inv.ids[it] in g.wild.food(m.type) }?.let { g.inv.ids[it] } ?: 0)
+            else if (m != null) Step(if (m.distTo(g.player) < 4.2f) "It's close enough: tap Feed. Two or three meals and it's yours." else "Stand still and wait. It will come to you, a few steps at a time.", null, NONE)
+            else Step("Wild cats and stray hounds roam meadows and forests, and otters play by the rivers. Carry fish (cats, otters) or meat (hounds) and look around.", null, NONE)
         }
         is Goal.Text -> Step(goal.text, null, NONE)
     }

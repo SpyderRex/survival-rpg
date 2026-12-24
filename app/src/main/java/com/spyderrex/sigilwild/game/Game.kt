@@ -418,7 +418,7 @@ class Game(val homeSeed: Int) {
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
     val deep = Deep(this); val sky = Sky(this); val signs = Signs(this)
-    val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this)
+    val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this)
     fun dayMul() = worlds.planet?.dayMul ?: 1f
     /** Blessings of the worlds whose Hearts you've woken. */
     fun gift(k: com.spyderrex.sigilwild.engine.WorldKind) = min(3, stat("gift_${k.name}"))
@@ -686,8 +686,11 @@ class Game(val homeSeed: Int) {
         if (slowT > 0) slowT -= dt
         // ---- creatures
         spawning(dt)
+        Sense.tokens = 2
+        val inHand = hotbarItem()
         for (m in mobs) {
             if (m === mount) continue
+            m.bait = wild.baits(m, inHand)
             if (m.tame && dist2(m.x, m.z, player.x, player.z) > 60f * 60f) continue
             if (m.type.hostile && !m.dead && world.get(floor(m.x).toInt(), floor(m.y + 0.1f).toInt(), floor(m.z).toInt()) == B.SPIKES) {
                 m.dotAcc += dt * 9f; m.slowT = maxOf(m.slowT, 0.5f)
@@ -721,7 +724,7 @@ class Game(val homeSeed: Int) {
         stepChimes(dt)
         stepGarden(dt)
         ambientLife(dt)
-        stepPets(dt)
+        wild.step(dt)
         if (needsMarkScan) scanMarks()
         explore(dt)
         dungeons(dt)
@@ -847,7 +850,7 @@ class Game(val homeSeed: Int) {
         if (m === mount) return
         if (underground) { say("${m.petName} won't come underground."); return }
         m.sitting = false; sound(Sfx.CHIME, pitch = 1.8f)
-        if (dist2(m.x, m.z, player.x, player.z) > 14f * 14f || abs(m.y - player.y) > 6f) { m.x = player.x - cos(camYaw) * 3f; m.z = player.z - sin(camYaw) * 3f; m.y = player.y + 1f; var gd = 0; while (!m.free(world, m.x, m.y, m.z) && gd++ < 12) m.y += 1f }
+        if (dist2(m.x, m.z, player.x, player.z) > 14f * 14f || abs(m.y - player.y) > 6f) { val s = Sense.dry(world, m, player.x - cos(camYaw) * 3f, player.y, player.z - sin(camYaw) * 3f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle(); var gd = 0; while (!m.free(world, m.x, m.y, m.z) && gd++ < 12) m.y += 1f }
         say("You whistle, and ${m.petName} comes running.")
     }
 
@@ -1005,9 +1008,9 @@ class Game(val homeSeed: Int) {
         talkMob = null
         if (lastTalkT > 0f) lastTalkT -= frameDt
         for (m in mobs) {
-            if (m.dead) continue
+            if (m.dead || m.perch == 1) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; m.attend = 1.6f }; continue }
+            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; if (m.npc?.following != true || player.vx * player.vx + player.vz * player.vz < 1f) m.attend = 1.6f }; continue }
             if (t in 0f..best && m.distTo(player) - m.halfW < gs.reach.coerceAtMost(7f) + 0.4f) { best = t; targetMob = m }
         }
         // where a held block would land
@@ -1350,7 +1353,7 @@ class Game(val homeSeed: Int) {
             MobType.FISH -> { give(I.RAW_FISH, 1 + (if (rnd.nextFloat() < 0.3f) 1 else 0)); gainXp(1) }
             MobType.TURTLE -> { give(I.RAW_MEAT, 1); give(B.REED, 2); gainXp(2) }
             MobType.HERON -> { give(I.FEATHER, 2 + rnd.nextInt(2)); give(I.RAW_MEAT, 1); gainXp(1) }
-            MobType.CAT, MobType.DOG -> { give(I.FUR, 1); gainXp(1) }
+            MobType.CAT, MobType.DOG, MobType.OTTER -> { give(I.FUR, 1); gainXp(1) }
             MobType.OWL -> { give(I.FEATHER, 2 + rnd.nextInt(3)); gainXp(1) }
             MobType.NEWT -> { give(I.EMBER_GLAND, 1); gainXp(2) }
             MobType.SHAMBLER -> { give(B.MUSHROOM, 3 + rnd.nextInt(3)); if (rnd.nextFloat() < 0.4f) give(I.GLIMMER, 1); gainXp(4) }
@@ -1445,12 +1448,7 @@ class Game(val homeSeed: Int) {
         if (mount != null && person == null && !block) return WorldAct("Get\ndown") { getDown() }
         if (riding != null) return WorldAct("Ashore") { dismount() }
         if (person != null) return WorldAct(if (person.type == MobType.RAVEN) "Letter" else "Talk") { lastTalkT = 0f; talk(person) }
-        targetMob?.let { m ->
-            if (!m.dead && petFood(m.type).isNotEmpty() && dist2(m.x, m.z, player.x, player.z) < 20f) {
-                val hungry = !m.tame || m.hp < m.maxHp && (0 until inv.size).any { inv.counts[it] > 0 && inv.ids[it] in petFood(m.type) }
-                return WorldAct(if (hungry) "Feed" else if (m.type == MobType.STRIDER) "Ride" else if (m.sitting) "Follow" else "Stay") { petUse(m, hotbarItem()) }
-            }
-        }
+        targetMob?.let { m -> wild.act(m)?.let { return it } }
         if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
@@ -1461,8 +1459,9 @@ class Game(val homeSeed: Int) {
         if (near) {
             // nothing under the crosshair: whoever or whatever is right beside you
             mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { m -> return WorldAct(if (m.type == MobType.RAVEN) "Letter" else "Talk") { talk(m) } }
+            wild.near()?.let { return it }
             nearBlock()?.let { q -> return WorldAct(gateLabel(q[0], q[2], q[3]) ?: blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
-            strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { petUse(m, 0) } }
+            strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { ride(m) } }
         }
         if (ray.water && (!ray.hit || ray.dist > 0f)) return WorldAct("Drink") {
             var filled = 0
@@ -2067,80 +2066,14 @@ class Game(val homeSeed: Int) {
         sound(Sfx.DOOR, x + 0.5f, z + 0.5f, 1.2f)
     }
 
-    // ======== pets ========
-    private val petNames = listOf("Ash", "Bramble", "Cinder", "Dusk", "Ember", "Fen", "Grim", "Hollow", "Ivy", "Juniper", "Kestrel", "Loam", "Moth", "Nettle", "Onyx", "Pip", "Quill", "Rook", "Soot", "Thistle", "Umber", "Vesper", "Wick", "Yarrow")
+    // ======== pets (see Wild) ========
     val pets: List<Mob> get() = mobs.filter { it.tame && !it.dead }
-    private var hissT = 0f
-
-    private fun petFood(t: MobType): IntArray = when (t) {
-        MobType.CAT -> intArrayOf(I.RAW_FISH, I.COOKED_FISH, I.DRIED_FISH); MobType.DOG -> intArrayOf(I.RAW_MEAT, I.COOKED_MEAT, I.JERKY)
-        MobType.STRIDER -> intArrayOf(I.DUSKBERRY, I.WHEAT, I.BREAD, I.EMBERROOT); else -> IntArray(0) }
-    private fun petUse(m: Mob, held: Int): Boolean {
-        if (m.type != MobType.CAT && m.type != MobType.DOG && m.type != MobType.STRIDER) return false
-        if (dist2(m.x, m.z, player.x, player.z) > 20f) return false
-        // feed them from the pack: no need to hold the food
-        val fs = petFood(m.type).let { list -> if (held in list) selected else (0 until inv.size).firstOrNull { inv.counts[it] > 0 && inv.ids[it] in list } ?: -1 }
-        val held = if (fs >= 0) inv.ids[fs] else 0
-        val food = fs >= 0
-        if (m.tame) {
-            if (food && m.hp < m.maxHp) { inv.takeFrom(fs); m.hp = m.maxHp; pop(m.x, m.y + 1f, m.z, "♥", 0xFFFF7AA0.toInt()); say("${m.petName} eats happily and looks healthier."); return true }
-            if (m.type == MobType.STRIDER) { if (riding != null || dead) return true; mount = m; m.sitting = false; m.hasGoal = false; player.x = m.x; player.z = m.z; player.y = m.y; cancelAct(); bump("ride"); say("You swing up onto ${m.petName}'s back."); tip("ride", "You're riding! A Strider runs much faster than you can, jumps higher, and you can fight from the saddle. Tap Get down to dismount, and Call (by the minimap) to whistle for your Strider from anywhere above ground."); return true }
-            m.sitting = !m.sitting; m.hasGoal = false
-            say(if (m.sitting) "${m.petName} sits and stays here." else "${m.petName} gets up to follow you.")
-            pop(m.x, m.y + 1f, m.z, if (m.sitting) "stay" else "follow", 0xFFE8E0C8.toInt())
-            return true
-        }
-        if (!food && m.type == MobType.STRIDER) { say("The Strider tilts its long head at you. It might like berries, wheat or bread."); return true }
-        if (!food) { say(if (m.type == MobType.CAT) "The wild cat watches you. Perhaps it would like some fish." else "The stray hound eyes you. Perhaps it would like some meat."); return true }
-        if (pets.size >= 4) { say("You already have four companions to feed."); return true }
-        inv.takeFrom(fs)
-        sound(Sfx.EAT, m.x, m.z)
-        val cooked = held == I.COOKED_FISH || held == I.COOKED_MEAT || held == I.JERKY || held == I.DRIED_FISH
-        if (rnd.nextFloat() < (if (cooked) 0.55f else 0.35f) + skillLv(Skill.SURVIVAL) * 0.02f) {
-            m.tame = true; m.aggro = false; m.flee = 0f; m.sitting = false; m.hp = m.maxHp
-            m.petName = petNames.filter { n -> pets.none { it.petName == n } }.random(rnd)
-            sound(Sfx.CHIME, m.x, m.z)
-            for (i in 0 until 10) particles.add(Particle(m.x + rnd.nextFloat() - 0.5f, m.y + 0.6f + rnd.nextFloat() * 0.5f, m.z + rnd.nextFloat() - 0.5f, 0f, 1.2f, 0f, 1f, 0xFFFF7AA0.toInt(), 0.08f, -0.5f, true))
-            bump("tame"); gainXp(5)
-            if (m.type == MobType.STRIDER) { say("The Strider lowers its neck and lets you touch its crest. You name it ${m.petName}. Tap it to ride."); return true }
-            say(if (m.type == MobType.CAT) "The cat curls around your legs. You name her ${m.petName}. Cats purr and heal you a little when you rest near them, and hiss when danger comes." else "The hound wags its tail. You name him ${m.petName}. Hounds fight beside you.")
-            tip("pets", "Tap your pet to make it sit and stay, or follow. Feed it its favorite food to heal it. You can keep up to four.")
-        } else { m.flee = 0f; pop(m.x, m.y + 1f, m.z, "…", 0xFFE8E0C8.toInt()); say("It eats, and watches you warily. Try again.") }
+    fun ride(m: Mob): Boolean {
+        if (riding != null || dead) return true
+        mount = m; m.sitting = false; m.hasGoal = false; player.x = m.x; player.z = m.z; player.y = m.y; cancelAct(); bump("ride")
+        say("You swing up onto ${m.petName}'s back.")
+        tip("ride", "You're riding! A Strider runs much faster than you can, jumps higher, and you can fight from the saddle. Tap Get down to dismount, and Call (by the minimap) to whistle for your Strider from anywhere above ground.")
         return true
-    }
-
-    private fun stepPets(dt: Float) {
-        hissT -= dt
-        for (m in mobs) {
-            if (!m.tame || m.dead || m === mount) continue
-            m.petCd -= dt
-            val d2p = dist2(m.x, m.z, player.x, player.z)
-            // never lose them: they catch up when left far behind
-            if (!m.sitting && !(m.type == MobType.STRIDER && underground) && (d2p > 30f * 30f || abs(m.y - player.y) > 12f) && riding == null && !sky.flying) { m.x = player.x - cos(camYaw) * 1.5f; m.z = player.z - sin(camYaw) * 1.5f; m.y = player.y + 0.2f; m.vx = 0f; m.vz = 0f; m.vy = 0f }
-            m.hasGoal = false
-            if (m.type == MobType.DOG && !m.sitting) {
-                val foe = mobs.filter { !it.dead && it.type.hostile && dist2(it.x, it.z, m.x, m.z) < 12f * 12f && dist2(it.x, it.z, player.x, player.z) < 18f * 18f }.minByOrNull { dist2(it.x, it.z, m.x, m.z) }
-                if (foe != null) {
-                    m.hasGoal = true; m.goalX = foe.x; m.goalZ = foe.z
-                    if (dist2(foe.x, foe.z, m.x, m.z) < 2.4f * 2.4f && m.petCd <= 0f) {
-                        m.petCd = 0.9f; m.attackAnim = 1f
-                        foe.hp -= 6 + level / 2; foe.hurt = 0.3f; foe.aggro = true
-                        sound(Sfx.HIT, foe.x, foe.z, 1.2f)
-                        if (foe.hp <= 0) kill(foe)
-                    }
-                }
-            }
-            if (m.type == MobType.CAT) {
-                // purring heals you a little when there is no fight near
-                if (d2p < 36f && mobs.none { it.type.hostile && it.aggro && !it.dead && dist2(it.x, it.z, player.x, player.z) < 400f }) hp = min(maxHp.toFloat(), hp + 0.35f * dt)
-                if (hissT <= 0f) mobs.firstOrNull { it.type.hostile && !it.dead && dist2(it.x, it.z, player.x, player.z) < 22f * 22f && dist2(it.x, it.z, player.x, player.z) > 8f * 8f }?.let {
-                    hissT = 40f; pop(m.x, m.y + 0.8f, m.z, "hiss!", 0xFFFFB060.toInt())
-                    say("${m.petName} hisses toward the ${dirName(it.x - player.x, it.z - player.z)}. Something is coming.")
-                }
-            }
-            // hostiles that reach a pet wound it a little; it flees to you when hurt
-            for (f in mobs) if (f.type.hostile && !f.dead && f.aggro && dist2(f.x, f.z, m.x, m.z) < 2f && f.attackCd > 0.9f && rnd.nextFloat() < dt * 2) { m.hp -= f.damage / 2; m.hurt = 0.3f; if (m.hp <= 0) { m.dead = true; say("${m.petName} has fallen. You will miss them.") } }
-        }
     }
 
     // ======== camp: building tasks, level by level ========
@@ -2320,7 +2253,7 @@ class Game(val homeSeed: Int) {
         // creatures along the ray (a little generous: they're small on a phone)
         var bestM: Mob? = null; var bt = if (hit.hit) hit.dist else camBack + 60f
         for (mb in mobs) {
-            if (mb.dead || mb === mount) continue
+            if (mb.dead || mb === mount || mb.perch == 1) continue
             val pad = 0.35f
             val t = rayBoxD(ox, oy, oz, dx, dy, dz, mb.x - mb.halfW - pad, mb.y - 0.2f, mb.z - mb.halfW - pad, mb.x + mb.halfW + pad, mb.y + mb.height + 0.3f, mb.z + mb.halfW + pad)
             if (t in 0f..bt) { bt = t; bestM = mb }
@@ -2330,7 +2263,9 @@ class Game(val homeSeed: Int) {
             val mb = bestM
             actMob = mb; actStuckT = 0f; actAge = 0f
             markX = mb.x; markY = mb.y + mb.height + 0.4f; markZ = mb.z; markT = 0.6f
-            val pet = mb.type == MobType.CAT || mb.type == MobType.DOG || mb.type == MobType.STRIDER
+            val pet = wild.friend(mb.type) || wild.herdKind(mb.type) && held in wild.food(mb.type)
+            // going up to a wild one: its food in your hand, and a soft step
+            if (pet && !mb.tame && !mb.aggro && held !in wild.food(mb.type)) (0 until inv.size).firstOrNull { inv.counts[it] > 0 && inv.ids[it] in wild.food(mb.type) }?.let { selected = it; say("You hold out the ${I.name(inv.ids[it]).lowercase()}, and go gently.") }
             actItem = false
             actKind = if (mb.type.person || mb.tame || (pet && !mb.aggro)) Act.USE else Act.STRIKE
             actLabel = when { mb.type.person -> "Going to talk to ${mb.title}"; actKind == Act.USE -> "Going to ${mb.title}"; mb.type.hostile -> "Fighting the ${mb.title.lowercase()}"; else -> "Hunting the ${mb.title.lowercase()}" }
@@ -2390,7 +2325,7 @@ class Game(val homeSeed: Int) {
     private fun actReach(): Float = when {
         actKind == Act.WALK -> 0.9f
         actMob != null && actKind == Act.STRIKE -> if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) 22f else (gs.reach.coerceAtMost(4f) + (actMob?.halfW ?: 0f) - 0.2f).coerceAtLeast(1.6f)
-        actMob != null -> 2.6f
+        actMob != null -> if (actMob?.tame == false && actMob?.type?.person == false) 3.9f else 2.6f
         else -> 3.4f
     }
 
@@ -2414,7 +2349,8 @@ class Game(val homeSeed: Int) {
         if (actStuckT > 2.2f) { say("Can't find a way there."); cancelAct(); return null }
         val wx = dx / d; val wz = dz / d
         val fwX = cos(camYaw); val fwZ = sin(camYaw); val rtX = -sin(camYaw); val rtZ = cos(camYaw)
-        val k = if (d > 6f) 1f else 0.75f
+        val gentle = mb != null && !mb.tame && !mb.type.person && actKind == Act.USE && d < 13f
+        val k = if (gentle) 0.5f else if (d > 6f) 1f else 0.75f
         if (actStuckT > 0.35f && player.onGround) autoJump = true
         return floatArrayOf((wx * rtX + wz * rtZ) * k, (wx * fwX + wz * fwZ) * k)
     }
@@ -2738,8 +2674,9 @@ class Game(val homeSeed: Int) {
         }
         val y = surf + 1
         // fish in rivers, ponds, lakes and the sea
-        if (world.get(x, surf, z) == B.WATER) {
-            if (world.get(x, surf - 1, z) == B.WATER && mobs.count { it.type == MobType.FISH } < 7) repeat(1 + rnd.nextInt(3)) { mobs.add(Mob(MobType.FISH, x + 0.5f + rnd.nextFloat() - 0.5f, surf - 0.6f, z + 0.5f + rnd.nextFloat() - 0.5f)) }
+        val wy = world.waterY(x, z)
+        if (wy > 0) {
+            if (mobs.count { it.type == MobType.FISH } < 7) repeat(if (wy - surf > 1) 1 + rnd.nextInt(3) else 1) { mobs.add(Mob(MobType.FISH, x + 0.3f + rnd.nextFloat() * 0.4f, wy + 0.3f, z + 0.3f + rnd.nextFloat() * 0.4f)) }
             return
         }
         if (world.get(x, y, z) != B.AIR) return
@@ -2774,13 +2711,17 @@ class Game(val homeSeed: Int) {
             }
             // striders on open ground, once you've found your feet
             if ((bio == Biome.PLAINS || bio == Biome.BLOSSOM || bio == Biome.SHORE || bio == Biome.DESERT) && day >= 2 && rnd.nextFloat() < 0.07f && mobs.none { it.type == MobType.STRIDER }) {
-                mobs.add(Mob(MobType.STRIDER, x + 0.5f, y.toFloat(), z + 0.5f)); tip("strider", "That tall crested bird is a Strider. Hold duskberries, wheat or bread, walk up gently and feed it. Win its trust and you can ride it."); return
+                mobs.add(Mob(MobType.STRIDER, x + 0.5f, y.toFloat(), z + 0.5f)); tip("strider", "That tall crested bird is a Strider. Hold out duskberries, wheat or bread and wait: it will come to you, a few steps at a time. Feed it two or three times and you can ride it."); return
             }
             // turtles and herons by fresh water
             if (rnd.nextFloat() < 0.25f) {
                 var wet = false
-                loop@ for (dz in -5..5 step 2) for (dx in -5..5 step 2) if (world.get(x + dx, world.surfaceY(x + dx, z + dz), z + dz) == B.WATER) { wet = true; break@loop }
-                if (wet) { mobs.add(Mob(if (rnd.nextFloat() < 0.5f) MobType.TURTLE else MobType.HERON, x + 0.5f, y.toFloat(), z + 0.5f)); return }
+                loop@ for (dz in -5..5 step 2) for (dx in -5..5 step 2) if (world.waterY(x + dx, z + dz) > 0) { wet = true; break@loop }
+                if (wet) {
+                    val q = rnd.nextFloat()
+                    val t = if (q < 0.3f && mobs.none { it.type == MobType.OTTER && !it.tame }) MobType.OTTER else if (q < 0.55f) MobType.TURTLE else if (q < 0.8f) MobType.HERON else MobType.DUSKFOWL
+                    repeat(if (t == MobType.DUSKFOWL) 2 else 1) { k -> mobs.add(Mob(t, x + 0.5f + k * 0.7f, y.toFloat(), z + 0.5f)) }; return
+                }
             }
             val r = rnd.nextFloat()
             val t = when (bio) {
@@ -3179,7 +3120,7 @@ class Game(val homeSeed: Int) {
     fun travelDeep(x: Float, y: Float, z: Float) {
         riding = null; mount?.let { it.sitting = true }; mount = null; delve.climbing = false; cancelAct(); planMode = null
         player.x = x; player.y = y; player.z = z; player.vx = 0f; player.vy = 0f; player.vz = 0f; player.fallSpeed = 0f
-        for (m in mobs) if (m.tame && !m.sitting || m.npc?.following == true) { m.x = x - 0.8f; m.z = z + 0.6f; m.y = y; m.hasGoal = false }
+        for (m in mobs) if (m.tame && !m.herd && !m.sitting || m.npc?.following == true) { m.x = x - 0.8f; m.z = z + 0.6f; m.y = y; m.perch = 0; m.settle() }
         started = false; graceT = max(graceT, 3f); openChest = Long.MIN_VALUE
         burst.cinema = 0f
     }
@@ -3187,7 +3128,7 @@ class Game(val homeSeed: Int) {
         riding = null; delve.climbing = false; cancelAct()
         player.x = x; player.z = z; player.y = y; player.vx = 0f; player.vy = 0f; player.vz = 0f
         var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 20) player.y += 1f
-        for (m in mobs) if (m.tame && !m.sitting) { m.x = x - 1f; m.z = z; m.y = player.y }
+        for (m in mobs) if (m.tame && !m.herd && !m.sitting) { val s = Sense.dry(world, m, x - 1f, player.y, z); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.perch = 0; m.settle() }
         for (i in 0 until 30) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 1f, 0xFF5AE0F0.toInt(), 0.1f, 1f, true))
         if (!world.ready(floor(x).toInt(), floor(z).toInt())) started = false
         graceT = max(graceT, 3f)
@@ -3390,11 +3331,12 @@ class Game(val homeSeed: Int) {
                 else if (nearHome && world.ready(homeX + 3, homeZ + 3)) {
                     val a = (n.look % 628) / 100f
                     val x = homeX + 0.5f + cos(a) * 4f; val z = homeZ + 0.5f + sin(a) * 4f
-                    mobs.add(Mob(MobType.SURVIVOR, x, world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = n })
+                    mobs.add(Mob(MobType.SURVIVOR, x, world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = n; if (!Sense.ground(world, x, z)) { val s = Sense.dry(world, it, x, it.y, z); it.x = s[0]; it.y = s[1]; it.z = s[2] } })
                     if (!n.hutBuilt) { n.hutBuilt = true; planHut(n) }
                 }
                 continue
             }
+            if (m.perch > 0) continue
             // on the road, each trade helps in its own way
             if (n.following && !dead) {
                 m.skillA -= dt
@@ -3420,15 +3362,20 @@ class Game(val homeSeed: Int) {
                 }
             } else if (n.following) {
                 val d = sqrt(dist2(m.x, m.z, player.x, player.z))
-                if (d > 30f || abs(m.y - player.y) > 12f) { m.x = player.x - cos(camYaw) * 2f; m.z = player.z - sin(camYaw) * 2f; m.y = player.y + 0.5f; m.vx = 0f; m.vz = 0f }
+                if ((d > 30f || abs(m.y - player.y) > 12f || m.noWay > 5f && d > 6f) && (player.onGround || player.inWater) && !sky.flying) { val s = Sense.dry(world, m, player.x - cos(camYaw) * 2f, player.y + 0.2f, player.z - sin(camYaw) * 2f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vz = 0f; m.settle() }
                 m.hasGoal = d > 3f; m.goalX = player.x - cos(camYaw) * 1.5f; m.goalZ = player.z - sin(camYaw) * 1.5f
             } else if (hasHome) {
                 if (tick && rnd.nextFloat() < 0.05f) {
                     val work = if (isNight) null else workplace(n)
                     val cx = work?.cx ?: (homeX + 0.5f); val cz = work?.cz ?: (homeZ + 0.5f)
-                    val a = rnd.nextFloat() * 6.283f; val r = if (work != null) 1f + rnd.nextFloat() * 3f else if (isNight) 3f else 3f + rnd.nextFloat() * 8f
-                    m.goalX = cx + cos(a) * r; m.goalZ = cz + sin(a) * r; m.hasGoal = true
+                    // somewhere dry to stroll to
+                    for (tr in 0 until 6) {
+                        val a = rnd.nextFloat() * 6.283f; val r = if (work != null) 1f + rnd.nextFloat() * 3f else if (isNight) 3f else 3f + rnd.nextFloat() * 8f
+                        val gx = cx + cos(a) * r; val gz = cz + sin(a) * r
+                        if (Sense.ground(world, gx, gz)) { m.goalX = gx; m.goalZ = gz; m.hasGoal = true; break }
+                    }
                 }
+                if (m.noWay > 4f) { m.hasGoal = false; m.noWay = 0f }
                 if (sqrt(dist2(m.x, m.z, homeX.toFloat(), homeZ.toFloat())) > townRadius() + 20f) { m.dead = true; m.deathT = 0.79f }
             } else m.hasGoal = false
             m.hp = m.maxHp     // your people do not fall
@@ -3445,7 +3392,7 @@ class Game(val homeSeed: Int) {
             var ok = true
             for (dz in -2..2) for (dx in -2..2) {
                 val h = world.surfaceY(cx + dx, cz + dz)
-                if (abs(h - gy) > 1 || world.get(cx + dx, h, cz + dz).let { it < 0 || it == B.WATER || it == B.HEARTH || !B.solid[it] && it != B.AIR }) ok = false
+                if (abs(h - gy) > 1 || world.waterY(cx + dx, cz + dz) > 0 || world.get(cx + dx, h, cz + dz).let { it < 0 || it == B.WATER || it == B.HEARTH || !B.solid[it] && it != B.AIR }) ok = false
                 for (dy in 1..4) { val b = world.get(cx + dx, gy + dy, cz + dz); if (b < 0 || !(b == B.AIR || B.def(b).replaceable || b == B.LEAVES)) ok = false }
             }
             if (!ok) continue
@@ -3473,6 +3420,7 @@ class Game(val homeSeed: Int) {
     private fun dailyWork() {
         if (!hasHome) return
         townDaily()
+        wild.dawn()
         if (npcs.isEmpty()) return
         var any = false
         for (n in npcs) {
@@ -3531,7 +3479,7 @@ class Game(val homeSeed: Int) {
             val x = x0 + dx; val z = z0 + dz
             if (!world.ready(x, z)) { planWhy = "The land there is still forming."; return }
             val h = world.surfaceY(x, z); lo = min(lo, h); hi = max(hi, h)
-            if (world.get(x, h, z) == B.WATER && p != Plan.WELL) { planWhy = "Not on water."; return }
+            if (world.waterY(x, z) > 0 && p != Plan.WELL) { planWhy = "Not on water."; return }
             for (y in base - 1..base + p.h) { val id = world.get(x, y, z); if (id > 0 && (B.def(id).interact || !B.def(id).breakable) && id != B.BED && id != B.DOOR && id != B.DOOR_OPEN) { planWhy = "Something is in the way (${B.def(id).name})."; return } }
         }
         if (base - 1 - lo > 4 || hi - (base - 1) > 4) { planWhy = "The ground is too steep."; return }
@@ -3796,7 +3744,7 @@ class Game(val homeSeed: Int) {
     private fun skyLine(): String? = voyage.quest()?.let { (t, p) -> t + (p?.let { "  ·  ${sqrt(dist2(player.x, player.z, it[0], it[1])).toInt()}m ${dirName(it[0] - player.x, it[1] - player.z)}" } ?: "") }
     private fun publishHud(dt: Float) {
         val tm = targetMob ?: rangedMob
-        val target = tm?.let { "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
+        val target = tm?.let { wild.label(it) ?: "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
             ?: if (ray.hit) B.def(ray.block).name else if (ray.water) "Water" else ""
         val t = time
         val hours = ((t * 24 + 6) % 24); val hh = hours.toInt(); val mm = ((hours - hh) * 60).toInt()

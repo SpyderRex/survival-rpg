@@ -6,6 +6,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -31,7 +32,16 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
         return true
     }
 
-    fun free(w: World, px: Float, py: Float, pz: Float) = boxFree(w, px - halfW, py, pz - halfW, px + halfW, py + height, pz + halfW)
+    /** Animals can't get over a fence (it stands half a block higher for them); you and your cats and dogs can. */
+    var penned = false
+
+    fun free(w: World, px: Float, py: Float, pz: Float): Boolean {
+        if (!boxFree(w, px - halfW, py, pz - halfW, px + halfW, py + height, pz + halfW)) return false
+        if (!penned) return true
+        val by = floor(py + 0.001f).toInt() - 1; if (py - (by + 1) >= 0.5f) return true
+        for (bz in floor(pz - halfW).toInt()..floor(pz + halfW - 0.001f).toInt()) for (bx in floor(px - halfW).toInt()..floor(px + halfW - 0.001f).toInt()) { val id = w.get(bx, by, bz); if (id == B.FENCE || id == B.GATE) return false }
+        return true
+    }
 
     /** Moves with collision. Returns true if blocked horizontally. */
     fun move(w: World, dt: Float): Boolean {
@@ -110,6 +120,7 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     GLIDER("Glider", 8, 0, 2.4f, false, 0.25f, 0.4f, flier = true),
     STALKER("Stalker", 32, 8, 4.0f, true, 0.4f, 1.1f, animal = false),
     TITAN("Titan", 420, 13, 2.8f, true, 0.8f, 3.4f, animal = false, boss = true),
+    OTTER("River Otter", 14, 0, 3.4f, false, 0.24f, 0.36f, skittish = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
@@ -125,6 +136,37 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var homeX = 0f; var homeZ = 0f
     // pets
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
+    /** Riding along: on your shoulder (1) or in the boat (2 and up). */
+    var perch = 0
+    /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
+    var hop = 0f; var hopX = 0f; var hopY = 0f; var hopZ = 0f
+    var young = false
+    /** Set down somewhere new: forget the way it was going. */
+    fun settle() { path = null; noWay = 0f; blind = false; pathT = 0f; lookT = 0f; stuckT = 0f; climbT = 0f; shoreP = null; shoreT = 0f; sip = null; hasGoal = false }
+    /** Farm animals are yours but stay where you leave them, unless you lead them with food. */
+    val herd get() = tame && (type == MobType.RAM || type == MobType.DUSKFOWL)
+
+    // what it makes of the ground, and of you
+    val wade = Sense.wade(type); val tallBody = height > 1f
+    /** Watches its step: everything but a foe that has seen you. */
+    val careful get() = !(type.hostile && aggro)
+    var side = if (Random.nextBoolean()) 1f else -1f
+    private var steerT = 0f; private var steerWant = 0f; private var steerOut = 0f
+    private var path: FloatArray? = null; private var pathI = 0; private var pathT = 0f; private var pathGX = 0f; private var pathGZ = 0f
+    private var lookT = Random.nextFloat() * 0.3f; private var straight = true
+    /** How long it has wanted to go somewhere and found no way. */
+    var noWay = 0f; private var blind = false
+    private var stuckT = 0f; private var climbT = 0f; private var caughtT = Random.nextFloat(); private var shoreT = 0f; private var shoreP: FloatArray? = null
+    /** Holding its favorite food out to it? The game sets this. */
+    var bait = false
+    /** How interested it is in you (0 to 1), how much breath it has left to run (0 to 1), and how far it trusts you (tame at 1). */
+    var lure = 0f; var wind = 1f; var spent = false; var trust = 0f
+    /** A while after a meal nothing you do frightens it. */
+    var calmT = 0f; var eatT = 0f
+    private var lureP = 0f; private var sip: FloatArray? = null; private var sipT = 0f; private var graze = false
+    /** Head down, drinking or grazing (0 to 1). */
+    var dip = 0f
+    val mood: String get() = when { flee > 0f && spent -> "tired out"; flee > 0f -> "running"; spent -> "out of breath"; calmT > 0f && trust > 0f -> "content"; lure > 0.35f -> "coming closer"; lure > 0.05f -> "curious"; type.skittish -> "wary"; else -> "watching you" }
     var burned = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
     var epithet: String? = null
     var genome: Genome? = null
@@ -149,31 +191,116 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         @Volatile var hpMul = 1f
         @Volatile var dmgMul = 1f
         @Volatile var stealth = 1f
+        private val GRAZES = BooleanArray(MobType.entries.size) { MobType.entries[it] in setOf(MobType.RAM, MobType.ELK, MobType.MOSSBACK, MobType.RABBIT, MobType.BOAR, MobType.STRIDER, MobType.GRAZER, MobType.DUSKFOWL) }
         val CHAMPION_NAMES = listOf("Dread", "Ancient", "Grim", "Blighted", "Ravenous", "Thrice-Woken", "Hollow-Crowned", "Feral", "Ashen", "Wailing")
+    }
+
+    /** Which way to go to get to a place: straight if nothing's in the way, else around. NaN when there's no way it would take. */
+    private fun toward(w: World, gx: Float, gz: Float, dt: Float): Float {
+        pathT -= dt; lookT -= dt
+        val direct = atan2(gz - z, gx - x)
+        path?.let { p ->
+            if ((gx - pathGX) * (gx - pathGX) + (gz - pathGZ) * (gz - pathGZ) > 7f && pathT <= 0f) { path = null; lookT = 0f; return@let }
+            while (pathI < p.size / 2) { val ax = p[pathI * 2] - x; val az = p[pathI * 2 + 1] - z; if (ax * ax + az * az < 0.3f) pathI++ else break }
+            if (pathI >= p.size / 2) { path = null; lookT = 0f }
+            else {
+                if (lookT <= 0f) { lookT = 0.4f; if (Sense.open(w, this, gx, gz)) { path = null; straight = true; noWay = 0f; return direct } }
+                return atan2(p[pathI * 2 + 1] - z, p[pathI * 2] - x)
+            }
+        }
+        if (lookT <= 0f) { lookT = 0.25f + Random.nextFloat() * 0.1f; straight = Sense.open(w, this, gx, gz) }
+        if (straight) { noWay = 0f; blind = false; return direct }
+        if (pathT <= 0f && Sense.tokens > 0) {
+            Sense.tokens--; pathT = if (blind) 2f else 1.1f
+            val q = Sense.find(w, this, gx, gz)
+            blind = !Sense.reached && Sense.gained < 1.5f
+            if (q != null && !blind) { path = q; pathI = 0; pathGX = gx; pathGZ = gz; noWay = 0f; lookT = 0.4f; return atan2(q[1] - z, q[0] - x) }
+        }
+        noWay += dt
+        return if (blind) Float.NaN else direct
+    }
+
+    /** One step of legs or paddling. [wantX], [wantZ]: which way and how keenly. [sure]: already on a path that avoids trouble. */
+    private fun go(w: World, wx: Float, wz: Float, speed0: Float, dt: Float, purpose: Boolean, sure: Boolean, reach: Float, shy: Float = Float.NaN): Boolean {
+        var wantX = wx; var wantZ = wz; var speed = speed0
+        val mag = sqrt(wantX * wantX + wantZ * wantZ)
+        if (mag > 0.01f && !sure && !inWater && climbT <= 0f) {
+            val a0 = atan2(wantZ, wantX)
+            steerT -= dt
+            if (steerT <= 0f || abs(Sense.turn(steerWant, a0)) > 0.5f) { steerT = 0.1f + Random.nextFloat() * 0.06f; steerWant = a0; steerOut = Sense.steer(w, this, a0, reach, purpose, shy) }
+            if (steerOut.isNaN()) { wantX = 0f; wantZ = 0f } else { val a = a0 + Sense.turn(steerWant, steerOut); wantX = cos(a) * mag; wantZ = sin(a) * mag }
+        }
+        if (inWater) speed *= when (wade) { Wade.LOVES -> if (type == MobType.TURTLE) 1.7f else 1.2f; Wade.SWIM -> if (onGround) 0.75f else 0.62f; else -> if (onGround && wade == Wade.SHALLOWS) 0.8f else 0.75f }
+        val accel = if (onGround || climbT > 0f) 10f else if (inWater) 5f else 3f
+        vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
+        vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
+        // never a step too far: look at the very next bit of ground
+        if (!inWater && careful && climbT <= 0f) {
+            val sp = sqrt(vx * vx + vz * vz)
+            if (sp > 0.3f) {
+                val k = 0.22f + sp * 0.07f; val bx = floor(x + vx / sp * k).toInt(); val bz = floor(z + vz / sp * k).toInt()
+                if (bx != floor(x).toInt() || bz != floor(z).toInt()) {
+                    val g = Sense.probe(w, bx, bz, floor(y + 0.1f).toInt(), tallBody, penned)
+                    if (g == Sense.BURN || g == Sense.DROP && onGround || (g == Sense.WET || g == Sense.SHALLOW) && (wade == Wade.AVOID || g == Sense.WET && wade == Wade.SHALLOWS || !purpose && wade == Wade.SWIM)) { vx = 0f; vz = 0f; steerT = 0f }
+                }
+            }
+        }
+        if (inWater && climbT > 0f && vy > 3.6f) vy -= 26f * dt * grav
+        else if (inWater) {
+            // ride at the surface
+            var top = floor(y + 0.1f).toInt(); val bx = floor(x).toInt(); val bz = floor(z).toInt(); var k = 0
+            while (k++ < 14 && w.get(bx, top, bz) == B.WATER) top++
+            val ride = top - height * Sense.draft(type)
+            vy += (((ride - y) * 5f).coerceIn(-2.5f, 3.4f) - vy) * (dt * 7f).coerceAtMost(1f)
+        } else vy -= 26f * dt * grav
+        val blocked = move(w, dt)
+        if (blocked && mag > 0.01f) {
+            if (inWater) {
+                // up and out: just enough of a leap for the bank in front
+                climbT += dt; val a = atan2(wantZ, wantX); val bx = floor(x + cos(a) * (halfW + 0.35f)).toInt(); val bz = floor(z + sin(a) * (halfW + 0.35f)).toInt(); val top = Sense.level(w, this)
+                var h = 0; while (h < 4 && solidAt(w, bx, top + h, bz)) h++
+                vy = sqrt(52f * grav * (top + h.coerceAtLeast(1) + 0.3f - y).coerceIn(1.2f, 5f))
+            }
+            else if (onGround) vy = 8.5f
+        }
+        if (onGround && !inWater) climbT = 0f
+        val sp = sqrt(vx * vx + vz * vz)
+        if (mag > 0.2f && sp < speed * mag * 0.2f) stuckT += dt else stuckT = (stuckT - dt * 2f).coerceAtLeast(0f)
+        if (stuckT > 1.3f) { stuckT = 0f; path = null; straight = false; lookT = 1.2f; pathT = 0f; side = -side; wanderT = 0f; steerT = 0f }
+        walkPhase += (if (inWater && !onGround) max(sp, 1.2f) else sp) * dt * 3f
+        return blocked
+    }
+
+    /** In water it doesn't belong in: which way to the nearest place to climb out. */
+    private fun ashore(w: World, dt: Float): Float {
+        shoreT -= dt
+        val s0 = shoreP
+        if (shoreT <= 0f || s0 == null) { shoreT = 2.5f; shoreP = Sense.shore(w, this) }
+        val s = shoreP ?: return wanderYaw.let { if (it.isNaN()) yaw else it }
+        return atan2(s[1] - z, s[0] - x)
     }
 
     /** A tame animal: follows you (or sits where you told it), and goes where the game sends it to fight. */
     private fun petThink(w: World, p: Body, dt: Float, dist: Float, dx: Float, dz: Float, speed0: Float): Int {
-        var wantX = 0f; var wantZ = 0f; var speed = speed0
-        if (hasGoal) {
+        var wantX = 0f; var wantZ = 0f; var speed = speed0; var sure = false; var purpose = true
+        val dry = wade == Wade.AVOID || sitting && wade != Wade.LOVES
+        if ((inWater || climbT > 0f) && (dry || !hasGoal && dist < 4f && wade != Wade.LOVES && !p.inWater)) { val a = ashore(w, dt); wantX = cos(a); wantZ = sin(a) }
+        else if (hasGoal) {
             val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
-            if (gd > 1.2f) { wantX = gx / gd; wantZ = gz / gd; speed *= 1.2f }
+            if (gd > 1.2f) { val a = toward(w, goalX, goalZ, dt); if (!a.isNaN()) { wantX = cos(a); wantZ = sin(a); speed *= 1.2f; sure = path != null } }
         } else if (!sitting && dist > 3.2f) {
-            wantX = dx / dist; wantZ = dz / dist; if (dist > 9f) speed *= 1.5f
+            val a = toward(w, p.x, p.z, dt)
+            if (!a.isNaN()) { wantX = cos(a); wantZ = sin(a); sure = path != null; if (dist > 7f) speed *= 1.5f }
         } else if (!sitting) {
+            noWay = 0f; path = null; purpose = false
             wanderT -= dt
             if (wanderT <= 0) { wanderT = 2f + Random.nextFloat() * 3f; wanderYaw = if (Random.nextFloat() < 0.6f) Float.NaN else Random.nextFloat() * 6.283f }
             if (!wanderYaw.isNaN()) { wantX = cos(wanderYaw) * 0.3f; wantZ = sin(wanderYaw) * 0.3f }
         }
-        val accel = if (onGround) 10f else 3f
-        vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
-        vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
-        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt * grav
-        val blocked = move(w, dt)
-        if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
+        go(w, wantX, wantZ, speed, dt, purpose, sure, 1.7f)
+        dip += ((if (eatT > 0f) 1f else 0f) - dip) * (dt * 6f).coerceAtMost(1f)
         val sp = sqrt(vx * vx + vz * vz)
-        if (sp > 0.2f) yaw = atan2(vz, vx) else if (sitting || dist < 3.2f) yaw = atan2(dz, dx)
-        walkPhase += sp * dt * 3f
+        if (sp > 0.25f) yaw = atan2(vz, vx) else if (sitting || dist < 3.2f || noWay > 0.5f) yaw = atan2(dz, dx)
         return 0
     }
 
@@ -182,6 +309,16 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     /** One AI + physics step. Returns damage dealt to the player this step. */
     fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float, wardR: Float = 6f): Int {
         if (dead) { deathT += dt; return 0 }
+        if (perch > 0) { hurt -= dt; petCd -= dt; return 0 }
+        penned = type.animal && !(tame && !herd)
+        // caught inside something (a wall raised around it, say): step out into the open
+        caughtT -= dt
+        if (caughtT <= 0f && !type.flier && !type.swimmer) {
+            caughtT = 0.6f
+            if (!free(w, x, y + 0.02f, z) && w.ready(floor(x).toInt(), floor(z).toInt())) { penned = false; if (!free(w, x, y + 0.02f, z)) { val s = Sense.dry(w, this, x, y, z); if (free(w, s[0], s[1], s[2])) { x = s[0]; y = s[1]; z = s[2]; vx = 0f; vy = 0f; vz = 0f; settle() } } }
+        }
+        if (penned && !free(w, x, y, z)) penned = false
+        calmT -= dt; eatT -= dt
         attackCd -= dt; hurt -= dt; flee -= dt; attackAnim = (attackAnim - dt * 3f).coerceAtLeast(0f); slowT -= dt
         var dealt = 0
         val dx = p.x - x; val dz = p.z - z
@@ -203,7 +340,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             if (type == MobType.LAMPLIGHTER && dist < 6f) { wantX = 0f; wanderYaw = atan2(dz, dx) }
             wantX = cos(wanderYaw) - dx / (dist + 0.01f) * away * 2f; wantZ = sin(wanderYaw) - dz / (dist + 0.01f) * away * 2f
             hoverPhase += dt
-            val ground = w.surfaceY(floor(x).toInt(), floor(z).toInt())
+            val ground = maxOf(w.surfaceY(floor(x).toInt(), floor(z).toInt()), w.waterY(floor(x).toInt(), floor(z).toInt()))
             vy = ((ground + 2.2f + sin(hoverPhase * 1.3f) * 0.6f) - y) * 2f
             vx = wantX * speed; vz = wantZ * speed
             // fly: no collision with plants, simple solid test
@@ -229,11 +366,18 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             yaw = wanderYaw; walkPhase += sp * dt * 6f
             return 0
         }
-        if (tame) return petThink(w, p, dt, dist, dx, dz, speed)
+        if (tame && !herd) return petThink(w, p, dt, dist, dx, dz, speed)
+        var sure = false; var shy = Float.NaN; var purpose = false; var face = Float.NaN
         // bears grow angry when you come too close
         if (type == MobType.BEAR && dist < 4.5f) aggro = true
-        // skittish animals bolt when you run at them
-        if (type.skittish && dist < (if (tracker) 4.5f else 7f) && (p.vx * p.vx + p.vz * p.vz) > (if (tracker) 22f else 12f)) flee = maxOf(flee, 2.5f)
+        // skittish animals bolt when you rush them: slower, or with their food held out, you can get close
+        val ps = p.vx * p.vx + p.vz * p.vz
+        if (type.skittish && !tame && calmT <= 0f && dist < (if (bait) 4.4f else if (tracker) 4.5f else 7f) && ps > (if (bait) 28f else if (tracker) 22f else 12f)) { flee = maxOf(flee, if (bait) 1.5f else 2.5f); lure = 0f }
+        // nothing can run forever
+        if (flee > 0f && !tame) { wind = (wind - dt / (if (type == MobType.CAT || type == MobType.STRIDER || type == MobType.OTTER) 4.2f else 9f)).coerceAtLeast(0f); if (wind <= 0f) spent = true }
+        else { wind = (wind + dt / 9f).coerceAtMost(1f); if (wind > 0.55f) spent = false }
+        if (bait && flee <= 0f && !aggro && dist < 14f && abs(p.y - y) < 6f) lure = (lure + dt * (if (calmT > 0f || herd) 1.2f else if (ps < 1f) 0.45f else if (ps < 8f) 0.28f else 0.12f)).coerceAtMost(1f)
+        else lure = (lure - dt * 0.2f).coerceAtLeast(0f)
         if (type.hostile || (type.neutral && aggro)) {
             val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) * stealth && abs(p.y - y) < 8f
             if (sees) aggro = true
@@ -251,30 +395,56 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
                 }
             }
         } else if (flee > 0f) {
-            wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= 1.6f
+            wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= if (spent) 0.72f else 1.6f; shy = atan2(dz, dx)
+        } else if (eatT > 0f) face = atan2(dz, dx)
+        else if (lure > 0f && bait) {
+            // it watches you, then comes a few steps, and a few steps more
+            face = atan2(dz, dx); lureP += dt
+            val near = if (herd) 1.9f else 2.3f
+            if (lure > 0.35f && dist > near && (dist > 6f && (herd || ps > 1f) || lureP % 2.4f < 1.5f)) {
+                val a = toward(w, p.x, p.z, dt); purpose = false
+                if (!a.isNaN()) { val k = if (dist > 5f && (herd || ps > 1f)) 1.15f else if (herd) 0.7f else 0.45f; wantX = cos(a) * k; wantZ = sin(a) * k; face = Float.NaN; sure = path != null }
+            }
+            if (herd) { homeX = x; homeZ = z }
         }
         // people with somewhere to be
         if (hasGoal && (!type.hostile || (raider && !aggro))) {
             val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
-            if (gd > 1.6f) { wantX = gx / gd; wantZ = gz / gd; if (gd > 6f) speed *= 1.5f } else { wantX = 0f; wantZ = 0f }
+            purpose = true
+            if (gd > 1.6f) {
+                var a = toward(w, goalX, goalZ, dt); if (a.isNaN() && type.hostile) a = atan2(gz, gx)
+                if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (gd > 6f) speed *= 1.5f }
+            } else { wantX = 0f; wantZ = 0f; noWay = 0f; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
         }
         if (attend > 0f) attend -= dt
         if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
-        if (wantX == 0f && wantZ == 0f && !aggro && !(type.person && (hasGoal || attend > 0f || dist < 3.5f))) {
+        val wetFeet = (inWater || climbT > 0f) && wade != Wade.LOVES && !(wade == Wade.SHALLOWS && onGround) && !(wade == Wade.SWIM && (aggro || hasGoal && (wantX != 0f || wantZ != 0f))) && !(type.hostile && aggro) && !(npc?.following == true && p.inWater)
+        if (wetFeet) { val a = ashore(w, dt); wantX = cos(a); wantZ = sin(a); sip = null; purpose = true }
+        else if (wantX == 0f && wantZ == 0f && face.isNaN() && !aggro && !(type.person && (hasGoal || attend > 0f || dist < 3.5f))) {
             wanderT -= dt
-            if (wanderT <= 0) { wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f }
-            if (!wanderYaw.isNaN()) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }
-        }
-        val accel = if (onGround) 10f else 3f
-        vx += (wantX * speed - vx) * (accel * dt).coerceAtMost(1f)
-        vz += (wantZ * speed - vz) * (accel * dt).coerceAtMost(1f)
-        if (inWater) { vy += (2.5f - vy) * dt * 3f } else vy -= 26f * dt * grav
-        val blocked = move(w, dt)
-        if (blocked && onGround && (wantX != 0f || wantZ != 0f)) vy = 8.5f
+            val sp0 = sip
+            if (sipT > 0f) { sipT -= dt; sp0?.let { yaw = it[2] }; if (sipT <= 0f) { sip = null; wanderT = 0f } }
+            else if (sp0 != null && wanderT > 0f) {
+                // down to the water's edge for a drink
+                if ((sp0[0] - x) * (sp0[0] - x) + (sp0[1] - z) * (sp0[1] - z) < 0.35f) sipT = if (wade == Wade.LOVES) 0.1f else 3f + rnd.nextFloat() * 3f
+                else { val a = toward(w, sp0[0], sp0[1], dt); if (a.isNaN()) sip = null else { wantX = cos(a) * 0.5f; wantZ = sin(a) * 0.5f; sure = path != null } }
+            } else {
+                if (wanderT <= 0) {
+                    wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f; sip = null; graze = rnd.nextFloat() < 0.6f
+                    if (herd && (x - homeX) * (x - homeX) + (z - homeZ) * (z - homeZ) > 64f) wanderYaw = atan2(homeZ - z, homeX - x)
+                    else if (type.animal && !type.hostile && !inWater && rnd.nextFloat() < (if (wade == Wade.LOVES) 0.35f else 0.1f)) { val s = Sense.drink(w, this, rnd); if (s != null) { if (wade == Wade.LOVES) wanderYaw = s[2] else { sip = s; wanderT = 14f; path = null } } }
+                }
+                if (!wanderYaw.isNaN() && sip == null) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }
+            }
+        } else if (flee > 0f || aggro) { sip = null; sipT = 0f }
+        val calm = !purpose && flee <= 0f
+        go(w, wantX, wantZ, speed, dt, purpose || flee > 0f || aggro, sure, if (flee > 0f) 3.9f else if (calm) 1.7f else 2.3f, shy)
+        if (calm && steerOut.isNaN() && sip == null && wantX != 0f) wanderT = 0f      // the edge of something: think again
         val sp = sqrt(vx * vx + vz * vz)
-        if (sp > 0.2f) yaw = atan2(vz, vx)
+        if (sp > 0.25f) yaw = atan2(vz, vx) else if (!face.isNaN()) yaw = face
+        val low = sipT > 0f && wade != Wade.LOVES || eatT > 0f || graze && sp < 0.2f && wanderYaw.isNaN() && GRAZES[type.ordinal] && flee <= 0f && lure <= 0f && !inWater
+        dip += ((if (low) 1f else 0f) - dip) * (dt * 5f).coerceAtMost(1f)
         allyCd -= dt; barkT -= dt
-        walkPhase += sp * dt * 3f
         // hollows burn away in sunlight on the surface
         if (type == MobType.HOLLOW && !champion && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
         return dealt

@@ -56,6 +56,7 @@ class Folk(private val g: Game) {
         if (n(Plan.CABIN) + n(Plan.HOUSE) < 3) want += Plan.CABIN
         if (n(Plan.FARM) < 1 + pop / 7) want += Plan.FARM
         if (n(Plan.WELL) < 1) want += Plan.WELL
+        if (n(Plan.PASTURE) < 1 && pop >= 3) want += Plan.PASTURE
         if (n(Plan.LAMP) < 2) want += Plan.LAMP
         if (n(Plan.WORKSHOP) < 1) want += Plan.WORKSHOP; if (n(Plan.STOREHOUSE) < 1) want += Plan.STOREHOUSE
         if (n(Plan.WATCHTOWER) < (if (lvl >= 3) 3 else 1)) want += Plan.WATCHTOWER; if (n(Plan.TAVERN) < 1) want += Plan.TAVERN
@@ -124,6 +125,7 @@ class Folk(private val g: Game) {
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[p] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
         }
         skip.clear(); for (n in g.npcs) n.lastWorkDay = g.day
+        if (!asleep) g.wild.dawn(d.coerceAtLeast(1))
         note.newcomers = 0
         val came = g.npcs.size - pop0; val lvl1 = Settlement.level(g)
         if (built.isNotEmpty()) news += "They built " + built.groupingBy { it }.eachCount().entries.joinToString(", ") { (p, n) -> if (n > 1) "$n × ${p.title}" else (if (p.title[0] in "AEIOU") "an " else "a ") + p.title } + "."

@@ -80,14 +80,14 @@ class Worlds(private val g: Game) {
         if (g.deep.active) g.deep.leave(true)
         noteDown()
         val crew = g.npcs.filter { it.following }
-        val pets = g.mobs.filter { it.tame && !it.sitting && !it.dead }
+        val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet())
         file(id)?.let { try { stash(it) } catch (e: Exception) { g.say("(${e.javaClass.simpleName})") } }
         clear()
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))
         val f = file(to); val back = f != null && f.exists()
         if (back) try { restore(f!!) } catch (e: Exception) { clear() }
-        g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; g.mobs.add(m) }
+        g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
         val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
@@ -163,7 +163,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { g.waypoints.add(Game.Waypoint(i.readUTF(), i.readFloat(), i.readFloat(), i.readFloat())) }
             g.hasPin = i.readBoolean(); g.pinX = i.readFloat(); g.pinZ = i.readFloat(); g.pinName = i.readUTF()
             repeat(i.readInt()) { val k = i.readLong(); g.planted[k] = i.readFloat() }
-            repeat(i.readInt()) { val m = Mob(MobType.valueOf(i.readUTF()), i.readFloat(), i.readFloat(), i.readFloat()); m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = true; m.tame = true; g.mobs.add(m) }
+            repeat(i.readInt()) { val m = Mob(MobType.valueOf(i.readUTF()), i.readFloat(), i.readFloat(), i.readFloat()); m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = true; m.tame = true; m.homeX = m.x; m.homeZ = m.z; g.mobs.add(m) }
             repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
             repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }

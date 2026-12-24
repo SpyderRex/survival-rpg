@@ -162,6 +162,16 @@ class World(val seed: Int, val planet: Planet? = null) {
         return true
     }
 
+    /** The top block of open water in this column, or -1 if it's dry (or frozen over). [surfaceY] is the ground under it. */
+    fun waterY(x: Int, z: Int): Int {
+        val c = chunkAt(x, z) ?: return -1; if (!c.generated) return -1
+        val lx = x and 15; val lz = z and 15; var y = c.height[lz * 16 + lx] + 1
+        if (c.get(lx, y, lz) != B.WATER) return -1
+        while (y < Chunk.H - 1 && c.get(lx, y + 1, lz) == B.WATER) y++
+        return if (c.get(lx, y + 1, lz) == B.ICE) -1 else y
+    }
+
+    /** The ground (under any water). */
     fun surfaceY(x: Int, z: Int): Int {
         val c = chunkAt(x, z) ?: return gen.height(x, z)
         return c.height[(z and 15) * 16 + (x and 15)]
