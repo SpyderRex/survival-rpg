@@ -251,12 +251,23 @@ object Models {
     fun lightAt(g: Game, x: Float, y: Float, z: Float): Float {
         val surf = g.world.surfaceY(floor(x).toInt(), floor(z).toInt())
         var l = if (y >= surf) 0.25f + 0.85f * g.daylight else 0.18f * g.daylight + 0.05f
+        // under a tree or a roof with open sides, daylight still reaches in from the edge
+        if (y < surf && g.daylight > 0.1f) {
+            val bx = floor(x).toInt(); val by = floor(y).toInt(); val bz = floor(z).toInt(); val full = 0.25f + 0.85f * g.daylight
+            for (d in 0 until 4) for (k in 1..7) {
+                val qx = bx + (if (d == 0) k else if (d == 1) -k else 0); val qz = bz + (if (d == 2) k else if (d == 3) -k else 0)
+                val id = g.world.get(qx, by, qz); if (id < 0 || B.opaque[id]) break
+                if (g.world.surfaceY(qx, qz) <= by) { l = max(l, full * (1f - k * 0.1f)); break }
+            }
+        }
         if (g.wispT > 0f) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 10f) * 0.95f) }
         val held = g.hotbarItem()
         if (held == B.TORCH || held == B.LANTERN) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 9f) * 0.9f) }
         else if (g.underground) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 11f) * 0.65f) }
-        for (k in g.lights) {
-            val (lx, ly, lz) = Game.unpack(k)
+        val ln = g.litNear
+        for (q in 0 until g.litCount) {
+            if (q * 3 + 2 >= ln.size) break
+            val lx = ln[q * 3]; val ly = ln[q * 3 + 1]; val lz = ln[q * 3 + 2]
             val d = sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
             if (d < 12f) l = max(l, (1f - d / 12f) * 1.0f)
         }

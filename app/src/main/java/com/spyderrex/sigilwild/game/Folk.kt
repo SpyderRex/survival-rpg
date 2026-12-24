@@ -124,6 +124,7 @@ class Folk(private val g: Game) {
             if (on && built.size < 14) { effort = min(400f, effort + workers() * PER_DAY); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[p] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
         }
+        g.needs.dawn(d)?.let { news += it }
         skip.clear(); for (n in g.npcs) n.lastWorkDay = g.day
         if (!asleep) g.wild.dawn(d.coerceAtLeast(1))
         note.newcomers = 0

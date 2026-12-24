@@ -112,7 +112,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
                 g.tipsOn = tipsOn
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { if (g.openBox() == null) g.openChest = Long.MIN_VALUE else { chestOpen = true; g.paused = true } }
-                g.reading?.let { reading = it; g.reading = null; g.paused = true }
+                g.reading?.let { reading = it; g.remember(it, true); g.reading = null; g.paused = true }
                 val d = g.dialog
                 if (d !== dialog) { dialog = d; g.paused = d != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (g.saveRequested) { g.saveRequested = false; save() }
@@ -215,6 +215,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- menus
     // a search never outlives the menu it was typed in
     fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; menu = m; game?.paused = true }
+    /** Which page of the Journal is open. */
+    var journalTab by mutableIntStateOf(0)
+    fun openNeeds() { journalTab = 1; openMenu(Menu.JOURNAL) }
     fun closeMenu() { craftSearch = ""; buildSearch = ""; menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
     fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }

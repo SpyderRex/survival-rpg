@@ -73,6 +73,7 @@ object Guide {
         val need = n - got
         // raw things are gathered, never crafted; sticks come from fallen branches when any lie near
         if (id in RAW) return gather(g, id, need)
+        if (id == B.MOONBLOOM && find(g, intArrayOf(B.MOONBLOOM), 40) != null) return gather(g, id, need)
         if (id == I.STICK && find(g, intArrayOf(B.FALLEN_BRANCH), 24) != null) return gather(g, id, need)
         // can it be made?
         val r = Recipes.all.filter { it.out == id && it.needSigil < 0 }.minByOrNull { if (it.station == Recipes.HAND) 0 else 1 }
@@ -122,41 +123,70 @@ object Guide {
         I.BONE -> Source(intArrayOf(), listOf(MobType.HOLLOW), "Hollows drop bones (at night, or in Catacombs)")
         I.RAW_FISH -> Source(intArrayOf(), listOf(MobType.FISH), "Fish swim in rivers and ponds: use a rod, or strike them from the bank")
         I.GLIMMER, I.AETHER -> Source(intArrayOf(B.AETHER_ORE), emptyList(), "Found in Sanctums, Catacombs and caches, and as glowing ore deep down. Markets sell it too")
+        I.TUSK -> Source(intArrayOf(), listOf(MobType.BOAR), "Boars have them, and don't give them up easily")
+        I.EMBER_GLAND -> Source(intArrayOf(), listOf(MobType.NEWT, MobType.CINDER_HOUND), "Ember Newts and Cinder Hounds carry these. Look in the Ashlands")
+        I.EGG -> Source(intArrayOf(), listOf(MobType.DUSKFOWL), "Duskfowl leave eggs. Keep a few in a Pasture and there are fresh ones most mornings")
+        B.MUSHROOM -> Source(intArrayOf(B.MUSHROOM), emptyList(), "Glowcaps grow in dark, damp places: marshes, the Weirdwood and caves")
+        B.STONE -> Source(intArrayOf(B.STONE), emptyList(), "Plain gray stone, mined with a pick")
+        B.FLOWER_RED -> Source(intArrayOf(B.FLOWER_RED), emptyList(), "Emberleaf is the red flower in the meadows")
+        B.MOONBLOOM -> Source(intArrayOf(B.MOONBLOOM), emptyList(), "Moonbloom glows softly in the grass at night")
+        I.EMBERROOT -> Source(intArrayOf(B.ROOTS), emptyList(), "Grow emberroot on farmland, or find it in old gardens and caches")
+        I.POD_FRUIT -> Source(intArrayOf(B.PODS), emptyList(), "Starfruit grows on nearly every other world")
+        I.STRANGE_MEAT -> Source(intArrayOf(), listOf(MobType.GRAZER, MobType.GLIDER), "The grazing creatures of other worlds")
+        B.STAR_ORE -> Source(intArrayOf(B.STAR_ORE), emptyList(), "Star ore glitters in the rock of other worlds, and in asteroids. Mine it with an iron pick or better")
+        I.STARGLASS -> Source(intArrayOf(B.CRYSTAL), emptyList(), "Crystal Shards are chipped from Living Crystal on moons and strange worlds. The Selenai sell them")
+        I.WORLD_HEART -> Source(intArrayOf(), emptyList(), "A world gives you its heart when you wake it: find its three obelisks, then the World's Heart")
+        I.ECHO -> Source(intArrayOf(), emptyList(), "Echoes come from champions, guardians of Catacombs, and Sanctums. The Lumen sell them")
         I.SILVER -> Source(intArrayOf(), emptyList(), "Sell goods at a market for silver; markets also pay a little every day into your stockpile")
         else -> Source(intArrayOf(), emptyList(), "Find ${I.name(id)}: ${I.def(id).desc}")
     }
 
     private fun gather(g: Game, id: Int, need: Int): Step {
         val src = sourceOf(g, id)
-        val label = "Gather $need ${I.name(id)}. ${src.text}."
+        val label = "Gather $need ${I.name(id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
         if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }
         if (src.mobs.isNotEmpty()) g.mobs.filter { !it.dead && !it.tame && it.type in src.mobs }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }?.let { return Step(label, "Show me", GO, it.x, it.z, name = it.type.title) }
         return Step(label + (if (src.blocks.isNotEmpty() || src.mobs.isNotEmpty()) " None close by: explore a little." else ""), null, NONE)
     }
 
-    private val cache = HashMap<String, Pair<Long, Pair<Float, Float>?>>()
-    /** The nearest of these blocks, searched in rings out to r blocks, near your height. */
-    fun find(g: Game, ids: IntArray, r: Int): Pair<Float, Float>? {
-        val key = ids.joinToString(",") + "@" + (floor(g.player.x / 8)).toInt() + "," + (floor(g.player.z / 8)).toInt()
-        val now = System.currentTimeMillis()
-        cache[key]?.let { c ->
-            val hit = c.second
-            // still there? (you may have just picked it up)
-            val valid = hit == null || run { val x = floor(hit.first).toInt(); val z = floor(hit.second).toInt(); val top = g.world.surfaceY(x, z); (top - 12..top + 6).any { y -> g.world.get(x, y, z) in ids } }
-            if (now - c.first < 4000 && valid) return hit
-        }
-        val px = floor(g.player.x).toInt(); val py = floor(g.player.y).toInt(); val pz = floor(g.player.z).toInt()
-        var best: Pair<Float, Float>? = null
-        loop@ for (ring in 0..r) {
-            for (dz in -ring..ring) for (dx in -ring..ring) {
-                if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dz)) != ring) continue
-                val x = px + dx; val z = pz + dz
-                if (!g.world.ready(x, z)) continue
-                val top = g.world.surfaceY(x, z)
-                for (y in maxOf(1, minOf(py, top) - 10)..minOf(maxOf(py, top) + 6, 94)) if (g.world.get(x, y, z) in ids) { best = (x + 0.5f) to (z + 0.5f); break@loop }
+    /** One search for a kind of block: what it last found, and how far a fresh look has got. */
+    private class Seek(val ids: IntArray, val r: Int) { var hit: Pair<Float, Float>? = null; var at = 0L; var x = 0; var z = 0; var world = 0; var ring = -1; var nx = 0; var nz = 0; var ny = 0 }
+    private val seeks = java.util.concurrent.ConcurrentHashMap<String, Seek>()
+    private const val STEP = 700
+
+    private fun scan(g: Game, s: Seek, columns: Int): Boolean {
+        var left = columns
+        while (s.ring <= s.r) {
+            val ring = s.ring
+            for (dz in -ring..ring) {
+                val step = if (kotlin.math.abs(dz) == ring || ring == 0) 1 else ring * 2
+                for (dx in -ring..ring step step) {
+                    val x = s.nx + dx; val z = s.nz + dz; left--
+                    if (!g.world.ready(x, z)) continue
+                    val top = g.world.surfaceY(x, z)
+                    for (y in maxOf(1, minOf(s.ny, top) - 10)..minOf(maxOf(s.ny, top) + 6, 94)) if (g.world.get(x, y, z) in s.ids) { s.hit = (x + 0.5f) to (z + 0.5f); return true }
+                }
             }
+            s.ring++
+            if (left <= 0) return false
         }
-        cache[key] = now to best
-        return best
+        s.hit = null; return true
+    }
+
+    /** The nearest of these blocks. The first look is taken at once; after that it's looked for again little by little as you walk, so your steps never wait for it. */
+    fun find(g: Game, ids: IntArray, r: Int): Pair<Float, Float>? {
+        val key = ids.joinToString(",") + "/" + r
+        val s = seeks.getOrPut(key) { Seek(ids, r) }
+        synchronized(s) {
+            val now = System.currentTimeMillis(); val px = floor(g.player.x).toInt(); val pz = floor(g.player.z).toInt()
+            val here = System.identityHashCode(g.world); val far = s.world != here || maxOf(kotlin.math.abs(px - s.x), kotlin.math.abs(pz - s.z)) > 28
+            // still there? (you may have just picked it up)
+            val gone = s.hit?.let { h -> val x = floor(h.first).toInt(); val z = floor(h.second).toInt(); val top = g.world.surfaceY(x, z); (top - 12..top + 6).none { y -> g.world.get(x, y, z) in ids } && (g.player.y.toInt() - 10..g.player.y.toInt() + 6).none { y -> g.world.get(x, y, z) in ids } } ?: false
+            if (far) { s.ring = -1; s.hit = null; s.at = 0L; s.world = here }
+            if (gone) s.hit = null
+            if (s.ring < 0 && (s.at == 0L || gone || now - s.at > 4000 || maxOf(kotlin.math.abs(px - s.x), kotlin.math.abs(pz - s.z)) >= 8)) { s.x = px; s.z = pz; s.nx = px; s.nz = pz; s.ny = floor(g.player.y).toInt(); s.ring = 0 }
+            if (s.ring >= 0) { if (scan(g, s, if (far) 2600 else if (gone) STEP * 4 else STEP)) { s.ring = -1; s.at = now } }
+            return s.hit
+        }
     }
 }

@@ -46,7 +46,7 @@ class Voyage(private val g: Game) {
     // ------------------------------------------------------------------ the fallen star
     /** 0 nothing yet, 1 something fell, 2 found and its pilot woken, 3 flying again. */
     val stage get() = g.stat("star_stage")
-    private val wx get() = g.stat("star_x"); private val wz get() = g.stat("star_z")
+    val wx get() = g.stat("star_x"); val wz get() = g.stat("star_z")
     private fun fall() {
         val b0 = (g.seed and 1023) / 163f
         for (k in 0 until 40) {
@@ -75,7 +75,7 @@ class Voyage(private val g: Game) {
             else -> null }
     }
     private val MEND = listOf(I.IRON to 8, B.PLANKS to 20, I.CLOTH to 4, B.GLASS to 4, I.GLIMMER to 4, I.AETHER to 2)
-    private fun gave(i: Int) = g.stat("mend_$i"); private fun mended() = MEND.indices.count { gave(it) >= MEND[it].second }
+    private fun gave(i: Int) = g.stat("mend_$i"); fun mending() = MEND.mapIndexed { i, (id, n) -> Need(id, n, min(n, gave(i))) }; fun nextPart() = PARTS[g.stat("star_parts").coerceIn(0, PARTS.size - 1)]; private fun mended() = MEND.indices.count { gave(it) >= MEND[it].second }
 
     /** The one who fell. */
     fun wakePilot() {
@@ -89,11 +89,12 @@ class Voyage(private val g: Game) {
     private fun nearWreck() = !g.worlds.away && stage in 1..2 && g.stat("star_built") == 1 && g.dist2(wx + 0.5f, wz + 0.5f, g.player.x, g.player.z) < 22f && abs(g.player.y - g.stat("star_y")) < 5f
     private fun mendDialog() {
         if (stage == 1) { g.dialog = Dialog("A fallen ship", "It's about the size of a hay cart, and shaped like something that would rather be moving. One wing is under it. A pod has been thrown clear, and there's a light on inside.", listOf("Look closer" to { it: Game -> it.dialog = null }), 0xFF9EC8E8); return }
+        if (mended() == MEND.size) { mendDone(); return }
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         val can = MEND.indices.filter { gave(it) < MEND[it].second && have(MEND[it].first) > 0 }
-        if (can.isNotEmpty()) opts += "Put in what I have" to { _ -> for (i in can) { val (id, n) = MEND[i]; val k = min(n - gave(i), have(id)); take(id, k); g.bump("mend_$i", k) }; g.sound(Sfx.PLACE); if (mended() == MEND.size) mendDone() else mendDialog() }
+        if (can.isNotEmpty()) opts += "Put in what I have" to { _ -> for (i in can) { val (id, n) = MEND[i]; val k = min(n - gave(i), have(id)); take(id, k); g.bump("mend_$i", k) }; g.needs.stale(); g.sound(Sfx.PLACE); if (mended() == MEND.size) mendDone() else mendDialog() }
         opts += "Not yet" to { _ -> g.dialog = null }
-        g.dialog = Dialog("Mending the Wren", MEND.indices.joinToString("\n") { i -> (if (gave(i) >= MEND[i].second) "✓ " else "· ") + "${I.name(MEND[i].first)}: ${gave(i)} of ${MEND[i].second}" + (if (gave(i) < MEND[i].second && have(MEND[i].first) > 0) "   (you have ${have(MEND[i].first)})" else "") }, opts, 0xFF9EC8E8)
+        g.dialog = Dialog("Mending the Wren", MEND.indices.joinToString("\n") { i -> (if (gave(i) >= MEND[i].second) "✓ " else "· ") + "${I.name(MEND[i].first)}: ${gave(i)} of ${MEND[i].second}" + (if (gave(i) < MEND[i].second && have(MEND[i].first) > 0) "   (you have ${have(MEND[i].first)})" else "") } + "\n\nYou can look at this list anywhere: Journal, then Needs.", opts, 0xFF9EC8E8)
     }
     private fun mendDone() {
         g.stats["star_stage"] = 3; tier = 1; at = 0L; x = wx + 0.5f; z = wz + 0.5f; y = g.stat("star_y") + 1f; yaw = 0.6f; fuel = 6; hull = hullMax; g.sound(Sfx.LEVEL); g.gainXp(40); g.saveRequested = true
@@ -160,15 +161,17 @@ class Voyage(private val g: Game) {
         if (tier == 0) { g.dialog = Dialog("Star Harbor", "The cradle stands empty, and everyone is looking up. Nobody here knows how to begin.\n\n(Find the ship that fell from the sky first. Its pilot will know.)", listOf("Soon" to { _: Game -> g.dialog = null }), 0xFFFFE8A0); return }
         if (tier == 1) {
             val (nm, c) = PARTS[k]; val ok = c.all { have(it.first) >= it.second }
-            opts += (if (ok) "Build it" else "✗ Build it") to { _ -> if (ok) { for ((id, n) in c) take(id, n); g.bump("star_parts"); g.sound(Sfx.QUEST); g.gainXp(30); if (k + 1 >= PARTS.size) { tier = 2; hull = hullMax; val keep = hold; hold = Inventory(27); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]); g.bump("starship"); g.saveRequested = true
+            if (!ok) g.stats["harbor_up"] = 1
+            opts += (if (ok) "Build it" else "✗ Build it (what's missing is in your Journal, under Needs)") to { _ -> if (ok) { for ((id, n) in c) take(id, n); g.bump("star_parts"); g.sound(Sfx.QUEST); g.gainXp(30); if (k + 1 >= PARTS.size) { tier = 2; hull = hullMax; val keep = hold; hold = Inventory(27); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]); g.bump("starship"); g.saveRequested = true
                 g.dialog = Dialog("The Longthread", "They launch her at dusk, because that's when you can see where she's going.\n\nShe's as long as a street, with room for a crew and a hold and a kettle. The Wren's old heart beats in the middle of her.\n\n\"Every star you can see,\" says Ixa. \"And then the ones behind those.\"\n\nYour ship can now jump between the stars. Open the star map, choose a star within reach, and go. Black holes are knots in the thread: fly into one, and you'll come out in another galaxy.", listOf("To the stars" to { _: Game -> g.dialog = null }), 0xFFFFE8A0) } else harborDialog() } else harborDialog() }
             opts += "Later" to { _ -> g.dialog = null }
             g.dialog = Dialog("Building a starship  ·  part ${k + 1} of 3", "$nm\n\nNeeds: ${line(c)}.\n\n(What's in your pack and your camp's stores is counted. World Hearts come from waking the Heart of another world. Star metal is smelted from the ore out there. Hull plates are made at a Smelter. The Cogni sell brass, and the Lumen sell skyglass.)", opts, 0xFFFFE8A0); return
         }
         for (f in Fit.entries) { val l = fit[f.ordinal]; if (l >= 3) { opts += "(${f.title}: as good as it gets)" to { _ -> harborDialog() }; continue }; val c = f.cost[l]; val ok = c.all { have(it.first) >= it.second }
-            opts += "${if (ok) "" else "✗ "}${f.title} ${Cosmos.roman(l + 1)}: ${f.desc[l].replaceFirstChar { it.lowercase() }}. ${line(c)}" to { _ -> if (ok) { for ((id, n) in c) take(id, n); fit[f.ordinal]++; hull = hullMax; if (f == Fit.HOLD) { val keep = hold; hold = Inventory(27 + 9 * fit[f.ordinal]); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]) }; g.sound(Sfx.QUEST); g.bump("ship_fit"); g.say("${f.title} improved.") }; harborDialog() } }
+            opts += "${if (ok) "" else "✗ "}${f.title} ${Cosmos.roman(l + 1)}: ${f.desc[l].replaceFirstChar { it.lowercase() }}. ${line(c)}${if (!ok && g.needs.has("fit|${f.ordinal}")) "  ·  on your list" else ""}" to { _ -> if (!ok) { if (!g.needs.has("fit|${f.ordinal}")) g.needs.pin("fit|${f.ordinal}", 1, "${f.title} ${Cosmos.roman(l + 1)}") } else { g.needs.finished("fit|${f.ordinal}")
+                 for ((id, n) in c) take(id, n); fit[f.ordinal]++; hull = hullMax; if (f == Fit.HOLD) { val keep = hold; hold = Inventory(27 + 9 * fit[f.ordinal]); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]) }; g.sound(Sfx.QUEST); g.bump("ship_fit"); g.say("${f.title} improved.") }; harborDialog() } }
         opts += "Done" to { _ -> g.dialog = null }
-        g.dialog = Dialog("Star Harbor", "The yard is loud and cheerful. What should they work on?", opts, 0xFFFFE8A0)
+        g.dialog = Dialog("Star Harbor", "The yard is loud and cheerful. What should they work on?" + (if (Fit.entries.any { fit[it.ordinal] < 3 }) "\n\n(Tap something you can't afford yet to put it on your list in the Journal.)" else ""), opts, 0xFFFFE8A0)
     }
 
     fun write(o: DataOutputStream) { o.writeInt(tier); o.writeInt(fit.size); for (v in fit) o.writeInt(v); o.writeInt(fuel); o.writeFloat(hull); o.writeLong(at); o.writeFloat(x); o.writeFloat(y); o.writeFloat(z); o.writeFloat(yaw); o.writeInt(hold.size); for (k in 0 until hold.size) { o.writeShort(hold.ids[k]); o.writeShort(hold.counts[k]); o.writeShort(hold.wear[k]); o.writeInt(hold.meta[k]) } }

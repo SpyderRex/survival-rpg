@@ -83,7 +83,8 @@ private class GpuChunk(val key: Long) {
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog
-    private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog
+    private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog; private lateinit var rainP: Prog
+    private var rainIds = 0; private var rainVbo = 0; private var rainStamp = -1; private var firstLoad = 0
     private var nebTex = 0; private var nebKey = 0L
     private var lastWorld: com.spyderrex.sigilwild.engine.World? = null
     private val dirVp = FloatArray(16); private val dirInv = FloatArray(16)
@@ -114,7 +115,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
             lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
             alienP = Prog(Shaders.SKY_VS, Shaders.ALIEN_SKY_FS); spaceP = Prog(Shaders.SKY_VS, Shaders.SPACE_FS); worldP = Prog(Shaders.CARD_VS, Shaders.WORLD_FS)
-            ringP = Prog(Shaders.CARD_VS, Shaders.RING_FS); sunP = Prog(Shaders.CARD_VS, Shaders.SUN_FS); holeP = Prog(Shaders.CARD_VS, Shaders.HOLE_FS)
+            ringP = Prog(Shaders.CARD_VS, Shaders.RING_FS); sunP = Prog(Shaders.CARD_VS, Shaders.SUN_FS); rainP = Prog(Shaders.RAIN_VS, Shaders.RAIN_FS); holeP = Prog(Shaders.CARD_VS, Shaders.HOLE_FS)
         } catch (e: Exception) { Log.e("Sigilwild", "shader", e); failed = true; com.spyderrex.sigilwild.ui.CrashLog.nonFatal("shaders", e); return }
         // atlas
         val ids = IntArray(1)
@@ -149,6 +150,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 0f, 1f, 1f)
         lineVbo = buf(); upload(lineVbo, L, L.size)
         instVbo = buf(); partVbo = buf()
+        rainIds = buf(); upload(rainIds, FloatArray(18) { it.toFloat() }, 18); rainVbo = buf(); rainStamp = -1
         last = System.nanoTime()
     }
 
@@ -232,24 +234,25 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fpsT += dt; fpsN++; if (fpsT > 1f) { settings.fps = fpsN / fpsT; fpsT = 0f; fpsN = 0 }
         if (failed) { glClearColor(0.3f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         val g = holder()
-        if (g !== lastGame) { for (c in chunks.values) free(c); chunks.clear(); lastGame = g }
+        if (g !== lastGame) { for (c in chunks.values) free(c); chunks.clear(); lastGame = g; firstLoad = 0 }
         if (g == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         g.world.radius = settings.radius
         g.update(dt)
         // stepping onto another world: the old one's land goes, all at once
-        val w0 = g.world; if (w0 !== lastWorld) { for (c in chunks.values) free(c); chunks.clear(); lastWorld = w0; w0.radius = settings.radius }
+        val w0 = g.world; if (w0 !== lastWorld) { for (c in chunks.values) free(c); chunks.clear(); lastWorld = w0; firstLoad = 0; w0.radius = settings.radius }
         adapt(dt)
         ensureFbo()
         if (g.space.active) { spaceFrame(g, now, dt); return }
         // ---- upload finished meshes (a few per frame to avoid hitches)
-        var uploads = 0
-        while (uploads < 6) {
+        // (once you're up and about, only a little is handed over each frame, so new land never costs you a step)
+        var uploads = 0; var bytes = 0
+        while (uploads < 6 && (firstLoad < 60 || bytes < 180_000)) {
             val m = g.world.meshOut.poll() ?: break
             val gc = chunks.getOrPut(m.key) { GpuChunk(m.key) }
             if (gc.vbo == 0) { gc.vbo = buf(); gc.tvbo = buf() }
             uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads
             uploadBytes(gc.tvbo, m.trans); gc.tquads = m.transQuads
-            uploads++
+            uploads++; bytes += m.opaque.size + m.trans.size; firstLoad++
         }
         while (true) { val k = g.world.unloaded.poll() ?: break; chunks.remove(k)?.let { free(it) } }
 
@@ -347,7 +350,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glDepthMask(false)
             if (hv != null) alienSky(hv, zen, hor, now) else {
             skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
-            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f) }
+            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
+            val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
             glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
             glDepthMask(true)
         }
@@ -358,6 +362,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
+        chunkP.f("uWet", if (hv != null) 0f else g.rain.wet); chunkP.v3("uEye", cp[0], cp[1], cp[2])
         chunkP.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
         val st = g.seasonTints
         chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
@@ -411,6 +416,20 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         chunkP.use(); chunkP.f("uTrans", 1f)
         visible.sortByDescending { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
         for (c in visible) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads)
+        // rain and snow: the columns are only sent again when you've moved on, the falling happens on the chip
+        val rn = g.rain.count
+        if (rn > 0 && !g.player.headInWater) {
+            if (rainStamp != g.rain.stamp) { rainStamp = g.rain.stamp; upload(rainVbo, g.rain.columns, rn * 4, GL_DYNAMIC_DRAW) }
+            val snow = g.rain.snow; val lit = 0.3f + 0.7f * dl + g.flash.coerceIn(0f, 1f) * 0.5f
+            rainP.use(); rainP.m4("uViewProj", vp); rainP.v3("uEye", cp[0], cp[1], cp[2]); rainP.v3("uRight", -sin(g.camYaw), 0f, cos(g.camYaw))
+            rainP.f("uTime", now / 1e9f % 1000f); rainP.f("uSnow", if (snow) 1f else 0f); rainP.f("uSplash", 0f)
+            if (snow) rainP.v4("uColor", 0.95f * lit, 0.97f * lit, 1f * lit, 0.9f) else rainP.v4("uColor", 0.68f * lit, 0.76f * lit, 0.88f * lit, 0.48f)
+            glBindBuffer(GL_ARRAY_BUFFER, rainIds); fa(0, 1, 1, 0, 0)
+            glBindBuffer(GL_ARRAY_BUFFER, rainVbo); fa(1, 4, 4, 0, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 18, rn)
+            if (!snow) { rainP.f("uSplash", 1f); rainP.v4("uColor", 0.8f * lit, 0.87f * lit, 0.96f * lit, 0.5f); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, rn) }
+            off(2)
+        }
         // particles
         parts.clear()
         for (pt in g.particles) {

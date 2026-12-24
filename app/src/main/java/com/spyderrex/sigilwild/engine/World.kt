@@ -13,6 +13,9 @@ import kotlin.math.floor
 class World(val seed: Int, val planet: Planet? = null) {
     val gen = WorldGen(seed, planet)
     private val chunks = ConcurrentHashMap<Long, Chunk>()
+    /** The same chunks by place, for the thousands of lookups every frame makes: no hashing, and nothing thrown away afterwards. */
+    private val near = java.util.concurrent.atomic.AtomicReferenceArray<Chunk?>(64 * 64)
+    private fun slot(cx: Int, cz: Int) = (cz and 63) * 64 + (cx and 63)
     /** chunk key -> (local index -> block id) of every change ever made */
     val edits = ConcurrentHashMap<Long, ConcurrentHashMap<Int, Byte>>()
     /** Finished meshes for the renderer to upload. */
@@ -25,15 +28,17 @@ class World(val seed: Int, val planet: Planet? = null) {
     private val pending = ConcurrentHashMap.newKeySet<Long>()
     private val seq = AtomicLong()
 
-    private inner class Job(val key: Long, val mesh: Boolean, val urgent: Boolean) : Comparable<Job>, Runnable {
+    private inner class Job(val key: Long, val mesh: Boolean, val urgent: Boolean, val look: Boolean = false) : Comparable<Job>, Runnable {
         val order = seq.incrementAndGet()
         fun dist(): Int { val dx = Chunk.keyX(key) - focusCx; val dz = Chunk.keyZ(key) - focusCz; return dx * dx + dz * dz }
         override fun compareTo(other: Job): Int {
+            if (look != other.look) return if (look) -1 else 1
             if (urgent != other.urgent) return if (urgent) -1 else 1
             val d = dist().compareTo(other.dist())
             return if (d != 0) d else order.compareTo(other.order)
         }
         override fun run() {
+            if (look) { try { lookAround(focusCx, focusCz, radius) } catch (e: Throwable) { lastError = e } finally { looking.set(false) }; return }
             try {
                 if (mesh) doMesh(key) else doGenerate(key)
             } catch (e: Throwable) {
@@ -52,8 +57,8 @@ class World(val seed: Int, val planet: Planet? = null) {
 
     private fun jobId(key: Long, mesh: Boolean) = if (mesh) key xor Long.MIN_VALUE else key
 
-    fun chunk(cx: Int, cz: Int): Chunk? = chunks[Chunk.key(cx, cz)]
-    fun chunkAt(x: Int, z: Int): Chunk? = chunks[Chunk.key(x shr 4, z shr 4)]
+    fun chunk(cx: Int, cz: Int): Chunk? { val c = near.get(slot(cx, cz)); return if (c != null && c.cx == cx && c.cz == cz) c else null }
+    fun chunkAt(x: Int, z: Int): Chunk? = chunk(x shr 4, z shr 4)
     fun loadedChunks(): Collection<Chunk> = chunks.values
 
     fun get(x: Int, y: Int, z: Int): Int {
@@ -108,7 +113,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         gen.generate(c)
         edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
         c.generated = true
-        chunks[key] = c
+        chunks[key] = c; near.set(slot(c.cx, c.cz), c)
         // neighbors that were waiting on this one can now mesh
         for (dz in -1..1) for (dx in -1..1) chunk(c.cx + dx, c.cz + dz)?.let { if (it.generated) it.lightDirty++ }
     }
@@ -124,23 +129,36 @@ class World(val seed: Int, val planet: Planet? = null) {
         meshOut.add(m)
     }
 
+    private var scanAt = 0L; private var scanX = Int.MIN_VALUE; private var scanZ = 0; private var scanR = 0
+    private fun surrounded(cx: Int, cz: Int): Boolean { for (dz in -1..1) for (dx in -1..1) if (chunk(cx + dx, cz + dz)?.generated != true) return false; return true }
+
     /** Call often with the player's position: queues generation/meshing near, drops chunks far away. */
     fun update(px: Float, pz: Float) {
         val pcx = floor(px / 16f).toInt(); val pcz = floor(pz / 16f).toInt()
         focusCx = pcx; focusCz = pcz
         val r = radius
+        // a look around ten times a second is plenty (edits ask for their own redrawing)
+        val now = System.nanoTime(); val moved = pcx != scanX || pcz != scanZ || r != scanR
+        if (!moved && now - scanAt < 100_000_000L) return
+        if (!looking.compareAndSet(false, true)) return
+        scanAt = now; scanX = pcx; scanZ = pcz; scanR = r
+        // the looking around is done by the same hands that do the work, never by the one drawing the picture
+        try { pool.execute(Job(0L, false, false, true)) } catch (_: Exception) { looking.set(false) }
+    }
+    private val looking = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun lookAround(pcx: Int, pcz: Int, r: Int) {
         for (dz in -(r + 1)..(r + 1)) for (dx in -(r + 1)..(r + 1)) {
             if (dx * dx + dz * dz > (r + 1) * (r + 1) + 1) continue
             val cx = pcx + dx; val cz = pcz + dz
             val key = Chunk.key(cx, cz)
-            val c = chunks[key]
+            val c = chunk(cx, cz)
             if (c == null || !c.generated) {
                 if (pending.add(jobId(key, false))) pool.execute(Job(key, false, false))
                 continue
             }
             if (dx * dx + dz * dz > r * r + 1) continue
             val stamp = c.version * 1000 + (c.lightDirty and 0xff)
-            if (c.meshedVersion != stamp) {
+            if (c.meshedVersion != stamp && surrounded(cx, cz)) {
                 val id = jobId(key, true)
                 if (pending.add(id)) pool.execute(Job(key, true, false))
             }
@@ -149,7 +167,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         val drop = r + 3
         for ((key, c) in chunks) {
             val dx = c.cx - pcx; val dz = c.cz - pcz
-            if (dx * dx + dz * dz > drop * drop) { chunks.remove(key); unloaded.add(key) }
+            if (dx * dx + dz * dz > drop * drop) { chunks.remove(key); near.compareAndSet(slot(c.cx, c.cz), c, null); unloaded.add(key) }
         }
     }
 
