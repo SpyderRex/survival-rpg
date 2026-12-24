@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Binary save: the seed plus everything that differs from a freshly generated world. */
 object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
-    private const val VERSION = 12
+    private const val VERSION = 13
 
     fun write(g: Game, file: File) = synchronized(g.saveLock) { writeAll(g, file) }
     private fun writeAll(g: Game, file: File) {
@@ -83,6 +83,8 @@ object Save {
             val h = g.hero; o.writeUTF(h.name); o.writeInt(h.body); o.writeInt(h.skin); o.writeInt(h.hair); o.writeInt(h.hairColor); o.writeInt(h.eye); o.writeUTF(h.calling.name)
             // v12: other worlds, your ship, and where you are in the sky
             g.worlds.write(o); g.voyage.write(o); g.space.write(o); o.writeLong(System.currentTimeMillis())
+            // v13: your other towns, and the free ones you know of
+            g.towns.write(o)
         }
         writeMap(g, File(file.path + ".map"))
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
@@ -229,7 +231,7 @@ object Save {
                         g.campLevel = i.readInt()
                         repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
                         if (version >= 11) { val h = g.hero; h.name = i.readUTF(); h.body = i.readInt(); h.skin = i.readInt(); h.hair = i.readInt(); h.hairColor = i.readInt(); h.eye = i.readInt(); h.calling = runCatching { Calling.valueOf(i.readUTF()) }.getOrDefault(Calling.THORNWARDEN) }
-                        if (version >= 12) { val w = g.worlds.read(i); g.voyage.read(i); g.space.read(i); left = i.readLong(); g.worlds.adopt(w) }
+                        if (version >= 12) { val w = g.worlds.read(i); g.voyage.read(i); g.space.read(i); left = i.readLong(); if (version >= 13) g.towns.read(i); g.worlds.adopt(w); if (version >= 13) g.reworkAll() }
                     } else {
                         // keep the land around an older home as it was: no new rivers or ponds through it
                         if (g.hasHome) g.world.gen.dryZones.add(floatArrayOf(g.homeX.toFloat(), g.homeZ.toFloat(), 110f))

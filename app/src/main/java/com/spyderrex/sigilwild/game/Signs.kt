@@ -51,11 +51,11 @@ class Signs(private val g: Game) {
             }
         }
         // your town's buildings, from further off
-        for (b in g.buildings) {
+        for ((n, b) in g.towns.buildings().withIndex()) {
             if (!b.done || b.plan in quiet) continue
             val d = sqrt(g.dist2(b.cx, b.cz, p.x, p.z)); if (d > 34f) continue
-            val k = -1000L - g.buildings.indexOf(b)
-            val s = old[k] ?: Sign(k, b.plan.title, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
+            val k = -1000L - n
+            val s = old[k]?.takeIf { it.text == b.plan.title && it.x == b.cx && it.z == b.cz } ?: Sign(k, b.plan.title, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
             s.want = 0.75f * (1f - ((d - 20f) / 14f).coerceIn(0f, 1f)) * ((d - 2.5f) / 3f).coerceIn(0f, 1f); out.add(s)
         }
         list = out
@@ -65,8 +65,14 @@ class Signs(private val g: Game) {
     fun people(): List<Mob> = if (!on) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
     fun personName(m: Mob): String { val n = m.npc; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${n.trade.title}" else m.title }
 
+    /** A chest says what's in it: the two things it has most of. */
+    private fun holds(c: Inventory): String {
+        val m = HashMap<Int, Int>(); for (i in 0 until c.size) if (c.counts[i] > 0) m[c.ids[i]] = (m[c.ids[i]] ?: 0) + c.counts[i]
+        val top = m.entries.sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key }).take(2).joinToString(", ") { I.name(it.key) }
+        return "Chest: $top" + (if (m.size > 2) "…" else "")
+    }
     private fun nameOf(id: Int, x: Int, y: Int, z: Int): String? {
-        if (id == B.CHEST) { val c = g.chests[Game.pack(x, y, z)]; if (c != null && (0 until c.size).all { c.counts[it] <= 0 }) return "Empty chest" }
+        if (id == B.CHEST) { val c = g.chests[Game.pack(x, y, z)]; if (c != null) { if ((0 until c.size).all { c.counts[it] <= 0 }) return "Empty chest"; if (g.marks.containsKey(Game.pack(x, y, z))) return holds(c) } }
         if (id == B.WAYSTONE) return g.waystoneName(x, z).let { if (it.startsWith("Waystone")) "Waystone" else it }
         if (id == B.DEEP_GATE && g.deep.active) { val u = g.deep.floor!!.upGate(); return if (x == u[0] && z == u[2]) "Way up" else if (g.deep.open) "Way down" else "Sealed gate" }
         return label(id)

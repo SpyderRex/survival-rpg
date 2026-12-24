@@ -24,6 +24,12 @@ object Guide {
         object Harvest : Goal()
         object Tame : Goal()
         class Text(val text: String) : Goal()
+        /** Your town grown to a level: whatever is still missing for it. */
+        class Settle(val level: Int) : Goal()
+        /** Another town of yours, somewhere else. */
+        object Found : Goal()
+        /** A free town to go and see. */
+        object Neighbor : Goal()
     }
 
     /** What to do next for a goal. */
@@ -52,6 +58,36 @@ object Guide {
             else Step("Wild cats and stray hounds roam meadows and forests, and otters play by the rivers. Carry fish (cats, otters) or meat (hounds) and look around.", null, NONE)
         }
         is Goal.Text -> Step(goal.text, null, NONE)
+        is Goal.Settle -> settle(g, goal.level)
+        is Goal.Found -> found(g)
+        is Goal.Neighbor -> neighbor(g)
+    }
+
+    /** What a town still lacks, said plainly: people, or a building, and what to do about it. */
+    private fun settle(g: Game, level: Int): Step {
+        if (!g.hasHome) return step(g, Goal.Hearth)
+        val w = Settlement.missing(g, level) ?: return Step("${g.townName()} has everything it needs.", null, NONE)
+        if (w.plan != null) return build(g, w.plan)
+        val lvl = Settlement.level(g); val beds = g.housing(); val say = "${g.townName()} has ${w.have} of the ${w.need} people it needs."
+        if (beds < w.need) {
+            val p = if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
+            return Step("$say There are beds for $beds, so build more homes. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
+        }
+        if (lvl < 1) return Step("$say Talk to survivors you meet in the wild, and ask them to live at your Hearth.", null, NONE)
+        val away = g.towns.others.isEmpty() && g.buildings.none { it.plan == Plan.TAVERN && it.done }
+        return Step("$say There's room for ${beds - w.have} more, and nothing left to build for this. New people come at dawn" + (if (away) "; a tavern brings them faster" else "") + ". Sleep in a bed to pass the night, or invite survivors you meet.", null, NONE)
+    }
+    private fun found(g: Game): Step {
+        val near = g.towns.tooNear(floor(g.player.x).toInt(), floor(g.player.z).toInt())
+        val how = if (near != null) "Carry the Hearthstone at least ${near.second} paces farther from ${near.first}, find a place you like, and set it down there." else "This is far enough from your other towns. Find a level spot near water and trees, and set the Hearthstone down."
+        if (g.inv.count(B.HEARTH) > 0) return Step(how, if (near == null) "Hold it" else null, if (near == null) HOLD else NONE, item = B.HEARTH)
+        val s = have(g, B.HEARTH, 1, 0) ?: return Step("You have a Hearthstone in store at home. Take it with you.", null, NONE)
+        return Step("For another town you need another Hearthstone. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
+    }
+    private fun neighbor(g: Game): Step {
+        val f = g.towns.heard().firstOrNull() ?: return Step("There are free towns out in the world, each with a trouble of its own. Explore, or fly over the land. Travelers bring word of them to your Hearth, too.", null, NONE)
+        val t = f.town; val what = if (f.state >= 5) "${t.name} would join you. Go and talk to anyone there." else if (f.state == 4) (if (f.trouble == Towns.BEASTS) "Find the thing that hunts near ${t.name}, and end it." else "Bring ${I.many(f.n, f.item)} to ${t.name}.") else "Go to ${t.name} and ask what's wrong."
+        return Step(what, "Show me", GO, t.cx, t.cz, name = t.name)
     }
 
     private fun place(g: Game, id: Int, how: String? = null): Step {

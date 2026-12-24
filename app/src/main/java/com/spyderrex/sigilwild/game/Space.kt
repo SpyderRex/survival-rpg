@@ -215,7 +215,7 @@ class Space(private val g: Game) {
             else -> null
         }
     }
-    fun land(p: Planet) { active = false; labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); if (!g.hasHome && v.at == p.id && same) { v.x = g.player.x; v.z = g.player.z }; g.sound(Sfx.CAST, pitch = 0.5f); g.bump("landings") }
+    fun land(p: Planet) { active = false; labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.CAST, pitch = 0.5f); g.bump("landings") }
 
     private fun dock(b: Orb) {
         val race = b.race!!; val f = g.worlds.friends(race); val cost = max(1, 5 - f / 4); val room = v.tank - v.fuel; val afford = min(room, g.inv.count(I.SILVER) / cost)

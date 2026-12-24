@@ -121,21 +121,62 @@ class Voyage(private val g: Game) {
     }
     fun launch() { g.dialog = null; fuel--; lifting = true; liftT = 0f; g.leaveMount(); g.cancelAct(); g.bump("launches"); g.sound(Sfx.ROAR, pitch = 1.6f); if (g.deep.active) g.deep.leave(true) }
 
-    /** Down onto the world you've chosen: beside your town if you have one there. */
-    fun arrive() { at = g.worlds.id; settle = true; landing = true; landT = 3.4f; if (g.hasHome) { x = g.homeX + 13.5f; z = g.homeZ + 4.5f } else { x = g.player.x + 4f; z = g.player.z + 1f } }
+    // ------------------------------------------------------------------ coming down
+    /** This town's landing pad, if it's finished. */
+    private fun pad() = g.buildings.firstOrNull { it.plan == Plan.PAD && it.done }
+    fun onPad() = parkedHere && g.buildings.any { it.plan == Plan.PAD && it.done && abs(it.cx - x) < 5f && abs(it.cz - z) < 5f }
+    /** A town without one lays one out: level ground, clear of every roof, tree and stream. */
+    private fun layPad(): Building? {
+        if (g.buildings.any { it.plan == Plan.PAD && !it.done }) return null
+        val s = g.folk.site(Plan.PAD) ?: return null
+        return g.folk.raise(Plan.PAD, s)
+    }
+    /** Down onto the world you've chosen: on your town's landing pad if you have a town there. With more than one, you say which. */
+    fun arrive() {
+        at = g.worlds.id; settle = true; landing = true; landT = 3.4f; aim()
+        val t = g.towns.others.toList(); if (!g.hasHome || t.isEmpty()) return
+        val opts = ArrayList<Pair<String, (Game) -> Unit>>(); opts += "${g.townName()}, ${g.towns.article(Settlement.levels[max(0, Settlement.level(g))])}" to { q: Game -> q.dialog = null }
+        for (o in t.sortedByDescending { it.pop }) opts += "${o.name}, ${g.towns.article(Settlement.levels[o.level])} of ${o.pop}" to { q: Game -> q.dialog = null; if (o in q.towns.others) { q.towns.enter(o); aim() } }
+        g.dialog = Dialog("Where will you land?", "The lights of your towns come up through the cloud, one by one.", opts, 0xFFFFE8A0)
+    }
+    private fun aim() {
+        val p = g.player
+        if (g.hasHome) { val b = pad() ?: layPad()?.also { g.say("${g.townName()} has marked out a landing pad for you.") }; x = b?.cx ?: (g.homeX + 0.5f); z = b?.cz ?: (g.homeZ + 0.5f) } else { x = p.x; z = p.z }
+        // the land has to be there before you come down on it
+        p.x = x; p.z = z; p.y = max(p.y, 40f); p.vx = 0f; p.vy = 0f; p.vz = 0f; g.started = false; settle = true
+    }
+    /** A ship left somewhere awkward, from before there was a pad to land on, is walked over to one. */
+    private var berthT = 3f
+    private fun berth(dt: Float) {
+        berthT -= dt; if (berthT > 0f) return; berthT = 4f
+        if (!parkedHere || lifting || landing || !g.hasHome || g.deep.active || g.raiding || g.stat("launches") == 0 || onPad()) return
+        if (g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) > (g.townRadius() + 40f).let { it * it } || g.dist2(x, z, g.player.x, g.player.z) < 36f) return
+        val b = pad() ?: layPad() ?: run { berthT = 120f; return }
+        x = b.cx; z = b.cz; y = b.y.toFloat(); g.saveRequested = true
+        g.say("Your people have laid out a landing pad, clear of the houses, and moved your ship onto it."); g.tip("pad", "Your ship has a landing pad of its own now. It always comes down there, and nothing can be built on it. You'll find it on the map: \"Your ship\".")
+    }
 
+    /** Where exactly to touch down: the pad, or the most open ground near here. */
     private fun ground(cx: Float, cz: Float): FloatArray {
-        val bx = floor(cx).toInt(); val bz = floor(cz).toInt(); var best = floatArrayOf(cx, g.world.surfaceY(bx, bz) + 1f, cz); var bs = 1e9f
-        for (r in 0..22 step 2) { if (bs < 1.5f) break
-            for (k in 0 until 12) { val x0 = bx + (cos(k * 0.524f) * r).toInt(); val z0 = bz + (sin(k * 0.524f) * r).toInt(); if (!g.world.ready(x0 - 3, z0 - 3) || !g.world.ready(x0 + 3, z0 + 3)) continue; var lo = 999; var hi = -1; var bad = 0f
-                for (dz in -2..2) for (dx in -2..2) { val h = solidTop(x0 + dx, z0 + dz); lo = min(lo, h); hi = max(hi, h); val b = g.world.get(x0 + dx, h, z0 + dz); if (b == B.WATER || b == B.LAVA) bad += 1f; if (g.buildings.any { x0 + dx in it.x - 1..it.x + it.plan.footW(it.rot) && z0 + dz in it.z - 1..it.z + it.plan.footD(it.rot) }) bad += 2f }
-                val s = (hi - lo) * 1f + bad * 3f + r * 0.08f + (if (lo < 7) 20f else 0f); if (s < bs) { bs = s; best = floatArrayOf(x0 + 0.5f, hi + 1f, z0 + 0.5f) } } }
+        pad()?.let { b -> if (g.hasHome && abs(b.cx - cx) < 2f && abs(b.cz - cz) < 2f) {
+            // anything that has grown or blown over it is swept away
+            for (dz in 0 until b.plan.d) for (dx in 0 until b.plan.w) for (dy in 0..13) if (g.world.get(b.x + dx, b.y + dy, b.z + dz) > 0) g.world.set(b.x + dx, b.y + dy, b.z + dz, B.AIR)
+            return floatArrayOf(b.cx, b.y.toFloat(), b.cz) } }
+        val bx = floor(cx).toInt(); val bz = floor(cz).toInt(); var best = floatArrayOf(cx, solidTop(bx, bz) + 1f, cz); var bs = 1e9f; val wide = if (tier >= 2) 4 else 3; val gen = g.world.gen; val roofs = g.towns.buildings()
+        for (r in 0..44 step 2) { if (bs < 0.7f + r * 0.05f) break
+            for (k in 0 until (if (r < 8) 8 else 16)) { val a = k * 6.283f / (if (r < 8) 8 else 16); val x0 = bx + (cos(a) * r).toInt(); val z0 = bz + (sin(a) * r).toInt(); if (!g.world.ready(x0 - wide, z0 - wide) || !g.world.ready(x0 + wide, z0 + wide) || !g.world.ready(x0 - wide, z0 + wide) || !g.world.ready(x0 + wide, z0 - wide)) continue; var lo = 999; var hi = -1; var bad = 0f
+                for (dz in -wide..wide) for (dx in -wide..wide) { val h = solidTop(x0 + dx, z0 + dz); lo = min(lo, h); hi = max(hi, h); val id = g.world.get(x0 + dx, h, z0 + dz)
+                    if (id == B.WATER || id == B.LAVA) bad += 1.5f
+                    // higher than the bare land: a roof, a tree, a wall
+                    if (h > gen.height(x0 + dx, z0 + dz)) bad += 1f; if (g.folk.touched(x0 + dx, z0 + dz, h + 1)) bad += 1f }
+                if (roofs.any { x0 + wide >= it.x - 1 && x0 - wide <= it.x + it.plan.footW(it.rot) && z0 + wide >= it.z - 1 && z0 - wide <= it.z + it.plan.footD(it.rot) }) bad += 12f
+                val s = max(0, hi - lo - 1) * 1f + bad * 3f + r * 0.05f + (if (lo < 7) 20f else 0f); if (s < bs) { bs = s; best = floatArrayOf(x0 + 0.5f, hi + 1f, z0 + 0.5f) } } }
         return best
     }
     private fun solidTop(x0: Int, z0: Int): Int { for (yy in 92 downTo 1) { val b = g.world.get(x0, yy, z0); if (b > 0 && (B.solid[b] || b == B.WATER)) return yy }; return 0 }
 
     fun step(dt: Float) {
-        bob += dt; val p = g.player
+        bob += dt; val p = g.player; berth(dt)
         // the sky has something for you, once you've found your feet
         if (stage == 0 && !g.worlds.away && !g.underground && !g.sky.flying && g.dialog == null && g.reading == null && g.day >= 2 && g.stat("place_${B.TORCH}") + g.level >= 2) { fallT -= dt; if (fallT <= 0f) { fallT = 30f; fall() } }
         if (stage >= 1 && g.stat("star_built") == 0 && !g.worlds.away && g.dist2(wx.toFloat(), wz.toFloat(), p.x, p.z) < 48f * 48f && g.world.ready(wx - 10, wz - 10) && g.world.ready(wx + 10, wz + 10)) crater()
