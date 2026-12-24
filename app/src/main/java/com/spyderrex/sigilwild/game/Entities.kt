@@ -23,7 +23,7 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
 
     fun solidAt(w: World, bx: Int, by: Int, bz: Int): Boolean {
         val id = w.get(bx, by, bz)
-        return id < 0 || B.solid[id]
+        return id < 0 || B.solid[id] && !(doors && id == B.DOOR)
     }
 
     fun boxFree(w: World, x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Boolean {
@@ -34,6 +34,8 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
 
     /** Animals can't get over a fence (it stands half a block higher for them); you and your cats and dogs can. */
     var penned = false
+    /** People open doors. */
+    var doors = false
 
     fun free(w: World, px: Float, py: Float, pz: Float): Boolean {
         if (!boxFree(w, px - halfW, py, pz - halfW, px + halfW, py + height, pz + halfW)) return false
@@ -126,10 +128,11 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
     val maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    init { doors = type.person }
     var npc: Npc? = null
     /** Someone who has noticed you want to talk stands still for a moment. */
     var attend = 0f
-    var goalX = 0f; var goalZ = 0f; var hasGoal = false; var allyCd = 0f
+    var goalX = 0f; var goalZ = 0f; var hasGoal = false; var goalR = 1.6f; var allyCd = 0f
     var barkT = 0f
     var raider = false; var archer = false
     var skillA = 3f; var skillB = 6f; var slamT = -1f
@@ -141,6 +144,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
     var hop = 0f; var hopX = 0f; var hopY = 0f; var hopZ = 0f
     var young = false
+    /** Who it runs from (you, unless it's something with teeth), who it hunts, and who it keeps close to: a mother, or the head of the herd. */
+    var scare: Mob? = null; var prey: Mob? = null; var fed = 0f; var leader: Mob? = null; var wasWet = false
     /** Set down somewhere new: forget the way it was going. */
     fun settle() { path = null; noWay = 0f; blind = false; pathT = 0f; lookT = 0f; stuckT = 0f; climbT = 0f; shoreP = null; shoreT = 0f; sip = null; hasGoal = false }
     /** Farm animals are yours but stay where you leave them, unless you lead them with food. */
@@ -156,6 +161,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     private var lookT = Random.nextFloat() * 0.3f; private var straight = true
     /** How long it has wanted to go somewhere and found no way. */
     var noWay = 0f; private var blind = false
+    /** For your people: how many times in a row they couldn't get where they were going, and how long they've been under the ground. */
+    var lost = 0; var below = 0f
     private var stuckT = 0f; private var climbT = 0f; private var caughtT = Random.nextFloat(); private var shoreT = 0f; private var shoreP: FloatArray? = null
     /** Holding its favorite food out to it? The game sets this. */
     var bait = false
@@ -240,7 +247,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             if (sp > 0.3f) {
                 val k = 0.22f + sp * 0.07f; val bx = floor(x + vx / sp * k).toInt(); val bz = floor(z + vz / sp * k).toInt()
                 if (bx != floor(x).toInt() || bz != floor(z).toInt()) {
-                    val g = Sense.probe(w, bx, bz, floor(y + 0.1f).toInt(), tallBody, penned)
+                    val g = Sense.probe(w, bx, bz, floor(y + 0.1f).toInt(), this)
                     if (g == Sense.BURN || g == Sense.DROP && onGround || (g == Sense.WET || g == Sense.SHALLOW) && (wade == Wade.AVOID || g == Sense.WET && wade == Wade.SHALLOWS || !purpose && wade == Wade.SWIM)) { vx = 0f; vz = 0f; steerT = 0f }
                 }
             }
@@ -372,7 +379,9 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (type == MobType.BEAR && dist < 4.5f) aggro = true
         // skittish animals bolt when you rush them: slower, or with their food held out, you can get close
         val ps = p.vx * p.vx + p.vz * p.vz
-        if (type.skittish && !tame && calmT <= 0f && dist < (if (bait) 4.4f else if (tracker) 4.5f else 7f) && ps > (if (bait) 28f else if (tracker) 22f else 12f)) { flee = maxOf(flee, if (bait) 1.5f else 2.5f); lure = 0f }
+        if (type.skittish && !tame && calmT <= 0f && dist < (if (bait) 4.4f else if (tracker) 4.5f else 7f) && ps > (if (bait) 28f else if (tracker) 22f else 12f)) { flee = maxOf(flee, if (bait) 1.5f else 2.5f); lure = 0f; scare = null }
+        if (flee <= 0f) scare = null
+        fed -= dt; prey?.let { q -> if (q.dead || q.tame || flee > 0f || lure > 0f || (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) > 400f || q.inWater) prey = null }
         // nothing can run forever
         if (flee > 0f && !tame) { wind = (wind - dt / (if (type == MobType.CAT || type == MobType.STRIDER || type == MobType.OTTER) 4.2f else 9f)).coerceAtLeast(0f); if (wind <= 0f) spent = true }
         else { wind = (wind + dt / 9f).coerceAtMost(1f); if (wind > 0.55f) spent = false }
@@ -395,8 +404,15 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
                 }
             }
         } else if (flee > 0f) {
-            wantX = -dx / (dist + 0.01f); wantZ = -dz / (dist + 0.01f); speed *= if (spent) 0.72f else 1.6f; shy = atan2(dz, dx)
-        } else if (eatT > 0f) face = atan2(dz, dx)
+            val s = scare; val ex = if (s != null) s.x - x else dx; val ez = if (s != null) s.z - z else dz; val ed = sqrt(ex * ex + ez * ez) + 0.01f
+            wantX = -ex / ed; wantZ = -ez / ed; speed *= if (spent) 0.72f else 1.6f; shy = atan2(ez, ex)
+        } else if (eatT > 0f) face = if (tame || trust > 0f) atan2(dz, dx) else yaw
+        else if (prey != null) {
+            // the hunt
+            val q = prey!!; val qx = q.x - x; val qz = q.z - z; val qd = sqrt(qx * qx + qz * qz)
+            if (qd < 0.75f + halfW && abs(q.y - y) < 1.2f) { q.dead = true; q.hp = 0; prey = null; fed = 240f; eatT = 7f; attackAnim = 1f }
+            else { val a = toward(w, q.x, q.z, dt); if (a.isNaN()) prey = null else { wantX = cos(a); wantZ = sin(a); sure = path != null; speed *= if (qd < 5f) 1.5f else 1.15f } }
+        }
         else if (lure > 0f && bait) {
             // it watches you, then comes a few steps, and a few steps more
             face = atan2(dz, dx); lureP += dt
@@ -411,10 +427,10 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (hasGoal && (!type.hostile || (raider && !aggro))) {
             val gx = goalX - x; val gz = goalZ - z; val gd = sqrt(gx * gx + gz * gz)
             purpose = true
-            if (gd > 1.6f) {
+            if (gd > goalR) {
                 var a = toward(w, goalX, goalZ, dt); if (a.isNaN() && type.hostile) a = atan2(gz, gx)
                 if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (gd > 6f) speed *= 1.5f }
-            } else { wantX = 0f; wantZ = 0f; noWay = 0f; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
+            } else { wantX = 0f; wantZ = 0f; noWay = 0f; lost = 0; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
         }
         if (attend > 0f) attend -= dt
         if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
@@ -431,10 +447,12 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             } else {
                 if (wanderT <= 0) {
                     wanderT = 2f + rnd.nextFloat() * 4f; wanderYaw = if (rnd.nextFloat() < 0.4f) Float.NaN else rnd.nextFloat() * 6.283f; sip = null; graze = rnd.nextFloat() < 0.6f
-                    if (herd && (x - homeX) * (x - homeX) + (z - homeZ) * (z - homeZ) > 64f) wanderYaw = atan2(homeZ - z, homeX - x)
+                    val l = leader?.takeIf { !it.dead }; if (l == null) leader = null
+                    if (l != null && (l.x - x) * (l.x - x) + (l.z - z) * (l.z - z) > (if (young) 2.6f else 20f)) { wanderYaw = atan2(l.z - z, l.x - x) + (rnd.nextFloat() - 0.5f) * 0.5f; wanderT = if (young) 0.5f else 1.5f }
+                    else if (herd && (x - homeX) * (x - homeX) + (z - homeZ) * (z - homeZ) > 64f) wanderYaw = atan2(homeZ - z, homeX - x)
                     else if (type.animal && !type.hostile && !inWater && rnd.nextFloat() < (if (wade == Wade.LOVES) 0.35f else 0.1f)) { val s = Sense.drink(w, this, rnd); if (s != null) { if (wade == Wade.LOVES) wanderYaw = s[2] else { sip = s; wanderT = 14f; path = null } } }
                 }
-                if (!wanderYaw.isNaN() && sip == null) { wantX = cos(wanderYaw) * 0.5f; wantZ = sin(wanderYaw) * 0.5f }
+                if (!wanderYaw.isNaN() && sip == null) { val k = if (young && leader != null) 0.8f else 0.5f; wantX = cos(wanderYaw) * k; wantZ = sin(wanderYaw) * k }
             }
         } else if (flee > 0f || aggro) { sip = null; sipT = 0f }
         val calm = !purpose && flee <= 0f

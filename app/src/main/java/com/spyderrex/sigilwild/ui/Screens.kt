@@ -1100,13 +1100,45 @@ private fun SpellMenu(vm: GameVM) {
     }
 }
 
+/** Your companions and your herd: how close you are, where they are, and a whistle for each. */
+@Composable
+private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
+    val w = g.wild; val friends = w.friends; val herd = w.herd
+    if (friends.isEmpty() && herd.isEmpty()) {
+        Text("No animals yet.", color = Bone, fontSize = 15.sp)
+        Text("Wild cats and stray hounds wander the meadows and forests, otters live by rivers and ponds, and Striders run on open ground. Hold out what they like, stand still, and let them come to you. Two or three meals and they're yours.\n\nCats and otters: any fish.  Hounds: any meat.  Striders: berries, wheat or bread.\n\nRams and duskfowl can be led home with wheat or seeds, for wool and eggs. A fence keeps them in; so does a Pasture (Build menu).", color = Dim, fontSize = 13.sp, lineHeight = 19.sp)
+        return
+    }
+    @Composable fun row(m: com.spyderrex.sigilwild.game.Mob) {
+        var name by remember(m.id, m.petName) { mutableStateOf(m.petName) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(value = name, onValueChange = { name = it.take(14) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(Gold),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Bone, fontWeight = FontWeight.Bold, fontSize = 15.sp), modifier = Modifier.width(120.dp).background(Color(0x33000000), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
+                    if (name.trim() != m.petName && name.isNotBlank()) Text("Save name", color = Gold, fontSize = 12.sp, modifier = Modifier.clickable { val n = name; vm.audio.click(); vm.post { it.wild.rename(m, n) } }.padding(horizontal = 8.dp, vertical = 4.dp))
+                    else Text("  ${m.type.title}  ${w.heartsOf(m)}", color = Color(0xFFFFA8C0), fontSize = 13.sp)
+                }
+                Text(w.where(m).replaceFirstChar { it.uppercase() } + (if (m.herd) "" else "  ·  health ${maxOf(0, m.hp)}/${m.maxHp}"), color = Aether, fontSize = 12.sp)
+                Text(w.helps(m.type), color = Dim, fontSize = 11.sp)
+            }
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
+            OutlinedButton(onClick = { vm.audio.click(); vm.post { it.wild.call(m) }; vm.closeMenu() }, contentPadding = pad) { Text("Call", color = Bone, fontSize = 12.sp) }
+            Spacer(Modifier.width(6.dp))
+            if (g.hasHome) OutlinedButton(onClick = { vm.audio.click(); vm.post { it.wild.sendHome(m) } }, contentPadding = pad) { Text("Send home", color = Bone, fontSize = 12.sp) }
+        }
+    }
+    if (friends.isNotEmpty()) { Text("COMPANIONS", color = Gold, fontSize = 13.sp); for (m in friends) row(m); Text("Once a day, hold a companion's favorite food and tap Treat. Tap a name to change it.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(10.dp)) }
+    if (herd.isNotEmpty()) { Text("HERD  ·  ${herd.size}", color = Gold, fontSize = 13.sp); for (m in herd) row(m) }
+}
+
 @Composable
 private fun JournalMenu(vm: GameVM) {
     val g = vm.game ?: return
     var tab by remember { mutableIntStateOf(0) }
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row { for ((i, n) in listOf("Quests", "Camp", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row { for ((i, n) in listOf("Quests", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1151,7 +1183,8 @@ private fun JournalMenu(vm: GameVM) {
                     Spacer(Modifier.height(10.dp))
                     Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
                 }
-                2 -> {
+                2 -> AnimalsTab(vm, g)
+                3 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
                         if (mt.person || mt.swimmer) continue
@@ -1163,9 +1196,9 @@ private fun JournalMenu(vm: GameVM) {
                         }
                     }
                 }
-                3 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
+                4 -> if (g.tablets.isEmpty()) Text("No tablets yet. They wait in the puzzle chambers at the heart of each Sanctum.", color = Dim)
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                4 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
+                5 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)

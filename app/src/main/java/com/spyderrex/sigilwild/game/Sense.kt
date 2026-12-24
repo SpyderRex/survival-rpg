@@ -34,23 +34,29 @@ object Sense {
     /** Where the feet would be at the last place probed. */
     var gy = 0; private set
 
+    /** Stairwells and shafts down into old places: x0, z0, x1, z1. Nothing wanders into these on its own. The game keeps the list. */
+    @Volatile var holes: List<IntArray> = emptyList()
+    fun hole(x: Int, z: Int): Boolean { for (h in holes) if (x >= h[0] && x <= h[2] && z >= h[1] && z <= h[3]) return true; return false }
+
     private fun fence(id: Int) = id == B.FENCE || id == B.GATE
 
     /** What's in the next column for something whose feet are at height [fy]. */
-    fun probe(w: World, bx: Int, bz: Int, fy: Int, tall: Boolean, penned: Boolean): Int {
+    fun probe(w: World, bx: Int, bz: Int, fy: Int, m: Body): Int {
+        val tall = m.height > 1f; val penned = m.penned; val doors = m.doors
         val up = w.get(bx, fy + 1, bz)
         if (up < 0) return WALL
-        if (B.solid[up]) return WALL
+        if (B.solid[up] && !(doors && up == B.DOOR)) return WALL
+        if (fy > 20 && hole(bx, bz)) { gy = fy; return DROP }
         var y = fy + 1
         while (y >= fy - 6 && y > 0) {
             val id = if (y == fy + 1) up else w.get(bx, y, bz)
             if (id < 0) return WALL
             if (id == B.LAVA || id == B.CAMPFIRE) { gy = y; return BURN }
             if (id == B.WATER) { gy = y; val b = w.get(bx, y - 1, bz); return if (b > 0 && B.solid[b]) SHALLOW else WET }
-            if (B.solid[id]) {
+            if (B.solid[id] && !(doors && id == B.DOOR)) {
                 gy = y + 1
                 if (penned && y >= fy && fence(id)) return WALL
-                if (tall) { val h = w.get(bx, y + 2, bz); if (h < 0 || B.solid[h]) return WALL }
+                if (tall) { val h = w.get(bx, y + 2, bz); if (h < 0 || B.solid[h] && !(doors && h == B.DOOR)) return WALL }
                 return if (fy - gy >= 4) DROP else OK
             }
             y--
@@ -85,7 +91,7 @@ object Sense {
         while (d <= reach) {
             val bx = floor(m.x + ca * d).toInt(); val bz = floor(m.z + sa * d).toInt()
             if (bx != cx || bz != cz) {
-                val k = probe(w, bx, bz, fy, m.tallBody, m.penned)
+                val k = probe(w, bx, bz, fy, m)
                 if (!passes(m, k, purpose)) return d - 0.55f
                 if (k == OK) fy = gy else if (k == WET || k == SHALLOW) fy = gy + 1
                 cx = bx; cz = bz
@@ -125,7 +131,7 @@ object Sense {
         while (s <= d) {
             val bx = floor(m.x + ca * s).toInt(); val bz = floor(m.z + sa * s).toInt()
             if (bx != cx || bz != cz) {
-                val k = probe(w, bx, bz, fy, m.tallBody, m.penned)
+                val k = probe(w, bx, bz, fy, m)
                 if (k == WET || k == SHALLOW) { if (!(m.wade == Wade.LOVES || m.inWater && m.wade != Wade.AVOID)) return false; fy = gy + 1 }
                 else if (k != OK) return false else fy = gy
                 cx = bx; cz = bz
@@ -180,7 +186,7 @@ object Sense {
                 if (d >= 4) { val a = DIAG[d - 4]; if (open4 and a != a) continue }      // no cutting corners
                 val n = nz * N + nx
                 if (done[n] == stamp && d >= 4) continue
-                val k = probe(w, ox + nx, oz + nz, fy, m.tallBody, m.penned)
+                val k = probe(w, ox + nx, oz + nz, fy, m)
                 val extra = when (k) { OK -> if (gy > fy) 0.35f else 0f; SHALLOW -> if (m.wade == Wade.AVOID) continue else if (m.wade == Wade.SWIM) 2f else 0f; WET -> if (m.wade == Wade.LOVES) 0f else if (m.wade == Wade.SWIM) 3f else continue; else -> continue }
                 val y = if (k == OK) gy else gy + 1
                 if (d < 4 && y == fy) open4 = open4 or (1 shl d)
@@ -250,6 +256,7 @@ object Sense {
             if (max(abs(dx), abs(dz)) != r) continue
             for (k in 0 until 7) {
                 val fy = cy + (if (k % 2 == 0) k / 2 else -(k + 1) / 2)
+                if (fy > 20 && hole(cx + dx, cz + dz)) continue
                 val under = w.get(cx + dx, fy - 1, cz + dz); if (under <= 0 || !B.solid[under] || under == B.FENCE || under == B.GATE) continue
                 val at = w.get(cx + dx, fy, cz + dz); if (at < 0 || at == B.WATER || at == B.LAVA || at == B.CAMPFIRE) continue
                 if (b.free(w, cx + dx + 0.5f, fy.toFloat(), cz + dz + 0.5f)) return floatArrayOf(cx + dx + 0.5f, fy.toFloat(), cz + dz + 0.5f)
@@ -258,5 +265,5 @@ object Sense {
         return floatArrayOf(x, y, z)
     }
     /** Is this open ground, not water? For choosing where to stroll. */
-    fun ground(w: World, x: Float, z: Float): Boolean { val bx = floor(x).toInt(); val bz = floor(z).toInt(); return !w.ready(bx, bz) || w.waterY(bx, bz) < 0 && w.get(bx, w.surfaceY(bx, bz), bz) != B.LAVA }
+    fun ground(w: World, x: Float, z: Float): Boolean { val bx = floor(x).toInt(); val bz = floor(z).toInt(); return !w.ready(bx, bz) || !hole(bx, bz) && w.waterY(bx, bz) < 0 && w.get(bx, w.surfaceY(bx, bz), bz) != B.LAVA }
 }

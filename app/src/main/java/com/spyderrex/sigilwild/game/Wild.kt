@@ -1,6 +1,8 @@
 package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Dungeon
+import com.spyderrex.sigilwild.engine.Sanctum
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -133,7 +135,8 @@ class Wild(private val g: Game) {
     private fun adopt(m: Mob, name: String) {
         m.tame = true; m.aggro = false; m.flee = 0f; m.sitting = false; m.hp = m.maxHp; m.petName = name; m.homeX = m.x; m.homeZ = m.z
         m.skillA = 60f; m.settle()
-        g.stats["bond_$name"] = 1; g.stats["fed_$name"] = g.day; if (m.herd) g.stats["wool_$name"] = g.day - 1
+        if (m.young && m.herd) g.stats["born_$name"] = g.day
+        m.leader = null; m.prey = null; g.stats["bond_$name"] = 1; g.stats["fed_$name"] = g.day; if (m.herd) g.stats["wool_$name"] = g.day - 1
     }
     private fun kindName(t: MobType) = when (t) { MobType.CAT -> "The cat"; MobType.DOG -> "The hound"; MobType.OTTER -> "The otter"; MobType.STRIDER -> "The Strider"; MobType.RAM -> "The ram"; else -> "The duskfowl" }
 
@@ -251,8 +254,68 @@ class Wild(private val g: Game) {
         }
     }
 
-    /** Once a second: who's young, and a word about any wild friend nearby. */
+    /** Now and then a mother has her young with her. */
+    fun family(m: Mob) {
+        val n = when (m.type) { MobType.DUSKFOWL -> if (g.rnd.nextFloat() < 0.45f) 2 + g.rnd.nextInt(3) else 0; MobType.BOAR -> if (g.rnd.nextFloat() < 0.35f) 2 + g.rnd.nextInt(2) else 0; MobType.ELK, MobType.RAM, MobType.FOX, MobType.OTTER, MobType.BEAR -> if (g.rnd.nextFloat() < 0.3f) 1 + g.rnd.nextInt(2) else 0; else -> 0 }
+        var before = m
+        repeat(n) { val k = Mob(m.type, m.x + g.rnd.nextFloat() * 1.6f - 0.8f, m.y + 0.2f, m.z + g.rnd.nextFloat() * 1.6f - 0.8f); k.young = true; k.hp = k.maxHp / 2; k.leader = if (m.type == MobType.DUSKFOWL) before else m; g.mobs.add(k); before = k }
+    }
+    /** Where the ground opens into Sanctums and Catacombs near you and near home. */
+    private fun holes() {
+        val out = ArrayList<IntArray>()
+        if (!g.worlds.away && !g.deep.active) for ((x, z) in listOf(g.player.x to g.player.z, g.homeX.toFloat() to g.homeZ.toFloat())) {
+            val rx = Sanctum.regionOf(floor(x).toInt()); val rz = Sanctum.regionOf(floor(z).toInt())
+            for (b in -1..1) for (a in -1..1) Sanctum.of(g.seed, rx + a, rz + b)?.let { s -> if (g.dist2(s.shaftX0 + 2f, s.shaftZ0 + 2f, x, z) < 130f * 130f) out += intArrayOf(s.shaftX0 - 1, s.shaftZ0 - 1, s.shaftX0 + 5, s.shaftZ0 + 5) }
+            Dungeon.nearest(g.seed, x, z, g.world.gen, 1)?.let { d -> out += intArrayOf(d.ex - 2, d.ez - 2, d.ex + 2, d.ez + 2) }
+            if (!g.hasHome) break
+        }
+        Sense.holes = out
+    }
+    private fun hunts(h: MobType, q: MobType) = when (h) { MobType.FOX -> q == MobType.RABBIT || q == MobType.DUSKFOWL || q == MobType.SKINK; MobType.FROSTWOLF -> q == MobType.RABBIT || q == MobType.ELK; else -> false }
+    /** Foxes and wolves hunt; what they hunt bolts when it sees them coming. */
+    private fun hunting() {
+        for (h in g.mobs) {
+            if (h.dead || h.tame || h.young || h.inWater || h.type != MobType.FOX && h.type != MobType.FROSTWOLF) continue
+            val q = h.prey
+            if (q != null) { for (o in g.mobs) if (!o.dead && !o.tame && o.flee <= 0f && hunts(h.type, o.type) && g.dist2(o.x, o.z, h.x, h.z) < (if (o === q) 20f else 36f)) { o.flee = 2.4f; o.scare = h } }
+            else if (h.fed <= 0f && h.flee <= 0f && !h.aggro && !h.bait && g.rnd.nextFloat() < 0.07f) h.prey = g.mobs.filter { !it.dead && !it.tame && hunts(h.type, it.type) && (it.type != MobType.ELK || it.young) && abs(it.y - h.y) < 4f && g.dist2(it.x, it.z, h.x, h.z) < 150f }.minByOrNull { g.dist2(it.x, it.z, h.x, h.z) }
+        }
+    }
+
+    // ------------------------------------------------------------------ calling, sending home, naming
+    /** They come running, from wherever they are. */
+    fun call(m: Mob) {
+        if (m.dead || !m.tame) return
+        if (m.type == MobType.STRIDER) { g.callStrider(); return }
+        if (g.riding == null && g.sky.flying) { g.say("Land first. ${m.petName} can't fly."); return }
+        m.sitting = false; g.sound(Sfx.CHIME, pitch = 1.8f); val p = g.player
+        if (g.dist2(m.x, m.z, p.x, p.z) > 14f * 14f || abs(m.y - p.y) > 6f) { val s = Sense.dry(g.world, m, p.x - cos(g.camYaw) * 3f, p.y, p.z - sin(g.camYaw) * 3f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle(); if (m.herd) { m.homeX = m.x; m.homeZ = m.z } }
+        g.say("You whistle, and ${m.petName} comes running.")
+    }
+    fun sendHome(m: Mob) {
+        if (!g.hasHome) { g.say("You have no Hearth to send them to yet."); return }
+        if (m === g.mount || m.perch > 0) return
+        val a = g.rnd.nextFloat() * 6.283f; val yard = if (m.herd) g.buildings.firstOrNull { it.plan == Plan.PASTURE && it.done } else null
+        val s = if (yard != null) Sense.dry(g.world, m, yard.cx + 0.5f, yard.y.toFloat(), yard.cz + 1f) else Sense.dry(g.world, m, g.homeX + 0.5f + cos(a) * 3f, g.homeY.toFloat(), g.homeZ + 0.5f + sin(a) * 3f)
+        m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle(); m.homeX = m.x; m.homeZ = m.z; if (!m.herd) m.sitting = true
+        g.say("${m.petName} trots off ${if (yard != null) "to the pasture" else "home, and waits by the Hearth"}.")
+    }
+    fun rename(m: Mob, to: String) {
+        val n = to.trim().take(14); if (n.isEmpty() || n == m.petName || g.mobs.any { it.petName == n && it.tame }) return
+        for (k in listOf("bond_", "fed_", "wool_", "born_")) { g.stats.remove(k + m.petName)?.let { g.stats[k + n] = it } }
+        m.petName = n
+    }
+    /** What it's doing and where, for the Journal. */
+    fun where(m: Mob): String {
+        val d = m.distTo(g.player); val far = if (d < 12f) "beside you" else "${d.toInt()} paces ${g.dirName(m.x - g.player.x, m.z - g.player.z)}"
+        return when { m === g.mount -> "carrying you"; m.perch == 1 -> "on your shoulder"; m.perch > 1 -> "in the boat"; m.herd -> (if (inTown(m)) "at home, " else "") + far + (if (m.young) " · still small" else if (product(m)) (if (m.type == MobType.RAM) " · wool ready" else " · eggs ready") else ""); m.sitting -> "waiting, $far"; d < 12f -> "with you"; else -> "on the way, $far" }
+    }
+    fun heartsOf(m: Mob) = if (m.type == MobType.STRIDER) "" else hearts(bond(m), 5)
+    fun helps(t: MobType) = when (t) { MobType.CAT -> "Purrs you well, warns of danger, rides your shoulder over water"; MobType.DOG -> "Fights beside you"; MobType.OTTER -> "Brings you fish near water"; MobType.STRIDER -> "Carries you fast"; MobType.RAM -> "Wool every two days"; else -> "Eggs every day" }
+
+    /** Once a second: who's young, who's hunting, and a word about any wild friend nearby. */
     private fun second() {
+        hunting(); holes()
         for (m in g.mobs) {
             if (m.herd) m.young = g.stat("born_${m.petName}").let { it > 0 && g.day - it < 2 }
             else if (!m.tame && !m.dead && friend(m.type) && m.distTo(g.player) < 15f && !g.underground) when (m.type) {
@@ -297,8 +360,11 @@ class Wild(private val g: Game) {
         val home = herd.filter { inTown(it) }
         if (g.npcs.any { !it.following } && home.isNotEmpty()) {
             var wool = 0; var eggs = 0
-            for (m in home) if (product(m)) { if (m.type == MobType.RAM) wool += 2 * min(5, (days + 1) / 2) else eggs += min(8, days); g.stats["wool_${m.petName}"] = g.day }
-            if (wool > 0) g.stockpile.add(I.WOOL, wool); if (eggs > 0) g.stockpile.add(I.EGG, eggs)
+            for (m in home) if (product(m)) {
+                val ram = m.type == MobType.RAM; val n = if (ram) 2 * min(5, (days + 1) / 2) else min(8, days)
+                if (g.stockpile.add(if (ram) I.WOOL else I.EGG, n) == n) continue      // no room: it keeps till there is
+                if (ram) wool += n else eggs += n; g.stats["wool_${m.petName}"] = g.day
+            }
             if (wool + eggs > 0 && days == 1) g.say("Your people bring in " + listOfNotNull(if (wool > 0) "$wool wool" else null, if (eggs > 0) "$eggs egg${if (eggs > 1) "s" else ""}" else null).joinToString(" and ") + " from the herd.")
         }
         val yards = g.buildings.filter { it.plan == Plan.PASTURE && it.done }

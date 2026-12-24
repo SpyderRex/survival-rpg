@@ -25,5 +25,5 @@ object Weak {
         MobType.HOLLOW to "A dropped thought wearing a body. Burns away in sunlight.", MobType.CRAWLER to "Low, quick, and never alone for long.", MobType.WARDEN to "Carved to guard Sanctums and never told to stop.",
         MobType.FROSTWOLF to "Hunts the white places by night.", MobType.CINDER_HOUND to "Its breath lights the ash behind it.", MobType.CUTTER to "Red hoods, sharp shears. They cut threads for silver.",
         MobType.BONEGUARD to "Still keeping watch over a door that fell centuries ago.", MobType.HOLLOW_KING to "It remembers being someone. That is what makes it dangerous.", MobType.BONE_MATRIARCH to "Every bone in the halls answers to her.",
-        MobType.THORN_MOTHER to "A garden that learned to hate the gardener.", MobType.BEAR to "Leave her alone and she'll leave you alone.", MobType.BOAR to "Fights back, and tastes good.", MobType.SHAMBLER to "Slow, patient, mostly mushroom.")
+        MobType.THORN_MOTHER to "A garden that learned to hate the gardener.", MobType.BEAR to "Leave her alone and she'll leave you alone.", MobType.BOAR to "Fights back, and tastes good.", MobType.FOX to "Hunts hares and duskfowl. Hates getting its feet wet.", MobType.CAT to "Goes where it likes, and never through water.", MobType.OTTER to "Always has a favorite stone.", MobType.SHAMBLER to "Slow, patient, mostly mushroom.")
 }

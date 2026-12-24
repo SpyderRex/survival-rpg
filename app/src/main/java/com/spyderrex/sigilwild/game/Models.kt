@@ -107,11 +107,16 @@ object Models {
                 if (d0.hintBlock == null && !nearCam) box(0f, 0f, 0f, 0.12f, 0.12f, 0.12f, 0.785f, 0xFFE070L, 1f)
             }
         }
-        // before you touch a glyph: small lights on every one it would flip
-        if (g.ray.hit && (g.ray.block == B.GLYPH_ON || g.ray.block == B.GLYPH_OFF)) for ((a, b) in listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
-            val id = g.world.get(g.ray.x + a, g.ray.y + b, g.ray.z); if (id != B.GLYPH_ON && id != B.GLYPH_OFF) continue
-            begin(g.ray.x + a + 0.5f, g.ray.y + b + 0.5f, g.ray.z + 1.06f, 0f, 1f, 0f, 0f, 1f)
-            box(0f, 0f, 0f, if (a == 0 && b == 0) 0.13f else 0.09f, if (a == 0 && b == 0) 0.13f else 0.09f, 0.03f, 0.785f, if (id == B.GLYPH_ON) 0xFF8A6AL else 0x9AFFD0L, 1f)
+        // the picture wall: gold light over the stones of the picture, an outline to trace, red over a wrong touch
+        g.picture.wall?.let { s ->
+            val pic = g.picture; val t = System.nanoTime() / 1e9f
+            for (i in 0 until 16) {
+                val o = pic.over(s, i); if (o == 0) continue
+                begin(s.panelX0 + i % 4 + 0.5f, com.spyderrex.sigilwild.engine.Sanctum.FY + 3 - i / 4 + 0.5f, s.panelZ + 1.03f, 0f, 1f, 0f, 0f, 1f)
+                val k = if (o == Picture.GOLD) min(1f, pic.showT * 2f) else 1f
+                if (o == Picture.FAINT) { val w = 0.4f; val c = 0xE8C46AL; box(0f, w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(0f, -w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f); box(-w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f) }
+                else { val w = (0.4f + sin(t * 4f + i) * 0.015f) * k; box(0f, 0f, 0f, w, w, 0.025f, 0f, if (o == Picture.RED) 0xFF5A4AL else 0xFFC840L, 1f); box(0f, 0f, 0.02f, w * 0.55f, w * 0.55f, 0.025f, 0f, if (o == Picture.RED) 0xFFB0A0L else 0xFFF2B0L, 1f) }
+            }
         }
         d0.hintBlock?.let { hb ->
             // a ring of light in front of the block, on whichever side is open

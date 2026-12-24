@@ -16,7 +16,7 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         const val FY = 12                  // maze floor level (air starts here)
         const val WALL_H = 4
         const val P_LATTICE = 0; const val P_RUNES = 1; const val P_ECHOES = 2; const val P_CHIMES = 3; const val P_WHEELS = 4
-        val puzzleNames = listOf("Glyph Lattice", "Rune Riddle", "Wandering Echoes", "Singing Stones", "Rune Wheels")
+        val puzzleNames = listOf("Picture Wall", "Rune Riddle", "Wandering Echoes", "Singing Stones", "Rune Wheels")
 
         private val cache = ConcurrentHashMap<Long, Any>()
         private val NONE = Any()
@@ -106,6 +106,7 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
         val presses = 4 + tier * 2 + rand.nextInt(3)
         for (i in 0 until presses) press(latticeStart, rand.nextInt(16))
         if (latticeStart.all { it }) press(latticeStart, 5)
+        latticeStart.fill(false)      // the wall is a picture to draw now (see Picture); it starts dark
 
         // runes: two on each of the east, west and south chamber walls
         val spots = listOf(
