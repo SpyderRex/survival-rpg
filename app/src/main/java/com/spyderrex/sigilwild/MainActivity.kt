@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
         if (n == "start") { vm.newGame(); return }
         if (n == "play") { vm.nextIntro(1); return }
         val g = vm.game ?: return
+        if (n == "warn") { android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen} menu ${vm.menu}"); return }
         vm.closeMenu(); vm.closeChest()
         when (n) {
             "notips" -> vm.changeTips(false)
@@ -78,13 +79,15 @@ class MainActivity : ComponentActivity() {
             "meat" -> { vm.openMenu(Menu.PACK); vm.packTab = 1; vm.storeSearch = "meat" }
             "say" -> android.util.Log.i("SigilTest", "dialog ${g.dialog?.title} menu ${vm.menu} paused ${g.paused} town ${g.townName()} pop ${g.pop()} towns ${g.towns.count} pad ${g.voyage.onPad()} camp ${g.campLine()} fps ${vm.settings.fps} errors ${vm.settings.errors}")
             "found" -> g.post { val w = it.world.gen; val want = listOf(com.spyderrex.sigilwild.engine.Biome.DESERT, com.spyderrex.sigilwild.engine.Biome.FOREST, com.spyderrex.sigilwild.engine.Biome.TUNDRA, com.spyderrex.sigilwild.engine.Biome.BLOSSOM); val b = want[it.towns.others.size % 4]; var at: IntArray? = null
-                loop@ for (r in 240..3000 step 24) for (k in 0 until 24) { val x = it.homeX + (kotlin.math.cos(k * 0.2618f) * r).toInt(); val z = it.homeZ + (kotlin.math.sin(k * 0.2618f) * r).toInt(); if (w.biome(x, z) != b) continue; val h = w.height(x, z); if (h > 33 && w.waterLevel(x, z) <= 0 && (-24..24 step 8).all { d -> kotlin.math.abs(w.height(x + d, z) - h) < 3 && kotlin.math.abs(w.height(x, z + d) - h) < 3 } && it.towns.tooNear(x, z) == null) { at = intArrayOf(x, h + 1, z); break@loop } }
+                loop@ for (r in 240..3000 step 24) for (k in 0 until 24) { val x = it.homeX + (kotlin.math.cos(k * 0.2618f) * r).toInt(); val z = it.homeZ + (kotlin.math.sin(k * 0.2618f) * r).toInt(); if (w.biome(x, z) != b) continue; val h = w.height(x, z); if (h > 33 && w.waterLevel(x, z) <= 0 && (-24..24 step 8).all { d -> kotlin.math.abs(w.height(x + d, z) - h) < 3 && kotlin.math.abs(w.height(x, z + d) - h) < 3 } && it.towns.tooNear(x, z) == null && (-1..1).all { a -> (-1..1).all { c -> it.towns.freeAt(it.towns.cellOf(x.toFloat()) + a, it.towns.cellOf(z.toFloat()) + c); true } } && it.towns.tooNear(x, z) == null) { at = intArrayOf(x, h + 1, z); break@loop } }
                 at?.let { a -> it.player.x = a[0] + 9.5f; it.player.z = a[2] + 9.5f; it.player.y = 90f; it.started = false; it.pinX = a[0].toFloat(); it.pinZ = a[2].toFloat() } }
             "found2" -> g.post { val x = it.player.x.toInt() - 9; val z = it.player.z.toInt() - 9; val y = it.world.surfaceY(x, z) + 1; it.world.set(x, y, z, B.HEARTH); it.marks[com.spyderrex.sigilwild.game.Game.pack(x, y, z)] = B.HEARTH; it.towns.hearthPlaced(x, y, z) }
             "found3" -> vm.dialog?.options?.indexOfFirst { o -> o.first.contains("3 settlers") }?.let { k -> vm.chooseDialog(k) }
             "sigils" -> { g.post { for (k in 0 until 9) it.ranks[k] = 1 + k % 2; it.spell = 0 }; vm.openMenu(Menu.SPELLS) }
             "warn" -> android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen}")
-            "found4" -> g.post { it.reading = null; for (nm in "CABIN HOUSE WELL CARAVAN TAVERN CABIN LAMP LAMP".split(' ')) { val pl = com.spyderrex.sigilwild.game.Plan.valueOf(nm); it.folk.site(pl)?.let { s -> it.folk.raise(pl, s) } }; it.player.y = it.world.surfaceY(it.player.x.toInt(), it.player.z.toInt()) + 1.5f; it.camYaw = kotlin.math.atan2(it.homeZ - it.player.z, it.homeX - it.player.x); it.camPitch = -0.25f; it.time = 0.25f; it.dialog = null }
+            "found4" -> g.post { it.reading = null; for (nm in "CABIN HOUSE WELL CARAVAN TAVERN CABIN LAMP LAMP".split(' ')) { val pl = com.spyderrex.sigilwild.game.Plan.valueOf(nm); it.folk.site(pl)?.let { s -> it.folk.raise(pl, s) } }; it.player.y = it.world.surfaceY(it.player.x.toInt(), it.player.z.toInt()) + 1.5f; it.camYaw = kotlin.math.atan2(it.homeZ - it.player.z, it.homeX - it.player.x); it.camPitch = -0.55f; it.time = 0.25f; it.dialog = null }
+            "overview" -> { vm.setZoom(0.45f) }
+            "eyes" -> vm.setZoom(0f)
             "free" -> g.post { it.towns.rumor(); it.towns.rumor(); val f = it.towns.heard().first(); it.player.x = f.town.cx + 150f; it.player.z = f.town.cz; it.player.y = 90f; it.started = false }
             "free2" -> g.post { val f = it.towns.heard().first { q -> q.state >= 2 }; it.player.x = f.town.cx + 14f; it.player.z = f.town.cz + 9f; it.player.y = 90f; it.started = false; it.camYaw = kotlin.math.atan2(-9f, -14f); it.camPitch = -0.2f; it.time = 0.25f }
             "free3" -> g.post { it.mobs.firstOrNull { m -> m.npc?.town != 0L && m.npc != null }?.let { m -> it.talk(m) } }
