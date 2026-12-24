@@ -30,8 +30,8 @@ class Town(val x: Int, val y: Int, val z: Int) {
     val cx get() = x + 0.5f; val cz get() = z + 0.5f
 }
 
-/** A town that was here before you, with a trouble of its own. state: 0 nobody has been near, 2 standing, 3 seen, 4 asked, 5 helped. */
-class FreeTown(val key: Long, val town: Town, val trouble: Int) { var state = 0; var heard = false; var elder = ""; val item get() = Towns.troubles[trouble].item; val n get() = Towns.troubles[trouble].n; val t get() = Towns.troubles[trouble] }
+/** A town that was here before you, with a trouble of its own. state: 0 nobody has been near, 1 going up roof by roof as you come toward it, 2 standing, 3 seen, 4 asked, 5 helped. */
+class FreeTown(val key: Long, val town: Town, val trouble: Int) { var state = 0; var heard = false; val todo = java.util.ArrayDeque<Plan>(); var elder = ""; val item get() = Towns.troubles[trouble].item; val n get() = Towns.troubles[trouble].n; val t get() = Towns.troubles[trouble] }
 
 /**
  * Every town of yours on this world. The one you're nearest to is the one your Hearth, your people, your stockpile and your Build menu
@@ -153,7 +153,8 @@ class Towns(private val g: Game) {
         free.values.firstOrNull { it.town.x == x && it.town.z == z }?.let { f -> g.dialog = Dialog("The Hearth of ${f.town.name}", "It's an old fire, and a well-kept one. It isn't yours to move.", listOf("Warm your hands" to { q: Game -> q.warmth = 100f; q.dialog = null }), 0xFFFF9A40); return }
         val near = tooNear(x, z); val st = Style.at(g, x, z)
         val move = "Move ${g.townName()}'s Hearth here instead" to { q: Game -> q.dialog = null; val ox = q.homeX; val oy = q.homeY; val oz = q.homeZ; q.setHome(x, y, z); if (q.world.ready(ox, oz) && q.world.get(ox, oy, oz) == B.HEARTH) { q.world.set(ox, oy, oz, B.AIR); q.lights.remove(Game.pack(ox, oy, oz)); q.marks.remove(Game.pack(ox, oy, oz)) } }
-        if (near != null) { g.dialog = Dialog("A Hearthstone", "This is too close to ${near.first} to be a town of its own. About ${near.second} paces farther out would do it.\n\n(Pick the stone up again and carry it on, or leave it as a warm place to stop.)", (if (near.first == g.townName()) listOf(move) else emptyList<Pair<String, (Game) -> Unit>>()) + ("Leave it for now" to { q: Game -> q.dialog = null }), 0xFFFF9A40); return }
+        val other = free.values.firstOrNull { it.town.name == near?.first && !it.heard && it.state < 3 }?.also { it.heard = true }
+        if (near != null) { g.dialog = Dialog("A Hearthstone", (if (other != null) "There's smoke on the wind, ${sqrt(g.dist2(other.town.cx, other.town.cz, x + 0.5f, z + 0.5f)).toInt()} paces to the ${g.dirName(other.town.cx - x, other.town.cz - z)}. A town was here before you: ${near.first}. It's on your map now.\n\n" else "") + "This is too close to ${near.first} to be a town of its own. About ${near.second} paces farther out would do it.\n\n(Pick the stone up again and carry it on, or leave it as a warm place to stop.)", (if (near.first == g.townName()) listOf(move) else emptyList<Pair<String, (Game) -> Unit>>()) + ("Leave it for now" to { q: Game -> q.dialog = null }), 0xFFFF9A40); return }
         val spare = settlers(99).size; val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         for (k in listOf(3, 6)) if (spare >= k) opts += "Found a town, and send for $k settlers from ${g.townName()}" to { q: Game -> q.dialog = null; found(x, y, z, k) }
         if (spare in 1..2) opts += "Found a town, with $spare settler${if (spare > 1) "s" else ""} from ${g.townName()}" to { q: Game -> q.dialog = null; found(x, y, z, spare) }
@@ -240,12 +241,11 @@ class Towns(private val g: Game) {
         val y = if (g.world.ready(t.x, t.z)) g.world.surfaceY(t.x, t.z) else g.world.gen.height(t.x, t.z)
         val extra = listOf(Plan.TAVERN, Plan.WORKSHOP, Plan.SHRINE, Plan.WATCHTOWER, Plan.STOREHOUSE, Plan.MARKET)[r.nextInt(6)]
         val real = Town(t.x, y + 1, t.z); real.name = t.name; real.style = t.style; real.npcs += t.npcs; real.camp = t.camp; real.effort = 0; real.stock.add(I.WHEAT, 10); real.stock.add(B.PLANKS, 20); real.stock.add(I.SILVER, 20 + r.nextInt(40))
-        within(real) {
-            g.folk.lay(t.x, y + 1, t.z, B.HEARTH)
-            for (p in listOf(Plan.WELL, Plan.HOUSE, Plan.CABIN, Plan.CABIN, extra, Plan.FARM, Plan.LAMP, Plan.LAMP, Plan.LAMP)) g.folk.site(p)?.let { g.folk.raise(p, it) }
-        }
-        val nf = FreeTown(f.key, real, f.trouble); nf.elder = f.elder; nf.heard = f.heard; nf.state = 2; free[f.key] = nf; g.townMoved()
+        g.folk.lay(t.x, y + 1, t.z, B.HEARTH)
+        val nf = FreeTown(f.key, real, f.trouble); nf.elder = f.elder; nf.heard = f.heard; nf.state = 1; nf.todo += listOf(Plan.WELL, Plan.HOUSE, Plan.CABIN, Plan.CABIN, extra, Plan.FARM, Plan.LAMP, Plan.LAMP, Plan.LAMP); free[f.key] = nf
     }
+    /** One roof at a time, so your step never falters. */
+    private fun raiseMore(f: FreeTown) { stranger = true; try { val p = f.todo.poll(); if (p == null) f.state = 2 else within(f.town) { g.folk.site(p)?.let { g.folk.raise(p, it) } } } finally { stranger = false } }
     private var first = 40
     /** Somebody has heard of a town out there. The nearest one you don't know of. */
     fun rumor() {
@@ -259,7 +259,7 @@ class Towns(private val g: Game) {
     private fun freeStep() {
         val p = g.player; val cx = cellOf(p.x); val cz = cellOf(p.z)
         for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(cx + dx, cz + dz); val fresh = !free.containsKey(k) && !none.containsKey(k)
-            val f = freeAt(cx + dx, cz + dz); if (f != null && f.state < 2 && g.dist2(f.town.cx, f.town.cz, p.x, p.z) < 190f * 190f) { raiseFree(f); return }; if (fresh) return }      // one stretch of country at a time
+            val f = freeAt(cx + dx, cz + dz); if (f != null && f.state == 1) { raiseMore(f); if (f.state == 1) tick = 0.12f; return }; if (f != null && f.state < 1 && g.dist2(f.town.cx, f.town.cz, p.x, p.z) < 190f * 190f) { raiseFree(f); tick = 0.12f; return }; if (fresh) return }      // one stretch of country at a time
         if (first > 0) { first--; if (first == 0 && heard().isEmpty()) rumor() }
         val f = hereFree() ?: return
         if (g.underground) return
@@ -328,7 +328,7 @@ class Towns(private val g: Game) {
     fun write(o: DataOutputStream) {
         o.writeInt(1); o.writeUTF(name); o.writeUTF(style.name); o.writeInt(since); o.writeInt(best)
         val l = others.toList(); o.writeInt(l.size); for (t in l) one(o, t)
-        val f = free.values.filter { it.heard || it.state >= 2 }; o.writeInt(f.size); for (q in f) { o.writeLong(q.key); o.writeInt(q.trouble); o.writeInt(q.state or (if (q.heard) 256 else 0)); o.writeUTF(q.elder); one(o, q.town) }
+        val f = free.values.filter { it.heard || it.state >= 1 }; o.writeInt(f.size); for (q in f) { o.writeLong(q.key); o.writeInt(q.trouble); o.writeInt((if (q.state == 1) 2 else q.state) or (if (q.heard) 256 else 0)); o.writeUTF(q.elder); one(o, q.town) }
         // whose party members are whose
         val h = g.npcs.filter { it.home != 0L }; o.writeInt(h.size); for (n in h) { o.writeUTF(n.name); o.writeInt(n.look); o.writeLong(n.home) }
     }

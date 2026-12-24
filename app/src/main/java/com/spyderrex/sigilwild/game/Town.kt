@@ -345,8 +345,8 @@ object Settlement {
     fun requirements(g: Game, level: Int): List<Pair<String, Boolean>> = wants(g, level).map { it.text to it.ok }
     /** All that's still missing for a level, in a few words. */
     fun lacking(g: Game, level: Int): String { val m = wants(g, level).filter { !it.ok }.map { it.short }; return if (m.isEmpty()) "everything is ready" else "still needs " + (if (m.size == 1) m[0] else m.dropLast(1).joinToString(", ") + " and " + m.last()) }
-    /** The first thing still missing on the way to a level (lower levels first). */
-    fun missing(g: Game, level: Int): Want? { for (l in max(1, level(g) + 1)..min(5, level)) wants(g, l).firstOrNull { !it.ok }?.let { return it }; return null }
+    /** What to see to next on the way to a level (lower levels first): what you can build now, and then the people, who take their time. */
+    fun missing(g: Game, level: Int): Want? { for (l in max(1, level(g) + 1)..min(5, level)) { val m = wants(g, l).filter { !it.ok }; (m.firstOrNull { it.plan != null } ?: m.firstOrNull())?.let { return it } }; return null }
 
     fun level(g: Game): Int {
         if (!g.hasHome) return -1
