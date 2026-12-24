@@ -222,6 +222,7 @@ private fun SystemMap(vm: GameVM, g: Game, sys: StarSystem) {
 /** The way there, from wherever you are now. */
 @Composable
 private fun Go(vm: GameVM, g: Game, id: Long) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val pad = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     if (g.space.active) {
         val b = g.space.bodies.firstOrNull { it.planet?.id == id }
@@ -232,6 +233,7 @@ private fun Go(vm: GameVM, g: Game, id: Long) {
 }
 @Composable
 private fun Jump(vm: GameVM, g: Game, s: StarSystem) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val why = g.space.canJump(s)
     if (why == null) Button(onClick = { vm.audio.click(); vm.post { it.space.jump(s) }; vm.closeMenu() }, modifier = Modifier.padding(top = 6.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) { Text("Jump to ${s.name}  (${g.space.cost(s)} fuel)") }
     else Text(why, color = Color(0xFFE0A080), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))

@@ -49,6 +49,7 @@ private val Sky = Color(0xFF5AE0F0)
 /** Every town of yours, how it's getting on and how to reach it; the free towns you've heard of; and what the realm is working toward. */
 @Composable
 internal fun CitiesTab(vm: GameVM, g: Game) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val w = g.towns
     if (!g.hasHome && w.others.isEmpty()) {
         Text("You have no town yet. Craft a Hearthstone (cobblestone, logs and fiber) and set it down where you'd like one to grow.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); return
@@ -105,6 +106,7 @@ private fun Head(t: String) { Text(t, color = Gold, fontSize = 13.sp, modifier =
 /** How to get there from here: the arrow, the airship, the wagon. */
 @Composable
 private fun Ways(vm: GameVM, g: Game, name: String, x: Float, z: Float, t: Town?) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (t != null && g.towns.canRide(t)) CardButton("Ride there", Leaf) { vm.audio.click(); vm.post { it.towns.ride(t) }; vm.closeMenu() }
         if (g.sky.built && !g.sky.flying && !g.underground) CardButton("Fly there", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.towns.flyTo(name, x, z) }; vm.closeMenu() }
@@ -115,6 +117,7 @@ private fun Ways(vm: GameVM, g: Game, name: String, x: Float, z: Float, t: Town?
 /** One of your towns; null is the one you're in (or were in last). */
 @Composable
 private fun TownCard(vm: GameVM, g: Game, t: Town?) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val here = t == null; val name = t?.name ?: g.townName(); val lvl = t?.level ?: max(0, Settlement.level(g)); val pop = t?.pop ?: g.pop(); val beds = t?.beds ?: g.housing(); val style = t?.style ?: g.towns.style
     val x = t?.cx ?: (g.homeX + 0.5f); val z = t?.cz ?: (g.homeZ + 0.5f); val d = sqrt(g.dist2(x, z, g.player.x, g.player.z)).toInt(); val inIt = here && g.atCamp()
     var edit by remember(name) { mutableStateOf(name) }; val focus = LocalFocusManager.current
