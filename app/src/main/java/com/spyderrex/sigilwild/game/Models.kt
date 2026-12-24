@@ -112,7 +112,7 @@ object Models {
             val pic = g.picture; val t = System.nanoTime() / 1e9f
             for (i in 0 until 16) {
                 val o = pic.over(s, i); if (o == 0) continue
-                begin(s.panelX0 + i % 4 + 0.5f, com.spyderrex.sigilwild.engine.Sanctum.FY + 3 - i / 4 + 0.5f, s.panelZ + 1.03f, 0f, 1f, 0f, 0f, 1f)
+                begin(s.panelX0 + i % 4 + 0.5f, com.spyderrex.sigilwild.engine.Sanctum.FY + 3 - i / 4 + 0.5f, s.panelZ + 1.13f, 0f, 1f, 0f, 0f, 1f)
                 val k = if (o == Picture.GOLD) min(1f, pic.showT * 2f) else 1f
                 if (o == Picture.FAINT) { val w = 0.4f; val c = 0xE8C46AL; box(0f, w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(0f, -w, 0f, w, 0.025f, 0.02f, 0f, c, 0.9f); box(w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f); box(-w, 0f, 0f, 0.025f, w, 0.02f, 0f, c, 0.9f) }
                 else { val w = (0.4f + sin(t * 4f + i) * 0.015f) * k; box(0f, 0f, 0f, w, w, 0.025f, 0f, if (o == Picture.RED) 0xFF5A4AL else 0xFFC840L, 1f); box(0f, 0f, 0.02f, w * 0.55f, w * 0.55f, 0.025f, 0f, if (o == Picture.RED) 0xFFB0A0L else 0xFFF2B0L, 1f) }

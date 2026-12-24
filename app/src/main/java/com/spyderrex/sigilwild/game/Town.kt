@@ -219,7 +219,7 @@ enum class Plan(
                 for (z in 0..D) for (x in 0..W) if (x == 0 || x == W || z == 0 || z == D) put(x, 0, z, if (z == D && x == W / 2) B.GATE else B.FENCE)
                 put(1, -1, 2, B.WATER); put(1, -1, 3, B.WATER)                                       // the trough
                 for ((x, z) in listOf(5 to 1, 7 to 1, 5 to 3, 7 to 3)) { put(x, 0, z, B.LOG); put(x, 1, z, B.LOG) }
-                box(4, 8, 2, 2, 0, 4, B.THATCH); put(6, 0, 1, B.THATCH); put(0, 1, D, B.LANTERN)
+                box(4, 8, 2, 2, 0, 4, B.THATCH); put(6, 0, 2, B.THATCH); put(0, 1, D, B.LANTERN)
             }
             STARHARBOR -> {
                 box(0, W, 0, 8, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.STONE_BRICK); box(2, 6, -1, -1, 0, D, B.POLISHED_STONE)

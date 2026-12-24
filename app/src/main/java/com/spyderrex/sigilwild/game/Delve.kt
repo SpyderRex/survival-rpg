@@ -210,7 +210,7 @@ class Delve(private val g: Game) {
     private fun explain(s: Sanctum) {
         if (g.dialog != null || g.reading != null || !g.tipsShown.add(if (s.puzzle == Sanctum.P_LATTICE) "puzzle_picture" else "puzzle_${s.puzzle}")) return
         val (title, text) = when (s.puzzle) {
-            Sanctum.P_LATTICE -> "The picture wall" to "This wall shows you a picture in gold light, then lets it fade.\n\nTouch the same stones to draw it again. That's all.\n\nYou can't spoil it: if you touch a wrong stone, the wall shows you the picture once more, and it shows it again whenever you wait."
+            Sanctum.P_LATTICE -> "The picture wall" to "This wall shows you a picture in gold light, then lets it fade.\n\nTouch the same stones to draw it again. That's all. The small wall at the top of your screen shows the same thing, and you can tap there instead.\n\nYou can't spoil it: if you touch a wrong stone, the wall shows you the picture once more, and it shows it again whenever you wait."
             Sanctum.P_RUNES -> "The rune stones" to "Six runes stand around this room. Read the tablet: its riddle names some of them, in order. Touch those runes in that order. A wrong one starts you over, and that's all it does."
             Sanctum.P_CHIMES -> "The singing stones" to "Touch any of the four stones and they'll play a short song, one stone lighting at a time. Then play it back: touch the stones in the same order. If you miss one, just listen again."
             Sanctum.P_WHEELS -> "The rune wheels" to "Four wheels are set in the wall. Each tap turns a wheel to its next rune. The tablet tells you which rune belongs on each, from left to right."

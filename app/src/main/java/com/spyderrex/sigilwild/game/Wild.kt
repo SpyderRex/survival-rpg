@@ -201,7 +201,11 @@ class Wild(private val g: Game) {
         }
         val c = cos(p.yaw); val s = sin(p.yaw); val side = if (n % 2 == 0) 0.27f else -0.27f
         if (g.mount != null) ride(m, p.x - c * (0.42f + n * 0.3f), p.y + 1.42f, p.z - s * (0.42f + n * 0.3f), p.yaw, dt)
-        else ride(m, p.x - s * side - c * 0.04f, p.y + 1.4f, p.z + c * side - s * 0.04f, p.yaw, dt)
+        else {
+            // never under water, even if you are
+            var y = p.y + 1.4f; if (p.headInWater) { val t = g.waterTop(p.x, p.z, p.y + 2f); if (!t.isNaN() && t - 0.08f > y) y = t - 0.08f }
+            ride(m, p.x - s * side - c * 0.04f, y, p.z + c * side - s * 0.04f, p.yaw, dt)
+        }
         return true
     }
     private fun hop(m: Mob) {
@@ -368,6 +372,8 @@ class Wild(private val g: Game) {
             if (wool + eggs > 0 && days == 1) g.say("Your people bring in " + listOfNotNull(if (wool > 0) "$wool wool" else null, if (eggs > 0) "$eggs egg${if (eggs > 1) "s" else ""}" else null).joinToString(" and ") + " from the herd.")
         }
         val yards = g.buildings.filter { it.plan == Plan.PASTURE && it.done }
+        // strays are walked back to their yard
+        if (g.npcs.any { !it.following }) for (m in home) yards.firstOrNull { g.dist2(m.homeX, m.homeZ, it.cx, it.cz) < 40f }?.let { b -> if (abs(m.x - b.cx) > 4.6f || abs(m.z - b.cz) > 4.6f) { val s = Sense.dry(g.world, m, b.cx + 0.5f, b.y.toFloat(), b.cz + 1f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle() } }
         for (b in yards) {
             val here = home.count { g.dist2(it.x, it.z, b.cx, b.cz) < 49f }
             if (here < 3 && home.size < 12 && g.rnd.nextFloat() < 0.7f && g.world.ready(b.cx.toInt(), b.cz.toInt())) {
@@ -381,7 +387,7 @@ class Wild(private val g: Game) {
         // two of a kind, well looked after
         if (home.size < 12) for (t in listOf(MobType.RAM, MobType.DUSKFOWL)) {
             val pair = home.filter { it.type == t && !it.young }; if (pair.size < 2 || g.rnd.nextFloat() > 0.3f) continue
-            val mum = pair.random(g.rnd); val m = Mob(t, mum.x + 0.3f, mum.y, mum.z); adopt(m, newName()); m.homeX = mum.homeX; m.homeZ = mum.homeZ; m.young = true
+            val mum = pair.random(g.rnd); val m = Mob(t, mum.x, mum.y, mum.z); adopt(m, newName()); m.homeX = mum.homeX; m.homeZ = mum.homeZ; m.young = true
             g.stats["born_${m.petName}"] = g.day; g.stats["wool_${m.petName}"] = g.day + 1; g.mobs.add(m)
             if (days == 1) g.say(if (t == MobType.RAM) "A lamb was born in the night. Your people have named it ${m.petName}." else "An egg hatched in the night. The chick is called ${m.petName}.")
             break

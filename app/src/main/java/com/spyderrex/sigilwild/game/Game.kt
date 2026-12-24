@@ -687,7 +687,7 @@ class Game(val homeSeed: Int) {
         if (slowT > 0) slowT -= dt
         // ---- creatures
         spawning(dt)
-        Sense.tokens = 2
+        Sense.tokens = 1
         val inHand = hotbarItem()
         for (m in mobs) {
             if (m === mount) continue
