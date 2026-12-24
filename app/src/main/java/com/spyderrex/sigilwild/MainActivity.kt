@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 fun add(t: com.spyderrex.sigilwild.game.MobType, a: Float, b: Float) = com.spyderrex.sigilwild.game.Mob(t, x + a, y + 1f, z + b).also { m -> q.mobs.add(m) }
                 add(com.spyderrex.sigilwild.game.MobType.CAT, 2.5f, 0.5f); val d = add(com.spyderrex.sigilwild.game.MobType.DUSKFOWL, 6f, -2f); for (k in 1..3) add(com.spyderrex.sigilwild.game.MobType.DUSKFOWL, 6f, -2f - k * 0.5f).also { m -> m.young = true; m.leader = d }; add(com.spyderrex.sigilwild.game.MobType.OTTER, 5.5f, 3f); add(com.spyderrex.sigilwild.game.MobType.RAM, 2f, -5f); add(com.spyderrex.sigilwild.game.MobType.HERON, 2.5f, 5f)
                 q.inv.add(I.COOKED_FISH, 9); q.inv.add(I.WHEAT, 9); q.holdItem(I.COOKED_FISH) }
+            "dry" -> g.post { it.player.x -= 3f; it.input.moveY = 0f }
             "feed" -> g.post { it.wild.near()?.go?.invoke() }
             "swim" -> g.post { it.camYaw = 0.9f; it.input.moveY = 0.8f; it.player.x += 6f }
             "stop" -> g.post { it.input.moveY = 0f }
