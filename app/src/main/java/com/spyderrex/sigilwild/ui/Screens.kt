@@ -426,7 +426,7 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
                 // up here, clear of the thumb stick
                 st?.button?.let { b -> Spacer(Modifier.width(6.dp)); CardButton(b, Color(0xFF5AE0F0)) { vm.audio.click(); vm.post { it.doGuide(st) } } }
             }
-            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = if (h.need != null) 2 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
+            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = if ((h.need?.items?.size ?: 0) > 3) 1 else if (h.need != null) 2 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
         }
     }
 }

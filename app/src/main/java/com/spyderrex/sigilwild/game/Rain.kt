@@ -61,7 +61,7 @@ class Rain(private val g: Game) {
     var footX = 0f; private set; var footZ = 0f; private set; var foot = false; private set
 
     private fun bow(dt: Float) {
-        val raining = g.localWeather().let { it == Weather.RAIN || it == Weather.STORM }
+        val sky = g.localWeather(); val raining = sky == Weather.RAIN || sky == Weather.STORM; if (sky == Weather.SNOW) bowT = 0f
         if (raining) { hadRain = min(200f, hadRain + dt); bowT = 0f }
         else if (hadRain > 25f && g.weatherAmt < 0.45f && !g.worlds.away) {
             hadRain = 0f
