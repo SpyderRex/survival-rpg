@@ -1,0 +1,137 @@
+package com.spyderrex.sigilwild.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.game.Game
+import com.spyderrex.sigilwild.game.Guide
+import com.spyderrex.sigilwild.game.I
+import com.spyderrex.sigilwild.game.Settlement
+import com.spyderrex.sigilwild.game.Town
+import com.spyderrex.sigilwild.game.Towns
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+private val Hearth = Color(0xFFFFB070)
+private val Leaf = Color(0xFF9AE08A)
+private val Sky = Color(0xFF5AE0F0)
+
+/** Every town of yours, how it's getting on and how to reach it; the free towns you've heard of; and what the realm is working toward. */
+@Composable
+internal fun CitiesTab(vm: GameVM, g: Game) {
+    val w = g.towns
+    if (!g.hasHome && w.others.isEmpty()) {
+        Text("You have no town yet. Craft a Hearthstone (cobblestone, logs and fiber) and set it down where you'd like one to grow.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); return
+    }
+    val n = w.allTowns(); val ppl = w.allPeople()
+    Text("$n ${if (n == 1) "town" else "towns"}  ·  $ppl people", color = Dim, fontSize = 12.sp)
+    if (g.hasHome) TownCard(vm, g, null)
+    for (t in w.others.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }) TownCard(vm, g, t)
+    val far = g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }
+    if (far.isNotEmpty()) { Head("ON OTHER WORLDS"); for (f in far) Text("⌂ ${f.colony}, on ${f.name}: ${w.article(Settlement.levels[f.level])}, ${f.pop} ${if (f.pop == 1) "person" else "people"}", color = Bone, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+
+    Head("FOUND ANOTHER TOWN")
+    Text("Carry a Hearthstone well away from your other towns (${w.apart(g.townRadius()).toInt()} paces or more from here) and set it down. You can send settlers and a wagon of supplies. The new town is built in the style of the land, is known for something of its own, and has its own people and stockpile. Your other towns keep growing while you're away.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
+        val has = g.inv.count(B.HEARTH) > 0
+        Text(if (has) "You have a Hearthstone with you." else "You need a Hearthstone.", color = if (has) Leaf else Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        if (has) CardButton("Hold it", Sky) { vm.audio.click(); vm.post { it.holdItem(B.HEARTH) }; vm.closeMenu() }
+        else CardButton("Make one", Sky) { vm.audio.click(); vm.openMenu(Menu.CRAFT); vm.craftTab = 0; vm.craftSearch = "Hearthstone" }
+    }
+
+    if (!g.worlds.away) {
+        Head("FREE TOWNS")
+        val l = w.heard()
+        if (l.isEmpty()) Text("There are towns out there that were here before you. Explore, or fly over the land. Once your home is a village, travelers bring word of them too.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
+        else Text("Help a free town with its trouble, and it may ask to join you.", color = Dim, fontSize = 12.sp)
+        for (f in l.take(8)) { val t = f.town; val d = sqrt(g.dist2(t.cx, t.cz, g.player.x, g.player.z)).toInt()
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x449AE0B0), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${t.name}  ·  ${d}m ${g.dirName(t.cx - g.player.x, t.cz - g.player.z)}", color = Color(0xFF9AE0B0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(when { f.state >= 5 -> "They'd like to join you. Talk to anyone there."; f.state == 4 && f.trouble == Towns.BEASTS -> "${f.t.short}. Find it and end it."; f.state == 4 -> "${f.t.short}. Bring ${I.many(f.n, f.item)}."; f.state == 3 -> "You've been there. Ask what's wrong."; else -> "You've heard of it. Nobody's sure what it's like." }, color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+                }
+                Ways(vm, g, t.name, t.cx, t.cz, null)
+            }
+        }
+    }
+
+    Head("THE REALM")
+    if (!w.open) Text("Once your home is a village, or you have a second town, your towns together become a realm, with goals of its own.", color = Dim, fontSize = 12.sp)
+    else {
+        for ((i, a) in w.aims.withIndex()) { val met = w.met(i); val p = min(a.progress(g), a.target)
+            Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text((if (met) "✓ " else "○ ") + a.title + (if (met) "" else "   $p / ${a.target}"), color = if (met) Dim else Gold, fontSize = 14.sp, fontWeight = if (met) FontWeight.Normal else FontWeight.Bold)
+                if (!met) { Text(a.text, color = Bone, fontSize = 12.sp, lineHeight = 15.sp); Text("Reward: " + a.reward.joinToString(", ") { (id, k) -> if (k == 1) I.name(id) else I.many(k, id) }, color = Dim, fontSize = 11.sp) }
+            }
+        }
+        if (w.aims.indices.all { w.met(it) }) Text("○ A feast at ${w.crown()} people   $ppl / ${w.crown()}", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+@Composable
+private fun Head(t: String) { Text(t, color = Gold, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) }
+
+/** How to get there from here: the arrow, the airship, the wagon. */
+@Composable
+private fun Ways(vm: GameVM, g: Game, name: String, x: Float, z: Float, t: Town?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (t != null && g.towns.canRide(t)) CardButton("Ride there", Leaf) { vm.audio.click(); vm.post { it.towns.ride(t) }; vm.closeMenu() }
+        if (g.sky.built && !g.sky.flying && !g.underground) CardButton("Fly there", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.towns.flyTo(name, x, z) }; vm.closeMenu() }
+        CardButton("Show me", Sky) { vm.audio.click(); vm.post { it.guideTo(name, x, z) }; vm.closeMenu() }
+    }
+}
+
+/** One of your towns; null is the one you're in (or were in last). */
+@Composable
+private fun TownCard(vm: GameVM, g: Game, t: Town?) {
+    val here = t == null; val name = t?.name ?: g.townName(); val lvl = t?.level ?: max(0, Settlement.level(g)); val pop = t?.pop ?: g.pop(); val beds = t?.beds ?: g.housing(); val style = t?.style ?: g.towns.style
+    val x = t?.cx ?: (g.homeX + 0.5f); val z = t?.cz ?: (g.homeZ + 0.5f); val d = sqrt(g.dist2(x, z, g.player.x, g.player.z)).toInt(); val inIt = here && g.atCamp()
+    var edit by remember(name) { mutableStateOf(name) }; val focus = LocalFocusManager.current
+    fun save() { val v = edit; if (v.isNotBlank() && v.trim() != name) { vm.audio.click(); vm.post { it.towns.rename(t, v) } }; focus.clearFocus() }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(if (inIt) Color(0x22FF9A40) else Color(0x22000000), RoundedCornerShape(10.dp)).border(1.dp, if (inIt) Color(0x66FF9A40) else Color(0x33FFFFFF), RoundedCornerShape(10.dp)).padding(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(value = edit, onValueChange = { edit = it.take(18) }, singleLine = true, cursorBrush = SolidColor(Gold), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
+                textStyle = TextStyle(color = Hearth, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFamily = FontFamily.Serif), modifier = Modifier.width(170.dp).background(Color(0x33000000), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+            Spacer(Modifier.width(8.dp))
+            if (edit.trim() != name && edit.isNotBlank()) CardButton("Save name", Gold) { save() }
+            else Text(Settlement.levels[lvl] + (if (inIt) "  ·  you're here" else "  ·  ${d}m ${g.dirName(x - g.player.x, z - g.player.z)}"), color = Bone, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            if (!inIt) Ways(vm, g, name, x, z, t)
+        }
+        Text("$pop ${if (pop == 1) "person" else "people"}, beds for $beds  ·  ${style.title}  ·  known for ${style.good}", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+        val next = if (lvl >= 5) "" else t?.next ?: Settlement.lacking(g, lvl + 1)
+        Text(if (next.isEmpty()) "A true Aether City. There's nothing it lacks." else "To become ${g.towns.article(Settlement.levels[lvl + 1])}, it $next.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+        if (g.towns.others.isNotEmpty()) { val y = t?.yard ?: g.towns.yard(); Text(if (y) "✓ On the wagon road: it shares its stockpile with your other towns that have a Caravan Yard." else "○ No Caravan Yard yet. With one in two towns, they share what they have and you can ride between them.", color = if (y) Leaf else Dim, fontSize = 11.sp, lineHeight = 14.sp) }
+    }
+}

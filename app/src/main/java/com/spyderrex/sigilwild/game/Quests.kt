@@ -45,15 +45,15 @@ object Quests {
         QuestDef("The First Thread", "You have nothing but your hands. Trees give wood, and wood gives everything else.", "Gather logs: aim at a trunk and hold Strike", 4,
             { it.stat("gather_${B.LOG}") + it.stat("gather_${B.PALE_LOG}") }, listOf(I.DUSKBERRY to 3), 3),
         QuestDef("Hands of a Maker", "Open Craft. A log makes four planks; four planks make a Workbench. Place it with Use and stand near it to craft more.", "Craft a Workbench", 1,
-            { it.stat("craft_${B.BENCH}") }, listOf(I.STICK to 4), 3),
+            { minOf(1, it.stat("craft_${B.BENCH}") + it.stat("place_${B.BENCH}") + it.marks.values.count { b -> b == B.BENCH }) }, listOf(I.STICK to 4), 3),
         QuestDef("A Better Grip", "Stone cannot be broken by hand. Make a pick.", "Craft a Wooden Pick", 1,
-            { it.stat("craft_${I.WOOD_PICK}") }, listOf(I.BANDAGE to 2), 3),
+            { g -> minOf(1, intArrayOf(I.WOOD_PICK, I.STONE_PICK, I.IRON_PICK).sumOf { g.stat("craft_$it") + g.inv.count(it) }) }, listOf(I.BANDAGE to 2), 3),
         QuestDef("Bones of the Earth", "Stone lies under the soil and in every cliff. Mine it with your pick.", "Gather cobblestone", 8,
             { it.stat("gather_${B.COBBLE}") }, listOf(B.TORCH to 4), 3),
         QuestDef("Stone and Edge", "At your Workbench, make a stone pick and a stone axe. Axes fell trees fast; stone picks break iron ore.", "Craft a Stone Pick and a Stone Axe", 2,
-            { minOf(1, it.stat("craft_${I.STONE_PICK}")) + minOf(1, it.stat("craft_${I.STONE_AXE}")) }, listOf(I.BOW to 1, I.ARROW to 10), 5),
+            { minOf(1, it.stat("craft_${I.STONE_PICK}") + it.stat("craft_${I.IRON_PICK}")) + minOf(1, it.stat("craft_${I.STONE_AXE}") + it.stat("craft_${I.IRON_AXE}")) }, listOf(I.BOW to 1, I.ARROW to 10), 5),
         QuestDef("A Fire Against the Dark", "Fire keeps you warm, cooks your food, and the Hollows hate its light. Sticks and cobblestone make a campfire.", "Build and place a Campfire", 1,
-            { it.stat("place_${B.CAMPFIRE}") }, listOf(I.RAW_MEAT to 1), 4),
+            { minOf(1, it.stat("place_${B.CAMPFIRE}") + it.marks.values.count { b -> b == B.CAMPFIRE }) }, listOf(I.RAW_MEAT to 1), 4),
         QuestDef("A Place to Call Home", "Choose a good spot: near water, near trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. Nothing unraveled will come within thirty paces of a Hearth, and you will wake there.", "Kindle a Hearth", 1,
             { it.stat("hearth") }, listOf(I.HEARTH_TOKEN to 2, B.TORCH to 6), 6),
         QuestDef("The Hunt", "Hares, fowl, elk, boar and stranger things roam the wild. A bow from your last task helps: hold Strike with it in hand to shoot.", "Hunt an animal", 1,
@@ -100,10 +100,10 @@ object Quests {
             { it.ranks.count { r -> r > 0 } }, listOf(I.AETHER to 5), 12, ::nearestUnsolved),
         QuestDef("A Conductor", "Paleheart wood and aether, focused into a wand. Spells grow stronger and cheaper.", "Craft a Paleheart Wand or Aether Staff", 1,
             { minOf(1, it.stat("craft_${I.ASH_WAND}") + it.stat("craft_${I.AETHER_STAFF}")) }, listOf(I.ECHO to 1), 8),
-        QuestDef("A Hamlet", "A home becomes a hamlet when two people live there and there's a proper cabin or house. Then new folk start to arrive on their own when there's room.", "Grow your home into a Hamlet", 1,
-            { if (it.stat("town_level") >= 1) 1 else 0 }, listOf(I.HEARTH_TOKEN to 2), 10),
-        QuestDef("A Village", "Five people, three homes, a farm and a well. Check Build, then Settlement, to see what's still needed.", "Grow your home into a Village", 1,
-            { if (it.stat("town_level") >= 2) 1 else 0 }, listOf(I.AETHER to 2, B.LANTERN to 4), 14),
+        QuestDef("A Hamlet", "A home becomes a hamlet when two people live there and there's a proper cabin or house. Then new folk start to arrive on their own when there's room.", "Grow your home into a Hamlet", 2,
+            { if (it.stat("town_level") >= 1) 2 else Settlement.wants(it, 1).count { w -> w.ok }.coerceAtMost(1) }, listOf(I.HEARTH_TOKEN to 2), 10),
+        QuestDef("A Village", "Five people, three homes, a farm and a well. Check Build, then Settlement, to see what's still needed.", "Grow your home into a Village", 4,
+            { if (it.stat("town_level") >= 2) 4 else Settlement.wants(it, 2).count { w -> w.ok }.coerceAtMost(3) }, listOf(I.AETHER to 2, B.LANTERN to 4), 14),
         QuestDef("A Name Worth Fearing", "Some of the unraveled remember who they were, and hate it. Champions glow with violet fire, hit hard and carry fine things. They walk from the second night on.", "Slay a champion", 1,
             { it.stat("champion") }, listOf(I.HEAL_DRAUGHT to 3), 14),
         QuestDef("All Nine", "Gather every Sigil of the Loom, and decide what kind of thread you are.", "Know all nine Sigils", 9,
@@ -122,7 +122,9 @@ object Quests {
 
     fun dailyTasks(g: Game, r: Random): List<Task> {
         val out = ArrayList<Task>()
-        val kinds = (0 until 9).shuffled(r).take(3)
+        // only what can be done where you are: no hares on the moon, no Hollows where nothing hunts
+        val can = if (g.worlds.away) listOf(4, 5, 6, 9, 10) else (0 until 9) + (if (g.towns.count > 1) listOf(11) else emptyList())
+        val kinds = can.filter { it != 3 && it != 10 || Difficulty.hostileCap[g.difficulty] > 0 }.shuffled(r).take(3)
         for (k in kinds) {
             val (title, key, target) = when (k) {
                 0 -> { val t = huntable.random(r); val n = 2 + r.nextInt(3); Triple("Hunt $n ${t.title}${if (n > 1) "s" else ""}", "kill_${t.name}", n) }
@@ -132,6 +134,9 @@ object Quests {
                 4 -> { val n = 20 + r.nextInt(3) * 10; Triple("Place $n building blocks", "build", n) }
                 5 -> { val n = 4 + r.nextInt(5); Triple("Light $n torches", "place_${B.TORCH}", n) }
                 7 -> Triple("Open a hidden cache", "cache", 1)
+                9 -> { val n = 2 + r.nextInt(2); Triple("Hunt $n grazing creatures", "kill_${MobType.GRAZER.name}", n) }
+                10 -> { val n = 2 + r.nextInt(3); Triple("Slay $n stalkers", "kill_${MobType.STALKER.name}", n) }
+                11 -> Triple("Look in on another of your towns", "town_visit", 1)
                 8 -> { val n = 3 + r.nextInt(3); Triple("Break $n old urns", "urn", n) }
                 else -> { val n = 2 + r.nextInt(3); Triple("Cook $n meals", "cook", n) }
             }

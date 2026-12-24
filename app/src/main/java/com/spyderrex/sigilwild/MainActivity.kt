@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = vm.screen != Screen.TITLE || vm.menu != Menu.NONE) {
                     when {
                         vm.reading != null -> vm.closeReading()
+                        vm.dialog != null -> vm.leaveDialog()
                         vm.chestOpen -> vm.closeChest()
                         vm.menu == Menu.HELP && vm.game == null -> vm.closeMenu()
                         vm.menu != Menu.NONE -> vm.closeMenu()

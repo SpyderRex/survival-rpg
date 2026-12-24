@@ -144,6 +144,43 @@ private fun whereText(g: Game, p: Project, n: Need): String {
     return out.joinToString(", ")
 }
 
+/** Everything you've put away, on every shelf of every chest: look for it, see where it is, and take it without walking over. */
+@Composable
+internal fun StoresPage(vm: GameVM, g: Game) {
+    val beat = vm.tick / 5; var sel by remember { mutableStateOf(0) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for ((i, n) in I.shelves.withIndex()) Text(n, color = if (vm.storeShelf == i) Color.Black else Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 5.dp).background(if (vm.storeShelf == i) Gold else Color(0x33FFFFFF), RoundedCornerShape(12.dp)).clickable { vm.audio.click(); vm.storeShelf = i }.padding(horizontal = 11.dp, vertical = 5.dp))
+        Spacer(Modifier.weight(1f))
+        Text(if (g.campStores().isNotEmpty()) "Take brings it to your pack from here." else "You're away from camp: Show me points to it.", color = Dim, fontSize = 11.sp)
+    }
+    val found = remember(beat, vm.storeSearch, vm.storeShelf) { g.needs.holdings(vm.storeSearch, vm.storeShelf) }
+    val near = remember(beat) { g.campStores() }
+    if (found.isEmpty()) { Text(if (vm.storeSearch.isNotEmpty()) "You don't have any of that." else "Nothing here yet.", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)); return }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        items(found.size, key = { found[it].id }) { k -> val f = found[k]; val on = sel == f.id; val reach = near.sumOf { it.count(f.id) }
+            Column(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x33E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); sel = if (on) 0 else f.id }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(vm.icon(f.id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None); Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${I.name(f.id)}   ${f.total}", color = Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(places(g, f, if (on) 12 else 2), color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
+                    }
+                    f.at.firstOrNull { !it.x.isNaN() }?.let { s -> Spacer(Modifier.width(6.dp)); CardButton("Show me", Cyan) { vm.audio.click(); vm.post { it.guideTo(s.what, s.x, s.z) }; vm.closeMenu() } }
+                    if (reach > 0) { Spacer(Modifier.width(6.dp)); CardButton("Take", Green) { vm.audio.click(); if (reach == 1) vm.post { it.fetch(f.id, 1) } else sel = if (on) 0 else f.id } }
+                }
+                if (on && reach > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Text("Take:", color = Dim, fontSize = 12.sp)
+                    for (n in listOf(1, 5, 10, 20, 64).filter { it < reach } + reach) CardButton(if (n == reach) "All $reach" else "$n", Green) { vm.audio.click(); vm.post { it.fetch(f.id, n) } }
+                }
+            }
+        }
+    }
+}
+private fun places(g: Game, f: com.spyderrex.sigilwild.game.Needs.Found, most: Int): String {
+    val l = listOfNotNull(if (f.pack > 0) "${f.pack} with you" else null) + f.at.take(most).map { s -> val d = if (s.x.isNaN()) 0 else sqrt(g.dist2(s.x, s.z, g.player.x, g.player.z)).toInt(); "${s.n} in ${s.what}" + (if (s.x.isNaN()) "" else if (d < 3) " (right here)" else " (${d}m ${g.dirName(s.x - g.player.x, s.z - g.player.z)})") }
+    return l.joinToString(",  ") + (if (f.at.size > most) ",  and ${f.at.size - most} more" else "")
+}
+
 /** "Where did I put it?" Looks through your pack, every chest, the stockpile and the ship. */
 @Composable
 private fun Finder(vm: GameVM, g: Game, beat: Int) {

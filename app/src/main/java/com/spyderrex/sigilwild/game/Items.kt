@@ -178,6 +178,9 @@ object I {
     /** "4 Aether Shards", "1 Log", "20 Planks". */
     fun many(n: Int, id: Int): String { val s = name(id); val last = s.substringAfterLast(' '); return "$n " + if (n == 1) s else if (last in ONES) s + "s" else if (last == "Torch" || last == "Lens") s + "es" else if (last == "Bookshelf") "Bookshelves" else s }
     fun name(id: Int) = def(id).name
+    /** What goes beside what on a shelf: 1 food and drink, 2 things to wear and fight with, 3 tools, 4 blocks and furniture, 5 everything you make things from. */
+    fun shelf(id: Int): Int { val d = def(id); return if (d.kind == Kind.FOOD || d.kind == Kind.POTION || d.kind == Kind.VESSEL || id == RAW_MEAT || id == RAW_FISH || id == WHEAT || id == EGG) 1 else if (d.slot != Slot.NONE || id == ARROW) 2 else if (d.kind == Kind.TOOL) 3 else if (d.kind == Kind.BLOCK) 4 else 5 }
+    val shelves = listOf("All", "Food", "Gear", "Tools", "Blocks", "Materials")
     fun isPlaceable(id: Int) = id in 1 until 128 && def(id).kind == Kind.BLOCK
 }
 

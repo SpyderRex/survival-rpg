@@ -419,7 +419,7 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
     h.skyQuest?.let { Text("✺ $it", color = Color(0xFF9EC8E8), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp).widthIn(max = 262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.openMenu(if (vm.game?.voyage?.stage ?: 0 >= 3) Menu.STARS else Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.need?.let { NeedCard(vm, it) }
     h.camp?.let { c ->
-        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.journalTab = 2; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.journalTab = if (vm.game?.campCurrent() == null) 9 else 2; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             val st = if (vm.guideOn) h.guide else null
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, modifier = Modifier.weight(1f))
@@ -772,10 +772,11 @@ private fun ItemDetail(g: Game, id: Int, meta: Int, wear: Int, compare: Boolean 
 
 // ===================================================================== menus
 @Composable
-internal fun FullPanel(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun FullPanel(title: String, onClose: () -> Unit, head: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
+            Text(title, color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = if (head == null) Modifier.weight(1f) else Modifier.padding(end = 14.dp))
+            head?.invoke(this)
             TextButton(onClick = onClose) { Text("Close", fontSize = 16.sp) }
         }
         content()
@@ -790,14 +791,30 @@ private fun PackMenu(vm: GameVM) {
     // trading places: the item waiting for you to choose where it goes
     var trade by remember { mutableIntStateOf(-1) }
     val st = remember { DragState() }
-    FullPanel("Pack", onClose = { vm.closeMenu() }) {
+    // choosing several things to put away: the slots tapped so far
+    var picks by remember { mutableStateOf<Set<Int>?>(null) }
+    FullPanel("Pack", onClose = { vm.closeMenu() }, head = {
+            for ((i, n) in listOf("With you", "In your chests").withIndex()) Text(n, color = if (vm.packTab == i) Gold else Dim, fontWeight = if (vm.packTab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, modifier = Modifier.clickable { vm.audio.click(); vm.packTab = i; sel = -1; trade = -1; picks = null }.padding(horizontal = 10.dp, vertical = 5.dp))
+            Spacer(Modifier.weight(1f))
+            // finding something always looks everywhere
+            SearchBox(vm.storeSearch) { vm.storeSearch = it; if (it.isNotEmpty()) vm.packTab = 1 }
+        }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
+        if (vm.packTab == 1) { StoresPage(vm, g); return@FullPanel }
         DragLayer(vm, st) { Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(392.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Drag to move or wear. Tap to see what it is.", color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    if (g.campStores().isNotEmpty()) { CardButton("⇩ Stash in camp", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashInCamp() }; sel = -1 }; Spacer(Modifier.width(6.dp)) }
-                    CardButton("Sort", Gold) { vm.audio.click(); vm.post { it.sortPack() }; sel = -1 }
+                    val pk = picks
+                    if (pk != null) {
+                        Text(if (pk.isEmpty()) "Tap everything you want to put away." else "${pk.size} chosen.", color = Aether, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (pk.isNotEmpty()) { CardButton("⇩ Stash these", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashThese(pk.sorted()) }; picks = null }; Spacer(Modifier.width(6.dp)) }
+                        CardButton("Cancel", Color(0xFFB8B0A0)) { vm.audio.click(); picks = null }
+                    } else {
+                        val camp = g.campStores().isNotEmpty()
+                        Text(if (camp) "Tap for more, or drag." else "Drag to move or wear. Tap to see what it is.", color = Dim, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (camp) { CardButton("⇩ Stash all", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashInCamp() }; sel = -1 }; Spacer(Modifier.width(5.dp)); CardButton("⇩ Choose…", Color(0xFF9AE08A)) { vm.audio.click(); picks = emptySet(); sel = -1; trade = -1 }; Spacer(Modifier.width(5.dp)) }
+                        CardButton("Sort", Gold) { vm.audio.click(); vm.post { it.sortPack() }; sel = -1 }
+                    }
                 }
                 for (row in 0 until 4) {
                     val quick = row == 0
@@ -805,8 +822,9 @@ private fun PackMenu(vm: GameVM) {
                     val lit = trade >= 0 && quick == (trade >= 8)
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 1.dp).then(if (quick || lit) Modifier.background(if (lit) Color(0x55E8C46A) else Color(0x22E8C46A), RoundedCornerShape(6.dp)) else Modifier)) {
                         for (c in 0 until 8) { val i = row * 8 + c
-                            DragSlot(vm, st, 0, i, 42, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i || trade == i) {
-                                val tr = trade
+                            DragSlot(vm, st, 0, i, 42, if (g.inv.counts[i] > 0) g.inv.ids[i] else 0, g.inv.counts[i], g.inv.meta[i], g.inv.wear[i], sel == i || trade == i || picks?.contains(i) == true) {
+                                val tr = trade; val pk = picks
+                                if (pk != null) { if (g.inv.counts[i] > 0) { vm.audio.click(); picks = if (i in pk) pk - i else pk + i }; return@DragSlot }
                                 if (tr >= 0) { if ((tr >= 8) != (i >= 8)) { vm.audio.click(); vm.post { it.inv.swap(tr, i) }; sel = i }; trade = -1 } else sel = if (sel == i) -1 else i
                             }
                         }
@@ -830,6 +848,7 @@ private fun PackMenu(vm: GameVM) {
                         if (d.kind == Kind.FOOD || d.kind == Kind.POTION) OutlinedButton(onClick = { vm.post { it.useFromPack(s) } }) { Text(if (d.kind == Kind.POTION || (d.thirst > 0 && d.hunger == 0)) "Drink" else "Eat", color = Bone) }
                         if (g.inv.counts[sel] > 1) OutlinedButton(onClick = { vm.post { it.splitStack(0, s) } }) { Text("Split", color = Bone) }
                     }
+                    if (g.campStores().isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 5.dp)) { CardButton("⇩ Stash this in camp", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.stashThese(listOf(s)) }; sel = -1 } }
                     // quick access: put it there, take it out, or trade it for something else
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                         if (s >= 8) CardButton("＋ Add to quick access", Gold) { vm.audio.click(); if ((0..7).any { g.inv.counts[it] <= 0 }) { vm.post { it.toQuick(s) }; sel = -1 } else trade = s }
@@ -852,7 +871,7 @@ private fun PackMenu(vm: GameVM) {
                     Spacer(Modifier.height(8.dp))
                     Text("Tap gear and Equip it, or open Hero to see everything you wear, reinforce it and enchant it.", color = Dim, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
-                    if (g.campStores().isNotEmpty()) { Text("Stash in camp puts everything except your quick access into your chests and stockpile. It still counts for crafting and building at home.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(8.dp)) }
+                    if (g.campStores().isNotEmpty()) { Text("Stash all puts everything except your quick access into your chests and stockpile, each thing beside others of its kind. Choose… lets you pick what goes. Or tap one thing and stash just that. It all still counts for crafting and building at home.\n\nLooking for something? In your chests (above) lists everything you've stored and where it is.", color = Dim, fontSize = 12.sp); Spacer(Modifier.height(8.dp)) }
                     Text("${g.inv.free()} empty slots", color = Bone, fontSize = 12.sp)
                 }
             }
@@ -1158,7 +1177,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities").withIndex().sortedBy { if (it.index == 9) 2.5f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1189,13 +1208,13 @@ private fun JournalMenu(vm: GameVM) {
                     val cl = g.campLevel
                     Text("YOUR CAMP · level ${cl} of ${g.campLevels.size}", color = Dim, fontSize = 11.sp)
                     val c = g.campCurrent()
-                    if (c == null) Text("Every camp task is done. Keep building: the world is endless.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
+                    if (c == null) Text(g.towns.line()?.let { "Every camp task is done.\n\nNext: $it.\n\nSee Cities for all your towns, and how to found another." } ?: "Every camp task is done. Keep building: the world is endless.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
                     else {
                         Text(c.title, color = Color(0xFFFFB070), fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif)
                         Text(c.intro, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
                         Spacer(Modifier.height(6.dp))
-                        for (t in c.tasks) { val p = t.progress(g).coerceAtMost(t.target); val done = p >= t.target
-                            Text((if (done) "✓ " else "· ") + "${t.text}  ($p/${t.target})", color = if (done) Dim else Bone, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                        for (t in c.tasks) { val p = g.campDone(c, t); val done = p >= t.target
+                            Text((if (done) "✓ " else "· ") + g.campText(c, t) + (if (!done && t.goal is com.spyderrex.sigilwild.game.Guide.Goal.Settle) "" else "  ($p/${t.target})"), color = if (done) Dim else Bone, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
                         Text("Reward: " + c.reward.joinToString(", ") { (id, n) -> "$n ${I.name(id)}" } + " · ${c.xp} xp", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Spacer(Modifier.height(14.dp))
@@ -1205,6 +1224,7 @@ private fun JournalMenu(vm: GameVM) {
                     Text("Stations: Workbench, Furnace, Smelter (steel), Tanning Rack (leather), Drying Rack (jerky, dried fish), Loom (cloth). Stand near one and open Craft, or tap it.", color = Dim, fontSize = 12.sp)
                 }
                 3 -> AnimalsTab(vm, g)
+                9 -> CitiesTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1297,7 +1317,7 @@ private fun MapMenu(vm: GameVM) {
                     }
                     val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                     for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
-                    for (b in g.buildings) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
+                    for (b in g.towns.buildings()) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     // everything you built or found, with its name when there's room
                     val nc = drawContext.canvas.nativeCanvas
                     for (pl in places) {
@@ -1511,14 +1531,15 @@ private fun BuildMenu(vm: GameVM) {
         else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (!g.hasHome) { Text("You have no home yet. Craft a Hearthstone (cobblestone, logs, fiber) and place it where you want your settlement to grow.", color = Bone); return@Column }
             Text("${g.townName()}, a ${com.spyderrex.sigilwild.game.Settlement.levels[lvl]}", color = Color(0xFFFF9A40), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("People: ${g.npcs.size}  ·  Homes for ${g.housing()}  ·  Safe ground: ${g.safeRadius().toInt()} paces  ·  Building ground: ${g.townRadius().toInt()} paces", color = Bone, fontSize = 13.sp)
-            if (g.housing() > g.npcs.size && lvl >= 1) Text("There is room for more. New people arrive at dawn now and then; a tavern brings them faster.", color = Dim, fontSize = 12.sp)
-            else if (lvl >= 1) Text("Every home is full. Build cabins or houses so more can come.", color = Dim, fontSize = 12.sp)
+            Text("People: ${g.pop()}  ·  Beds for ${g.housing()}  ·  Safe ground: ${g.safeRadius().toInt()} paces  ·  Building ground: ${g.townRadius().toInt()} paces", color = Bone, fontSize = 13.sp)
+            if (g.housing() > g.pop() && lvl >= 1) Text("There is room for ${g.housing() - g.pop()} more. New people arrive at dawn; a tavern and a town hall bring them faster.", color = Dim, fontSize = 12.sp)
+            else if (lvl >= 1) Text("Every bed is taken, so nobody new can come. Build more houses.", color = Dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             if (lvl < 5) {
-                Text("TO BECOME A ${com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1].uppercase()}", color = Gold, fontSize = 12.sp)
+                Text("TO BECOME ${g.towns.article(com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1]).uppercase()}", color = Gold, fontSize = 12.sp)
                 for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
             } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
+            Text("All your towns, and how to found another  ▸", color = Color(0xFF5AE0F0), fontSize = 13.sp, modifier = Modifier.clickable { vm.audio.click(); vm.journalTab = 9; vm.openMenu(Menu.JOURNAL) }.padding(vertical = 6.dp))
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Your people build on their own", color = Bone, fontSize = 13.sp); Text("They decide what's needed, gather it themselves, and keep at it while you're away. They never use your stores or touch what you've built.", color = Dim, fontSize = 11.sp, lineHeight = 14.sp) }
@@ -1528,7 +1549,7 @@ private fun BuildMenu(vm: GameVM) {
             Text("PEOPLE", color = Gold, fontSize = 12.sp)
             if (g.npcs.isEmpty()) Text("No one yet. Find survivors in the wild.", color = Dim, fontSize = 12.sp)
             if (g.npcs.isNotEmpty()) Text("Tap a job to change it. People work at the building that suits their job.", color = Dim, fontSize = 11.sp)
-            for (n in g.npcs) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
+            for (n in g.npcs.filter { it.home == 0L }) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
                 Text("· ${n.name}" + (if (n.following) " (with you)" else ""), color = Bone, fontSize = 13.sp, modifier = Modifier.width(200.dp))
                 Text(n.trade.title + "  ▸", color = Gold, fontSize = 13.sp, modifier = Modifier.background(Color(0x22E8C46A), RoundedCornerShape(6.dp)).clickable { vm.audio.click(); vm.post { val e = com.spyderrex.sigilwild.game.Trade.entries; n.trade = e[(n.trade.ordinal + 1) % e.size] } }.padding(horizontal = 8.dp, vertical = 3.dp))
             }
@@ -1617,18 +1638,20 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· A list of everything you still need to gather, wherever you are: open the Journal and tap Needs. The ship, the starship, a world's Heart, somebody who asked you for something: they're all on it by themselves, with how many you have, what's lying at home, and where to find the rest.
-· Add your own. Tap ＋ List beside anything you can't make yet in Craft or Build, or under gear in Hero. When you make it, it comes off the list.
-· The job you're on shows small under your stats, with only what's still missing. Picking something up tells you how far along you are, and you're told when you have it all.
-· In camp, Take from camp packs what a job needs. A chest has Take what I need. Stash in camp leaves those things with you.
-· Your people help: each dawn they put some of the plainer things on your list in the stockpile. They can also carry what's in store out to the fallen ship.
-· Craft does the steps in between. If you have the logs and the stone for a pick, tap Craft and the planks and sticks are made on the way. The Needs page has Make buttons that do the same. Rare things are never used up without asking.
-· Where did I put it? At the bottom of the Needs page you can search your pack, every chest, the stockpile and your ship.
-· The Journal has a Log: messages and letters you want to read again.
-· Reinforcing, repairing and enchanting use what's in your camp's stores too.
-· Rain is smooth now, and looks like rain: it runs off roofs, rings the puddles and darkens the ground. Fish bite faster in it, and your people wait it out indoors.
-· After rain, look for a rainbow. If you reach the place where it touches the ground, it leaves something behind.
-· Walking into new land is smoother in any weather.
+· You can always leave a menu. The way out is fixed at the bottom of every list of choices, there's an ✕ in the corner, and your phone's Back button works too. (The space station's market had no visible way out. Sorry about that.)
+· Reaching Aether City: the camp task now names what's really missing, with numbers. It used to ask for one more streetlamp however many you had. Most likely your city needs people, and people need beds.
+· Every task and counter has been gone over. Flint and fiber count wherever you pick them up, fish count however you catch them, a task you've finished stays finished, and you're never asked for something you can't do on the world you're on.
+· Your ship has a landing pad of its own, clear of the houses. If your town has none, your people lay one out, and the ship always comes down there. Nothing can be built on it.
+· Found more towns. Carry a Hearthstone well away from home, set it down, and send for settlers. Each town has its own people, stockpile and streets, is built in the style of the land it stands on, and is known for something of its own. The others keep growing while you're away.
+· Free towns. There are towns out there that were here before you, each with a trouble. Help one and it may ask to join you.
+· Caravan Yards. Build one in two of your towns and they share what they have, trade brings silver, and you can ride between them.
+· The Journal has a Cities page: every town, what it needs next, how to reach it, a name of your choosing, and goals for the whole realm.
+· Find anything you've stored. Open your Pack and tap In your chests, or type a name in the search box. It shows where each thing is, and Take brings it to you from anywhere in camp.
+· Stash just what you choose: tap one thing and stash it, or tap Choose… and pick several. Things are put beside others of their kind, and a chest's sign says what's in it.
+· Tall Houses sleep eight, for a city running out of room.
+
+YOUR TOWNS
+The town you're nearest to is the one your Hearth, your people, your stockpile and your Build menu belong to. Walk, fly or ride to another and it takes over by itself. A friend traveling with you belongs to the town they came from, until you ask them to settle somewhere else. A town grows when it has enough people and the right buildings: Build, then Settlement, lists what's missing. People come at dawn to any town with an empty bed. A Hearth token asks which town you mean, and so does your ship.
 
 WHAT YOU NEED, AND WHERE IT IS
 The Needs page in the Journal keeps every job that wants things gathered. Orange numbers are what's missing. "With you" is your pack; "at home" is your stockpile and the chests in your camp; "elsewhere" is any other chest of yours. Things for the ship, for a world's Heart and for people have to be in your pack when you get there. For building, crafting and upgrades, what's in your camp counts where it lies. The blue button points the way or opens the right page. Tap On screen to choose which job is shown while you play.
@@ -1907,11 +1930,19 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
                 Text(d.text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for ((i, o) in d.options.withIndex()) {
-                    val dim = o.first.startsWith("✗") || o.first.startsWith("(")
-                    Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
-                }
+            // the last choice is the way out, and it never leaves the screen, however long the list above it is
+            @Composable fun choice(i: Int) {
+                val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("(")
+                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (!d.must) Text("✕", color = Bone, fontSize = 18.sp, modifier = Modifier.align(Alignment.End).background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.leaveDialog() }.padding(horizontal = 13.dp, vertical = 5.dp))
+                Spacer(Modifier.height(6.dp))
+                val long = d.options.size > 1; val sc = rememberScrollState()
+                LaunchedEffect(d.title) { sc.scrollTo(0) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(sc), verticalArrangement = Arrangement.spacedBy(5.dp)) { for (i in 0 until (if (long) d.options.size - 1 else d.options.size)) choice(i) }
+                if (sc.canScrollForward) Text("▾  more: swipe up", color = Gold, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp))
+                if (long) { Spacer(Modifier.height(5.dp)); choice(d.options.size - 1) }
             }
         }
     }

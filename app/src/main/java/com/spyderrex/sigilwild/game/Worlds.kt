@@ -81,7 +81,7 @@ class Worlds(private val g: Game) {
         noteDown()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
-        g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet())
+        g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet()); for (n in crew) n.home = 0L
         file(id)?.let { try { stash(it) } catch (e: Exception) { g.say("(${e.javaClass.simpleName})") } }
         clear()
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))
@@ -91,11 +91,11 @@ class Worlds(private val g: Game) {
         val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
-        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) g.folk.whileAway(d, n) }
+        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d) } }
         n.lastDay = g.day; g.saveRequested = true
         g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new")
     } }
-    fun noteDown() { val n = here; n.lastDay = g.day; if (g.hasHome) { n.colony = g.townName(); n.level = Settlement.level(g); n.pop = g.npcs.count { !it.following }; n.works = g.buildings.count { it.done } } else { n.level = -1; n.pop = 0 } }
+    fun noteDown() { val n = here; n.lastDay = g.day; if (g.hasHome) { n.colony = g.townName(); n.level = Settlement.level(g); n.pop = g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }; g.stats["towns_$id"] = g.towns.count; n.works = g.buildings.count { it.done } } else { n.level = -1; n.pop = 0 } }
 
     /** Makes a world the one under your feet (its own land, weather and weight). */
     fun become(p: Planet?) {
@@ -111,7 +111,7 @@ class Worlds(private val g: Game) {
 
     private fun clear() {
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
-        g.hasHome = false; g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear()
+        g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear()
         g.mobs.clear(); g.drops.clear(); g.projectiles.clear(); g.particles.clear(); g.glows.clear(); g.clearJobs(); g.mount = null; g.planMode = null; g.openChest = Long.MIN_VALUE; g.cancelAct()
         g.sky.built = false; g.sky.flying = false; for (k in g.stats.keys) if (k.startsWith("ship") || k.startsWith("ev_")) g.stats.remove(k)
         g.dungeon = null; g.weather = Weather.CLEAR; g.weatherAmt = 0f; g.blessT = 0f; g.wardT = 0f
@@ -124,7 +124,7 @@ class Worlds(private val g: Game) {
         g.sky.store()
         val tmp = File(f.path + ".tmp")
         DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp)), 1 shl 16)).use { o ->
-            o.writeInt(1); val p = g.player
+            o.writeInt(2); val p = g.player
             for (v in floatArrayOf(p.x, p.y, p.z, g.spawnX, g.spawnY, g.spawnZ)) o.writeFloat(v)
             for (s in listOf(g.solved, g.opened, g.cachesKnown, g.bossesDown, g.lights)) { val l = s.toList(); o.writeInt(l.size); for (k in l) o.writeLong(k) }
             val tb = g.tabletBySanctum.toMap(); o.writeInt(tb.size); for ((k, v) in tb) { o.writeLong(k); o.writeInt(v) }
@@ -143,13 +143,14 @@ class Worlds(private val g: Game) {
             val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) for (v in z) o.writeFloat(v)
             val st = g.stats.filterKeys { it.startsWith("ship") || it.startsWith("ev_") }; o.writeInt(st.size); for ((k, v) in st) { o.writeUTF(k); o.writeInt(v) }
             val mc = g.mapColors.toMap(); o.writeInt(mc.size); for ((k, c) in mc) { o.writeLong(k); for (v in c) { o.writeShort(((v shr 8) and 0xF800) or ((v shr 5) and 0x7E0) or ((v shr 3) and 0x1F)) } }
+            g.towns.write(o)
         }
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
     }
 
     private fun restore(f: File) {
         DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f)), 1 shl 16)).use { i ->
-            i.readInt(); val p = g.player; p.x = i.readFloat(); p.y = i.readFloat(); p.z = i.readFloat(); g.spawnX = i.readFloat(); g.spawnY = i.readFloat(); g.spawnZ = i.readFloat()
+            val ver = i.readInt(); val p = g.player; p.x = i.readFloat(); p.y = i.readFloat(); p.z = i.readFloat(); g.spawnX = i.readFloat(); g.spawnY = i.readFloat(); g.spawnZ = i.readFloat()
             for (s in listOf(g.solved, g.opened, g.cachesKnown, g.bossesDown, g.lights)) repeat(i.readInt()) { s.add(i.readLong()) }
             repeat(i.readInt()) { val k = i.readLong(); g.tabletBySanctum[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); g.riddlesRead[k] = i.readUTF() }
@@ -167,6 +168,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
             repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
+            if (ver >= 2) { g.towns.read(i); g.reworkAll() }
             g.sky.load()
         }
     }

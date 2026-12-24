@@ -43,6 +43,7 @@ class Needs(private val g: Game) {
         if (v.tier == 1 && g.stat("harbor_up") == 1) { val (nm, c) = v.nextPart(); val b = if (g.worlds.away) null else g.buildings.firstOrNull { it.plan == Plan.STARHARBOR && it.done }
             out += Project("harbor", "Build the starship: $nm", "the starship", "Go to your Star Harbor and tell them to build it.", c.map { Need(it.first, it.second) }, false, false, b?.let { it.x + it.plan.footW(it.rot) / 2f } ?: Float.NaN, b?.let { it.z + it.plan.footD(it.rot) / 2f } ?: 0f, "your Star Harbor") }
         if (g.worlds.away) { val n = g.worlds.here; val t = g.worlds.tale; if (t != null && n.step == 1) { val h = g.worlds.heartSpot(); out += Project("heart", t.ask, "the World's Heart", "Take it to the World's Heart.", listOf(Need(t.item, t.n)), true, false, h?.get(0) ?: Float.NaN, h?.get(1) ?: 0f, "the World's Heart") } }
+        if (!g.worlds.away) for (f in g.towns.free.values) if (f.state == 4 && f.trouble != Towns.BEASTS) out += Project("free|${f.key}", "For ${f.town.name}: ${f.t.short.replaceFirstChar { it.lowercase() }}", f.town.name, "Take it to ${f.town.name} and talk to anyone there.", listOf(Need(f.item, f.n)), true, false, f.town.cx, f.town.cz, f.town.name)
         for ((k, n) in g.stats) {
             if (!k.startsWith(PIN) || n <= 0) continue
             val a = k.substring(PIN.length).split("|")
@@ -101,6 +102,7 @@ class Needs(private val g: Game) {
         val out = ArrayList<Stored>(); val r = max(48f, g.townRadius()).let { it * it }
         fun camp(x: Float, z: Float) = g.hasHome && !x.isNaN() && g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) < r
         if (g.hasHome) { val n = g.stockpile.count(id); if (n > 0) out += Stored("your stockpile", n, g.homeX + 0.5f, g.homeZ + 0.5f, true) }
+        val near = g.towns.linked(); for (t in g.towns.others) { val n = t.stock.count(id); if (n > 0) out += Stored("${t.name}'s stockpile", n, t.cx, t.cz, t in near) }
         if (g.voyage.tier > 0) { val n = g.voyage.hold.count(id); val sx = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; if (n > 0) out += Stored("your ship's hold", n, sx, g.voyage.z, camp(sx, g.voyage.z)) }
         for ((k, c) in g.chests) {
             if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue
@@ -211,7 +213,7 @@ class Needs(private val g: Game) {
     }
     fun running() = g.stat("run_t") > 0
     fun runLeft() = g.stat("run_t") / 10
-    fun canSend(p: Project) = p.key == "wren" && !running() && hands() > 0 && !g.worlds.away && p.items.any { n -> n.left > g.inv.count(n.id) && stored(n.id).any { it.what != "your ship's hold" } }
+    fun canSend(p: Project) = p.key == "wren" && !running() && hands() > 0 && !g.worlds.away && p.items.any { n -> n.left > g.inv.count(n.id) && stored(n.id).any { it.what != "your ship's hold" && !it.what.endsWith("'s stockpile") } }
     fun send(p: Project) {
         if (!canSend(p)) return
         val took = ArrayList<String>()
@@ -230,10 +232,19 @@ class Needs(private val g: Game) {
 
     // ------------------------------------------------------------------ where did I put it?
     class Found(val id: Int, val total: Int, val pack: Int, val at: List<Stored>)
-    fun search(q: String): List<Found> {
-        val s = q.trim().lowercase(); if (s.length < 2) return emptyList(); val ids = LinkedHashSet<Int>()
-        fun scan(c: Inventory) { for (i in 0 until c.size) if (c.counts[i] > 0 && I.name(c.ids[i]).lowercase().contains(s)) ids.add(c.ids[i]) }
-        scan(g.inv); if (g.hasHome) scan(g.stockpile); if (g.voyage.tier > 0) scan(g.voyage.hold); for ((k, c) in g.chests) if (g.marks.containsKey(k) && k != Game.HOME_KEY && k != Game.HOLD_KEY) scan(c)
-        return ids.take(12).map { id -> val st = stored(id); val pk = g.inv.count(id); Found(id, pk + st.sumOf { it.n }, pk, st) }
+    fun search(q: String): List<Found> { val s = q.trim().lowercase(); return if (s.length < 2) emptyList() else holdings(s, 0).take(12) }
+    /** Everything you own that isn't on you (and how much of it is), each thing once, with every place it lies. `shelf` 0 is all of them. */
+    fun holdings(q: String, shelf: Int, withPack: Boolean = true): List<Found> {
+        val s = q.trim().lowercase(); val pack = HashMap<Int, Int>(); val at = HashMap<Int, ArrayList<Stored>>(); val r = max(48f, g.townRadius()).let { it * it }
+        fun fits(id: Int) = (shelf == 0 || I.shelf(id) == shelf) && (s.isEmpty() || I.name(id).lowercase().contains(s) || s.length > 3 && s.endsWith("s") && I.name(id).lowercase().contains(s.dropLast(1)))
+        fun tally(c: Inventory): Map<Int, Int> { val m = HashMap<Int, Int>(); for (i in 0 until c.size) if (c.counts[i] > 0 && c.ids[i] != 0 && fits(c.ids[i])) m[c.ids[i]] = (m[c.ids[i]] ?: 0) + c.counts[i]; return m }
+        fun camp(x: Float, z: Float) = g.hasHome && !x.isNaN() && g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) < r
+        fun lies(c: Inventory, what: String, x: Float, z: Float, home: Boolean) { for ((id, n) in tally(c)) at.getOrPut(id) { ArrayList() }.add(Stored(what, n, x, z, home)) }
+        if (withPack) pack.putAll(tally(g.inv))
+        if (g.hasHome) lies(g.stockpile, "your stockpile", g.homeX + 0.5f, g.homeZ + 0.5f, true)
+        val near = g.towns.linked(); for (t in g.towns.others) lies(t.stock, "${t.name}'s stockpile", t.cx, t.cz, t in near)
+        if (g.voyage.tier > 0) { val x = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; lies(g.voyage.hold, "your ship's hold", x, g.voyage.z, camp(x, g.voyage.z)) }
+        for ((k, c) in g.chests) { if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue; val x = Game.upX(k) + 0.5f; val z = Game.upZ(k) + 0.5f; val h = camp(x, z); lies(c, "a chest" + (if (h) " in camp" else ""), x, z, h) }
+        return (pack.keys + at.keys).toSet().map { id -> val st = at[id]?.sortedBy { if (it.x.isNaN()) 1e12f else g.dist2(it.x, it.z, g.player.x, g.player.z) } ?: emptyList(); val pk = pack[id] ?: 0; Found(id, pk + st.sumOf { it.n }, pk, st) }.sortedBy { I.name(it.id) }
     }
 }

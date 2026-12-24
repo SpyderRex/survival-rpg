@@ -241,7 +241,7 @@ private fun Jump(vm: GameVM, g: Game, s: StarSystem) {
 private fun NoteLines(g: Game, n: com.spyderrex.sigilwild.game.WorldNote) {
     Column(Modifier.padding(top = 5.dp)) {
         val hereNow = n.id == g.worlds.id
-        val lvl = if (hereNow && g.hasHome) Settlement.level(g) else n.level; val pop = if (hereNow) g.npcs.count { !it.following } else n.pop
+        val lvl = if (hereNow && g.hasHome) Settlement.level(g) else n.level; val pop = if (hereNow) g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop } else n.pop
         if (lvl >= 0) Text("⌂ ${if (hereNow) g.townName() else n.colony}: a ${Settlement.levels[lvl]}, $pop ${if (pop == 1) "person" else "people"}", color = Color(0xFFFFB070), fontSize = 12.sp)
         if (n.id != 0L) Text(if (n.healed) "❤ Its Heart is awake, and knows you" else "Obelisks awake: ${Integer.bitCount(n.obelisks)} of 3", color = if (n.healed) Color(0xFFFF9AC0) else Bone, fontSize = 12.sp)
         if (!hereNow) { val d = g.day - n.lastDay; Text(if (d <= 0) "You left today" else "$d day${if (d > 1) "s" else ""} since you left", color = Dim, fontSize = 11.sp) }

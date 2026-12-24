@@ -214,13 +214,17 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- menus
     // a search never outlives the menu it was typed in
-    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; menu = m; game?.paused = true }
+    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; menu = m; game?.paused = true }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
+    /** Pack page: 0 what you carry, 1 what's in your chests; and what you're looking for there. */
+    var packTab by mutableIntStateOf(0); var storeSearch by mutableStateOf(""); var storeShelf by mutableIntStateOf(0)
     fun openNeeds() { journalTab = 1; openMenu(Menu.JOURNAL) }
     fun closeMenu() { craftSearch = ""; buildSearch = ""; menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
     fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
+    /** Walks away from whatever is being asked: no answer given, nothing bought. A story with only one way on simply goes on. */
+    fun leaveDialog() { val d = dialog ?: return; if (d.options.size == 1) chooseDialog(0) else if (!d.must) { audio.click(); post { g -> if (g.dialog === d) g.dialog = null; g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } } }
     fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> opt.second(g); g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }
     fun changeTips(v: Boolean) { tipsOn = v; prefs.edit().putBoolean("tips", v).apply(); game?.tipsOn = v; if (!v) game?.tipNow = null }
     fun changeMusic(v: Float) { musicVol = v; audio.musicVol = v; prefs.edit().putFloat("music", v).apply() }

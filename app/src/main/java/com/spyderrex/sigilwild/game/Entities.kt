@@ -134,7 +134,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var attend = 0f
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var goalR = 1.6f; var allyCd = 0f
     var barkT = 0f
-    var raider = false; var archer = false
+    var raider = false; var archer = false; var quarry = 0L
     var skillA = 3f; var skillB = 6f; var slamT = -1f
     var homeX = 0f; var homeZ = 0f
     // pets

@@ -1,6 +1,9 @@
 package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Biome
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Buildings you can raise, from a lean-to tent to a town hall. Each plan draws itself into
@@ -62,7 +65,13 @@ enum class Plan(
     STARHARBOR("Star Harbor", "A cradle as long as a street. Here your people build a ship that can cross between the stars, and make it better every time you come home.", 9, 9, 9,
         listOf(B.STONE_BRICK to 60, I.STEEL to 10, B.PLANKS to 60, I.IRON to 12, B.LANTERN to 4), 2),
     PASTURE("Pasture", "A fenced yard with a trough, hay and a roof against the rain. Lead animals here with wheat or seeds in your hand; if you have people, they'll find some of their own. Rams give wool, duskfowl give eggs, and your people gather both.", 9, 9, 4,
-        listOf(I.STICK to 20, B.LOG to 6, B.THATCH to 8), 0);
+        listOf(I.STICK to 20, B.LOG to 6, B.THATCH to 8), 0),
+    PAD("Landing Pad", "Fifteen paces of level stone ringed with lamps, kept clear of everything. Your ship always comes down here, and nothing can be built on it.", 15, 15, 4,
+        listOf(B.COBBLE to 50, B.TORCH to 8), 0),
+    CARAVAN("Caravan Yard", "A yard for wagons. Two of your towns with a yard each share their stockpiles, trade brings silver every dawn, and you can ride between them.", 9, 7, 5,
+        listOf(B.PLANKS to 24, B.LOG to 8, I.FIBER to 8), 0),
+    TALLHOUSE("Tall House", "Three floors under one roof, for a town that's running out of ground. Houses eight.", 7, 7, 15,
+        listOf(B.STONE_BRICK to 40, B.PLANKS to 50, B.TIMBER to 24, B.ROOF_TILES to 30, B.GLASS to 8), 3, 8);
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -155,6 +164,29 @@ enum class Plan(
                 box(0, W, 3, 3, 0, D, B.POLISHED_STONE)
                 put(2, 4, 2, B.POLISHED_STONE)
                 put(2, 0, 2, B.ALTAR_USED); put(1, 0, 1, B.LANTERN); put(3, 0, 3, B.LANTERN)
+            }
+            PAD -> {
+                box(0, W, 0, 8, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) { val q = (x - 7) * (x - 7) + (z - 7) * (z - 7)
+                    put(x, -1, z, if (x == 0 || x == W || z == 0 || z == D) (if (x % 7 == 0 && z % 7 == 0) B.AETHER_LAMP else B.STONE_BRICK) else if (q in 26..38) B.BASALT else if ((x == 7 || z == 7) && q in 1..8) B.BASALT else B.POLISHED_STONE) }
+            }
+            CARAVAN -> {
+                box(0, W, 0, 4, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.GRAVEL)
+                for (z in 0..D) for (x in 0..W) if ((x == 0 || x == W || z == 0 || z == D) && !(z == D && x in 3..5)) put(x, 0, z, B.FENCE)
+                for ((x, z) in listOf(0 to 0, 4 to 0, 0 to 2, 4 to 2)) for (y in 0..2) put(x, y, z, B.LOG)
+                box(0, 4, 3, 3, 0, 3, B.THATCH); put(1, 0, 1, B.THATCH); put(1, 1, 1, B.THATCH); put(2, 0, 1, B.THATCH); put(3, 0, 1, B.CHEST); put(3, 2, 2, B.LANTERN)
+                // the wagon
+                for (z in 2..4) for (x in 6..7) put(x, 0, z, if (z == 3) B.PLANKS else B.LOG); box(6, 7, 1, 1, 2, 4, B.PLANKS); put(6, 2, 2, B.THATCH); put(7, 2, 3, B.THATCH); put(6, 2, 4, B.CHEST)
+                put(3, 1, D, B.FENCE); put(3, 2, D, B.LANTERN)
+            }
+            TALLHOUSE -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS)
+                walls(0, 2, B.STONE_BRICK, B.LOG); box(0, W, 3, 3, 0, D, B.PLANKS)
+                walls(4, 6, B.TIMBER, B.LOG, door = false); box(0, W, 7, 7, 0, D, B.PLANKS)
+                walls(8, 10, B.TIMBER, B.LOG, door = false); hipRoof(11, B.ROOF_TILES)
+                for (y in 0..8) put(1, y, 1, B.LADDER)
+                put(5, 0, 1, B.CHEST); put(5, 0, 2, B.BOOKSHELF); put(5, 0, 4, B.LANTERN); put(2, 0, 5, B.BENCH)
+                for (y in intArrayOf(4, 8)) { put(5, y, 1, B.BED); put(5, y, 3, B.BED); put(1, y, 5, B.BED); put(3, y, 1, B.LANTERN) }
             }
             MARKET -> {
                 box(0, W, 0, 3, 0, D, B.AIR)
@@ -258,9 +290,9 @@ enum class Plan(
     }
 
     /** Rotated world blocks: (x, y, z, id) relative to the footprint's corner. rot turns it by quarter turns. */
-    fun blocks(rot: Int): List<IntArray> {
-        val out = ArrayList<IntArray>()
-        draw { x, y, z, id -> out += rotate(x, z, rot).let { intArrayOf(it.first, y, it.second, id) } }
+    fun blocks(rot: Int, style: Style = Style.TIMBER): List<IntArray> {
+        val out = ArrayList<IntArray>(); val fixed = this == PAD || this == SPIRE || this == STARHARBOR
+        draw { x, y, z, id0 -> val id = if (fixed) id0 else style.of(id0); out += rotate(x, z, rot).let { intArrayOf(it.first, y, it.second, id) } }
         return out
     }
 
@@ -287,25 +319,60 @@ object Settlement {
     private val names2 = listOf("hold", "ford", "stead", "wick", "haven", "fall", "mere", "rest", "watch", "gate", "dale", "barrow")
     fun name(seed: Int) = names1[Math.floorMod(seed, names1.size)] + names2[Math.floorMod(seed / 7, names2.size)]
 
-    /** What the next level needs, as (text, met) lines. */
-    fun requirements(g: Game, level: Int): List<Pair<String, Boolean>> {
-        val pop = g.npcs.size
+    /** One thing a town must have to grow: how many there are, how many it takes, and what to build for it (null: people). */
+    class Want(private val what: String, val have: Int, val need: Int, val plan: Plan?) {
+        val ok get() = have >= need
+        val text get() = what + (if (need > 1) ": ${min(have, need)} of $need" else "")
+        /** What's missing, in a few words. */
+        val short get() = if (plan == null) "${need - have} more ${if (need - have == 1) "person" else "people"} ($have of $need)" else if (need > 1) "${need - have} more ${(if (need - have == 1) what.removeSuffix("s").replace("Cabins or house", "cabin or house") else what).lowercase()} ($have of $need)" else what.replaceFirstChar { it.lowercase() }
+        private fun min(a: Int, b: Int) = if (plan == null) a else kotlin.math.min(a, b)
+    }
+    fun wants(g: Game, level: Int): List<Want> {
+        val pop = g.pop()
         fun n(p: Plan) = g.buildings.count { it.plan == p && it.done }
-        val homes = n(Plan.CABIN) + n(Plan.HOUSE)
+        fun one(t: String, p: Plan) = Want(t, n(p), 1, p)
+        val homes = n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE)
         return when (level) {
-            1 -> listOf("2 people living here" to (pop >= 2), "A cabin or house" to (homes >= 1))
-            2 -> listOf("5 people" to (pop >= 5), "3 cabins or houses" to (homes >= 3), "A farm plot" to (n(Plan.FARM) >= 1), "A well" to (n(Plan.WELL) >= 1))
-            3 -> listOf("10 people" to (pop >= 10), "A workshop" to (n(Plan.WORKSHOP) >= 1), "A storehouse" to (n(Plan.STOREHOUSE) >= 1), "A tavern" to (n(Plan.TAVERN) >= 1), "A watchtower" to (n(Plan.WATCHTOWER) >= 1))
-            4 -> listOf("18 people" to (pop >= 18), "A town hall" to (n(Plan.TOWNHALL) >= 1), "A shrine" to (n(Plan.SHRINE) >= 1), "A market" to (n(Plan.MARKET) >= 1), "3 watchtowers" to (n(Plan.WATCHTOWER) >= 3))
-            5 -> listOf("28 people" to (pop >= 28), "An Aether Forge Hall" to (n(Plan.FORGEHALL) >= 1), "An academy" to (n(Plan.ACADEMY) >= 1), "A clocktower" to (n(Plan.CLOCKTOWER) >= 1), "6 aether streetlamps" to (n(Plan.SKYLAMP) >= 6))
+            1 -> listOf(Want("People living here", pop, 2, null), Want("A cabin or house", homes, 1, Plan.CABIN))
+            2 -> listOf(Want("People living here", pop, 5, null), Want("Cabins or houses", homes, 3, Plan.CABIN), one("A farm plot", Plan.FARM), one("A well", Plan.WELL))
+            3 -> listOf(Want("People living here", pop, 10, null), one("A workshop", Plan.WORKSHOP), one("A storehouse", Plan.STOREHOUSE), one("A tavern", Plan.TAVERN), one("A watchtower", Plan.WATCHTOWER))
+            4 -> listOf(Want("People living here", pop, 18, null), one("A town hall", Plan.TOWNHALL), one("A shrine", Plan.SHRINE), one("A market", Plan.MARKET), Want("Watchtowers", n(Plan.WATCHTOWER), 3, Plan.WATCHTOWER))
+            5 -> listOf(Want("People living here", pop, 28, null), one("An Aether Forge Hall", Plan.FORGEHALL), one("An academy", Plan.ACADEMY), one("A clocktower", Plan.CLOCKTOWER), Want("Aether streetlamps", n(Plan.SKYLAMP), 6, Plan.SKYLAMP))
             else -> emptyList()
         }
     }
+    /** What the next level needs, as (text, met) lines. */
+    fun requirements(g: Game, level: Int): List<Pair<String, Boolean>> = wants(g, level).map { it.text to it.ok }
+    /** All that's still missing for a level, in a few words. */
+    fun lacking(g: Game, level: Int): String { val m = wants(g, level).filter { !it.ok }.map { it.short }; return if (m.isEmpty()) "everything is ready" else "still needs " + (if (m.size == 1) m[0] else m.dropLast(1).joinToString(", ") + " and " + m.last()) }
+    /** The first thing still missing on the way to a level (lower levels first). */
+    fun missing(g: Game, level: Int): Want? { for (l in max(1, level(g) + 1)..min(5, level)) wants(g, l).firstOrNull { !it.ok }?.let { return it }; return null }
 
     fun level(g: Game): Int {
         if (!g.hasHome) return -1
         var l = 0
-        while (l < 5 && requirements(g, l + 1).all { it.second }) l++
-        return l
+        while (l < 5 && wants(g, l + 1).all { it.ok }) l++
+        return max(l, min(5, g.towns.best))
+    }
+}
+
+/** How a town looks, and what it's good at, by the land it stands on. */
+enum class Style(val title: String, val land: String, val good: String, private val swap: Map<Int, Int>, val gives: List<Pair<Int, Int>>) {
+    TIMBER("Timber and thatch", "the meadows", "grain and wool", emptyMap(), listOf(I.WHEAT to 8, I.WOOL to 2, I.DUSKBERRY to 6)),
+    LOGS("Log halls", "the forest", "timber", mapOf(B.PLANKS to B.LOG, B.TIMBER to B.PLANKS, B.ROOF_TILES to B.THATCH), listOf(B.LOG to 12, B.PLANKS to 12, I.HIDE to 2)),
+    SANDSTONE("Sandstone", "the desert", "glass", mapOf(B.PLANKS to B.SANDSTONE, B.TIMBER to B.SANDSTONE, B.LOG to B.PALE_LOG, B.STONE_BRICK to B.SANDSTONE, B.ROOF_TILES to B.BRICK), listOf(B.GLASS to 6, B.SAND to 10, I.FLINT to 3)),
+    FROST("Pale wood and slate", "the snowfields", "furs", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.THATCH to B.POLISHED_STONE, B.ROOF_TILES to B.POLISHED_STONE), listOf(I.FUR to 2, I.HIDE to 3, I.LEATHER to 1)),
+    REED("Reed and clay", "the marsh", "clay and healing herbs", mapOf(B.PLANKS to B.TIMBER, B.ROOF_TILES to B.THATCH, B.STONE_BRICK to B.BRICK), listOf(B.CLAY to 10, B.FLOWER_RED to 3, I.FIBER to 8, B.MUSHROOM to 3)),
+    STONE("Cut stone", "the high peaks", "iron and coal", mapOf(B.PLANKS to B.STONE_BRICK, B.TIMBER to B.STONE_BRICK, B.LOG to B.POLISHED_STONE, B.THATCH to B.ROOF_TILES), listOf(I.IRON to 4, I.COAL to 8, B.COBBLE to 10)),
+    WEIRD("Paleheart", "the Weirdwood", "glimmer", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.LOG to B.PALE_LOG, B.THATCH to B.CAP_BLUE, B.ROOF_TILES to B.CAP_BLUE), listOf(I.GLIMMER to 3, B.PALE_LOG to 6, B.MUSHROOM to 3)),
+    HARBOR("Whitewashed boards", "the shore", "fish and cloth", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.THATCH to B.ROOF_TILES), listOf(I.COOKED_FISH to 4, I.CLOTH to 2, B.SAND to 6)),
+    CINDER("Brick and basalt", "the Ashlands", "coal and embers", mapOf(B.PLANKS to B.BRICK, B.TIMBER to B.BRICK, B.THATCH to B.BASALT, B.ROOF_TILES to B.BASALT, B.STONE_BRICK to B.BASALT), listOf(I.COAL to 10, I.EMBER_GLAND to 1, I.IRON to 2)),
+    CAPS("Stems and caps", "the mushroom hollows", "strange suppers", mapOf(B.PLANKS to B.STEM, B.TIMBER to B.STEM, B.THATCH to B.CAP_RED, B.ROOF_TILES to B.CAP_RED), listOf(B.MUSHROOM to 6, I.STEW to 2, I.GLIMMER to 1)),
+    BLOSSOM("Marble and cherry", "the Blossom Vale", "cloth and silver", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.STONE_BRICK to B.MARBLE, B.POLISHED_STONE to B.MARBLE, B.THATCH to B.BRICK, B.ROOF_TILES to B.BRICK), listOf(I.CLOTH to 2, I.SILVER to 12, B.MOONBLOOM to 1)),
+    ALIEN("Whatever was to hand", "another world", "things nobody has named yet", emptyMap(), listOf(I.POD_FRUIT to 4, I.GLIMMER to 1));
+    fun of(id: Int) = swap[id] ?: id
+    companion object {
+        fun at(g: Game, x: Int, z: Int): Style = if (g.worlds.away) ALIEN else when (g.world.gen.biome(x, z)) {
+            Biome.FOREST -> LOGS; Biome.DESERT -> SANDSTONE; Biome.TUNDRA -> FROST; Biome.MARSH -> REED; Biome.PEAKS -> STONE; Biome.WEIRDWOOD -> WEIRD; Biome.SHORE -> HARBOR; Biome.ASHLANDS -> CINDER; Biome.FUNGAL -> CAPS; Biome.BLOSSOM -> BLOSSOM; else -> TIMBER }
     }
 }

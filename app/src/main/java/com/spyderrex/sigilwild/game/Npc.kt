@@ -29,11 +29,17 @@ class Npc(
     var lastWorkDay = 0
     var lastServiceDay = 0
     var talks = 0
+    /** The town of yours they belong to, while they travel with you somewhere else (0: the one you're in). */
+    var home = 0L
+    /** The free town they live in, if they aren't yours. */
+    var town = 0L
     val backstory: String get() = Npcs.backstory(look, trade)
 }
 
 /** Dialogue shown in the talk window: a title, words, and choices. Choices run on the game thread. */
-class Dialog(val title: String, val text: String, val options: List<Pair<String, (Game) -> Unit>>, val color: Long = 0xFFE8C46A)
+class Dialog(val title: String, val text: String, val options: List<Pair<String, (Game) -> Unit>>, val color: Long = 0xFFE8C46A,
+    /** Something has to be chosen (a gift): there's no walking away from it, and every choice is good. */
+    val must: Boolean = false)
 
 object Npcs {
     private val first = listOf("Ada", "Bram", "Cael", "Dov", "Edda", "Fen", "Garrow", "Hesk", "Ilse", "Jory", "Kestrel", "Lio", "Marr", "Nell", "Orrin", "Pell", "Quill", "Rhea", "Sable", "Tobin", "Ulla", "Vesk", "Wren", "Yarrow", "Zeph", "Mabli", "Corwin", "Tamsin", "Osk", "Briar")

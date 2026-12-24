@@ -69,7 +69,7 @@ class Deep(private val g: Game) {
                 g.sound(Sfx.CHIME, pitch = 0.8f); g.say("${b.title}. ${b.desc}.")
                 if (times > 1) offer(times - 1, text, then) else { g.dialog = null; then() }
             }
-        }, 0xFFB08AFF)
+        }, 0xFFB08AFF, must = true)
     }
 
     private fun enter(d: Int) {
