@@ -153,11 +153,11 @@ internal fun StoresPage(vm: GameVM, g: Game) {
         Spacer(Modifier.weight(1f))
         Text(if (g.campStores().isNotEmpty()) "Take brings it to your pack from here." else "You're away from camp: Show me points to it.", color = Dim, fontSize = 11.sp)
     }
-    val found = remember(beat, vm.storeSearch, vm.storeShelf) { g.needs.holdings(vm.storeSearch, vm.storeShelf) }
+    val found = remember(beat, vm.storeSearch, vm.storeShelf) { g.needs.holdings(vm.storeSearch, vm.storeShelf).filter { it.at.isNotEmpty() || vm.storeSearch.isNotBlank() } }
     val near = remember(beat) { g.campStores() }
     if (found.isEmpty()) { Text(if (vm.storeSearch.isNotEmpty()) "You don't have any of that." else "Nothing here yet.", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp)); return }
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        items(found.size, key = { found[it].id }) { k -> val f = found[k]; val on = sel == f.id; val reach = near.sumOf { it.count(f.id) }
+        items(found.size, key = { found[it].id }) { k -> @Suppress("UNUSED_VARIABLE") val fresh = vm.tick; val f = found[k]; val on = sel == f.id; val reach = near.sumOf { it.count(f.id) }
             Column(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x33E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); sel = if (on) 0 else f.id }.padding(horizontal = 8.dp, vertical = 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(vm.icon(f.id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None); Spacer(Modifier.width(8.dp))
@@ -205,7 +205,8 @@ private fun Finder(vm: GameVM, g: Game, beat: Int) {
 
 /** What's been said and read lately. */
 @Composable
-internal fun LogTab(g: Game) {
+internal fun LogTab(vm: GameVM, g: Game) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val lines = g.log.toList().asReversed()
     if (lines.isEmpty()) { Text("Messages and letters are kept here, so you can read them again.", color = Dim, fontSize = 13.sp); return }
     for (l in lines) Row(Modifier.padding(vertical = if (l.read) 5.dp else 2.dp)) {
@@ -217,6 +218,7 @@ internal fun LogTab(g: Game) {
 /** "＋ List" beside something you can't afford yet; tap again to take it off. */
 @Composable
 internal fun ListButton(vm: GameVM, g: Game, key: String, title: String) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val on = g.needs.has(key)
     Text(if (on) "✓ Listed" else "＋ List", color = if (on) Green else Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.border(1.dp, if (on) Color(0x889AE08A) else Color(0x885AE0F0), RoundedCornerShape(14.dp)).clickable { vm.audio.click(); vm.post { if (it.needs.has(key)) it.needs.drop(key) else it.needs.pin(key, 1, title) } }.padding(horizontal = 11.dp, vertical = 8.dp))

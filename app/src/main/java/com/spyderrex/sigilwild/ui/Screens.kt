@@ -938,6 +938,7 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
         val list = Recipes.all.filter { if (q.isNotEmpty()) I.name(it.out).lowercase().contains(q) else (tab == 0 || craftCategory(it.out) == tab || it.out == want) }.sortedWith(compareBy({ if (want != 0 && it.out == want) 0 else 1 }, { if (focus >= 0 && it.station == focus) 0 else 1 }, { !g.canCraft(it, stations) && it !in chains }, { it.station !in stations }, { it.station }))
         LazyColumn(Modifier.fillMaxSize()) {
             items(list) { r ->
+                @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                 val ok = g.canCraft(r, stations); val chain = if (ok) null else chains[r]
                 val here = r.station in stations
                 val flash = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1089,6 +1090,7 @@ private fun HeroMenu(vm: GameVM) {
 
 @Composable
 private fun CostRow(vm: GameVM, g: Game, cost: List<Pair<Int, Int>>) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     Row(verticalAlignment = Alignment.CenterVertically) {
         for ((id, n) in cost) {
             Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
@@ -1106,11 +1108,12 @@ private fun SpellMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         LazyColumn(Modifier.fillMaxSize()) {
             item {
+                @Suppress("UNUSED_VARIABLE") val fresh = vm.tick      // each row looks for itself: without this a choice never shows
                 Text("THREADBURST  ·  ${g.burst.gauge.toInt()}%", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Fighting fills the gauge. When it's full, tap the glowing button. Choose what answers:", color = Dim, fontSize = 12.sp)
                 for (a in com.spyderrex.sigilwild.game.Aspect.entries) {
                     val has = g.burst.known(a); val on = g.burst.chosen == a
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x44E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).clickable(enabled = has) { vm.audio.click(); vm.post { it.burst.chosen = a } }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x55E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).border(if (on) 2.dp else 1.dp, if (on) Gold else Color(0x18FFFFFF), RoundedCornerShape(8.dp)).clickable(enabled = has) { vm.audio.click(); vm.post { it.burst.chosen = a } }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(28.dp).background(if (has) Color(a.color) else Color(0xFF333333), CircleShape), contentAlignment = Alignment.Center) { Text(if (has) (if (on) "✓" else "✦") else "?", color = Color.Black, fontWeight = FontWeight.Bold) }
                         Spacer(Modifier.width(10.dp))
                         Column { Text(if (has) "${a.title}: ${a.move}" else a.title, color = if (has) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (has) a.desc else a.how, color = Dim, fontSize = 12.sp) }
@@ -1122,8 +1125,9 @@ private fun SpellMenu(vm: GameVM) {
             }
             items(Sigil.entries.toList()) { s ->
                 val rank = g.ranks[s.ordinal]
-                val active = g.spell == s.ordinal
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(if (active) Color(0x44C89BFF) else Color(0x22000000), RoundedCornerShape(8.dp)).clickable(enabled = rank > 0) { vm.post { it.spell = s.ordinal } }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
+                val active = g.spell == s.ordinal && rank > 0
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(if (active) Color(0x66A060FF) else Color(0x22000000), RoundedCornerShape(8.dp)).border(if (active) 2.dp else 1.dp, if (active) Color(0xFFD8B0FF) else Color(0x18FFFFFF), RoundedCornerShape(8.dp)).clickable(enabled = rank > 0) { vm.audio.click(); vm.post { it.spell = s.ordinal } }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(34.dp).background(if (rank > 0) Color(s.color) else Color(0xFF333333), CircleShape), contentAlignment = Alignment.Center) { Text(if (rank > 0) s.title.take(1) else "?", color = Color.Black, fontWeight = FontWeight.Bold) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -1132,6 +1136,7 @@ private fun SpellMenu(vm: GameVM) {
                             Text(s.desc, color = Dim, fontSize = 12.sp)
                         } else Text("An unknown sigil. A Sanctum still holds it.", color = Dim)
                     }
+                    if (active) Text("✓ READY", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp).background(Color(0xFFD8B0FF), RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 3.dp))
                     if (rank > 0) Text("${s.cost} will", color = Violet, fontSize = 12.sp)
                 }
             }
@@ -1142,6 +1147,7 @@ private fun SpellMenu(vm: GameVM) {
 /** Your companions and your herd: how close you are, where they are, and a whistle for each. */
 @Composable
 private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val w = g.wild; val friends = w.friends; val herd = w.herd
     if (friends.isEmpty() && herd.isEmpty()) {
         Text("No animals yet.", color = Bone, fontSize = 15.sp)
@@ -1206,7 +1212,7 @@ private fun JournalMenu(vm: GameVM) {
                 1 -> NeedsTab(vm, g)
                 2 -> {
                     val cl = g.campLevel
-                    Text("YOUR CAMP · level ${cl} of ${g.campLevels.size}", color = Dim, fontSize = 11.sp)
+                    Text("YOUR CAMP · level ${minOf(cl + 1, g.campLevels.size)} of ${g.campLevels.size}", color = Dim, fontSize = 11.sp)
                     val c = g.campCurrent()
                     if (c == null) Text(g.towns.line()?.let { "Every camp task is done.\n\nNext: $it.\n\nSee Cities for all your towns, and how to found another." } ?: "Every camp task is done. Keep building: the world is endless.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp)
                     else {
@@ -1215,7 +1221,7 @@ private fun JournalMenu(vm: GameVM) {
                         Spacer(Modifier.height(6.dp))
                         for (t in c.tasks) { val p = g.campDone(c, t); val done = p >= t.target
                             Text((if (done) "✓ " else "· ") + g.campText(c, t) + (if (!done && t.goal is com.spyderrex.sigilwild.game.Guide.Goal.Settle) "" else "  ($p/${t.target})"), color = if (done) Dim else Bone, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
-                        Text("Reward: " + c.reward.joinToString(", ") { (id, n) -> "$n ${I.name(id)}" } + " · ${c.xp} xp", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text("Reward: " + c.reward.joinToString(", ") { (id, n) -> I.many(n, id) } + " · ${c.xp} xp", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Spacer(Modifier.height(14.dp))
                     Text("ALL CAMP LEVELS", color = Gold, fontSize = 13.sp)
@@ -1241,7 +1247,7 @@ private fun JournalMenu(vm: GameVM) {
                      else for (i in g.tablets.reversed()) { Text(Lore.fragment(i), color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
                 6 -> if (g.riddlesRead.isEmpty()) Text("Riddles you read on rune tablets are copied here.", color = Dim)
                      else for (r in g.riddlesRead.values) { Text(r, color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp); Spacer(Modifier.height(14.dp)) }
-                8 -> LogTab(g)
+                8 -> LogTab(vm, g)
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
                     Text("Sanctums solved: ${g.solved.size}  ·  Sigils known: ${g.ranks.count { it > 0 }}/9", color = Bone)
@@ -1456,6 +1462,7 @@ private fun ShopMenu(vm: GameVM) {
             Text("The shop grows with your settlement: towns, cities and Aether Cities bring finer wares.", color = Dim, fontSize = 11.sp)
             LazyColumn(Modifier.fillMaxSize()) {
                 items(com.spyderrex.sigilwild.game.Shop.wares) { w ->
+                    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val open = w.minLevel <= lvl
                     val ok = open && g.inv.count(I.SILVER) >= w.price
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1474,6 +1481,7 @@ private fun ShopMenu(vm: GameVM) {
             val slots = (0 until g.inv.size).filter { g.inv.ids[it] != 0 && g.inv.ids[it] != I.SILVER && com.spyderrex.sigilwild.game.Shop.sellPrice(g.inv.ids[it], g.inv.meta[it]) > 0 }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(slots) { sl ->
+                    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val id = g.inv.ids[sl]; val n = g.inv.counts[sl]; val p = com.spyderrex.sigilwild.game.Shop.sellPrice(id, g.inv.meta[sl])
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(vm.icon(id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
@@ -1511,6 +1519,7 @@ private fun BuildMenu(vm: GameVM) {
             Text("Looking for a chest, bed, workbench or other furniture? Those are made in Craft → Building. Tap here.", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp).clickable { vm.craftTab = 5; vm.craftSearch = ""; vm.openMenu(Menu.CRAFT) })
             LazyColumn(Modifier.fillMaxSize()) {
                 items(com.spyderrex.sigilwild.game.Plan.entries.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
+                    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val unlocked = lvl >= p.minLevel || (!p.needsHearth)
                     val afford = g.canAfford(p.cost)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (p == vm.buildFocus) 2.dp else 0.dp, if (p == vm.buildFocus) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1649,6 +1658,7 @@ const val HELP = """NEW IN THIS VERSION
 · Find anything you've stored. Open your Pack and tap In your chests, or type a name in the search box. It shows where each thing is, and Take brings it to you from anywhere in camp.
 · Stash just what you choose: tap one thing and stash it, or tap Choose… and pick several. Things are put beside others of their kind, and a chest's sign says what's in it.
 · Tall Houses sleep eight, for a city running out of room.
+· The sigil you choose in the Spellbook lights up as soon as you tap it, with READY beside it. Prices and counts in the shop, Craft and Build keep up with what you have, too.
 
 YOUR TOWNS
 The town you're nearest to is the one your Hearth, your people, your stockpile and your Build menu belong to. Walk, fly or ride to another and it takes over by itself. A friend traveling with you belongs to the town they came from, until you ask them to settle somewhere else. A town grows when it has enough people and the right buildings: Build, then Settlement, lists what's missing. People come at dawn to any town with an empty bed. A Hearth token asks which town you mean, and so does your ship.
@@ -1922,10 +1932,12 @@ internal fun SmallButton(label: String, strong: Boolean, onClick: () -> Unit) =
 
 @Composable
 private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
+    // some peoples' colors come without their own opacity, or too dark to read by
+    val tint = remember(d.color) { val c = Color(d.color or 0xFF000000L); val l = c.red * 0.3f + c.green * 0.59f + c.blue * 0.11f; if (l >= 0.45f) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.55f) }
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).blockTouches(), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f).padding(bottom = 10.dp).background(Color(0xF0181614), RoundedCornerShape(12.dp)).border(1.dp, Color(d.color).copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(14.dp)) {
+        Row(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f).padding(bottom = 10.dp).background(Color(0xF0181614), RoundedCornerShape(12.dp)).border(1.dp, tint.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(14.dp)) {
             Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
-                Text(d.title, color = Color(d.color), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(d.title, color = tint, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 Spacer(Modifier.height(6.dp))
                 Text(d.text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
             }
@@ -1988,11 +2000,15 @@ private fun Pops(g: Game) {
 private fun ReadingOverlay(vm: GameVM, text: String) {
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)).blockTouches(), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.88f).background(Color(0xFF1C1A16), RoundedCornerShape(10.dp)).border(1.dp, Color(0x66E8C46A), RoundedCornerShape(10.dp)).padding(20.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            val sc = rememberScrollState(); LaunchedEffect(text) { sc.scrollTo(0) }
+            Column(Modifier.weight(1f).verticalScroll(sc)) {
                 Text(text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 16.sp, lineHeight = 23.sp)
             }
             Spacer(Modifier.height(10.dp))
-            Button(onClick = { vm.closeReading() }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (sc.canScrollForward) "▾  there's more: swipe up" else "", color = Gold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Button(onClick = { vm.closeReading() }) { Text("Close") }
+            }
         }
     }
 }
