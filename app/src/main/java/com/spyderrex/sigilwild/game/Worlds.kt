@@ -113,7 +113,7 @@ class Worlds(private val g: Game) {
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
         g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear()
         g.mobs.clear(); g.drops.clear(); g.projectiles.clear(); g.particles.clear(); g.glows.clear(); g.clearJobs(); g.mount = null; g.planMode = null; g.openChest = Long.MIN_VALUE; g.cancelAct()
-        g.sky.built = false; g.sky.flying = false; for (k in g.stats.keys) if (k.startsWith("ship") || k.startsWith("ev_")) g.stats.remove(k)
+        g.sky.built = false; g.sky.flying = false; g.skim.drop(); g.rail.stop(); for (k in g.stats.keys) if (k.startsWith("ship") || k.startsWith("ev_")) g.stats.remove(k)
         g.dungeon = null; g.weather = Weather.CLEAR; g.weatherAmt = 0f; g.blessT = 0f; g.wardT = 0f
     }
 
@@ -169,7 +169,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
             if (ver >= 2) { g.towns.read(i); g.reworkAll() }
-            g.sky.load()
+            g.sky.load(); g.towns.tidy()
         }
     }
     fun forgetAll() { val b = g.saveBase ?: return; b.absoluteFile.parentFile?.listFiles { q -> q.name.startsWith(b.name + ".w") }?.forEach { it.delete() } }
@@ -279,7 +279,7 @@ class Worlds(private val g: Game) {
         opts += "Trade" to { _ -> trade(n, race) }
         opts += "Tell me about this world" to { _ -> val t = tale; g.dialog = Dialog(n.name, "\"${planet?.kind?.blurb ?: "It's the one with the good bread."}\"\n\n" + (if (t == null) "" else "\"The old stones remember more than we do. There are three, and then there's the Heart. " + (if (here.healed) "You woke it! We all felt it.\"" else "Nobody's been able to wake it.\"")) + "\n\nThey mark the nearest one on your map.", listOf("Thank you" to { _: Game -> g.dialog = null }), col) }
         opts += (if (f >= 3 || done) "Would you come and live with us?" else "(They don't know you well enough to join you yet)") to { _ -> if (f >= 3 || done) {
-            if (g.party.size >= g.partyMax()) g.dialog = Dialog(n.name, "\"I would. But look at all of you already! Let someone settle down first, and ask me again.\"\n\n(Your party is full.)", listOf("Fair enough" to { _: Game -> g.dialog = null }), col)
+            if (g.friends() >= g.partyMax()) g.dialog = Dialog(n.name, "\"I would. But look at all of you already! Let someone settle down first, and ask me again.\"\n\n(Your party is full.)", listOf("Fair enough" to { _: Game -> g.dialog = null }), col)
             else { g.needs.answered(n.name); n.recruited = true; n.wantN = 0; n.following = true; n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); g.bump("alien_recruit"); m.dead = true; m.deathT = 0.79f; g.sound(Sfx.QUEST); g.dialog = Dialog(n.name, "\"Yes. Show me everything.\"\n\n${n.name} joins your party. Take them to any world where you've kindled a Hearth, and tell them to go home: they'll settle there. ${n.trade.desc}", listOf("Welcome aboard" to { _: Game -> g.dialog = null }), col) } } else g.dialog = null }
         opts += "Farewell" to { _ -> g.dialog = null }
         val gr = Tales.greetings[race]!!; g.dialog = Dialog("${n.name}, one of the ${race.folk}", "${race.blurb}\n\n\"${gr[(n.look + n.talks) % gr.size]}\"", opts, col)

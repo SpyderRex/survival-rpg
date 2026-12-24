@@ -71,7 +71,22 @@ enum class Plan(
     CARAVAN("Caravan Yard", "A yard for wagons. Two of your towns with a yard each share their stockpiles, trade brings silver every dawn, and you can ride between them.", 9, 7, 5,
         listOf(B.PLANKS to 24, B.LOG to 8, I.FIBER to 8), 0),
     TALLHOUSE("Tall House", "Three floors under one roof, for a town that's running out of ground. Houses eight.", 7, 7, 15,
-        listOf(B.STONE_BRICK to 40, B.PLANKS to 50, B.TIMBER to 24, B.ROOF_TILES to 30, B.GLASS to 8), 3, 8);
+        listOf(B.STONE_BRICK to 40, B.PLANKS to 50, B.TIMBER to 24, B.ROOF_TILES to 30, B.GLASS to 8), 3, 8),
+    WAYGATE("Waygate", "A ring of light that folds the world. Any two of your towns with a Waygate are one step apart. A town raises its own once it's a village, but you can build it sooner than they get round to it.", 7, 5, 8,
+        listOf(B.STONE_BRICK to 30, I.GLIMMER to 6, I.AETHER to 2), 2),
+    SKYPORT("Skyport", "A deck for skimmers, the quick little flyers your people build for themselves once a town is big enough to be late for things. The first one is yours.", 7, 7, 5,
+        listOf(B.STONE_BRICK to 30, I.IRON to 6, I.AETHER to 2, B.LANTERN to 2), 3),
+    UNDERTRAIN("Undertrain Station", "Stairs down to a train that runs beneath everything. Two of your towns with one each share their stockpiles, and you can ride between them. Once one of your towns is a town, any village of yours can have a station.", 5, 7, 5,
+        listOf(B.STONE_BRICK to 50, I.IRON to 12, I.COAL to 10, B.LANTERN to 4), 3),
+    MAGLEV("Maglev Station", "A platform in the air, for trains that never touch the ground. A line of light strings itself across the hills to the nearest of your towns that has one too. They share their stockpiles, and the view is worth the trip. Once one of your towns is a city, any village of yours can have a station.", 7, 7, 12,
+        listOf(B.STONE_BRICK to 60, I.STEEL to 8, I.AETHER to 4, B.LANTERN to 4), 4),
+    ARMORY("Armory", "A strong house with racks for a hundred and fifty weapons and pieces of armor, and a yard to practice in. Stash all sends your spare gear here. Train your people as soldiers: they arm themselves from the racks, drill every day, keep the town, and a squad of them can march with you.", 9, 7, 6,
+        listOf(B.STONE_BRICK to 30, B.PLANKS to 16, I.IRON to 4), 1);
+
+    /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
+    fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
+    /** One of these is all a town will ever need. */
+    val once get() = this in ONCE
 
     fun draw(put: (Int, Int, Int, Int) -> Unit) {
         val W = w - 1; val D = d - 1
@@ -123,6 +138,43 @@ enum class Plan(
                 for (z in 0..D) for (x in 0..W) { if (x == 1 && z == 1) { put(x, -1, z, B.WATER); put(x, -2, z, B.WATER); put(x, -3, z, B.COBBLE) } else { put(x, -1, z, B.COBBLE); put(x, 0, z, B.COBBLE) } }
                 for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { put(x, 1, z, B.FENCE); put(x, 2, z, B.FENCE) }
                 box(0, W, 3, 3, 0, D, B.PLANKS)
+            }
+            WAYGATE -> {
+                box(0, W, 0, 7, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) put(x, -1, z, if (z == 2 || x == 3) B.BASALT else B.POLISHED_STONE)
+                for (y in 0..4) { put(1, y, 2, B.STONE_BRICK); put(5, y, 2, B.STONE_BRICK) }
+                box(1, 5, 5, 5, 2, 2, B.STONE_BRICK); put(2, 4, 2, B.STONE_BRICK); put(4, 4, 2, B.STONE_BRICK); put(3, 6, 2, B.AETHER_LAMP); put(0, 0, 2, B.STONE_BRICK); put(6, 0, 2, B.STONE_BRICK)
+                put(3, 0, 2, B.WAYGATE); for (x in listOf(0, W)) { put(x, 0, D, B.STONE_BRICK); put(x, 1, D, B.LANTERN) }
+            }
+            SKYPORT -> {
+                box(0, W, 0, 4, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) { val q = (x - 3) * (x - 3) + (z - 3) * (z - 3); put(x, -1, z, if ((x == 0 || x == W) && (z == 0 || z == D)) B.AETHER_LAMP else if (q in 4..5) B.BASALT else if (x == 0 || x == W || z == 0 || z == D) B.STONE_BRICK else B.POLISHED_STONE) }
+                for (x in listOf(0, W)) { for (y in 0..2) put(x, y, 0, B.LOG); for (y in 0..2) put(x, y, 1, if (y == 2) B.LOG else B.AIR) }; box(0, W, 3, 3, 0, 1, B.PLANKS); put(1, 0, 0, B.CHEST); put(W - 1, 0, 0, B.BENCH); put(3, 2, 0, B.LANTERN)
+                for ((x, z) in listOf(0 to D, W to D)) { put(x, 0, z, B.FENCE); put(x, 1, z, B.LANTERN) }
+            }
+            UNDERTRAIN -> {
+                box(0, W, 0, 4, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) put(x, -1, z, B.POLISHED_STONE)
+                // steps going down, under a little roof
+                for (z in 1..4) { val deep = 5 - z; for (x in 1..3) { for (y in 1..deep) put(x, -y, z, B.AIR); put(x, -deep - 1, z, if (z == 1) B.BASALT else B.STONE_BRICK) }; for (y in 1..deep + 1) { put(0, -y, z, B.STONE_BRICK); put(W, -y, z, B.STONE_BRICK) } }
+                for (x in 0..W) for (y in 1..5) put(x, -y, 0, B.STONE_BRICK); put(1, -4, 1, B.LANTERN); put(3, -4, 1, B.LANTERN); put(2, -4, 1, B.STATION)
+                for (z in 1..4) for (x in listOf(0, W)) put(x, 0, z, B.STONE_BRICK); box(0, W, 0, 2, 0, 0, B.STONE_BRICK); for (x in listOf(0, W)) for (y in 1..2) put(x, y, 4, B.STONE_BRICK)
+                box(0, W, 3, 3, 0, 4, B.ROOF_TILES); put(2, 2, 1, B.LANTERN); put(W, 0, D, B.STATION); put(0, 0, D, B.FENCE); put(0, 1, D, B.LANTERN)
+            }
+            MAGLEV -> {
+                box(0, W, 0, 11, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) for (y in 0..9) put(x, y, z, if (y % 4 == 3) B.BRASS else B.STONE_BRICK)
+                box(0, W, 9, 9, 0, D, B.POLISHED_STONE); for (z in 0..D) for (x in 0..W) if (x == 0 || x == W || z == 0 || z == D) put(x, 9, z, if (x % 3 == 0 && z % 3 == 0) B.AETHER_LAMP else B.STONE_BRICK)
+                for (y in 0..8) { put(3, y, 0, B.STONE_BRICK); put(3, y, 1, B.LADDER) }; put(3, 9, 1, B.LADDER); put(3, 9, 0, B.STONE_BRICK)
+                put(3, 0, 4, B.STATION); put(1, 0, 1, B.LANTERN); put(W - 1, 0, 1, B.LANTERN); put(1, 0, 3, B.PLANKS); put(W - 1, 0, 3, B.PLANKS)
+            }
+            ARMORY -> {
+                box(0, W, 0, 5, 0, D, B.AIR); box(0, W, -1, -1, 0, 3, B.STONE_BRICK); box(0, W, -1, -1, 4, D, B.GRAVEL)
+                for (y in 0..2) for (z in 0..3) for (x in 0..W) { val edge = x == 0 || x == W || z == 0 || z == 3; if (!edge || z == 3 && x in 3..5 && y < 2) continue; put(x, y, z, if ((x == 0 || x == W) && (z == 0 || z == 3)) B.LOG else if (y == 1 && z == 0 && x % 3 == 1) B.GLASS else B.STONE_BRICK) }
+                box(0, W, 3, 3, 0, 3, B.STONE_BRICK); for (x in 0..W) for (z in 0..3) if ((x == 0 || x == W || z == 0 || z == 3) && (x + z) % 2 == 0) put(x, 4, z, B.STONE_BRICK)
+                put(4, 0, 1, B.COUNTER); put(1, 0, 1, B.CHEST); put(W - 1, 0, 1, B.CHEST); put(1, 0, 2, B.BENCH); put(2, 2, 1, B.LANTERN); put(W - 2, 2, 1, B.LANTERN)
+                // three straw men, waiting for somebody to be angry at them
+                for (x in listOf(1, 4, 7)) { put(x, 0, D, B.FENCE); put(x, 1, D, B.THATCH) }; for (x in listOf(0, W)) { put(x, 0, 4, B.FENCE); put(x, 0, 5, B.FENCE); put(x, 0, D, B.FENCE) }; put(0, 1, D, B.LANTERN); put(W, 1, D, B.LANTERN)
             }
             LAMP -> { put(0, 0, 0, B.FENCE); put(0, 1, 0, B.FENCE); put(0, 2, 0, B.FENCE); put(0, 3, 0, B.LANTERN) }
             WALL -> { for (x in 0..W) { put(x, -1, 0, B.COBBLE); for (y in 0..2) put(x, y, 0, B.STONE_BRICK); if (x % 2 == 0) put(x, 3, 0, B.STONE_BRICK) } }
@@ -304,6 +356,7 @@ enum class Plan(
     }
     fun footW(rot: Int) = if (rot and 1 == 0) w else d
     fun footD(rot: Int) = if (rot and 1 == 0) d else w
+    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE) - STOREHOUSE - WELL } }
 }
 
 class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {

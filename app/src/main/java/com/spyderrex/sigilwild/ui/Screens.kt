@@ -278,7 +278,8 @@ private fun PlayLayer(vm: GameVM) {
                     hud.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                         hud.callName?.let { nm -> Pill("Call $nm", Color(0xFF9AC8E8)) { vm.audio.click(); vm.post { it.callStrider() } } }
-                        if (hud.shipCall) Pill("Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
+                        if (hud.shipCall) Pill(if (hud.skimCall) "Airship" else "Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
+                        if (hud.skimCall) Pill("Skimmer", Color(0xFF9AE8F0)) { vm.audio.click(); vm.post { it.skim.call() } }
                         val z = vm.camZoom
                         Pill(if (z < 0.12f) "◎ Near" else if (z < 0.6f) "◎ High" else "◎ Far", Gold) { vm.audio.click(); vm.setZoom(if (z < 0.12f) 0.4f else if (z < 0.6f) 0.85f else 0f) }
                     }
@@ -307,6 +308,12 @@ private fun PlayLayer(vm: GameVM) {
         }
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).widthIn(max = 176.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
+        hud.train?.let { tr ->
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr, color = Color(0xFF9AE8F0), fontSize = 14.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp))
+                CardButton("Arrive now", Gold) { vm.audio.click(); vm.post { it.rail.skip() } }
+            }
+        }
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
@@ -555,7 +562,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
                 for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
-                if (g.hasHome) { val ho = Offset((g.homeX + 0.5f - ox) * s + shift.x, (g.homeZ + 0.5f - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(g.homeX + 0.5f - g.player.x, g.homeZ + 0.5f - g.player.z, Color(0xFFFF9A40)) }
+                g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.player.x, h.cz - g.player.z, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
                 if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
                 for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
@@ -636,7 +643,7 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
         if (h.flying) {
             at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
             at(192, 84, 58) { HoldButton("Sink", 58, Color(0xFF4A4A6A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
-            h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.sky.auto = !it.sky.auto; it.sky.landing = false } } } }
+            h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.craft.auto = !it.craft.auto; it.craft.landing = false } } } }
             return@Box
         }
         at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
@@ -1370,7 +1377,7 @@ private fun MapMenu(vm: GameVM) {
                 OutlinedButton(onClick = { vm.post { it.markHere() } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("◆ Mark this spot", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
                 Text("PLACES (nearest first)", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (places.isEmpty()) Text("Nothing yet. What you build (beds, workbenches, chests, campfires, your Hearth and its buildings), your boats, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
+                if (places.isEmpty()) Text("Nothing yet. Your towns, your ships and boats, places you mark, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
                 for (pl in places.take(40)) {
                     val d = kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()
                     Row(Modifier.fillMaxWidth().clickable { selected = pl; pan = Offset(pl.x - g.player.x, pl.z - g.player.z) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1384,11 +1391,10 @@ private fun MapMenu(vm: GameVM) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(4.dp))
-                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.towns.main() != null) OutlinedButton(onClick = { g.towns.main()?.let { h -> pan = Offset(h.cx - g.player.x, h.cz - g.player.z) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
                 Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
                 Spacer(Modifier.height(6.dp))
-                Text("⌂ Orange: your Hearth" + (if (g.hasHome) " (${g.townName()})" else ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
-                Text("■ Tan: your buildings", color = Color(0xFFD8B080), fontSize = 12.sp)
+                Text((if (g.towns.others.isEmpty()) "⌂ Orange: your Hearth" else "★ Orange: your main town") + (g.towns.main()?.let { " (${it.name})" } ?: ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
                 Text("● Violet: a sealed Sanctum", color = Violet, fontSize = 12.sp)
                 Text("● Gold: a solved Sanctum", color = Gold, fontSize = 12.sp)
                 Text("● Orange: a cache you have found", color = Color(0xFFE08A3A), fontSize = 12.sp)
@@ -1520,12 +1526,13 @@ private fun BuildMenu(vm: GameVM) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(com.spyderrex.sigilwild.game.Plan.entries.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
-                    val unlocked = lvl >= p.minLevel || (!p.needsHearth)
+                    val unlocked = p.open(g, lvl); val built = if (p.once) g.buildings.count { it.plan == p } else 0
                     val afford = g.canAfford(p.cost)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (p == vm.buildFocus) 2.dp else 0.dp, if (p == vm.buildFocus) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.title + "  ·  ${p.w}×${p.d}" + (if (p.housing > 0) "  ·  houses ${p.housing}" else ""), color = if (unlocked) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(p.desc, color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                            if (built > 0) Text("✓ ${g.townName()} has ${if (built > 1) "$built of these" else "this"}. One is all a town needs.", color = Color(0xFF9AE08A), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 for ((id, n) in p.cost) { Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None); Text(" ${g.have(id)}/$n  ", color = if (g.have(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp) }
                             }
@@ -1609,7 +1616,7 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
                 Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
+                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home" + (if (g.towns.others.isEmpty()) "" else g.towns.main()?.let { " to ${it.name}" } ?: ""), color = Bone) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Step-by-step guide (the ➜ line on the camp card)", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.guideOn, onCheckedChange = { vm.changeGuide(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1877,7 +1884,7 @@ private fun ChestOverlay(vm: GameVM) {
     Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else if (g.openChest == Game.ARMORY_KEY) "The Armory" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
             val wanted = remember(vm.tick / 5, g.openChest) { g.needs.wantedFrom(c).sumOf { it.second } }
             if (wanted > 0) { Button(onClick = { vm.audio.click(); selO = -1; vm.post { p -> p.openBox()?.let { b -> p.needs.takeWanted(b) } } }) { Text("Take what I need ($wanted)") }; Spacer(Modifier.width(6.dp)) }
@@ -1891,7 +1898,7 @@ private fun ChestOverlay(vm: GameVM) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.width(290.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else if (g.openChest == Game.HOLD_KEY) "In the hold" else "In the chest", color = Gold, fontSize = 13.sp)
+                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else if (g.openChest == Game.HOLD_KEY) "In the hold" else if (g.openChest == Game.ARMORY_KEY) "On the racks" else "In the chest", color = Gold, fontSize = 13.sp)
                         if (pages > 1) for (p in 0 until pages) Text("${p + 1}", color = if (page == p) Color.Black else Bone, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).width(26.dp).background(if (page == p) Gold else Color(0x33FFFFFF), RoundedCornerShape(6.dp)).clickable { page = p; selO = -1 }.padding(vertical = 3.dp))
                     }
                     for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {

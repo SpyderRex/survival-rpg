@@ -2,6 +2,7 @@ package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -30,6 +31,12 @@ object Guide {
         object Found : Goal()
         /** A free town to go and see. */
         object Neighbor : Goal()
+        /** A Caravan Yard in each of two towns: one is enough for any one of them. */
+        object Road : Goal()
+        /** So many towns grown to a level: the next one along, and what it lacks. */
+        class Raise(val level: Int) : Goal()
+        /** Anything that has to look around before it can say. */
+        class Ask(val say: (Game) -> Step) : Goal()
     }
 
     /** What to do next for a goal. */
@@ -61,6 +68,9 @@ object Guide {
         is Goal.Settle -> settle(g, goal.level)
         is Goal.Found -> found(g)
         is Goal.Neighbor -> neighbor(g)
+        is Goal.Road -> road(g)
+        is Goal.Raise -> raise(g, goal.level)
+        is Goal.Ask -> goal.say(g)
     }
 
     /** What a town still lacks, said plainly: people, or a building, and what to do about it. */
@@ -88,6 +98,26 @@ object Guide {
         val f = g.towns.heard().firstOrNull() ?: return Step("There are free towns out in the world, each with a trouble of its own. Explore, or fly over the land. Travelers bring word of them to your Hearth, too.", null, NONE)
         val t = f.town; val what = if (f.state >= 5) "${t.name} would join you. Go and talk to anyone there." else if (f.state == 4) (if (f.trouble == Towns.BEASTS) "Find the thing that hunts near ${t.name}, and end it." else "Bring ${I.many(f.n, f.item)} to ${t.name}.") else "Go to ${t.name} and ask what's wrong."
         return Step(what, "Show me", GO, t.cx, t.cz, name = t.name)
+    }
+
+    /** The same plan in two different towns. Never asks for a second one where one already stands. */
+    fun pair(g: Game, p: Plan, has: (Town?) -> Boolean, fit: (Town?) -> Boolean = { true }): Step {
+        val w = g.towns; if (!g.hasHome) return step(g, Goal.Hearth)
+        if (w.others.isEmpty()) return if (!has(null) && fit(null)) build(g, p) else found(g).let { s -> Step("${g.townName()} has its ${p.title}. It needs another town to go to. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name) }
+        if (!has(null) && fit(null) && g.atCamp()) return build(g, p).let { s -> Step("${g.townName()} has no ${p.title} yet. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name) }
+        val t = w.others.filter { !has(it) && fit(it) }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }
+        if (t != null) return Step((if (has(null)) "${g.townName()} has its ${p.title}, and one is all it needs. " else "") + "Now ${t.name} needs one: go there and build it. (Your Build menu is always for the town you're in.)", "Show me", GO, t.cx, t.cz, name = t.name)
+        if (!has(null) && fit(null)) return Step("Go back to ${g.townName()} and build its ${p.title}.", "Show me", GO, g.homeX + 0.5f, g.homeZ + 0.5f, name = g.townName())
+        val s = (w.others.filter { !has(it) }.maxByOrNull { it.level * 1000 + it.pop }); val lv = Settlement.levels[p.minLevel]
+        return if (s != null) Step("${s.name} has to be ${w.article(lv)} before it can have a ${p.title}. It ${s.next}.", "Show me", GO, s.cx, s.cz, name = s.name) else if (!has(null)) step(g, Goal.Settle(p.minLevel)) else Step("Every town has one.", null, NONE)
+    }
+    private fun road(g: Game) = if (g.towns.yards() >= 2) Step("Both yards stand. The wagons are rolling.", null, NONE) else pair(g, Plan.CARAVAN, { t -> t?.yard ?: g.towns.yard() })
+    private fun raise(g: Game, level: Int): Step {
+        val w = g.towns; if (!g.hasHome) return step(g, Goal.Hearth)
+        val here = Settlement.level(g); val t = w.others.filter { it.level < level }.maxByOrNull { it.level * 1000 + it.pop }
+        if (here < level && (g.atCamp() || t == null || here * 1000 + g.pop() >= t.level * 1000 + t.pop)) return settle(g, level)
+        if (t == null) return found(g)
+        return Step("${t.name} is the furthest along: ${w.article(Settlement.levels[t.level])} of ${t.pop}. To become ${w.article(Settlement.levels[min(5, t.level + 1)])}, it ${t.next.ifEmpty { "needs only time" }}.", "Show me", GO, t.cx, t.cz, name = t.name)
     }
 
     private fun place(g: Game, id: Int, how: String? = null): Step {

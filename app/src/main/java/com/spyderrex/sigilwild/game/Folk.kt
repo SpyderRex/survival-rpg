@@ -48,13 +48,13 @@ class Folk(private val g: Game) {
     private val skip = HashMap<Long, Int>()
     private fun key(p: Plan) = Game.pack(g.homeX, g.homeY, g.homeZ) * 64 + p.ordinal
     /** Things that dress a town rather than crowd it. */
-    private val decor = setOf(Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD)
+    private val decor = setOf(Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT)
 
     /** What the town wants most right now. */
     fun next(): Plan? {
         val pop = g.pop(); val lvl = Settlement.level(g); if (lvl < 0) return null
         fun n(p: Plan) = g.buildings.count { it.plan == p }
-        fun ok(p: Plan) = p.minLevel <= lvl && skip[key(p)] != g.day
+        fun ok(p: Plan) = p.open(g, lvl) && skip[key(p)] != g.day
         if (g.housing() - pop < (if (lvl >= 3) 3 else 1)) { if (lvl >= 3 && ok(Plan.TALLHOUSE)) return Plan.TALLHOUSE; val h = if (ok(Plan.HOUSE) && lvl >= 1) Plan.HOUSE else Plan.CABIN; if (ok(h)) return h }
         val want = ArrayList<Plan>()
         if (n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE) < 3) want += Plan.CABIN
@@ -62,11 +62,13 @@ class Folk(private val g: Game) {
         if (n(Plan.WELL) < 1) want += Plan.WELL
         if (n(Plan.PASTURE) < 1 && pop >= 3) want += Plan.PASTURE
         if (n(Plan.LAMP) < 2) want += Plan.LAMP
-        if (n(Plan.CARAVAN) < 1 && pop >= 4 && g.towns.count >= 2 && !g.towns.stranger) want += Plan.CARAVAN
+        if (n(Plan.CARAVAN) < 1 && pop >= 3 && g.towns.count >= 2 && !g.towns.stranger) want += Plan.CARAVAN
         if (n(Plan.WORKSHOP) < 1) want += Plan.WORKSHOP; if (n(Plan.STOREHOUSE) < 1) want += Plan.STOREHOUSE
         if (n(Plan.WATCHTOWER) < (if (lvl >= 3) 3 else 1)) want += Plan.WATCHTOWER; if (n(Plan.TAVERN) < 1) want += Plan.TAVERN
+        if (n(Plan.ARMORY) < 1 && pop >= 6) want += Plan.ARMORY
         for (p in listOf(Plan.OBSERVATORY, Plan.SHRINE, Plan.MARKET, Plan.TOWNHALL, Plan.FORGEHALL, Plan.ACADEMY, Plan.CLOCKTOWER, Plan.SPIRE)) if (n(p) < 1) want += p
         if (n(Plan.SKYLAMP) < 6) want += Plan.SKYLAMP
+        if (g.towns.count >= 2 && !g.towns.stranger && !g.worlds.away) { if (n(Plan.MAGLEV) < 1) want += Plan.MAGLEV; if (n(Plan.UNDERTRAIN) < 1) want += Plan.UNDERTRAIN }
         if (n(Plan.LAMP) < 4 + pop / 3) want += Plan.LAMP
         if (g.buildings.count { it.plan !in decor } > 6 + pop * 2) return null
         return want.firstOrNull { ok(it) }
@@ -110,7 +112,7 @@ class Folk(private val g: Game) {
         val (x0, y0, z0, rot) = s; val fw = p.footW(rot); val fd = p.footD(rot); val set = ::lay
         for (dz in 0 until fd) for (dx in 0 until fw) { val h = groundAt(x0 + dx, z0 + dz); for (y in h + 1 until y0) set(x0 + dx, y, z0 + dz, B.DIRT); for (y in y0..y0 + (if (p == Plan.PAD) 14 else p.h + 5)) set(x0 + dx, y, z0 + dz, B.AIR) }
         for (b in p.blocks(rot, g.towns.style).sortedBy { it[1] }) set(x0 + b[0], y0 + b[1], z0 + b[2], b[3])
-        val b = Building(p, x0, y0, z0, rot); g.buildings.add(b); if (!g.towns.stranger) { g.bump("built_${p.name}"); g.bump("buildings") }; if (p == Plan.SKYDOCK && (!g.towns.elsewhere || !g.sky.built)) g.sky.moor(b)
+        val b = Building(p, x0, y0, z0, rot); g.buildings.add(b); if (!g.towns.stranger) { g.bump("built_${p.name}"); g.bump("buildings") }; if (!g.towns.stranger) g.travel.built(b)
         return b
     }
     /** One block, whether or not that stretch of land is awake. */
