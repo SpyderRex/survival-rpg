@@ -8,14 +8,13 @@ sc() { adb shell am start -n $A --activity-single-top --es scene $1 >/dev/null; 
 adb shell am start -n $A; sleep 12
 sc start 8; sc play 60; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc closed 1; sc city 20; sc closed 1
 sc newtown 16; sc closed 1; sc say 1
-sc wset 14; sc closed 1; sc works 4; shot 01_works; adb shell input swipe 700 600 700 200 400; sleep 2; shot 02_works2; adb shell input swipe 700 600 700 150 400; sleep 2; shot 03_works3; adb shell input swipe 700 600 700 150 400; sleep 2; shot 04_works4; sc closed 1; shot 05_hud
-sc unfold 2; shot 06_unfold; sc unfoldq 2; shot 07_unfoldq; sc folded 1
-sc at_COAL 22; sc closed 1; sc down 9; sc closed 1; shot 08_coal; sleep 3; shot 09_coal2
-sc fman 3; shot 10_foreman; sc closed 1
-sc at_RIVER 22; sc closed 1; sc down 8; sc closed 1; shot 11_dredge
-sc at_OIL 22; sc closed 1; sc down 8; sc closed 1; shot 12_oil
-sc at_DAM 24; sc closed 1; sc down 14; sc closed 1; shot 13_dam
-sc letter 5; shot 14_letter; sc closed 1; sc say 1
+sc spset 6; sc closed 1; sc somebody 8; shot 01_met; sc closed 1; shot 02_hud
+sc sppage 4; shot 03_space; adb shell input swipe 700 600 700 200 400; sleep 2; shot 04_space2; adb shell input swipe 700 600 700 100 400; sleep 2; shot 05_space3; adb shell input swipe 700 600 700 100 400; sleep 2; shot 06_space4; sc closed 1
+sc family 4; shot 07_family; adb shell input swipe 700 600 700 200 400; sleep 2; shot 08_family2; sc closed 1
+sc cities 4; adb shell input swipe 700 600 700 100 400; sleep 2; shot 09_cities; sc closed 1
+sc camp 24; sc closed 1; shot 10_camp; sc camptalk 3; shot 11_camptalk; sc closed 1
+sc lift 11; sc closed 1; sc near 3; shot 12_station; sc dock 3; shot 13_dock; sc closed 1; sc sppage 4; shot 14_page_up; sc closed 1; sc smap 5; shot 15_map; sc closed 1; sc big 2; sc near 4; shot 16_big
+sc board 26; shot 17_deckread; sc closed 1; sc stroll 6; shot 18_deck; sleep 4; shot 19_deck2; sc sppage 3; shot 20_deckpage; sc closed 1; sc say 1
 adb logcat -d | grep SigilTest > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime" | tail -60 > shots/log.txt
 exit 0
