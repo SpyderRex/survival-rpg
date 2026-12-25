@@ -22,6 +22,8 @@ import kotlin.math.sqrt
 /** Something you can fly to: a world, a star, a station, a field of rocks, a wreck, or something alive. */
 class Orb(val kind: Int, val name: String, val r: Float, val planet: Planet? = null, val race: Race? = null, val seed: Int = 0, val fleet: Armada? = null) {
     var x = 0f; var y = 0f; var z = 0f; var used = false
+    /** A short name, for over its head. */
+    val tag get() = if (fleet?.kind == Armada.BLOCKADE) "Shear blockade" else name
     /** What a fight has already cost a fleet: darts, gunships, and how much is left of the big one and its lamps. */
     var worn: IntArray? = null
     companion object { const val STAR = 0; const val WORLD = 1; const val STATION = 2; const val ROCKS = 3; const val HULK = 4; const val WHALE = 5; const val HOLE = 6; const val FLEET = 7 }
@@ -84,7 +86,7 @@ class Space(private val g: Game) {
     private var fleets: List<Orb> = emptyList()
     /** Somebody has arrived, or gone. */
     fun refresh() { if (!active) return; val now = g.stars.fleets(sys); if (now.map { it.key } == fleets.map { it.fleet!!.key } && fleets.none { it.used }) return; val old = fleets; fleets = now.map { a -> old.firstOrNull { it.fleet!!.key == a.key && !it.used } ?: Orb(Orb.FLEET, a.title, if (a.great > 0) 40f else 24f, seed = a.key.hashCode() and 0xFFFF, fleet = a) }; bodies = bodies.filter { it.kind != Orb.FLEET } + fleets; if (target?.kind == Orb.FLEET && target !in bodies) target = null; orbit() }
-    private fun orbit() { for (b in fleets) { val w = bodies.firstOrNull { it.planet?.id == b.fleet!!.near } ?: continue; val home = w.planet!!.parent.takeIf { it >= 0 }?.let { q -> bodies.firstOrNull { it.planet?.id == sys.planets[q].id } }; val a = if (home != null) atan2(w.z - home.z, w.x - home.x) else b.seed % 628 / 100f; val far = w.r * 1.7f + 210f; b.x = w.x + cos(a) * far; b.y = w.y + 14f; b.z = w.z + sin(a) * far };  val t = g.day + g.time; for (b in bodies) { val p = b.planet; if (p != null) { val q = Cosmos.place(sys, p, t); b.x = q[0]; b.y = q[1]; b.z = q[2] } else if (b.kind == Orb.WHALE) { val a = clock * 0.01f + b.seed % 7; b.x += cos(a) * 0.12f; b.z += sin(a) * 0.12f } } }
+    private fun orbit() {  val t = g.day + g.time; for (b in bodies) { val p = b.planet; if (p != null) { val q = Cosmos.place(sys, p, t); b.x = q[0]; b.y = q[1]; b.z = q[2] } else if (b.kind == Orb.WHALE) { val a = clock * 0.01f + b.seed % 7; b.x += cos(a) * 0.12f; b.z += sin(a) * 0.12f } }; for (b in fleets) { val w = bodies.firstOrNull { it.planet?.id == b.fleet!!.near } ?: continue; val home = w.planet!!.parent.takeIf { it >= 0 }?.let { q -> bodies.firstOrNull { it.planet?.id == sys.planets[q].id } }; val a = if (home != null) atan2(w.z - home.z, w.x - home.x) else b.seed % 628 / 100f; val far = w.r * 1.7f + 210f; b.x = w.x + cos(a) * far; b.y = w.y + 14f; b.z = w.z + sin(a) * far } }
 
     // ------------------------------------------------------------------ flying
     fun fwd() = floatArrayOf(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch))
