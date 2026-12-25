@@ -92,6 +92,23 @@ class MainActivity : ComponentActivity() {
             "tower" -> g.post { it.dialog = null; it.reading = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SKYTOWER }; val f = it.travel.front(b, 16f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = 0.35f }
             "school" -> g.post { it.dialog = null; it.reading = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SCHOOL }; val f = it.travel.front(b, 9f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = 0.1f }
             "child" -> g.post { it.dialog = null; it.reading = null; it.mobs.firstOrNull { q -> it.love.kid(q.npc) != null }?.let { m -> it.player.x = m.x + 3f; it.player.z = m.z; it.player.y = m.y + 0.2f; it.camYaw = 3.14f; it.camPitch = -0.1f } }
+            "metro" -> g.post { it.tipNow = null; it.love.taste = 4; for (nm in "HOSPITAL RIDDLEHALL PLAZA REACTOR GLASSHOUSE ARCOLOGY MONUMENT".split(' ')) { val pl = com.spyderrex.sigilwild.game.Plan.valueOf(nm); it.folk.site(pl)?.let { s -> it.folk.raise(pl, s) } }; repeat(40) { _ -> val n = com.spyderrex.sigilwild.game.Npcs.make(it.rnd); n.recruited = true; n.hutBuilt = true; it.npcs.add(n) }; repeat(12) { _ -> it.day++; it.kin.live(it.npcs.toList(), 1, it.townName(), true); it.roads.grow() }; it.stockpile.add(I.SILVER, 900); Unit }
+            "hall" -> g.post { it.wits.hall() }
+            "pick0" -> g.post { it.dialog?.options?.getOrNull(0)?.second?.invoke(it) }
+            "pick1" -> g.post { it.dialog?.options?.getOrNull(1)?.second?.invoke(it) }
+            "pz0" -> g.post { it.dialog = null; it.wits.open(0, 3, 0L) }
+            "pz2" -> g.post { it.wits.open(2, 2, 0L); it.wits.press(0); it.wits.press(1); it.wits.press(2); it.wits.press(3); it.wits.press(6); it.wits.press(1); it.wits.press(4) }
+            "pz3" -> g.post { it.wits.open(3, 4, 0L); repeat(9) { _ -> it.wits.hint() } }
+            "pz4" -> g.post { it.wits.open(4, 3, 0L); it.wits.hint() }
+            "pz5" -> g.post { it.wits.open(5, 3, 0L) }
+            "pz7" -> g.post { it.wits.open(7, 4, 0L); it.wits.hint(); it.wits.hint() }
+            "pz9" -> g.post { it.wits.open(9, 3, 0L); it.wits.hint(); it.wits.hint(); it.wits.tap(3) }
+            "pzwin" -> g.post { it.wits.open(1, 1, 0L); repeat(60) { _ -> it.wits.board?.hint() }; it.wits.tap(0); it.wits.hint() }
+            "pzx" -> g.post { it.wits.close() }
+            "pit" -> g.post { it.dialog = null; it.reading = null; val x = it.homeX + 60; val z = it.homeZ; it.player.x = x + 0.5f; it.player.z = z + 0.5f; val y = it.world.surfaceY(x, z); for (yy in y - 12..y + 4) for (dz in -1..2) for (dx in -1..2) it.world.set(x + dx, yy, z + dz, 0); it.player.y = y - 12f + 0.1f; it.player.vy = 0f; it.camPitch = 0.5f }
+            "climbout" -> g.post { it.climb.start() }
+            "street" -> g.post { it.dialog = null; it.reading = null; val r = it.roads.all.firstOrNull { q -> q.laid > 12 }; if (r != null) { val i = r.laid / 2; it.player.x = r.x(i) + 0.5f; it.player.z = r.z(i) + 0.5f; it.player.y = it.world.surfaceY(r.x(i), r.z(i)) + 1.2f; it.camPitch = -0.12f; val j = minOf(r.laid - 1, i + 6); it.camYaw = kotlin.math.atan2((r.z(j) - r.z(i)).toFloat(), (r.x(j) - r.x(i)).toFloat()) } }
+            "stone" -> g.post { val x = kotlin.math.floor(it.player.x).toInt() + 3; val z = kotlin.math.floor(it.player.z).toInt() + 1; it.world.set(x, it.world.surfaceY(x, z) + 1, z, com.spyderrex.sigilwild.engine.B.THINKER); it.camYaw = 0.3f; it.camPitch = -0.2f }
             "shopfront" -> g.post { it.reading = null; it.dialog = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SHOP }; val f = it.travel.front(b, 6f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = 0f }
             "counter" -> g.post { it.biz.counter(it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SHOP }) }
             "square" -> g.post { it.dialog = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.PARK }; val f = it.travel.front(b, 5f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = -0.1f }
