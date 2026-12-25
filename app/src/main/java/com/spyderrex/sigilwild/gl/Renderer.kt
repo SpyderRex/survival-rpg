@@ -208,7 +208,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     override fun onDrawFrame(gl: GL10?) {
         if (settings.atlasDirty && atlasTex != 0) uploadAtlas()
         try { frame() } catch (e: Throwable) {
-            com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
+            if (settings.errors < 4 || settings.errors % 20 == 0) android.util.Log.e("SigilTest", "ERR " + android.util.Log.getStackTraceString(e)); com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
             try { glBindFramebuffer(GL_FRAMEBUFFER, 0); glDepthMask(true); glDisable(GL_BLEND) } catch (_: Throwable) {}
         }
     }
