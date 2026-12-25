@@ -42,7 +42,7 @@ class Input {
 
 class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f, val hostile: Boolean = false, val by: String = "") { var life = 2.5f; var dead = false }
 /** Something lying on the ground, waiting to be picked up. */
-class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, val meta: Int) { var vy = 4f; var life = 900f; var t = 0f }
+class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, val meta: Int) { var vy = 4f; var life = 900f; var t = 0f; /** Gathered, not bought or won: it counts toward what you've gathered. */ var found = false }
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
 class Glow(val x: Float, val y: Float, val z: Float, var life: Float, val r: Float, val g: Float, val b: Float, val radius: Float)
 class Message(val text: String, val at: Long)
@@ -98,7 +98,7 @@ class Hud(
     val bossName: String?, val bossFrac: Float, val tip: String?, val areaText: String?, val camp: String? = null, val guide: Guide.Step? = null, val act: String? = null,
     val objective: Objective? = null, val sneaking: Boolean = false, val burst: Float = 0f, val burstName: String = "", val event: String? = null,
     val callName: String? = null, val dodgeReady: Boolean = true, val climbing: Boolean = false, val shield: Int = 0, val party: List<String> = emptyList(), val hidden: Boolean = true, val below: Boolean = false, val flying: Boolean = false, val shipCall: Boolean = false, val autopilot: String? = null, val gifts: String? = null,
-    val space: SpaceHud? = null, val need: Track? = null, val skyQuest: String? = null, val breath: Float = -1f, val riding: Boolean = false,
+    val space: SpaceHud? = null, val need: Track? = null, val skyQuest: String? = null, val breath: Float = -1f, val riding: Boolean = false, val skimCall: Boolean = false, val train: String? = null,
 )
 
 class Game(val homeSeed: Int) {
@@ -178,6 +178,8 @@ class Game(val homeSeed: Int) {
     var dungeon: com.spyderrex.sigilwild.engine.Dungeon? = null
     private var dungeonTimer = 0f
     var graceT = 0f
+    /** The ground jumping under you: seconds of it left. */
+    var shake = 0f
     var raidT = -1f; var raidActive = false; private var raidDay = -1; var raidsWon = 0
     val tipsShown = ConcurrentHashMap.newKeySet<String>()
     @Volatile var tipNow: String? = null
@@ -268,6 +270,8 @@ class Game(val homeSeed: Int) {
     fun exploredKey(x: Int, y: Int, z: Int) = pack(x shr 1, y shr 2, z shr 1)
     fun isExplored(x: Int, y: Int, z: Int) = explored.contains(exploredKey(x, y, z))
 
+    /** Below the land itself, not just under a roof, an arch or a bridge somebody built. */
+    fun buried(x: Int, z: Int, by: Float) = worlds.away || player.y < world.gen.height(x, z) + 1 - by
     /** Remembers the passages around you underground, and where the way out is. */
     private fun explore(dt: Float) {
         exploreTimer -= dt
@@ -276,7 +280,7 @@ class Game(val homeSeed: Int) {
         val px = floor(player.x).toInt(); val py = floor(player.y + 0.1f).toInt(); val pz = floor(player.z).toInt()
         val dg = com.spyderrex.sigilwild.engine.Dungeon.at(seed, px, pz, world.gen)?.takeIf { it.inside(player.x, player.y, player.z) || (player.y < it.surface - 3 && abs(px - it.ex) <= 3 && abs(pz - it.ez) <= 3) }
         val sn = Sanctum.near(seed, px, pz)?.takeIf { player.y < Sanctum.FY + 6 }
-        underground = dg != null || sn != null || player.y < world.surfaceY(px, pz) - 4
+        underground = dg != null || sn != null || player.y < world.surfaceY(px, pz) - 4 && buried(px, pz, 1f)
         when {
             deep.active -> { val u = deep.floor!!.upGate(); underground = true; exitX = u[0] + 0.5f; exitZ = u[2] + 0.5f; exitName = "Way up" }
             dg != null -> { exitX = dg.ex + 0.5f; exitZ = dg.ez + 0.5f; exitName = "Exit ladder" }
@@ -310,7 +314,7 @@ class Game(val homeSeed: Int) {
         if (hasHome && home) out.add(stockpile)
         val r = max(48f, townRadius())
         for ((k, c) in chests) {
-            if (k == HOME_KEY || k == HOLD_KEY) continue
+            if (k == HOME_KEY || k == HOLD_KEY || k == ARMORY_KEY) continue
             val (x, _, z) = unpack(k)
             if (opened.contains(k) && Caches.at(world.gen, x, unpack(k).second, z) != null && !marks.containsKey(k)) continue   // a looted cache out in the wild isn't yours
             val near = dist2(x + 0.5f, z + 0.5f, player.x, player.z) < 100f
@@ -319,6 +323,7 @@ class Game(val homeSeed: Int) {
         }
         // the ship's hold counts when it stands beside you, or in your camp
         if (voyage.parkedHere && (dist2(voyage.x, voyage.z, player.x, player.z) < 144f || home && (dist2(voyage.x, voyage.z, homeX + 0.5f, homeZ + 0.5f) < r * r || voyage.onPad()))) out.add(voyage.hold)
+        if (home && army.built()) out.add(army.racks)
         // towns joined by wagon road share what they have
         if (home) for (t in towns.linked()) out.add(t.stock)
         storesCache = out; storesAt = now
@@ -389,7 +394,7 @@ class Game(val homeSeed: Int) {
     val fpView get() = firstPerson && camZoom < 0.02f
     /** Underground and pulled back, everything above your head is cut away so you can see the rooms around you. */
     val cutY: Float get() = if (underground && camZoom > 0.1f) player.y + 2.7f else 1e6f
-    val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (sky.flying) 13f else 0f)
+    val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (aloft) craft.kind.cam else if (rail.riding) rail.cam else 0f)
     @Volatile var lookSpeed = 1f
     val camPos = FloatArray(3); val camDir = FloatArray(3)
 
@@ -437,7 +442,12 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
-    val deep = Deep(this); val sky = Sky(this); val signs = Signs(this)
+    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val rail = Rail(this)
+    /** In the air, on whichever of them. */
+    val aloft get() = sky.flying || skim.flying
+    val craft get() = if (skim.flying) skim else sky
+    private fun ground() { sky.drop(); skim.drop(); rail.stop() }
+     val signs = Signs(this)
     val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this); val picture = Picture(this); val rain = Rain(this); val needs = Needs(this); val making = Making(this)
     fun dayMul() = worlds.planet?.dayMul ?: 1f
     /** Blessings of the worlds whose Hearts you've woken. */
@@ -622,7 +632,7 @@ class Game(val homeSeed: Int) {
         var speed = (if (sprint) 6.4f else 4.3f) * mag
         speed *= (1f + gs.move).coerceIn(0.6f, 1.6f)
         // a light touch on the stick is a sneak: foes notice you from far less far away
-        sneaking = mag in 0.06f..0.55f && player.onGround && mount == null && !sky.flying && actKind == Act.NONE && !player.inWater
+        sneaking = mag in 0.06f..0.55f && player.onGround && mount == null && !aloft && actKind == Act.NONE && !player.inWater
         if (mount != null) speed *= 1.6f
         if (slowT > 0f) speed *= 0.5f
         if (player.inWater) speed *= if (hero.calling == Calling.TIDECALLER) 1.15f else 0.55f
@@ -636,7 +646,8 @@ class Game(val homeSeed: Int) {
         if (dodgeCd > 0f) dodgeCd -= dt
         if (dodgeT > 0f) { dodgeT -= dt; player.vx = dodgeX; player.vz = dodgeZ }
         if (delve.climbing) delve.stepClimb(dt, my, input.jump)
-        else if (sky.flying) { sky.sink = input.sink; sky.fly(dt, wantX, wantZ, mag, input.jump) }
+        else if (rail.riding) rail.ride(dt)
+        else if (aloft) { val k = craft; k.sink = input.sink; k.fly(dt, wantX, wantZ, mag, input.jump) }
         else if (riding == null) {
         val onLadder = world.get(floor(player.x).toInt(), floor(player.y + 0.2f).toInt(), floor(player.z).toInt()) == B.LADDER ||
             world.get(floor(player.x).toInt(), floor(player.y + 1.2f).toInt(), floor(player.z).toInt()) == B.LADDER
@@ -697,7 +708,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -829,7 +840,9 @@ class Game(val homeSeed: Int) {
         val pitch = camPitch + ((-1.15f + camPitch * 0.5f).coerceIn(-1.5f, -0.35f) - camPitch) * tilt
         val cp = cos(pitch)
         camDir[0] = cos(camYaw) * cp; camDir[1] = sin(pitch); camDir[2] = sin(camYaw) * cp
-        val ex = player.x; val ey = player.y + 1.62f + (if (mount != null) 0.8f else if (sky.flying && !fpView) 2.6f else 0f); val ez = player.z
+        val ex = player.x; val ey = player.y + 1.62f + (if (mount != null) 0.8f else if (aloft && !fpView) craft.kind.eye else 0f); val ez = player.z
+        if (rail.tunnel) { val c = cos(rail.yaw); val s = sin(rail.yaw); camPos[0] = ex - c * 9.5f; camPos[1] = player.y + 2.5f; camPos[2] = ez - s * 9.5f; camBack = 9.5f; return }
+        if (rail.riding) { camPos[0] = ex - camDir[0] * 9f; camPos[1] = ey + 0.4f - camDir[1] * 9f; camPos[2] = ez - camDir[2] * 9f; camBack = 9f; return }
         if (fpView) { camPos[0] = ex; camPos[1] = ey; camPos[2] = ez; camBack = 0f; return }
         // over the right shoulder, pulled in by walls
         val sh = if (sky.flying) 0f else 0.55f * (1f - tilt)
@@ -847,6 +860,7 @@ class Game(val homeSeed: Int) {
         d = d.coerceIn(0.3f, maxD)
         camPos[0] = tx - camDir[0] * d; camPos[1] = ty - camDir[1] * d; camPos[2] = tz - camDir[2] * d
         camBack = d
+        if (shake > 0f) camPos[1] += sin(shake * 70f) * shake * 0.22f
     }
 
     /** Trees and roofs between the camera and you fade away inside this radius (none underground). */
@@ -871,7 +885,7 @@ class Game(val homeSeed: Int) {
     var dodgeT = 0f; var dodgeCd = 0f; private var dodgeX = 0f; private var dodgeZ = 0f; private var dodged = false
     /** A quick roll: nothing can touch you for a moment. */
     fun dodge() {
-        if (dodgeCd > 0f || dead || riding != null || sky.flying || delve.climbing) return
+        if (dodgeCd > 0f || dead || riding != null || aloft || rail.riding || delve.climbing) return
         val mx = input.moveX; val my = input.moveY
         val a = if (mx * mx + my * my > 0.04f) atan2(sin(camYaw) * my + cos(camYaw) * mx, cos(camYaw) * my - sin(camYaw) * mx) else (if (fpView) camYaw else player.yaw) + PI.toFloat()
         dodgeX = cos(a) * 12.5f; dodgeZ = sin(a) * 12.5f; dodgeT = 0.3f; dodgeCd = 0.75f; dodged = false
@@ -896,6 +910,8 @@ class Game(val homeSeed: Int) {
 
     // ================================================================= your party
     val party: List<Npc> get() = npcs.filter { it.following }
+    /** Friends on the road with you; a squad marches as one, and doesn't count. */
+    fun friends() = party.count { !army.marching(it) }
     fun partyMax() = (if (stat("town_level") >= 3) 3 else 2) + (if (towns.met(3)) 1 else 0)
     private fun inParty(t: Trade) = npcs.any { it.following && it.trade == t }
 
@@ -993,7 +1009,7 @@ class Game(val homeSeed: Int) {
     private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f) die(by) }
 
     private fun die(by: String) {
-        sky.flying = false; riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; cancelAct()
+        ground(); riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; cancelAct()
         hp = 0f; dead = true; deathTimer = 4f
         sound(Sfx.MOB_DIE, pitch = 0.7f)
         if (dist2(player.x, player.z, lastDeathX, lastDeathZ) < 20f * 20f) deathsHere++ else deathsHere = 1
@@ -1056,7 +1072,7 @@ class Game(val homeSeed: Int) {
         // where a held block would land
         ghostY = -999
         val held = hotbarItem()
-        if (planMode == null && !sky.flying && I.isPlaceable(held) && ray.hit && targetMob == null && talkMob == null && !B.def(ray.block).interact) {
+        if (planMode == null && !aloft && I.isPlaceable(held) && ray.hit && targetMob == null && talkMob == null && !B.def(ray.block).interact) {
             var px = ray.x + ray.nx; var py = ray.y + ray.ny; var pz = ray.z + ray.nz
             if (B.def(ray.block).replaceable && ray.block != B.WATER) { px = ray.x; py = ray.y; pz = ray.z }
             val cur = world.get(px, py, pz)
@@ -1279,7 +1295,9 @@ class Game(val homeSeed: Int) {
         val id = world.get(x, y, z)
         if (id <= 0) return
         if (id == B.LOOSE_STONES || id == B.FALLEN_BRANCH) { pickAt = System.currentTimeMillis(); pickX = x; pickZ = z }
+        val grew = (Timber.trunk[id] || Timber.crown[id]) && !isEdit(x, y, z)
         if (!world.set(x, y, z, B.AIR)) return
+        if (grew) timber.cut(x, y, z, player.x, player.z)
         lights.remove(pack(x, y, z)); marks.remove(pack(x, y, z))
         sound(if (id == B.URN) Sfx.URN else Sfx.BREAK, x + 0.5f, z + 0.5f)
         if (id == B.HEARTH && hasHome && x == homeX && y == homeY && z == homeZ) { hasHome = false; say("Your Hearth goes cold. Your people will wait for a new one.") }
@@ -1341,10 +1359,10 @@ class Game(val homeSeed: Int) {
             if (d.t > 0.6f && dx * dx + dy * dy + dz * dz < 2.2f && !dead) {
                 val left = inv.add(d.id, d.n, d.meta)
                 if (left < d.n) {
-                    drops.remove(d)
+                    drops.remove(d); if (d.found) bump("gather_${d.id}", d.n - left)
                     sound(if (Gear.isGear(d.id)) Sfx.LOOT else Sfx.PICKUP)
                     say(if (Gear.isGear(d.id)) "You pick up the ${Gear.name(d.id, d.meta)} (${Rarity.names[Gear.rarity(d.meta)]})." else "+${d.n} ${I.name(d.id)}${needs.note(d.id)}")
-                    if (left > 0) drops.add(Drop(d.x, d.y, d.z, d.id, left, d.meta))
+                    if (left > 0) drops.add(Drop(d.x, d.y, d.z, d.id, left, d.meta).also { it.found = d.found })
                     if (Gear.isGear(d.id)) bump("loot_gear")
                 } else if (rnd.nextFloat() < dt) say("Your pack is full.")
             }
@@ -1473,7 +1491,7 @@ class Game(val homeSeed: Int) {
     private fun blockLabel(id: Int): String? = when (id) {
         B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw\nwater"; B.WAYSTONE -> "Travel"; B.HEARTH -> "Hearth"
         B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> "Craft"
-        B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.OBELISK, B.OBELISK_LIT -> "Read"; B.HEART -> "Touch"; B.POD -> "Open"; B.CONSOLE -> "Harbor"; B.TELESCOPE -> "Look up"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
+        B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.OBELISK, B.OBELISK_LIT -> "Read"; B.HEART -> "Touch"; B.POD -> "Open"; B.CONSOLE -> "Harbor"; B.WAYGATE -> "Step\nthrough"; B.STATION -> "Trains"; B.COUNTER -> "Counter"; B.TELESCOPE -> "Look up"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
     }
 
     private fun gateLabel(x: Int, z: Int, id: Int): String? { if (id != B.DEEP_GATE) return null; val u = deep.floor?.upGate() ?: return null; return if (x == u[0] && z == u[2]) "Go up" else "Go\ndown" }
@@ -1483,7 +1501,8 @@ class Game(val homeSeed: Int) {
         if (planMode != null) return WorldAct("Build") { placePlan() }
         if (delve.climbing) return WorldAct("...") {}
         if (voyage.lifting || voyage.landing) return WorldAct("...") {}
-        if (sky.flying) return WorldAct(if (sky.landing) "Stay\nup" else "Land") { sky.land() }
+        if (rail.riding) return WorldAct("...") {}
+        if (aloft) return WorldAct(if (craft.landing) "Stay\nup" else "Land") { craft.land() }
         val person = talkTarget()
         val block = ray.hit && B.def(ray.block).interact
         if (mount != null && person == null && !block) return WorldAct("Get\ndown") { getDown() }
@@ -1492,6 +1511,7 @@ class Game(val homeSeed: Int) {
         targetMob?.let { m -> wild.act(m)?.let { return it } }
         if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
+        if (skim.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Fly") { skim.board() }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
         // ladders: one tap climbs all the way
         if (ray.hit && ray.block == B.LADDER) { val l = intArrayOf(ray.x, ray.y, ray.z); return WorldAct(delve.climbLabel(l)) { delve.startClimb(l) } }
@@ -1656,6 +1676,15 @@ class Game(val homeSeed: Int) {
     private fun overlaps(b: Body, bx: Int, by: Int, bz: Int): Boolean =
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
+    /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read))
+    /** Which building of yours this spot belongs to. */
+    fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
+    /** A counter: who's behind it depends on whose it is. */
+    private fun desk(x: Int, z: Int) {
+        val b = buildingAt(x, z)
+        when (b?.plan) { Plan.ARMORY -> if (b.done) army.dialog() else say("They haven't finished building it."); else -> say("Nobody's behind the counter.") }
+    }
     private fun interact(x: Int, y: Int, z: Int, id: Int) {
         if (deep.interact(x, y, z, id) || worlds.interact(x, y, z, id)) return
         val s = Sanctum.near(seed, x, z)
@@ -1664,6 +1693,9 @@ class Game(val homeSeed: Int) {
             B.HEARTH -> hearthDialog(x, y, z)
             B.POD -> voyage.wakePilot()
             B.CONSOLE -> voyage.harborDialog()
+            B.WAYGATE -> travel.gateDialog()
+            B.COUNTER -> desk(x, z)
+            B.STATION -> rail.stationDialog(towns.buildings().firstOrNull { (it.plan == Plan.MAGLEV || it.plan == Plan.UNDERTRAIN) && x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) })
             B.TELESCOPE -> { wantStars = true; bump("telescope") }
             B.DEEP_GATE -> {
                 val dgn = com.spyderrex.sigilwild.engine.Dungeon.at(seed, x, z, world.gen)
@@ -1960,21 +1992,25 @@ class Game(val homeSeed: Int) {
 
     fun places(): List<Place> {
         val out = ArrayList<Place>()
-        if (hasHome) out.add(Place("Your Hearth" + (if (buildings.isNotEmpty()) " (${townName()})" else ""), "⌂", homeX + 0.5f, homeZ + 0.5f, 0xFFFF9A40, PlaceKind.HOME))
-        for (t in towns.others) out.add(Place("${t.name} (your ${Settlement.levels[t.level].lowercase()})", "⌂", t.cx, t.cz, 0xFFFFC070, PlaceKind.HOME))
+        if (hasHome) out.add(if (towns.others.isEmpty()) Place("Your Hearth" + (if (buildings.isNotEmpty()) " (${townName()})" else ""), "⌂", homeX + 0.5f, homeZ + 0.5f, 0xFFFF9A40, PlaceKind.HOME)
+            else Place(townName() + (if (towns.isMain(null)) " (your main town)" else " (your ${Settlement.levels[max(0, Settlement.level(this))].lowercase()})"), if (towns.isMain(null)) "★" else "⌂", homeX + 0.5f, homeZ + 0.5f, if (towns.isMain(null)) 0xFFFF9A40 else 0xFFFFC070, PlaceKind.HOME))
+        for (t in towns.others) { val m = towns.isMain(t); out.add(Place(t.name + (if (m) " (your main town)" else " (your ${Settlement.levels[t.level].lowercase()})"), if (m) "★" else "⌂", t.cx, t.cz, if (m) 0xFFFF9A40 else 0xFFFFC070, PlaceKind.HOME)) }
         for (q in towns.heard()) { out.add(Place(q.town.name + (if (q.state >= 5) " (would join you)" else if (q.state >= 3) " (free town)" else " (a town you've heard of)"), "⌂", q.town.cx, q.town.cz, 0xFF9AE0B0, PlaceKind.CACHE)); if (q.state == 4 && q.trouble == Towns.BEASTS && towns.lairX != 0f && stat("slain_${q.key}") == 0) out.add(Place("The thing that hunts ${q.town.name}", "☠", towns.lairX, towns.lairZ, 0xFFE05A5A, PlaceKind.CACHE)) }
         for (w in waypoints) out.add(Place(w.name, "◆", w.x, w.z, 0xFF5AE0F0, PlaceKind.MARK, waypoints.indexOf(w).toLong()))
+        // inside a town only the town itself is marked; far from any, the few things you'd want to find again
         for ((k, id) in marks) {
+            if (id != B.HEARTH && id != B.WAYSTONE && id != B.CHEST && id != B.BED) continue
             val (x, _, z) = unpack(k)
+            if (id != B.WAYSTONE && (hasHome && dist2(x + 0.5f, z + 0.5f, homeX + 0.5f, homeZ + 0.5f) < max(48f, townRadius()).let { it * it } || towns.others.any { dist2(x + 0.5f, z + 0.5f, it.cx, it.cz) < max(48f, it.radius).let { r -> r * r } })) continue
             if (id == B.HEARTH && (hasHome && x == homeX && z == homeZ || towns.others.any { it.x == x && it.z == z })) continue
             out.add(Place(markName(id), markIcon(id), x + 0.5f, z + 0.5f, 0xFFE8D2A0, PlaceKind.STATION, k))
         }
         if (events.known() && events.kind != Events.BOUNTY) out.add(Place(events.title(), "✉", events.x + 0.5f, events.z + 0.5f, 0xFFFFD070, PlaceKind.MARK, -1L))
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
-        for (b in buildings) out.add(Place(b.plan.title + (if (b.done) "" else " (building)"), "■", b.cx, b.cz, 0xFFD8B080, PlaceKind.BUILDING))
         out.addAll(worlds.markers())
         if (!worlds.away) { if (voyage.stage in 1..2) out.add(Place(if (voyage.stage == 1) "Something fell here" else "The fallen ship", "✺", stat("star_x") + 0.5f, stat("star_z") + 0.5f, 0xFF9EC8E8, PlaceKind.CACHE)); if (voyage.parkedHere) out.add(Place("Your ship", "▲", voyage.x, voyage.z, 0xFFFFE8A0, PlaceKind.BOAT)) }
-        if (sky.built && !sky.flying) out.add(Place("Your airship", "✈", sky.x, sky.z, 0xFFE8D8A0, PlaceKind.BOAT))
+        if (sky.built && !aloft) out.add(Place("Your airship", "✈", sky.x, sky.z, 0xFFE8D8A0, PlaceKind.BOAT))
+        if (skim.built && !skim.flying) out.add(Place("Your skimmer", "➤", skim.x, skim.z, 0xFF9AE8F0, PlaceKind.BOAT))
         for (b in boats) if (b !== riding) out.add(Place("Your boat", "⛵", b.x, b.z, 0xFF9AC8E8, PlaceKind.BOAT))
         val rx = Sanctum.regionOf(player.x.toInt()); val rz = Sanctum.regionOf(player.z.toInt())
         for (dz in -8..8) for (dx in -8..8) {
@@ -2278,7 +2314,7 @@ class Game(val homeSeed: Int) {
 
     /** A tap at normalized screen position (-1..1, y up). */
     fun tap(nx: Float, ny: Float) {
-        if (sky.flying || space.active || voyage.lifting || voyage.landing) return
+        if (aloft || rail.riding || space.active || voyage.lifting || voyage.landing) return
         val m = invVP
         fun un(z: Float): FloatArray { val x = m[0] * nx + m[4] * ny + m[8] * z + m[12]; val y = m[1] * nx + m[5] * ny + m[9] * z + m[13]; val zz = m[2] * nx + m[6] * ny + m[10] * z + m[14]; val w = m[3] * nx + m[7] * ny + m[11] * z + m[15]; return floatArrayOf(x / w, y / w, zz / w) }
         val a = un(-1f); val b = un(1f)
@@ -2688,7 +2724,7 @@ class Game(val homeSeed: Int) {
         spawnTimer -= dt
         if (spawnTimer > 0) return
         spawnTimer = 1.2f
-        if (deep.active || sky.flying || worlds.away) return
+        if (deep.active || aloft || rail.riding || worlds.away) return
         val hostiles = mobs.count { it.type.hostile }
         val people = mobs.count { it.type.person && it.npc?.recruited != true }
         val calm = mobs.size - hostiles - mobs.count { it.type.person || it.type == MobType.FISH || it.tame }
@@ -2702,7 +2738,7 @@ class Game(val homeSeed: Int) {
         val surf = world.surfaceY(x, z)
         val bio = world.gen.biome(x, z)
         val inSanctum = Sanctum.near(seed, px, pz) != null && player.y < Sanctum.FY + 6
-        val underground = player.y < surf - 6 || inSanctum
+        val underground = player.y < surf - 6 && buried(floor(player.x).toInt(), floor(player.z).toInt(), 2f) || inSanctum
         if (underground) {
             if (hostiles >= min(6, cap) || nearHome) return
             // find a cave floor near the player's depth
@@ -3002,6 +3038,7 @@ class Game(val homeSeed: Int) {
         val src = if (fromChest) c else inv; val dst = if (fromChest) inv else c
         if (src.counts[slot] <= 0) return
         val id = src.ids[slot]
+        if (!fromChest && openChest == ARMORY_KEY && !Gear.isGear(id)) { say("Only weapons and armor go on the racks."); return }
         val n0 = src.counts[slot]; val meta0 = src.meta[slot]
         val left = dst.add(id, src.counts[slot], src.meta[slot], src.wear[slot])
         if (left == 0) src.clearSlot(slot) else src.counts[slot] = left
@@ -3058,7 +3095,7 @@ class Game(val homeSeed: Int) {
     fun chestTakeAll() { val c = openBox() ?: return; for (i in 0 until c.size) if (c.counts[i] > 0) chestMove(true, i) }
 
     /** Puts everything from the pack (not the hotbar) into the open chest. */
-    fun chestStoreAll() { if (openBox() == null) return; for (i in 8 until inv.size) if (inv.counts[i] > 0) chestMove(false, i) }
+    fun chestStoreAll() { if (openBox() == null) return; if (openChest == ARMORY_KEY) { val n = army.storeSpare(); say(if (n > 0) "$n pieces go up on the racks." else "You have no spare weapons or armor."); sound(Sfx.CHEST); return }; for (i in 8 until inv.size) if (inv.counts[i] > 0) chestMove(false, i) }
 
     // ================================================================= crafting
     fun stationsNear(): Set<Int> {
@@ -3136,8 +3173,8 @@ class Game(val homeSeed: Int) {
 
     // ================================================================= home and people
     fun setHome(x: Int, y: Int, z: Int) {
-        val moved = hasHome
-        hasHome = true; homeX = x; homeY = y; homeZ = z
+        val moved = hasHome; val main = moved && towns.isMain(null)
+        hasHome = true; homeX = x; homeY = y; homeZ = z; towns.hearthMoved(main)
         spawnX = x + 1.5f; spawnY = y.toFloat(); spawnZ = z + 0.5f
         bump("hearth")
         say(if (moved) "Your home moves to the new Hearth. Your people will follow." else "You kindle a Hearth. This is home now: you wake here, and nothing unraveled will come within thirty paces.")
@@ -3187,7 +3224,9 @@ class Game(val homeSeed: Int) {
 
     /** Where in your stores a thing belongs: with more of the same, then among its own kind, then wherever there's room. */
     private fun shelfFor(stores: List<Inventory>, id: Int, n: Int, meta: Int): Inventory? {
-        val fit = stores.filter { it.canFit(id, n, meta) }
+        // weapons and armor to the racks, if there are any, and nothing else ever
+        val racks = if (army.built()) army.racks else null; if (racks != null && Gear.isGear(id) && stores.any { it === racks } && racks.canFit(id, n, meta)) return racks
+        val fit = stores.filter { it !== racks && it.canFit(id, n, meta) }
         fit.filter { it.count(id) > 0 }.maxByOrNull { it.count(id) }?.let { return it }
         val kind = I.shelf(id)
         fun alike(c: Inventory): Float { var same = 0; var all = 0; for (i in 0 until c.size) if (c.counts[i] > 0) { all++; if (I.shelf(c.ids[i]) == kind) same++ }; return if (all == 0) 0f else same.toFloat() / all }
@@ -3197,6 +3236,7 @@ class Game(val homeSeed: Int) {
     fun storeName(c: Inventory): String {
         if (hasHome && c === stockpile) return "the stockpile"
         if (c === voyage.hold) return "the ship's hold"
+        if (c === chests[ARMORY_KEY]) return "the Armory"
         towns.others.firstOrNull { it.stock === c }?.let { return "${it.name}'s stockpile" }
         val k = chests.entries.firstOrNull { it.value === c }?.key ?: return "a chest"; val (x, _, z) = unpack(k); val d = sqrt(dist2(x + 0.5f, z + 0.5f, player.x, player.z)).toInt()
         return if (d < 3) "the chest beside you" else "the chest ${d}m ${dirName(x - player.x, z - player.z)}"
@@ -3210,15 +3250,16 @@ class Game(val homeSeed: Int) {
     /** Put everything in your pack (not your hotbar) into camp storage, like beside like. */
     fun stashInCamp() {
         if (localStores().isEmpty()) { say("No chests or stockpile nearby. Stand in your camp or beside a chest."); return }
-        var moved = 0; var kept = 0
+        var moved = 0; var kept = 0; var gear = 0; val racked = army.storeSpare(); moved += racked
         for (i in 8 until inv.size) {
             val id = inv.ids[i]; if (id == 0 || inv.counts[i] <= 0) continue
             if (needs.keep(id)) { kept++; continue }     // it's meant to come with you
-            moved += stash(i).first
+            val k = stash(i).first; moved += k; if (k == 0 && Gear.isGear(id)) gear++
         }
         storesAt = 0L; needs.stale()
         sound(Sfx.PICKUP)
-        say(if (moved > 0) "You stash $moved things in camp storage. They still count for crafting and building here." + (if (kept > 0) " What you're gathering for ${needs.now.firstOrNull { it.carry }?.short ?: "a job"} stays with you." else "") else "Nothing to stash, or camp storage is full.")
+        if (gear > 0) { say("$gear weapon${if (gear > 1) "s and pieces of armor" else " or piece of armor"} wouldn't fit: each one takes a space of its own. ${if (army.built()) "Melt some down at the Armory." else "An Armory (in Build) has racks for 150."}"); tip("armory", "Weapons and armor don't stack, so they fill up chests fast. Build an Armory: Stash all sends your spare gear there, your soldiers wear the best of it, and the rest can be melted down.") }
+        say(if (moved > 0) "You stash $moved things in camp storage. They still count for crafting and building here." + (if (kept > 0) " What you're gathering for ${needs.now.firstOrNull { it.carry }?.short ?: "a job"} stays with you." else "") + (if (racked > 0) " $racked of them went up on the Armory's racks." else "") else if (gear > 0) "Your chests are full." else "Nothing to stash, or camp storage is full.")
     }
     /** Just these, wherever in the pack they are. */
     fun stashThese(slots: List<Int>) {
@@ -3267,20 +3308,25 @@ class Game(val homeSeed: Int) {
         fun spend(g: Game): Boolean { val s = (0 until g.inv.size).firstOrNull { g.inv.ids[it] == I.HEARTH_TOKEN && g.inv.counts[it] > 0 } ?: return false; g.inv.takeFrom(s); return true }
         if (towns.others.isEmpty()) { spend(this); goHome(); return }
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
-        for ((nm, d, t) in towns.list()) opts += (nm + (if (t == null) "" else "  ·  ${d}m")) to { g: Game -> g.dialog = null; if (spend(g)) { if (t == null) g.goHome() else { if (g.deep.active) g.deep.leave(true); g.sky.flying = false; g.travelTo(t.x + 1.5f, t.y + 1f, t.z + 0.5f, t.name) } } }
+        towns.main()?.let { m -> opts += "★ ${m.name}, your main town" to { g: Game -> g.dialog = null; if (spend(g)) g.goHome() } }
+        for ((nm, _, t) in towns.list()) { if (towns.isMain(t)) continue; val x = (t?.x ?: homeX); val z = t?.z ?: homeZ; opts += "$nm  ·  ${sqrt(dist2(x + 0.5f, z + 0.5f, player.x, player.z)).toInt()}m" to { g: Game -> g.dialog = null; if (spend(g)) g.goTo(Towns.Seat(nm, x, t?.y ?: g.homeY, z, t), true) } }
         opts += "Not now" to { g: Game -> g.dialog = null }
         dialog = Dialog("Hearth token", "The ember in the token stirs. It knows more than one fire now.\n\nWhich one?", opts, 0xFFFF9A40)
     }
 
-    fun goHome() {
-        riding = null; delve.climbing = false
-        if (!hasHome) { say("You have no Hearth to return to. Build a Hearthstone."); return }
-        sky.flying = false; if (deep.active) deep.leave(true)
-        player.x = homeX + 1.5f; player.z = homeZ + 0.5f; player.y = homeY + 1f; player.vx = 0f; player.vy = 0f; player.vz = 0f
+    /** Home is your main town, even when another of yours is nearer. */
+    fun goHome() { goTo(towns.main() ?: run { say("You have no Hearth to return to. Build a Hearthstone."); return }, true) }
+    fun goTo(s: Towns.Seat, note: Boolean = false) {
+        riding = null; mount?.let { it.sitting = true }; mount = null; delve.climbing = false; cancelAct()
+        ground(); if (deep.active) deep.leave(true)
+        player.x = s.x + 1.5f; player.z = s.z + 0.5f; player.y = s.y + 1f; player.vx = 0f; player.vy = 0f; player.vz = 0f
+        s.town?.let { if (!raiding && it in towns.others) towns.enter(it) }
+        for (m in mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = player.x - 0.8f; m.z = player.z + 0.8f; m.y = player.y; m.perch = 0; m.settle() }
         var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 20) player.y += 1f
         if (!world.ready(floor(player.x).toInt(), floor(player.z).toInt())) started = false      // wait for the land
         for (i in 0 until 30) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 1f, 0xFFFF9A40.toInt(), 0.1f, 1f, true))
-        say("The ember in the token flares, and you are home.")
+        graceT = max(graceT, 3f)
+        if (note) say(if (towns.others.isEmpty()) "An ember flares, and you are home." else if (towns.isMain(null)) "An ember flares, and you are home, in ${townName()}." else "An ember flares, and you are in ${townName()}.")
         sound(Sfx.CAST)
     }
 
@@ -3365,7 +3411,7 @@ class Game(val homeSeed: Int) {
 
     private fun homeDialog(m: Mob, n: Npc) {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
-        if (!n.following && party.size >= partyMax()) opts += "(Your party is full: ${party.joinToString(" and ") { it.name }})" to { g -> g.dialog = null }
+        if (!n.following && friends() >= partyMax()) opts += "(Your party is full: ${party.joinToString(" and ") { it.name }})" to { g -> g.dialog = null }
         else if (!n.following) opts += "Come with me" to { g -> n.following = true; g.tip("party", "Your party: up to two people can travel with you (three once your home is a town). Each trade helps in its own way: Wardens and Masons soften blows, Hunters shoot, Mystics heal, Cooks feed you, Smiths sharpen your strikes, Foragers find extra."); g.say("${n.name} picks up a weapon and falls in beside you."); g.dialog = null }
         else if (n.home != 0L) {
             opts += "Settle here, in ${townName()}" to { g -> n.home = 0L; n.following = false; g.say("${n.name} looks around ${g.townName()}, and puts down their pack."); g.dialog = null }
@@ -3431,14 +3477,15 @@ class Game(val homeSeed: Int) {
             val j = buildJobs.peekFirst()!!
             if (!world.ready(j[0], j[2])) break
             buildJobs.pollFirst()
-            if (j.size > 4) buildings.getOrNull(j[4])?.let { b -> b.remaining--; if (b.done) { say("${b.plan.title} is finished."); sound(Sfx.QUEST, b.cx, b.cz); if (b.plan == Plan.SKYDOCK) sky.moor(b); bump("built_${b.plan.name}"); bump("buildings") } }
+            if (j.size > 4) buildings.getOrNull(j[4])?.let { b -> b.remaining--; if (b.done) { say("${b.plan.title} is finished."); sound(Sfx.QUEST, b.cx, b.cz); travel.built(b); bump("built_${b.plan.name}"); bump("buildings") } }
             val cur = world.get(j[0], j[1], j[2])
             if (cur == j[3]) continue      // already as it should be: no work, no time
             budget--
             val force = j.size > 4 && (j[3] != B.AIR || (cur > 0 && B.def(cur).breakable && !B.def(cur).interact && cur != B.HEARTH))
             if (cur >= 0 && (force || B.def(cur).replaceable || cur == B.AIR || cur == B.LEAVES || cur == B.VIOLET_LEAVES || (j[3] == B.AIR && !B.def(cur).interact && cur != B.HEARTH && B.def(cur).breakable))) {
                 if (force && cur > 0 && B.def(cur).interact) continue
-                world.set(j[0], j[1], j[2], j[3]); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
+                val grew = cur > 0 && (Timber.trunk[cur] || Timber.crown[cur]) && !isEdit(j[0], j[1], j[2])
+                world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
                 if (B.light[j[3]] > 0) lights.add(pack(j[0], j[1], j[2]))
                 if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(Sfx.PLACE, j[0].toFloat(), j[2].toFloat())
             }
@@ -3475,12 +3522,13 @@ class Game(val homeSeed: Int) {
                 }
             }
             // what they're doing
-            val foe = if (n.following || n.trade == Trade.GUARD || n.trade == Trade.HUNTER) mobs.firstOrNull { it.type.hostile && !it.dead && it.distTo(m) < (if (n.following) (if (n.trade == Trade.HUNTER) 4f else 10f) else 16f) && (n.following || (hasHome && dist2(it.x, it.z, homeX.toFloat(), homeZ.toFloat()) < (safeRadius() + 2f).let { r -> r * r })) } else null
+            val arms = army.of(n)
+            val foe = if (n.following || arms != null || n.trade == Trade.GUARD || n.trade == Trade.HUNTER) mobs.firstOrNull { it.type.hostile && !it.dead && it.distTo(m) < (if (n.following) (if (n.trade == Trade.HUNTER) 4f else 10f) else if (arms != null) 30f else 16f) && (n.following || (hasHome && dist2(it.x, it.z, homeX.toFloat(), homeZ.toFloat()) < (safeRadius() + 2f).let { r -> r * r })) } else null
             if (foe != null) {
                 m.hasGoal = true; m.goalX = foe.x; m.goalZ = foe.z; m.goalR = 1.6f
                 if (m.distTo(foe) < 1.8f + foe.halfW && m.allyCd <= 0f) {
                     m.allyCd = 0.9f; m.attackAnim = 1f
-                    val dmg = (8 + level * 1.5f + (if (n.trade == Trade.GUARD) 6 else 0)).toInt()
+                    val dmg = (8 + level * 1.5f + (if (n.trade == Trade.GUARD) 6 else 0) + army.power(n)).toInt(); if (arms != null) army.learned(n, 0.25f)
                     foe.hp -= dmg; foe.hurt = 0.3f; foe.vx += (foe.x - m.x) * 2f; foe.vz += (foe.z - m.z) * 2f
                     pop(foe.x, foe.y + foe.height + 0.2f, foe.z, "$dmg", 0xFF9AE08A.toInt())
                     sound(Sfx.HIT, foe.x, foe.z, 0.9f)
@@ -3488,7 +3536,7 @@ class Game(val homeSeed: Int) {
                 }
             } else if (n.following) {
                 val d = sqrt(dist2(m.x, m.z, player.x, player.z))
-                if ((d > 30f || abs(m.y - player.y) > 12f || m.noWay > 5f && d > 6f) && (player.onGround || player.inWater) && !sky.flying) { val s = Sense.dry(world, m, player.x - cos(camYaw) * 2f, player.y + 0.2f, player.z - sin(camYaw) * 2f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vz = 0f; m.settle() }
+                if ((d > 30f || abs(m.y - player.y) > 12f || m.noWay > 5f && d > 6f) && (player.onGround || player.inWater) && !aloft) { val s = Sense.dry(world, m, player.x - cos(camYaw) * 2f, player.y + 0.2f, player.z - sin(camYaw) * 2f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vz = 0f; m.settle() }
                 m.goalR = 1.6f; m.hasGoal = d > 3f; m.goalX = player.x - cos(camYaw) * 1.5f; m.goalZ = player.z - sin(camYaw) * 1.5f
             } else if (hasHome) {
                 if (tick && rnd.nextFloat() < 0.05f) {
@@ -3560,7 +3608,7 @@ class Game(val homeSeed: Int) {
 
     /** Each dawn, your people leave their work in the stockpile. */
     private fun dailyWork() {
-        towns.dawn()
+        towns.dawn(); army.dawn()
         if (!hasHome) return
         townDaily()
         wild.dawn()
@@ -3617,7 +3665,7 @@ class Game(val homeSeed: Int) {
         val x0 = ax - fw / 2; val z0 = az - fd / 2
         val base = world.surfaceY(ax, az) + 1
         planX = x0; planY = base; planZ = z0
-        if (p.needsHearth && Settlement.level(this) < p.minLevel) { planWhy = "Needs a ${Settlement.levels[p.minLevel]} (your home is a ${Settlement.levels[max(0, Settlement.level(this))]})."; return }
+        if (!p.open(this)) { planWhy = "Needs a ${Settlement.levels[p.minLevel]} (your home is a ${Settlement.levels[max(0, Settlement.level(this))]})."; return }
         if (p.needsHearth) {
             if (!hasHome) { planWhy = "Kindle a Hearth first: buildings belong to a home."; return }
             val d = sqrt(dist2(ax.toFloat(), az.toFloat(), homeX.toFloat(), homeZ.toFloat()))
@@ -3637,7 +3685,8 @@ class Game(val homeSeed: Int) {
             if (x0 < b.x + bw && x0 + fw > b.x && z0 < b.z + bd && z0 + fd > b.z && abs(b.y - base) < 8) { planWhy = if (b.plan == Plan.PAD) "That's the landing pad. It has to stay clear." else "It overlaps your ${b.plan.title.lowercase()}."; return }
         }
         if (!canAfford(p.cost)) { planWhy = "Not enough materials: " + p.cost.filter { have(it.first) < it.second }.joinToString(", ") { "${it.second - have(it.first)} more ${I.name(it.first)}" } + "."; return }
-        planOk = true; planWhy = if (p == Plan.TENT) "Tap Build here. It goes up in moments." else "Tap Build here. Your people will raise it."
+        val twin = p.once && buildings.any { it.plan == p }
+        planOk = true; planWhy = if (twin) "${townName()} already has ${towns.article(p.title)}, and one is all a town needs. You can still build it." else if (p == Plan.TENT) "Tap Build here. It goes up in moments." else "Tap Build here. Your people will raise it."
     }
 
     fun placePlan() {
@@ -3733,9 +3782,9 @@ class Game(val homeSeed: Int) {
 
     /** Gets you out of anywhere. */
     fun unstuck() {
-        riding = null; sky.flying = false
+        riding = null; ground()
         if (deep.active) { deep.leave(); return }
-        if (hasHome) goHome() else { player.x = spawnX; player.y = spawnY; player.z = spawnZ; player.vx = 0f; player.vy = 0f; player.vz = 0f; var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 40) player.y += 1f; say("You find your way back to where you woke.") }
+        if (towns.main() != null) goHome() else { player.x = spawnX; player.y = spawnY; player.z = spawnZ; player.vx = 0f; player.vy = 0f; player.vz = 0f; var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 40) player.y += 1f; say("You find your way back to where you woke.") }
     }
 
     private var lastSeason = -1
@@ -3922,7 +3971,7 @@ class Game(val homeSeed: Int) {
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
             talkTarget()?.let { if (it.type == MobType.RAVEN) "A letter for you" else it.title },
             if (underground && exitName != null) { val d = sqrt(dist2(player.x, player.z, exitX, exitZ)); if (d < 2.5f) "$exitName: here" + (if (deep.active) "" else ", climb!") else "$exitName ${d.toInt()}m ${dirName(exitX - player.x, exitZ - player.z)}" }
-            else if (hasHome) { val d = sqrt(dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "Home ${d.toInt()}m ${dirName(homeX - player.x, homeZ - player.z)}") + (if (hasPin) "  ◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
+            else if (towns.main() != null) { val m = towns.main()!!; val d = sqrt(dist2(player.x, player.z, m.cx, m.cz)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "${if (towns.others.isEmpty()) "Home" else m.name} ${d.toInt()}m ${dirName(m.cx - player.x, m.cz - player.z)}") + (if (hasPin) "  ◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }
             else if (hasPin) "◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
             worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
@@ -3932,11 +3981,11 @@ class Game(val homeSeed: Int) {
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, rain.line() ?: events.line(),
-            strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing, burst.shield.toInt(), party.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" },
+            strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing, burst.shield.toInt(), party.filter { !army.marching(it) }.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,
-            sky.flying, sky.callable, if (!sky.flying) null else if (sky.auto) "Flying itself" else if (hasPin) "Fly to $pinName" else if (hasHome) "Fly home" else null,
+            aloft, sky.callable, if (!aloft) null else if (craft.auto) "Flying itself" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,
             if (deep.active) Boon.entries.filter { deep.boon(it) > 0 && it != Boon.BLESSING }.joinToString("  ") { it.title + (if (deep.boon(it) > 1) " ×${deep.boon(it)}" else "") }.ifEmpty { null } else null,
-            if (space.active) space.hud() else null, if (space.active || deep.active) null else needs.track, if (space.active || needs.trackKey == "wren") null else skyLine(), if (worlds.airless && !space.active) worlds.breath else -1f, voyage.lifting || voyage.landing,
+            if (space.active) space.hud() else null, if (space.active || deep.active) null else needs.track, if (space.active || needs.trackKey == "wren") null else skyLine(), if (worlds.airless && !space.active) worlds.breath else -1f, voyage.lifting || voyage.landing || rail.riding, skim.callable, rail.line(),
         )
     }
 
@@ -3952,6 +4001,8 @@ class Game(val homeSeed: Int) {
         const val HOME_KEY = Long.MIN_VALUE + 7
         /** The ship's hold, opened like a chest wherever the ship is. */
         const val HOLD_KEY = Long.MIN_VALUE + 9
+        /** The racks of the Armory. */
+        const val ARMORY_KEY = Long.MIN_VALUE + 11
         val BUILD_BLOCKS = setOf(B.HEARTH, B.ROOF_TILES, B.PALE_PLANKS, B.TIMBER, B.POLISHED_STONE, B.BOOKSHELF, B.PLANKS, B.LOG, B.PALE_LOG, B.COBBLE, B.STONE_BRICK, B.BRICK, B.THATCH, B.GLASS, B.SANDSTONE, B.DOOR, B.STONE, B.DIRT, B.CLAY, B.LANTERN, B.LADDER)
         fun pack(x: Int, y: Int, z: Int): Long = ((x.toLong() and 0x3FFFFFF) shl 38) or ((y.toLong() and 0xFFF) shl 26) or (z.toLong() and 0x3FFFFFF)
         fun upX(k: Long): Int { val x = ((k shr 38) and 0x3FFFFFF).toInt(); return if (x and 0x2000000 != 0) x or 0xFC000000.toInt() else x }

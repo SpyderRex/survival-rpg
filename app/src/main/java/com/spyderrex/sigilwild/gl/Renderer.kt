@@ -310,14 +310,14 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
         }
         if (hv != null) { zen = hv.zen; hor = hv.hor }
-        val underground = g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
-        val fogCol = if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
+        val tun = g.rail.tunnel; val underground = tun || g.buried(g.player.x.toInt(), g.player.z.toInt(), 6f) && g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
+        val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
         var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
         val weatherFog = when (g.weather) { com.spyderrex.sigilwild.game.Weather.FOG -> 0.75f; com.spyderrex.sigilwild.game.Weather.STORM -> 0.5f; com.spyderrex.sigilwild.game.Weather.SNOW -> 0.45f; com.spyderrex.sigilwild.game.Weather.RAIN -> 0.3f; else -> 0f } * wa
-        val fogEnd = if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog) + g.camBack * 0.85f
+        val fogEnd = if (tun) 62f else if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog) + g.camBack * 0.85f
         val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f + g.camBack * 0.3f
 
         // ---- dynamic lights (nearest four)
@@ -373,7 +373,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
         val visible = ArrayList<GpuChunk>()
-        for (c in chunks.values) if (inFrustum(c)) visible.add(c)
+        if (!tun) for (c in chunks.values) if (inFrustum(c)) visible.add(c)
         for (c in visible) drawChunk(c, c.vbo, c.quads)
         // creatures and player
         Models.build(g, inst, cp[0], cp[2], settings.radius * 16f)

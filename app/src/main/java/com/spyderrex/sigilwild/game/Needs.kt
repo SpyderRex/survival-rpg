@@ -105,7 +105,7 @@ class Needs(private val g: Game) {
         val near = g.towns.linked(); for (t in g.towns.others) { val n = t.stock.count(id); if (n > 0) out += Stored("${t.name}'s stockpile", n, t.cx, t.cz, t in near) }
         if (g.voyage.tier > 0) { val n = g.voyage.hold.count(id); val sx = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; if (n > 0) out += Stored("your ship's hold", n, sx, g.voyage.z, camp(sx, g.voyage.z)) }
         for ((k, c) in g.chests) {
-            if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue
+            if (k == Game.HOME_KEY || k == Game.HOLD_KEY || k == Game.ARMORY_KEY || !g.marks.containsKey(k)) continue
             val n = c.count(id); if (n <= 0) continue
             val x = Game.upX(k) + 0.5f; val z = Game.upZ(k) + 0.5f; val home = camp(x, z); out += Stored("a chest" + (if (home) " in camp" else ""), n, x, z, home)
         }
@@ -218,7 +218,7 @@ class Needs(private val g: Game) {
         if (!canSend(p)) return
         val took = ArrayList<String>()
         for ((i, n) in p.items.withIndex()) { val ask = max(0, n.left - g.inv.count(n.id)); var want = ask; val a = min(want, g.stockpile.count(n.id)); g.stockpile.remove(n.id, a); want -= a
-            for ((k, c) in g.chests) { if (want <= 0) break; if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue; val b = min(c.count(n.id), want); if (b > 0) { c.remove(n.id, b); want -= b } }
+            for ((k, c) in g.chests) { if (want <= 0) break; if (k == Game.HOME_KEY || k == Game.HOLD_KEY || k == Game.ARMORY_KEY || !g.marks.containsKey(k)) continue; val b = min(c.count(n.id), want); if (b > 0) { c.remove(n.id, b); want -= b } }
             val k = ask - want; if (k > 0) { g.bump("run_$i", k); took += I.many(k, n.id) } }
         val far = sqrt(g.dist2(g.homeX.toFloat(), g.homeZ.toFloat(), p.x, p.z)); runT = (far / 3.5f).coerceIn(40f, 240f); g.stats["run_t"] = (runT * 10).toInt()
         val who = g.npcs.filter { !it.following }.random(g.rnd).name.substringBefore(' ')
@@ -242,9 +242,10 @@ class Needs(private val g: Game) {
         fun lies(c: Inventory, what: String, x: Float, z: Float, home: Boolean) { for ((id, n) in tally(c)) at.getOrPut(id) { ArrayList() }.add(Stored(what, n, x, z, home)) }
         if (withPack) pack.putAll(tally(g.inv))
         if (g.hasHome) lies(g.stockpile, "your stockpile", g.homeX + 0.5f, g.homeZ + 0.5f, true)
+        if (g.army.built()) lies(g.army.racks, "the Armory", g.homeX + 0.5f, g.homeZ + 0.5f, true)
         val near = g.towns.linked(); for (t in g.towns.others) lies(t.stock, "${t.name}'s stockpile", t.cx, t.cz, t in near)
         if (g.voyage.tier > 0) { val x = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; lies(g.voyage.hold, "your ship's hold", x, g.voyage.z, camp(x, g.voyage.z)) }
-        for ((k, c) in g.chests) { if (k == Game.HOME_KEY || k == Game.HOLD_KEY || !g.marks.containsKey(k)) continue; val x = Game.upX(k) + 0.5f; val z = Game.upZ(k) + 0.5f; val h = camp(x, z); lies(c, "a chest" + (if (h) " in camp" else ""), x, z, h) }
+        for ((k, c) in g.chests) { if (k == Game.HOME_KEY || k == Game.HOLD_KEY || k == Game.ARMORY_KEY || !g.marks.containsKey(k)) continue; val x = Game.upX(k) + 0.5f; val z = Game.upZ(k) + 0.5f; val h = camp(x, z); lies(c, "a chest" + (if (h) " in camp" else ""), x, z, h) }
         return (pack.keys + at.keys).toSet().map { id -> val st = at[id]?.sortedBy { if (it.x.isNaN()) 1e12f else g.dist2(it.x, it.z, g.player.x, g.player.z) } ?: emptyList(); val pk = pack[id] ?: 0; Found(id, pk + st.sumOf { it.n }, pk, st) }.sortedBy { I.name(it.id) }
     }
 }

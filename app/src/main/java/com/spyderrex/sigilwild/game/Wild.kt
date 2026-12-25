@@ -45,7 +45,7 @@ class Wild(private val g: Game) {
     }
     fun has(t: MobType) = slot(t) >= 0
     /** Before the animals think: who can see their favorite food in your hand? */
-    fun baits(m: Mob, held: Int): Boolean = held != 0 && (!m.tame || m.herd) && !g.dead && g.riding == null && !g.sky.flying && food(m.type).let { f -> f.isNotEmpty() && held in f }
+    fun baits(m: Mob, held: Int): Boolean = held != 0 && (!m.tame || m.herd) && !g.dead && g.riding == null && !g.aloft && !g.rail.riding && food(m.type).let { f -> f.isNotEmpty() && held in f }
 
     // ------------------------------------------------------------------ what the green button does with an animal
     fun act(m: Mob): Game.WorldAct? {
@@ -145,7 +145,7 @@ class Wild(private val g: Game) {
     fun step(dt: Float) {
         hissT -= dt; slowTick -= dt
         val p = g.player
-        landT = if (p.onGround && !p.inWater && g.riding == null && g.mount == null && !g.sky.flying) landT + dt else 0f
+        landT = if (p.onGround && !p.inWater && g.riding == null && g.mount == null && !g.aloft && !g.rail.riding) landT + dt else 0f
         if (slowTick <= 0f) { slowTick = 1f; second() }
         var shoulder = 0; var seat = 0
         for (m in g.mobs) if (!m.dead && m.npc?.following == true && aboard(m, seat, dt)) seat++
@@ -170,7 +170,7 @@ class Wild(private val g: Game) {
     fun catchUp(m: Mob, d2p: Float) {
         val p = g.player
         val lost = d2p > 30f * 30f || abs(m.y - p.y) > 12f || m.noWay > 5f && d2p > 36f
-        if (!lost || g.riding != null || g.sky.flying || g.voyage.lifting || g.voyage.landing) return
+        if (!lost || g.riding != null || g.aloft || g.rail.riding || g.voyage.lifting || g.voyage.landing) return
         if (p.inWater && m.wade == Wade.AVOID) { if (m.type == MobType.CAT) hop(m) ; return }
         if (!p.inWater && !p.onGround) return
         val s = Sense.dry(g.world, m, p.x - cos(g.camYaw) * 2.2f, p.y, p.z - sin(g.camYaw) * 2.2f)
@@ -291,7 +291,7 @@ class Wild(private val g: Game) {
     fun call(m: Mob) {
         if (m.dead || !m.tame) return
         if (m.type == MobType.STRIDER) { g.callStrider(); return }
-        if (g.riding == null && g.sky.flying) { g.say("Land first. ${m.petName} can't fly."); return }
+        if (g.riding == null && g.aloft) { g.say("Land first. ${m.petName} can't fly."); return }
         m.sitting = false; g.sound(Sfx.CHIME, pitch = 1.8f); val p = g.player
         if (g.dist2(m.x, m.z, p.x, p.z) > 14f * 14f || abs(m.y - p.y) > 6f) { val s = Sense.dry(g.world, m, p.x - cos(g.camYaw) * 3f, p.y, p.z - sin(g.camYaw) * 3f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle(); if (m.herd) { m.homeX = m.x; m.homeZ = m.z } }
         g.say("You whistle, and ${m.petName} comes running.")

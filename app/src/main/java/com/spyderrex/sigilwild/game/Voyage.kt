@@ -178,7 +178,7 @@ class Voyage(private val g: Game) {
     fun step(dt: Float) {
         bob += dt; val p = g.player; berth(dt)
         // the sky has something for you, once you've found your feet
-        if (stage == 0 && !g.worlds.away && !g.underground && !g.sky.flying && g.dialog == null && g.reading == null && g.day >= 2 && g.stat("place_${B.TORCH}") + g.level >= 2) { fallT -= dt; if (fallT <= 0f) { fallT = 30f; fall() } }
+        if (stage == 0 && !g.worlds.away && !g.underground && !g.aloft && !g.rail.riding && g.dialog == null && g.reading == null && g.day >= 2 && g.stat("place_${B.TORCH}") + g.level >= 2) { fallT -= dt; if (fallT <= 0f) { fallT = 30f; fall() } }
         if (stage >= 1 && g.stat("star_built") == 0 && !g.worlds.away && g.dist2(wx.toFloat(), wz.toFloat(), p.x, p.z) < 48f * 48f && g.world.ready(wx - 10, wz - 10) && g.world.ready(wx + 10, wz + 10)) crater()
         if (lifting) {
             liftT += dt; val up = liftT * liftT * liftT * 2.2f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true
@@ -186,7 +186,7 @@ class Voyage(private val g: Game) {
         } else if (landing) {
             if (settle) { val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; yaw = g.camYaw + 1.2f; settle = false }
             landT -= dt; val up = max(0f, landT) * max(0f, landT) * 5.5f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true; flames(p.y - 0.8f, dt)
-            if (landT <= 0f) { landing = false; step0(); g.sound(Sfx.BREAK, pitch = 0.5f); g.saveRequested = true
+            if (landT <= 0f) { landing = false; step0(); g.skim.unpack(x, y, z); g.sound(Sfx.BREAK, pitch = 0.5f); g.saveRequested = true
                 val n = g.worlds.here; val t = g.worlds.tale; if (g.worlds.away && !n.healed && g.stat("seen_${g.worlds.id}") == 0) { g.stats["seen_${g.worlds.id}"] = 1; val pl = g.worlds.planet!!; g.reading = "${pl.name.uppercase()}\n${pl.kind.title}\n\n${pl.kind.blurb}\n\n" + (if (!pl.air) "There is no air here.  " else "") + (if (pl.gravity < 0.75f) "You feel light on your feet.  " else "") + (if (pl.heat > 1) "It's very hot.  " else if (pl.heat < -1) "It's bitterly cold.  " else "") + (if (pl.race != null) "Smoke rises from a village not far off." else "Nobody has walked here for a long time.") + "\n\nThree obelisks stand somewhere on this world. ${t?.let { "This is its story: ${it.title}." } ?: ""}" } }
         }
     }

@@ -48,13 +48,41 @@ class Towns(private val g: Game) {
     val count get() = others.size + (if (g.hasHome) 1 else 0)
     fun yard() = g.buildings.any { it.plan == Plan.CARAVAN && it.done }
     /** Stockpiles your wagons can reach from here. */
-    fun linked(): List<Town> = if (others.isEmpty() || !g.hasHome || !yard()) emptyList() else others.filter { it.yard }
+    fun linked(): List<Town> = if (others.isEmpty() || !g.hasHome) emptyList() else { val y = yard(); val r = g.rail.has(null); if (!y && !r) emptyList() else others.filter { y && it.yard || r && g.rail.joined(it) } }
     fun people() = (if (g.hasHome) g.pop() else 0) + others.sumOf { it.pop } + g.npcs.count { it.home != 0L }
     /** Everywhere, other worlds too. */
     fun allPeople() = people() + g.worlds.notes.values.filter { it.id != g.worlds.id }.sumOf { max(0, it.pop) }
     fun allTowns() = count + g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }.sumOf { max(1, g.stat("towns_${it.id}")) }
     fun atLeast(level: Int) = others.count { it.level >= level } + (if (Settlement.level(g) >= level) 1 else 0) + g.worlds.notes.values.count { it.id != g.worlds.id && it.level >= level }
     fun buildings(): List<Building> = if (others.isEmpty() && free.isEmpty()) g.buildings else g.buildings + others.flatMap { it.buildings } + free.values.flatMap { it.town.buildings }
+
+    // ------------------------------------------------------------------ the one that's home
+    /** A town of yours as a place to go: null town means the one you're in. */
+    class Seat(val name: String, val x: Int, val y: Int, val z: Int, val town: Town?) { val cx get() = x + 0.5f; val cz get() = z + 0.5f }
+    private var mainX = 0; private var mainZ = 0; private var mainSet = false
+    @Volatile private var seat: Seat? = null
+    /** Your main town: where Home takes you, however near another may be. The first and biggest, until you say otherwise. */
+    fun main(): Seat? = seat
+    /** Looks up where the main town is now. Only ever while the world is standing still around it. */
+    fun tidy() {
+        if (swapping) return
+        val here = g.hasHome && mainSet && g.homeX == mainX && g.homeZ == mainZ
+        if (!g.hasHome && others.isEmpty()) { seat = null; return }
+        if (!here && !(mainSet && others.any { it.x == mainX && it.z == mainZ })) {
+            val t = others.maxByOrNull { it.level * 1000 + it.pop }
+            // a Hearth that's packed up is still the main one, until it's set down again
+            if (mainSet && !g.hasHome) { seat = t?.let { Seat(it.name, it.x, it.y, it.z, it) }; return }
+            if (g.hasHome && (t == null || Settlement.level(g) * 1000 + g.pop() >= t.level * 1000 + t.pop)) { mainX = g.homeX; mainZ = g.homeZ } else if (t != null) { mainX = t.x; mainZ = t.z }
+            mainSet = true
+        }
+        val s = if (g.hasHome && g.homeX == mainX && g.homeZ == mainZ) Seat(g.townName(), g.homeX, g.homeY, g.homeZ, null) else others.firstOrNull { it.x == mainX && it.z == mainZ }?.let { Seat(it.name, it.x, it.y, it.z, it) }
+        val o = seat; if (s == null || o == null || s.name != o.name || s.x != o.x || s.y != o.y || s.z != o.z || s.town !== o.town) seat = s
+    }
+    private var swapping = false
+    fun isMain(t: Town?): Boolean { val m = main() ?: return false; return if (t == null) m.town == null else m.town === t }
+    fun makeMain(t: Town?) { if (t == null && !g.hasHome) return; mainX = t?.x ?: g.homeX; mainZ = t?.z ?: g.homeZ; mainSet = true; tidy(); g.say("${main()?.name} is your main town now. Home always takes you there."); g.sound(Sfx.CHIME); g.saveRequested = true }
+    /** The Hearth you're in charge of has been moved, or set down again. */
+    fun hearthMoved(wasMain: Boolean) { if (wasMain || mainSet && others.none { it.x == mainX && it.z == mainZ }) { mainX = g.homeX; mainZ = g.homeZ; mainSet = true }; tidy() }
 
     // ------------------------------------------------------------------ one in hand, the rest put by
     private fun keep(): Town {
@@ -74,17 +102,20 @@ class Towns(private val g: Game) {
     private fun <T> within(t: Town, f: () -> T): T = synchronized(g.saveLock) {
         val had = g.hasHome; val party = g.npcs.filter { it.following || it.home != 0L }; val rest = if (had) emptyList() else g.npcs.filter { !it.following && it.home == 0L }; val works = if (had) emptyList() else g.buildings.toList()
         val stay = intArrayOf(g.homeX, g.homeY, g.homeZ, g.campLevel, g.stat("folk_work"), g.stat("folk_off"), since); val nm = name; val st = style; val bst = best; val store = g.chests[Game.HOME_KEY]; val now = if (had) keep() else null
-        elsewhere = true; put(t)
+        val nested = swapping; swapping = true; elsewhere = true; put(t)
         try { f() } finally {
             val k = keep(); t.npcs.clear(); t.npcs += k.npcs; t.buildings.clear(); t.buildings += k.buildings; t.stock = k.stock; t.effort = k.effort; t.level = k.level; t.best = k.best; t.pop = k.pop; t.beds = k.beds; t.radius = k.radius; t.yard = k.yard
             t.next = k.next; elsewhere = false
             if (now != null) put(now) else { g.hasHome = false; g.homeX = stay[0]; g.homeY = stay[1]; g.homeZ = stay[2]; g.campLevel = stay[3]; g.stats["folk_work"] = stay[4]; g.stats["folk_off"] = stay[5]; since = stay[6]; name = nm; style = st; best = bst
                 g.npcs.clear(); g.npcs.addAll(rest); g.buildings.clear(); g.buildings.addAll(works); if (store != null) g.chests[Game.HOME_KEY] = store else g.chests.remove(Game.HOME_KEY); g.townMoved() }
-            g.npcs.addAll(party)
+            g.npcs.addAll(party); swapping = nested
         }
     }
+    /** A quick errand in another town of yours. */
+    fun <T> visit(t: Town, f: () -> T): T = within(t, f)
     /** You've come to another of your towns: this is the one under your hands now. */
     fun enter(t: Town) = synchronized(g.saveLock) {
+        swapping = true
         val party = g.npcs.filter { it.following }
         if (g.hasHome || g.homeY > 0 && g.buildings.isNotEmpty()) {
             // a town whose Hearth you're carrying about is still a town: they light another
@@ -100,7 +131,7 @@ class Towns(private val g: Game) {
         g.npcs.addAll(party); for (i in g.buildings.indices) if (!g.buildings[i].done) g.resumeBuilding(i)
         g.spawnX = t.x + 1.5f; g.spawnY = t.y.toFloat(); g.spawnZ = t.z + 0.5f; g.needs.stale(); t.beds = g.housing()
         g.bump("town_visit"); g.say("You come to ${g.townName()}, ${article(Settlement.levels[max(0, Settlement.level(g))])} of ${g.pop()}.")
-        news = tell(t); t.built.clear(); t.came.clear()
+        news = tell(t); t.built.clear(); t.came.clear(); swapping = false; tidy()
     }
     private fun settle(t: Town) { if (t.owed > 0) { val d = t.owed; t.owed = 0; live(t, d) } }
     fun article(s: String) = (if (s[0] in "AEIOUaeiou") "an " else "a ") + s
@@ -124,11 +155,14 @@ class Towns(private val g: Game) {
             val n = others.minByOrNull { g.dist2(it.cx, it.cz, p.x, p.z) }!!; val d = sqrt(g.dist2(n.cx, n.cz, p.x, p.z)); val h = if (g.hasHome) sqrt(g.dist2(g.homeX + 0.5f, g.homeZ + 0.5f, p.x, p.z)) else 1e9f
             if (d < max(140f, n.radius + 20f) && d + 24f < h && !g.raiding) enter(n)
         }
+        tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.sky.flying && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() }
         if (!g.worlds.away) freeStep()
     }
+    /** Good news, when your hands are free to hear it. */
+    private fun calm(f: () -> Dialog?) { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
     fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && g.rnd.nextFloat() < 0.5f) rumor() }
     private fun live(t: Town, days: Int) {
         val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }
@@ -326,32 +360,34 @@ class Towns(private val g: Game) {
         return t
     }
     fun write(o: DataOutputStream) {
-        o.writeInt(1); o.writeUTF(name); o.writeUTF(style.name); o.writeInt(since); o.writeInt(best)
+        o.writeInt(2); o.writeUTF(name); o.writeUTF(style.name); o.writeInt(since); o.writeInt(best)
+        o.writeBoolean(mainSet); o.writeInt(mainX); o.writeInt(mainZ)
         val l = others.toList(); o.writeInt(l.size); for (t in l) one(o, t)
         val f = free.values.filter { it.heard || it.state >= 1 }; o.writeInt(f.size); for (q in f) { o.writeLong(q.key); o.writeInt(q.trouble); o.writeInt((if (q.state == 1) 2 else q.state) or (if (q.heard) 256 else 0)); o.writeUTF(q.elder); one(o, q.town) }
         // whose party members are whose
         val h = g.npcs.filter { it.home != 0L }; o.writeInt(h.size); for (n in h) { o.writeUTF(n.name); o.writeInt(n.look); o.writeLong(n.home) }
     }
     fun read(i: DataInputStream) {
-        i.readInt(); name = i.readUTF(); style = runCatching { Style.valueOf(i.readUTF()) }.getOrDefault(Style.TIMBER); since = i.readInt(); best = i.readInt()
+        val ver = i.readInt(); name = i.readUTF(); style = runCatching { Style.valueOf(i.readUTF()) }.getOrDefault(Style.TIMBER); since = i.readInt(); best = i.readInt()
+        if (ver >= 2) { mainSet = i.readBoolean(); mainX = i.readInt(); mainZ = i.readInt() }
         repeat(i.readInt()) { others.add(one(i)) }
         repeat(i.readInt()) { val k = i.readLong(); val tr = i.readInt(); val s = i.readInt(); val e = i.readUTF(); val f = FreeTown(k, one(i), tr.coerceIn(0, troubles.size - 1)); f.state = s and 255; f.heard = s and 256 != 0; f.elder = e; free[k] = f }
         repeat(i.readInt()) { val nm = i.readUTF(); val lk = i.readInt(); val hm = i.readLong(); g.npcs.firstOrNull { it.name == nm && it.look == lk }?.home = hm }
     }
-    fun clear() { others.clear(); free.clear(); none.clear(); name = ""; style = Style.TIMBER; since = 0; best = 0; news = null; first = 40 }
+    fun clear() { others.clear(); free.clear(); none.clear(); name = ""; style = Style.TIMBER; since = 0; best = 0; news = null; first = 40; mainSet = false; mainX = 0; mainZ = 0; seat = null }
 
     // ------------------------------------------------------------------ getting about between them
     /** Standing on a landing pad (or in the air just above it)? */
     fun onPad(x: Int, y: Int, z: Int) = buildings().any { it.plan == Plan.PAD && x in it.x until it.x + it.plan.w && z in it.z until it.z + it.plan.d && y in it.y..it.y + 14 }
-    fun canRide(t: Town) = g.atCamp() && !g.underground && t in linked()
+    fun canRide(t: Town) = g.atCamp() && !g.underground && yard() && t.yard
     fun ride(t: Town) {
         if (!canRide(t)) { g.say(if (!yard() || !t.yard) "It takes a Caravan Yard in both towns." else "The wagons leave from ${g.townName()}."); return }
         g.sound(Sfx.DOOR, pitch = 0.8f); g.bump("wagon"); g.travelTo(t.x + 1.5f, t.y.toFloat(), t.z + 0.5f, "${t.name}, stiff from the wagon"); enter(t)
         for (m in g.mobs) if (m.npc?.following == true) { m.x = g.player.x - 1f; m.z = g.player.z + 1f; m.y = g.player.y; m.settle() }
     }
     fun flyTo(name: String, x: Float, z: Float) {
-        g.guideTo(name, x, z); val s = g.sky
-        if (s.canBoard()) { s.board(); s.auto = true } else if (s.callable) { s.call(); g.say("Your airship is on its way. Board it, then tap Fly to $name.") } else g.say("Your airship can't reach you here.")
+        g.guideTo(name, x, z); val s = if (g.skim.built) g.skim else g.sky; s.auto = false
+        if (s.canBoard()) { s.board(); s.auto = true } else if (s.callable) { s.call(true); if (s === g.sky) g.say("Your airship is on its way. Board it and it will take you to $name.") } else g.say("Your ${s.kind.title} can't reach you here.")
     }
     /** The nearest of your Hearths to a place, by name. */
     fun list(): List<Triple<String, Int, Town?>> = (if (g.hasHome) listOf(Triple(g.townName(), 0, null as Town?)) else emptyList()) + others.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }.map { Triple(it.name, sqrt(g.dist2(it.cx, it.cz, g.player.x, g.player.z)).toInt(), it) }
@@ -362,22 +398,24 @@ class Towns(private val g: Game) {
     fun safe(x: Float, z: Float) = free.values.any { it.state >= 2 && g.dist2(it.town.cx, it.town.cz, x, z) < 34f * 34f } || others.any { g.dist2(it.cx, it.cz, x, z) < 34f * 34f }
 
     // ------------------------------------------------------------------ the realm: something to work toward once one town is a town
-    class Aim(val title: String, val text: String, val target: Int, val reward: List<Pair<Int, Int>>, val xp: Int, val goal: Guide.Goal, val progress: (Game) -> Int)
+    class Aim(val title: String, val text: String, val target: Int, val reward: List<Pair<Int, Int>>, val xp: Int, val goal: Guide.Goal, val progress: (Game) -> Int) { /** Never changes, so that a goal once reached stays reached. */ var no = 0 }
     val aims: List<Aim> = listOf(
         Aim("A Second Hearth", "Found another town, or bring a free one in.", 2, listOf(I.SILVER to 100, I.HEARTH_TOKEN to 3, B.HEARTH to 1), 40, Guide.Goal.Found) { it.towns.allTowns() },
-        Aim("The Road Between", "Build a Caravan Yard in two of your towns. They'll share what they have, and you can ride between them.", 2, listOf(I.SILVER to 80, I.FLEET_BOOTS to 1), 40, Guide.Goal.Build(Plan.CARAVAN)) { it.towns.yards() },
+        Aim("The Road Between", "One Caravan Yard in each of two towns. They'll share what they have, and you can ride between them.", 2, listOf(I.SILVER to 80, I.FLEET_BOOTS to 1), 40, Guide.Goal.Road) { it.towns.yards() },
+        Aim("Doors of Light", "A Waygate in each of two towns: a step between them, however far. (Towns raise their own once they're villages.)", 2, listOf(I.AETHER to 4, I.GLIMMER to 6), 40, Guide.Goal.Ask { q -> Guide.pair(q, Plan.WAYGATE, { t -> q.travel.gateOf(t) != null }) { t -> (t?.level ?: Settlement.level(q)) >= 2 } }) { q -> q.towns.others.count { t -> q.travel.gateOf(t) != null } + (if (q.travel.gateOf(null) != null) 1 else 0) },
         Aim("Good Neighbors", "Help a free town with its trouble.", 1, listOf(I.GLIMMER to 8, I.AETHER to 2), 40, Guide.Goal.Neighbor) { it.stat("free_helped") },
         Aim("Three Fires", "Three towns under one name. (A third friend can travel with you from now on.)", 3, listOf(I.SILVER to 200, I.AETHER to 4), 60, Guide.Goal.Found) { it.towns.allTowns() },
         Aim("Sixty Souls", "Sixty people across all your towns.", 60, listOf(I.SILVER to 300, I.ECHO to 2), 80, Guide.Goal.Text("People come at dawn to any town with empty beds. Every town grows, even the ones you aren't in, and free towns bring their own.")) { it.towns.allPeople() },
         Aim("Many Lands", "Towns in four different kinds of country. Each is built its own way, and is known for something of its own.", 4, listOf(I.AETHER to 6, I.GLIMMER to 10), 80, Guide.Goal.Found) { it.towns.lands() },
-        Aim("Two Cities", "Two of your towns grown into cities.", 2, listOf(I.SILVER to 500, I.ECHO to 3), 120, Guide.Goal.Text("Go to your next biggest town, and see what it still needs under Cities or in the Build menu.")) { it.towns.atLeast(4) },
+        Aim("Two Cities", "Two of your towns grown into cities.", 2, listOf(I.SILVER to 500, I.ECHO to 3), 120, Guide.Goal.Raise(4)) { it.towns.atLeast(4) },
+        Aim("Lines of Light", "Two towns joined by train: a Maglev Station in each, or an Undertrain Station in each.", 1, listOf(I.SILVER to 400, I.STEEL to 10), 100, Guide.Goal.Ask { q -> val p = if (Plan.MAGLEV.open(q)) Plan.MAGLEV else Plan.UNDERTRAIN; Guide.pair(q, p, { t -> (t?.buildings ?: q.buildings).any { it.plan == p && it.done } }) { t -> p.open(q, t?.level ?: Settlement.level(q)) } }) { q -> if (listOf(Plan.MAGLEV, Plan.UNDERTRAIN).any { p -> q.towns.others.count { t -> t.buildings.any { it.plan == p && it.done } } + (if (q.buildings.any { it.plan == p && it.done }) 1 else 0) >= 2 }) 1 else 0 },
         Aim("One Realm", "Three free towns have asked to join you.", 3, listOf(I.ECHO to 4, I.AETHER to 8), 120, Guide.Goal.Neighbor) { it.stat("towns_joined") },
         Aim("Under Other Skies", "A village of yours on another world.", 1, listOf(I.STAR_METAL to 10, I.STARGLASS to 6), 120, Guide.Goal.Text("Take a Hearthstone in your ship, place it on another world, and bring people to live there.")) { g -> g.worlds.notes.values.count { it.id != 0L && it.level >= 2 } },
-        Aim("Three Crowns", "Three Aether Cities.", 3, listOf(I.SILVER to 1500, I.ECHO to 8, I.STAR_METAL to 12), 250, Guide.Goal.Text("Help your smaller towns along: build where their people are slowest, and share through the Caravan Yards.")) { it.towns.atLeast(5) },
-    )
+        Aim("Three Crowns", "Three Aether Cities.", 3, listOf(I.SILVER to 1500, I.ECHO to 8, I.STAR_METAL to 12), 250, Guide.Goal.Raise(5)) { it.towns.atLeast(5) },
+    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "Doors of Light" -> 20; "Lines of Light" -> 21; else -> k++ } }
     fun yards() = others.count { it.yard } + (if (yard()) 1 else 0)
     fun lands() = (others.map { it.style } + (if (g.hasHome) listOf(style) else emptyList())).toSet().size + (if (!g.worlds.away && g.worlds.notes.values.any { it.id != 0L && it.level >= 0 }) 1 else 0)
-    fun met(i: Int) = g.stat("realm_$i") > 0
+    fun met(i: Int) = g.stat("realm_${aims[i].no}") > 0
     /** The one after the last never ends: more people, and a bigger feast each time. */
     fun crown() = 100 * (g.stat("realm_crown") + 1)
     val open get() = g.stat("town_level") >= 2 || count >= 2 || allTowns() >= 2
@@ -386,13 +424,16 @@ class Towns(private val g: Game) {
         if (g.hasHome) { val l = Settlement.level(g); if (l < 5) return "${g.townName()}, toward ${Settlement.levels[l + 1]}: ${Settlement.lacking(g, l + 1)}" }
         if (!open) return null
         val (_, a) = aim() ?: return "Realm: a feast when ${crown()} people live in your towns (${allPeople()} so far)"
-        return "Realm: ${a.title}. ${a.text} (${min(a.progress(g), a.target)}/${a.target})"
+        // what it asks for next, in the town that still needs it
+        val say = if (a.goal is Guide.Goal.Road && yards() == 1) (if (!yard() || others.isEmpty()) null else others.firstOrNull { !it.yard })?.let { "${townNameNow()} has its Caravan Yard. Build the second one in ${it.name}, or another town of yours." } else null
+        return "Realm: ${a.title}. ${say ?: a.text} (${min(a.progress(g), a.target)}/${a.target})"
     }
+    private fun townNameNow() = g.townName()
     private var realmT = 0
     private fun checkRealm() {
         if (++realmT % 3 != 0 || !open) return
         for ((i, a) in aims.withIndex()) if (!met(i) && a.progress(g) >= a.target) {
-            g.stats["realm_$i"] = 1; for ((id, n) in a.reward) if (Gear.isGear(id)) g.give(id, 1, false, Gear.rollCrafted(g.rnd, id, 15)) else g.give(id, n); g.gainXp(a.xp); g.sound(Sfx.LEVEL); g.saveRequested = true
+            g.stats["realm_${a.no}"] = 1; for ((id, n) in a.reward) if (Gear.isGear(id)) g.give(id, 1, false, Gear.rollCrafted(g.rnd, id, 15)) else g.give(id, n); g.gainXp(a.xp); g.sound(Sfx.LEVEL); g.saveRequested = true
             g.say("Realm goal reached: ${a.title}!"); g.tip("realm", "Your towns together are a realm now. Realm goals are in the Journal, under Cities, with every town of yours and how it's getting on."); return }
         if (aims.indices.all { met(it) } && allPeople() >= crown()) { val k = crown(); g.bump("realm_crown"); g.give(I.SILVER, k * 3); g.give(I.ECHO, 2); g.give(I.AETHER, 6); g.gainXp(100); g.sound(Sfx.LEVEL); g.say("$k people live in your towns. They hold a feast, in every one of them, on the same night.") }
     }

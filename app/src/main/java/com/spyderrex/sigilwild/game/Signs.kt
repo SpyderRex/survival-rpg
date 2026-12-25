@@ -20,7 +20,7 @@ class Signs(private val g: Game) {
 
     private fun label(id: Int): String? = when (id) {
         B.BENCH -> "Workbench"; B.FURNACE -> "Furnace"; B.SMELTER -> "Smelter"; B.TANNING_RACK -> "Tanning Rack"; B.DRYING_RACK -> "Drying Rack"; B.LOOM -> "Loom"; B.AETHER_FORGE -> "Aether Forge"
-        B.CHEST -> "Chest"; B.BED -> "Bed"; B.CAMPFIRE -> "Campfire"; B.WELL -> "Well"; B.HEARTH -> "Hearth"; B.WAYSTONE -> "Waystone"; B.DEEP_GATE -> "Deepgate"
+        B.CHEST -> "Chest"; B.BED -> "Bed"; B.CAMPFIRE -> "Campfire"; B.WELL -> "Well"; B.HEARTH -> "Hearth"; B.WAYSTONE -> "Waystone"; B.DEEP_GATE -> "Deepgate"; B.STATION -> "Trains"; B.COUNTER -> "Counter"
         B.ALTAR, B.ALTAR_USED -> "Altar"; B.TABLET -> "Tablet"; B.PEDESTAL -> if (g.deep.active) "Shard" else "Echo"
         else -> null
     }
@@ -35,7 +35,7 @@ class Signs(private val g: Game) {
         val out = ArrayList<Sign>()
         val p = g.player; val px = floor(p.x).toInt(); val py = floor(p.y).toInt(); val pz = floor(p.z).toInt()
         val aimed = if (g.ray.hit) Game.pack(g.ray.x, g.ray.y, g.ray.z) else 0L
-        if (!g.sky.flying) for (dz in -10..10) for (dx in -10..10) { if (dx * dx + dz * dz > 105) continue
+        if (!g.aloft && !g.rail.riding) for (dz in -10..10) for (dx in -10..10) { if (dx * dx + dz * dz > 105) continue
             for (dy in -3..5) {
                 val id = g.world.get(px + dx, py + dy, pz + dz)
                 if (id <= 0 || !B.def(id).interact) continue
@@ -63,7 +63,7 @@ class Signs(private val g: Game) {
 
     /** People carry their names over their heads, updated as they walk. */
     fun people(): List<Mob> = if (!on) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
-    fun personName(m: Mob): String { val n = m.npc; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${n.trade.title}" else m.title }
+    fun personName(m: Mob): String { val n = m.npc; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${g.army.of(n)?.title ?: n.trade.title}" else m.title }
 
     /** A chest says what's in it: the two things it has most of. */
     private fun holds(c: Inventory): String {

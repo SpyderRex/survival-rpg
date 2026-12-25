@@ -56,6 +56,7 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
     }
     val n = w.allTowns(); val ppl = w.allPeople()
     Text("$n ${if (n == 1) "town" else "towns"}  ·  $ppl people", color = Dim, fontSize = 12.sp)
+    if (w.others.isNotEmpty()) Text("★ marks your main town. Home always takes you there, wherever you are.", color = Dim, fontSize = 11.sp)
     if (g.hasHome) TownCard(vm, g, null)
     for (t in w.others.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }) TownCard(vm, g, t)
     val far = g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }
@@ -108,8 +109,10 @@ private fun Head(t: String) { Text(t, color = Gold, fontSize = 13.sp, modifier =
 private fun Ways(vm: GameVM, g: Game, name: String, x: Float, z: Float, t: Town?) {
     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (t != null && g.towns.canRide(t)) CardButton("Ride there", Leaf) { vm.audio.click(); vm.post { it.towns.ride(t) }; vm.closeMenu() }
-        if (g.sky.built && !g.sky.flying && !g.underground) CardButton("Fly there", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.towns.flyTo(name, x, z) }; vm.closeMenu() }
+        if (t != null && g.travel.canWarp(t)) CardButton("Warp", Color(0xFFC8A8FF)) { vm.audio.click(); vm.post { it.travel.warp(t) }; vm.closeMenu() }
+        if (t != null && g.rail.canGo(t)) CardButton("Train", Color(0xFF7AE8FF)) { vm.audio.click(); vm.post { it.rail.go(t) }; vm.closeMenu() }
+        else if (t != null && g.towns.canRide(t)) CardButton("Wagon", Leaf) { vm.audio.click(); vm.post { it.towns.ride(t) }; vm.closeMenu() }
+        if ((g.sky.built || g.skim.built) && !g.aloft && !g.rail.riding && !g.underground) CardButton("Fly", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.towns.flyTo(name, x, z) }; vm.closeMenu() }
         CardButton("Show me", Sky) { vm.audio.click(); vm.post { it.guideTo(name, x, z) }; vm.closeMenu() }
     }
 }
@@ -132,9 +135,13 @@ private fun TownCard(vm: GameVM, g: Game, t: Town?) {
             Spacer(Modifier.weight(1f))
             if (!inIt) Ways(vm, g, name, x, z, t)
         }
+        if (g.towns.others.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
+            if (g.towns.isMain(t)) Text("★ Your main town: Home brings you here", color = Gold, fontSize = 12.sp) else CardButton("☆ Make this my main town", Gold) { vm.audio.click(); vm.post { it.towns.makeMain(t) } }
+        }
         Text("$pop ${if (pop == 1) "person" else "people"}, beds for $beds  ·  ${style.title}  ·  known for ${style.good}", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         val next = if (lvl >= 5) "" else t?.next ?: Settlement.lacking(g, lvl + 1)
         Text(if (next.isEmpty()) "A true Aether City. There's nothing it lacks." else "To become ${g.towns.article(Settlement.levels[lvl + 1])}, it $next.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+        if (lvl >= 2 || t == null && g.travel.gateOf(null) != null) { val w = g.travel.gateOf(t) != null; val r = g.rail.has(t); Text((if (w) "✓ Waygate" else "○ No Waygate yet") + (if (r) "  ·  ✓ Railway station" else ""), color = if (w) Color(0xFFC8A8FF) else Dim, fontSize = 11.sp, lineHeight = 14.sp) }
         if (g.towns.others.isNotEmpty()) { val y = t?.yard ?: g.towns.yard(); Text(if (y) "✓ On the wagon road: it shares its stockpile with your other towns that have a Caravan Yard." else "○ No Caravan Yard yet. With one in two towns, they share what they have and you can ride between them.", color = if (y) Leaf else Dim, fontSize = 11.sp, lineHeight = 14.sp) }
     }
 }

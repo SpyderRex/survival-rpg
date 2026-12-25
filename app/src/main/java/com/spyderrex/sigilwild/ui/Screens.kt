@@ -278,7 +278,8 @@ private fun PlayLayer(vm: GameVM) {
                     hud.homeText?.let { Text((if (g.underground && g.exitName != null) "⇧ " else "⌂ ") + it, color = if (g.underground && g.exitName != null) Color(0xFF7AE07A) else Color(0xFFFF9A40), fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                         hud.callName?.let { nm -> Pill("Call $nm", Color(0xFF9AC8E8)) { vm.audio.click(); vm.post { it.callStrider() } } }
-                        if (hud.shipCall) Pill("Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
+                        if (hud.shipCall) Pill(if (hud.skimCall) "Airship" else "Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
+                        if (hud.skimCall) Pill("Skimmer", Color(0xFF9AE8F0)) { vm.audio.click(); vm.post { it.skim.call() } }
                         val z = vm.camZoom
                         Pill(if (z < 0.12f) "◎ Near" else if (z < 0.6f) "◎ High" else "◎ Far", Gold) { vm.audio.click(); vm.setZoom(if (z < 0.12f) 0.4f else if (z < 0.6f) 0.85f else 0f) }
                     }
@@ -307,6 +308,12 @@ private fun PlayLayer(vm: GameVM) {
         }
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).widthIn(max = 176.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
+        hud.train?.let { tr ->
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr, color = Color(0xFF9AE8F0), fontSize = 14.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp))
+                CardButton("Arrive now", Gold) { vm.audio.click(); vm.post { it.rail.skip() } }
+            }
+        }
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
@@ -555,7 +562,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
                 for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
-                if (g.hasHome) { val ho = Offset((g.homeX + 0.5f - ox) * s + shift.x, (g.homeZ + 0.5f - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(g.homeX + 0.5f - g.player.x, g.homeZ + 0.5f - g.player.z, Color(0xFFFF9A40)) }
+                g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.player.x, h.cz - g.player.z, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
                 if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
                 for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
@@ -636,7 +643,7 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
         if (h.flying) {
             at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
             at(192, 84, 58) { HoldButton("Sink", 58, Color(0xFF4A4A6A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
-            h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.sky.auto = !it.sky.auto; it.sky.landing = false } } } }
+            h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.craft.auto = !it.craft.auto; it.craft.landing = false } } } }
             return@Box
         }
         at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
@@ -1370,7 +1377,7 @@ private fun MapMenu(vm: GameVM) {
                 OutlinedButton(onClick = { vm.post { it.markHere() } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("◆ Mark this spot", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
                 Text("PLACES (nearest first)", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (places.isEmpty()) Text("Nothing yet. What you build (beds, workbenches, chests, campfires, your Hearth and its buildings), your boats, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
+                if (places.isEmpty()) Text("Nothing yet. Your towns, your ships and boats, places you mark, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
                 for (pl in places.take(40)) {
                     val d = kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()
                     Row(Modifier.fillMaxWidth().clickable { selected = pl; pan = Offset(pl.x - g.player.x, pl.z - g.player.z) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1384,11 +1391,10 @@ private fun MapMenu(vm: GameVM) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(4.dp))
-                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.hasHome) OutlinedButton(onClick = { pan = Offset(g.homeX - g.player.x, g.homeZ - g.player.z) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
+                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.towns.main() != null) OutlinedButton(onClick = { g.towns.main()?.let { h -> pan = Offset(h.cx - g.player.x, h.cz - g.player.z) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
                 Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
                 Spacer(Modifier.height(6.dp))
-                Text("⌂ Orange: your Hearth" + (if (g.hasHome) " (${g.townName()})" else ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
-                Text("■ Tan: your buildings", color = Color(0xFFD8B080), fontSize = 12.sp)
+                Text((if (g.towns.others.isEmpty()) "⌂ Orange: your Hearth" else "★ Orange: your main town") + (g.towns.main()?.let { " (${it.name})" } ?: ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
                 Text("● Violet: a sealed Sanctum", color = Violet, fontSize = 12.sp)
                 Text("● Gold: a solved Sanctum", color = Gold, fontSize = 12.sp)
                 Text("● Orange: a cache you have found", color = Color(0xFFE08A3A), fontSize = 12.sp)
@@ -1520,12 +1526,13 @@ private fun BuildMenu(vm: GameVM) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(com.spyderrex.sigilwild.game.Plan.entries.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
-                    val unlocked = lvl >= p.minLevel || (!p.needsHearth)
+                    val unlocked = p.open(g, lvl); val built = if (p.once) g.buildings.count { it.plan == p } else 0
                     val afford = g.canAfford(p.cost)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (unlocked && afford) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).border(if (p == vm.buildFocus) 2.dp else 0.dp, if (p == vm.buildFocus) Color(0xFF5AE0F0) else Color.Transparent, RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.title + "  ·  ${p.w}×${p.d}" + (if (p.housing > 0) "  ·  houses ${p.housing}" else ""), color = if (unlocked) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(p.desc, color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                            if (built > 0) Text("✓ ${g.townName()} has ${if (built > 1) "$built of these" else "this"}. One is all a town needs.", color = Color(0xFF9AE08A), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 for ((id, n) in p.cost) { Image(vm.icon(id), null, Modifier.size(16.dp), filterQuality = FilterQuality.None); Text(" ${g.have(id)}/$n  ", color = if (g.have(id) >= n) Bone else Color(0xFFD08080), fontSize = 11.sp) }
                             }
@@ -1609,7 +1616,7 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
                 Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home", color = Bone) }
+                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home" + (if (g.towns.others.isEmpty()) "" else g.towns.main()?.let { " to ${it.name}" } ?: ""), color = Bone) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Step-by-step guide (the ➜ line on the camp card)", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.guideOn, onCheckedChange = { vm.changeGuide(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1647,18 +1654,23 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· You can always leave a menu. The way out is fixed at the bottom of every list of choices, there's an ✕ in the corner, and your phone's Back button works too. (The space station's market had no visible way out. Sorry about that.)
-· Reaching Aether City: the camp task now names what's really missing, with numbers. It used to ask for one more streetlamp however many you had. Most likely your city needs people, and people need beds.
-· Every task and counter has been gone over. Flint and fiber count wherever you pick them up, fish count however you catch them, a task you've finished stays finished, and you're never asked for something you can't do on the world you're on.
-· Your ship has a landing pad of its own, clear of the houses. If your town has none, your people lay one out, and the ship always comes down there. Nothing can be built on it.
-· Found more towns. Carry a Hearthstone well away from home, set it down, and send for settlers. Each town has its own people, stockpile and streets, is built in the style of the land it stands on, and is known for something of its own. The others keep growing while you're away.
-· Free towns. There are towns out there that were here before you, each with a trouble. Help one and it may ask to join you.
-· Caravan Yards. Build one in two of your towns and they share what they have, trade brings silver, and you can ride between them.
-· The Journal has a Cities page: every town, what it needs next, how to reach it, a name of your choosing, and goals for the whole realm.
-· Find anything you've stored. Open your Pack and tap In your chests, or type a name in the search box. It shows where each thing is, and Take brings it to you from anywhere in camp.
-· Stash just what you choose: tap one thing and stash it, or tap Choose… and pick several. Things are put beside others of their kind, and a chest's sign says what's in it.
-· Tall Houses sleep eight, for a city running out of room.
-· The sigil you choose in the Spellbook lights up as soon as you tap it, with READY beside it. Prices and counts in the shop, Craft and Build keep up with what you have, too.
+· The Caravan Yard goal wants one yard in each of two towns. It kept asking for another in a town that already had one. It now says which town still needs one, and Show me takes you there. Every goal about towns has been gone over in the same way, and Build tells you when one of something is all a town needs.
+· Your main town. Home always takes you there now, even when another town of yours is closer. It's marked with a ★. To choose a different one: Journal, then Cities.
+· Waygates. Once a town is a village, its people raise a ring of light. Step into it and out of any other town's gate, however far.
+· The skimmer. A small, fast flyer for getting about the world. Your people build you one once a town is big enough. Tap Skimmer beside the map, anywhere outdoors, and it comes to you. The bigger your towns are, the more of their own you'll see overhead.
+· Trains. Cities can build Maglev Stations, whose lines run high over the hills, and Undertrain Stations, whose lines run beneath everything. Two towns joined by train share their stockpiles, and the ride is worth taking.
+· Trees fall. Cut through a trunk and the whole tree comes down, away from you, and the logs are yours to pick up. Nothing is left hanging in the air, and old floating leftovers come down when you pass. Walls and roofs built of logs stay put.
+· The Armory. Weapons and armor each take a space of their own, so they used to fill your chests until nothing more would fit. An Armory has racks for 150. Stash all sends your spare gear there. Train soldiers, and they'll wear the best of it.
+· The map marks places, not furniture: your towns, ships, pins, Sanctums, catacombs and caches. The buildings inside a town no longer crowd it.
+· Standing under an arch or inside a tall building no longer counts as being underground.
+
+GETTING ABOUT
+The skimmer: the stick steers. It follows the ground by itself and rises over trees and roofs. Hold Rise or Sink to fly higher or lower, and tap Land to step off. With a pin on your map, or after tapping Fly beside a town in the Journal, it flies there by itself. It goes with you to other worlds, folded into your ship's hold.
+Waygates: walk into the light, or tap it, and choose a town. In any town with a gate, you can also tap Warp in the Journal, under Cities.
+Trains: tap the board at a station, or Train in the Journal, under Cities. A line opens by itself once two of your towns have the same kind of station. Undertrains need one of your towns to be a town, and maglevs need a city; after that, any village of yours can have a station too. While you ride, drag to look around, or tap Arrive now.
+
+THE ARMORY AND YOUR SOLDIERS
+Tap the counter in the Armory. You can put your spare gear on the racks, look through them, melt down the plainest pieces, train people as soldiers, and ask a squad of four to march with you. Soldiers take the best of what's on the racks by themselves, and get better every day and with every fight. About one in three of your people can be spared for it. What you're wearing, and what's in Quick, is never put away.
 
 YOUR TOWNS
 The town you're nearest to is the one your Hearth, your people, your stockpile and your Build menu belong to. Walk, fly or ride to another and it takes over by itself. A friend traveling with you belongs to the town they came from, until you ask them to settle somewhere else. A town grows when it has enough people and the right buildings: Build, then Settlement, lists what's missing. People come at dawn to any town with an empty bed. A Hearth token asks which town you mean, and so does your ship.
@@ -1689,7 +1701,7 @@ HANDS AND QUICK ACCESS
 Your hands are empty unless you choose something. Open Quick at the bottom left and tap: food and drink are used at once, gear is put on, and anything else goes in your hand. The gold button then says what it will do (Place, Fish, Till, Plant, Launch) and lights up when it can. Tap ✕ to put it away. If you like it always on screen, turn on Keep quick access open in Settings.
 
 THE AIRSHIP
-Climb the Skydock and tap Board, or tap Call ship by the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
+Climb the Skydock and tap Board, or tap Airship (or Call ship) beside the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
 
 THE DEEP
 Step into a Deepgate. On every floor something keeps the way down shut: a Warden to beat, three runes to wake in the right order, three shards to find, or a guardian. The thread of light shows the way. Nothing follows you into the first room of a floor, so rest there if you need to. Between floors you choose one of three gifts, which last until you leave. Go up through the gate behind you, or tap Surface, whenever you like: you keep everything you found, and lose nothing if you fall. Every fifth floor you pass becomes a place you can start from.
@@ -1824,7 +1836,7 @@ CRAFTING STATIONS
 Tap a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP AND FINDING YOUR WAY
-Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Everything you build (your Hearth, beds, workbenches, furnaces, chests, campfires, settlement buildings), your boats, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Your towns, your ships and boats, the places you mark, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
 
 THE CAMERA
 Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Pulled back, you can still drag up and down to tilt between looking straight down and a low angle. Underground or in a Catacomb, pulling back cuts away the rock above your head so you can see the rooms and passages around you. Settings still chooses first or third person for the close view.
@@ -1877,7 +1889,7 @@ private fun ChestOverlay(vm: GameVM) {
     Column(Modifier.fillMaxSize().background(Panel).blockTouches().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(if (g.openChest == Game.HOME_KEY) "Stockpile" else if (g.openChest == Game.HOLD_KEY) "Ship's hold" else if (g.openChest == Game.ARMORY_KEY) "The Armory" else "Chest", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
             val wanted = remember(vm.tick / 5, g.openChest) { g.needs.wantedFrom(c).sumOf { it.second } }
             if (wanted > 0) { Button(onClick = { vm.audio.click(); selO = -1; vm.post { p -> p.openBox()?.let { b -> p.needs.takeWanted(b) } } }) { Text("Take what I need ($wanted)") }; Spacer(Modifier.width(6.dp)) }
@@ -1891,7 +1903,7 @@ private fun ChestOverlay(vm: GameVM) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.width(290.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else if (g.openChest == Game.HOLD_KEY) "In the hold" else "In the chest", color = Gold, fontSize = 13.sp)
+                        Text(if (g.openChest == Game.HOME_KEY) "In the stockpile" else if (g.openChest == Game.HOLD_KEY) "In the hold" else if (g.openChest == Game.ARMORY_KEY) "On the racks" else "In the chest", color = Gold, fontSize = 13.sp)
                         if (pages > 1) for (p in 0 until pages) Text("${p + 1}", color = if (page == p) Color.Black else Bone, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).width(26.dp).background(if (page == p) Gold else Color(0x33FFFFFF), RoundedCornerShape(6.dp)).clickable { page = p; selO = -1 }.padding(vertical = 3.dp))
                     }
                     for (row in 0 until 3) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(vertical = 2.dp)) {

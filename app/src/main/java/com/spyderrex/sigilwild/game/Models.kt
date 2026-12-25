@@ -22,9 +22,10 @@ class FloatList(cap: Int = 4096) {
  * Local space: +x is forward, +y up, +z to the body's right.
  */
 object Models {
-    private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f; private var pit = 0f
+    private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f; internal var pit = 0f
     internal var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
     internal lateinit var out: FloatList
+    private var armyOf: Army? = null
     /** While set, everything drawn is a ghost of light in this color (the Aspects). */
     private var ghost = -1L
 
@@ -55,9 +56,9 @@ object Models {
 
     fun build(g: Game, o: FloatList, camX: Float, camZ: Float, maxDist: Float) {
         out = o
-        o.clear()
+        o.clear(); armyOf = g.army
         val p = g.player
-        if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing) {
+        if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing && !g.rail.riding) {
             val lift = if (g.mount != null) 0.92f else 0f
             // a dodge is a low, quick tumble
             val low = if (g.dodgeT > 0f) 0.72f else if (g.sneaking) 0.88f else 1f
@@ -155,7 +156,7 @@ object Models {
             val col = if (g.actKind == Game.Act.STRIKE && am != null && am.type.hostile) 0xFF6A5AL else 0x5AE0F0L
             box(0f, 0f, 0f, 0.13f, 0.13f, 0.13f, 0.785f, col, 1f)
         }
-        if (g.hasHome && !(g.hasPin && kotlin.math.abs(g.pinX - g.homeX - 0.5f) < 1f && kotlin.math.abs(g.pinZ - g.homeZ - 0.5f) < 1f)) beam(g.homeX + 0.5f, g.homeZ + 0.5f, 0xFF9A40L, 0.07f)
+        g.towns.main()?.let { h -> if (!(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
@@ -164,6 +165,7 @@ object Models {
         }
         if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
             if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
+        Fleet.draw(g, camX, camZ, maxDist); trees(g, camX, camZ, maxDist)
         Strange.ships(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
@@ -223,6 +225,16 @@ object Models {
 
     private val aspectMob by lazy { Mob(MobType.HOLLOW, 0f, 0f, 0f) }
 
+    /** Trees on their way down. */
+    private fun trees(g: Game, camX: Float, camZ: Float, maxDist: Float) {
+        for (f in g.timber.falling) {
+            if ((f.x - camX) * (f.x - camX) + (f.z - camZ) * (f.z - camZ) > maxDist * maxDist) continue
+            val drop = f.stop < 0f; val k = if (f.down < 0f) 1f else max(0f, 1f - f.down / 0.9f)
+            begin(f.x, f.y - (if (drop) f.a else 0f), f.z, f.yaw, lightAt(g, f.x, f.y + 2f, f.z), 0f, 0f, 1f); if (!drop) pit = -f.a
+            if (f.down < 0f || f.down < 0.35f) for (l in f.logs) { val c = g.timber.color(l[3]); box(l[0].toFloat(), l[1] + 0.5f, l[2].toFloat(), 0.43f, 0.5f, 0.43f, 0f, c) }
+            if (f.down < 0f && !(drop && f.a > 4.5f)) for (l in f.crown) { val c = g.timber.color(l[3]); val v = 0.82f + ((l[0] * 7 + l[1] * 13 + l[2] * 5) and 7) * 0.045f; val s = 0.5f * k; val q = ((((c shr 16) and 255) * v).toLong().coerceAtMost(255L) shl 16) or ((((c shr 8) and 255) * v).toLong().coerceAtMost(255L) shl 8) or ((c and 255) * v).toLong().coerceAtMost(255L); box(l[0].toFloat(), l[1] + 0.5f, l[2].toFloat(), s, s, s, 0f, q) }
+        }
+    }
     private fun drops(g: Game, camX: Float, camZ: Float) {
         val t = System.nanoTime() / 1e9f
         for (d in g.drops) {
@@ -232,6 +244,7 @@ object Models {
             val col = if (gear) Rarity.colors[Gear.rarity(d.meta)] and 0xFFFFFF else if (d.id < 128) 0xB0A080L else I.def(d.id).color and 0xFFFFFF
             val r = if (gear) Gear.rarity(d.meta) else 0
             begin(d.x, d.y + 0.25f + sin(t * 2.5f + d.x) * 0.08f, d.z, t * 1.6f + d.z, lightAt(g, d.x, d.y + 0.5f, d.z), 0f, 0f, 1f)
+            if (d.id < 128 && Timber.trunk[d.id]) { for (q in 0 until min(3, d.n)) box(0f, q * 0.2f - 0.1f, (q - 1) * 0.12f, 0.34f, 0.1f, 0.1f, 0f, g.timber.color(d.id)); continue }
             box(0f, 0f, 0f, 0.14f, 0.14f, 0.14f, 0.4f, col, if (r >= 1) 0.35f + r * 0.15f else 0.1f)
             // rarer things send up a beam of light
             if (r >= 2) { val wl = light; light = 1f; box(0f, 0.9f, 0f, 0.025f, 0.75f, 0.025f, 0f, col, 1f); light = wl }
@@ -538,7 +551,15 @@ object Models {
                 val hair = longArrayOf(0x2A1E14L, 0x6A4A2AL, 0xC8A860L, 0x1A1A1AL, 0x8A8A8AL, 0x8A3A1AL)[(look / 3) % 6]
                 if (look % 4 == 0) box(-0.04f, hy + 0.07f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloth)
                 else { box(-0.05f, hy + 0.1f, 0f, 0.17f, 0.12f, 0.2f, 0f, hair); box(0.02f, hy + 0.2f, 0f, 0.19f, 0.03f, 0.2f, 0f, hair) }
-                if (m.npc?.following == true) { val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a); box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.04f, a - 0.6f, 0xD8D0C8L) }
+                val arms = armyOf?.of(m.npc)
+                if (arms != null) {      // a soldier: whatever the racks had for them
+                    val steel = if (arms.rank >= 3) 0xE0C060L else if (arms.rank >= 1) 0xB8C0C8L else 0x8A8E94L
+                    if (arms.ids[2] != 0) { box(-0.01f, hy + 0.13f, 0f, 0.215f, 0.11f, 0.215f, 0f, steel); box(0f, hy + 0.27f, 0f, 0.12f, 0.05f, 0.03f, 0f, 0xB8483AL) }
+                    if (arms.ids[1] != 0) { box(0f, 1.14f, 0f, 0.165f, 0.27f, 0.262f, 0f, steel); box(0.17f, 1.12f, 0f, 0.01f, 0.2f, 0.1f, 0f, 0x2F6E9CL) }
+                    val b = -sw * 0.8f - 0.35f; if (arms.ids[3] != 0) box(0.66f * sin(b) + 0.12f, 1.38f - 0.6f * cos(b), -0.4f, 0.24f, 0.28f, 0.035f, 0f, 0x2F6E9CL)
+                    val a = sw * 0.8f - reach - 0.4f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a)
+                    if (arms.ids[0] != 0) { val c = I.def(arms.ids[0]).color and 0xFFFFFF; when (I.def(arms.ids[0]).wclass) { WClass.SPEAR -> box(hx + 0.08f, hyy + 0.25f, 0.33f, 0.022f, 0.85f, 0.022f, 0f, 0x8A6438L).also { box(hx + 0.08f, hyy + 1.15f, 0.33f, 0.02f, 0.12f, 0.05f, 0f, c) }; WClass.BOW -> { box(hx + 0.1f, hyy + 0.05f, 0.33f, 0.02f, 0.34f, 0.02f, 0f, 0x8A6438L); box(hx + 0.02f, hyy + 0.05f, 0.33f, 0.006f, 0.3f, 0.006f, 0f, 0xE8E4DCL) }; WClass.AXE, WClass.MACE -> { box(hx + 0.1f, hyy + 0.18f, 0.33f, 0.022f, 0.36f, 0.022f, a - 0.6f, 0x8A6438L); box(hx + 0.28f, hyy + 0.42f, 0.33f, 0.11f, 0.09f, 0.05f, a - 0.6f, c) }; else -> box(hx + 0.12f, hyy + 0.18f, 0.33f, 0.02f, 0.34f, 0.045f, a - 0.6f, c) } }
+                } else if (m.npc?.following == true) { val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a); box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.04f, a - 0.6f, 0xD8D0C8L) }
             }
         }
     }
