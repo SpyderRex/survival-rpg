@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
             "gate2" -> g.post { it.travel.gateDialog() }
             "warp" -> g.post { val b = it.travel.gateOf(null)!!; it.player.x = b.cx; it.player.z = b.cz + 3f; it.dialog = null; it.travel.warp(it.towns.others[0]) }
             "map" -> vm.openMenu(Menu.MAP)
+            "skipride" -> g.post { it.dialog = null; it.reading = null; it.rail.skip() }
+            "wild" -> g.post { it.dialog = null; it.reading = null; it.player.x += 260f; it.player.z -= 200f; it.player.y = 90f; it.started = false }
+            "wild2" -> g.post { it.player.y = it.world.surfaceY(it.player.x.toInt(), it.player.z.toInt()) + 1.3f; it.time = 0.25f }
             "skim" -> g.post { it.dialog = null; it.reading = null; it.skim.call() }
             "up" -> g.post { it.input.moveY = 0.9f; it.camPitch = -0.3f }
             "stop" -> g.post { it.input.moveY = 0f }
