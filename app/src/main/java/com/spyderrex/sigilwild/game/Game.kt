@@ -854,6 +854,7 @@ class Game(val homeSeed: Int) {
     fun hasPick() = (0 until inv.size).any { I.def(inv.ids[it]).tool == com.spyderrex.sigilwild.engine.Tool.PICK }
     fun dist2(ax: Float, az: Float, bx: Float, bz: Float) = (ax - bx) * (ax - bx) + (az - bz) * (az - bz)
 
+    private var bossPull = 0f
     fun updateCamera() {
         // pulled back, the view tips down toward the land below
         val zk = camZoom.coerceIn(0f, 1f); val tilt = (zk * 1.6f).coerceAtMost(1f).let { it * it * (3 - 2 * it) }
@@ -870,7 +871,9 @@ class Game(val homeSeed: Int) {
         val rx = -sin(camYaw) * sh; val rz = cos(camYaw) * sh
         val tx = ex + rx; val ty = ey + 0.15f; val tz = ez + rz
         var d = 0.3f
-        val maxD = zoomDist
+        // something very large is in front of you: stand back a little, so that there's room for all of it
+        val huge = realms.field?.boss?.takeIf { !it.dead && it.type in Foes.big && it.distTo(player) < 30f }; bossPull += ((if (huge != null) (huge.height * 0.75f).coerceAtMost(5.5f) else 0f) - bossPull) * min(1f, frameDt * 1.2f)
+        val maxD = zoomDist + (if (zk < 0.4f) bossPull else 0f)
         // the roof is cut away and the camera sits above the cut: no wall down there is in its way, however close you stand to one
         val over = underground && zk > 0.1f && ty - camDir[1] * maxD > cutY + 0.4f
         if (over) d = maxD else while (d < maxD) {
