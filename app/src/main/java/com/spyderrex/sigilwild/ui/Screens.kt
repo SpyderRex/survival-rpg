@@ -129,7 +129,7 @@ fun SigilTheme(content: @Composable () -> Unit) {
     }
 }
 
-private fun Modifier.blockTouches(): Modifier = this.clickable(interactionSource = MutableInteractionSource(), indication = null) {}
+internal fun Modifier.blockTouches(): Modifier = this.clickable(interactionSource = MutableInteractionSource(), indication = null) {}
 
 @Composable
 fun App(vm: GameVM) {
