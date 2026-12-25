@@ -13,7 +13,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     private fun fbm(x: Float, z: Float, d: Float, o: Int, k: Int) = Noise.fbm(x / d, z / d, o, s + k)
     private fun sm(t0: Float): Float { val t = t0.coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
 
-    fun zone(x: Int, z: Int): Int { val v = fbm(x.toFloat(), z.toFloat(), 190f, 2, 5); return if (v < -0.1f) 0 else if (v < 0.14f) 1 else 2 }
+    fun zone(x: Int, z: Int): Int { if (p.kind == WorldKind.ORBIT) return Deck.zone(p, x, z); val v = fbm(x.toFloat(), z.toFloat(), 190f, 2, 5); return if (v < -0.1f) 0 else if (v < 0.14f) 1 else 2 }
 
     /** The land before anything is set on it. */
     private fun raw(x: Int, z: Int): Float {
@@ -49,7 +49,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
 
     private fun siteLevel(st: Planet.Site): Float = max(raw(st.x, st.z), sea + 2.6f).coerceIn(14f, 62f)
     fun height(x: Int, z: Int): Int {
-        if (p.kind == WorldKind.ISLES) return isleTop(x, z)
+        if (p.kind == WorldKind.ISLES) return isleTop(x, z); if (p.kind == WorldKind.ORBIT) return Deck.height(p, x, z)
         var h = raw(x, z).coerceIn(6f, 78f)
         if (p.kind == WorldKind.CLOCKWORK && h < 14f) h = 18f
         // the ground around important places is level, and dry
@@ -74,6 +74,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
 
     // ------------------------------------------------------------------ filling a chunk
     fun generate(c: Chunk) {
+        if (p.kind == WorldKind.ORBIT) { Deck.build(c, p); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
         val hs = IntArray(18 * 18); for (z in -1..16) for (x in -1..16) hs[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
         val near = IntArray(256)
@@ -218,6 +219,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     /** What else is out there, forever: broken walls with something left behind, one chance in every wide cell. */
     class Ruin(val x: Int, val z: Int, val type: Int)
     fun ruin(gx: Int, gz: Int): Ruin? {
+        if (p.kind == WorldKind.ORBIT) return null
         if (Noise.hash(gx, gz, 41, s) > 0.62f) return null
         val x = gx * RC + 16 + Noise.hashInt(gx, gz, 42, s) % (RC - 32); val z = gz * RC + 16 + Noise.hashInt(gx, gz, 43, s) % (RC - 32)
         if (x * x + z * z < 40 * 40 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 12) * (it.r + 12) }) return null

@@ -1193,7 +1193,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1246,6 +1246,7 @@ private fun JournalMenu(vm: GameVM) {
                 12 -> RealmsTab(vm, g)
                 13 -> StarsTab(vm, g)
                 14 -> WorksTab(vm, g)
+                15 -> SpaceTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1666,16 +1667,29 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Your people mine. Once your home is a village they go looking for what's in the ground, and dig it up by themselves: stone, coal, iron, copper, timber, river gold, aether, oil and natural gas. You needn't swing a pick again unless you like to.
-· Big machines. Steam shovels, bucket-wheel diggers, dredges on the rivers, derricks and pumps. They get bigger as your town does. They're on the map, and worth going to see.
-· Dams, with lakes behind them, and power to run it all.
-· The Yard. Everything your people dig goes there, and it counts as yours in every town. See the Works page in the Journal.
-· Wind Towers, Power Houses, Refineries, Factories, Museums, Stadiums, Signal Towers and a Sky Elevator. Ley Wells, Golem Works, Alchemists, a Weather Spire and a Floating Garden.
-· Other realms want what's in the ground, too. They'll buy it, ask to share it, or come and take it.
-· A Seeker's Rod finds what's under the ground. Blasting Charges, a Power Drill and a Chainsaw, for when you'd rather do it yourself.
-· Every town with a Workshop has its own workbench and furnace, and the guide points to the nearest one.
-· Tap any of the small cards beside your stats to read all of it.
-· Since 0.24: the war for the sky, Star Gates and modern weapons.
+· Trees. Every kind falls the same way now, pale ones, burnt ones, giant mushrooms, blossom trees in the park and all: cut the trunk anywhere, and the whole tree comes down and leaves its logs.
+· People out there. They're camped in twos and threes and fives, with a fire you can see the smoke of. Ask at your Hearth where they've been seen, go and talk to them, and bring them all home.
+· Meeting somebody. Say who you'd like to meet (Journal, Family) and somebody comes to town. The people close to you always have a pink heart over their heads, and they come looking for you once a day.
+· Space stations. Build one under your own suns, and then go aboard and walk about in it. Add gardens, markets, a tavern with a view, a shipyard, and watch it grow into a city.
+· Mines in the asteroids, Skyhooks that lift what a world is rich in straight up into orbit, and mirrors round the sun. All of it comes home to the Yard every day.
+· Two great ships after the Longthread: the Lodestar, and the Everhome, which has a garden in it. And fleets of freighters, surveyors and escorts.
+· Every other star, too. Build a station there and it's yours. Join them with Star Roads. There's always somebody out there with a job that wants doing.
+· Everything you build out there is on the Space page in the Journal.
+· Since 0.25: mines, dams, power and the Yard.
+
+STATIONS, MINES AND SKYHOOKS
+Once you've flown the Wren, open the Journal and choose Space (or tap Build, when you're out there). It shows what could be built at the star you're at, what it takes, and what you have. Tap Build it and your people do the rest. If you're short of something, it goes on your list.
+A Space Station can be docked with, lived in, and added to. Every few things you add, it grows. Go aboard to walk about: the desk by the landing circle runs it, and you can set down a Hearthstone and build there too.
+An Asteroid Mine gives iron, coal and star metal. A Skyhook gives whatever its world is rich in: the star map says what. A Sun Harvester brews star fuel, and round your own suns it sends power home. They grow by themselves, and faster with a station at the same star.
+What they make goes to the Yard every day, wherever you are. On a station of yours, or aboard the Everhome, you can get at everything in the Yard: Journal, Works.
+
+BIGGER SHIPS, AND OTHER STARS
+A Shipyard on a station builds the Lodestar and then the Everhome. They never land: when you go down to a world, you go in the Longthread. Freighters make everything you have out there give more. Surveyors chart stars and send word of what they find. Escorts guard your works and fly with you in a fight.
+Two stations with a Star Road Gate are a step apart, however far away they are. Any station, yours or anybody's, has work going: maps to fill in, black ships to see off, parcels, people who've broken down.
+Now and then black ships will come for something of yours. You'll be told, and you'll have until the next night. Go and see them off, or trust to its guns. Nobody is hurt, and nothing is ever lost for good: at worst it's three days being mended.
+
+FINDING PEOPLE
+Tap your Hearth and choose Has anyone seen people out there, or open the Journal, Cities, and tap Ask. You'll be shown to the nearest fire. Smoke and tents are on your map as well, and a survivor walking alone is a gold dot on the little map. Talk to anyone at a fire and choose Come and live in my town, all of you. Some of them need something first: food, a bandage, something warm, or a hand with whatever's hunting them.
 
 MINES, WELLS AND THE YARD
 What your people find shows on your map, and on the Works page. They start on the nearest by themselves, or tap Start. A Seeker's Rod (a workbench, sticks, iron and glimmer) leans toward the nearest thing nobody's found.
@@ -1721,6 +1735,7 @@ You don't have to plan any of it. When a town becomes a City it opens its first 
 To tell your people to stop building, ask them at the Hearth.
 
 LOVE AND FAMILY
+The Family page in the Journal has every step on it, and a Find button for everyone you know. Say who you'd like to meet, and within a day somebody comes to town. (Or talk to anyone single: choose Sit with them a while.) Sit together once a day, give a present once a day, and go out together once a day. At 20 hearts you're friends, at 45 you can say how you feel, and at 80 you can give a Promise Ring.
 Talk to someone and choose Sit a while: once a day, you learn something about them. Choose Give something for a present; everyone has things they love, and flowers, honeycakes and books are never wrong. When you're friends, choose Come out with me, then stand still together somewhere lovely: under the stars, by water, among blossom, up high, in a tavern, in a forest, on a train, or in the air. The orange line at the top reminds you where they'd like to be.
 When your hearts are far enough along, say how you feel. Later, a Promise Ring (made at a workbench, or bought from a jeweler), a question, and a wedding at the Shrine. The one you marry can travel with you without taking up a place in your party, and has something for you each morning.
 Children need a Family House. A baby sleeps in the cradle upstairs for a few days, then runs about for eight or so, then is nearly grown, and at twenty days old takes up a trade in your town. Play with them once a day, and bring them treats. Mornings at school give them better trades.
@@ -1822,7 +1837,7 @@ HOME: THE HEARTH
 Pick a good spot: near water and trees, with room to build. Craft a Hearthstone (cobblestone, logs, fiber) and place it. That is home: you wake there, it warms you and cooks food, and nothing unraveled comes within thirty paces. Tap it for the stockpile and your people. A Hearth Token (glimmer, bone, cobblestone) brings you home from anywhere. Roof tiles, timber frame, paleheart planks, polished stone and bookshelves help make it yours.
 
 OTHER PEOPLE
-Survivors wander the wild and sometimes sit by old camps. Tap one, or aim at them and tap Talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and two can travel with you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
+People are camped all over the wild, and some walk it alone. Tap one, or aim at them and tap Talk. Ask them to live at your Hearth (some want something first): they will build a hut, leave their work in the stockpile each dawn, and two can travel with you and fight beside you. Smiths repair your gear, cooks feed you, mystics bless you, wardens guard your home.
 Peddlers trade. Gray Pilgrims ignore the world, but will point you to hidden things if you ask. At night the Lamplighter may find you: sit by her light. Beware the red-hooded Thread-Cutters far from home; they fight, and carry loot.
 
 BUILDING AND SETTLEMENTS

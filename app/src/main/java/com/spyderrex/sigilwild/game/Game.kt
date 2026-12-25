@@ -123,6 +123,7 @@ class Game(val homeSeed: Int) {
     /** What your people dig up, dam, burn and build with; and who else wants it. */
     val works = Works(this)
     val camps = Camps(this)
+    val frontier = Frontier(this)
     val raiding get() = raidT >= 0f || raidActive || realms.field != null
     @Volatile var wantStars = false
     @Volatile var hurtFlashAsk = false
@@ -617,7 +618,7 @@ class Game(val homeSeed: Int) {
         applyDifficulty()
         if (space.active) {
             // between worlds: the land below waits
-            if (!paused) { space.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
+            if (!paused) { space.step(dt); frontier.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
             if (space.active) { publishHud(dt); return }
         }
         if (!started) {
@@ -740,7 +741,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); camps.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); camps.step(dt); frontier.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1552,7 +1553,7 @@ class Game(val homeSeed: Int) {
     private fun blockLabel(id: Int): String? = when (id) {
         B.CHEST -> "Open"; B.BED -> "Sleep"; B.DOOR, B.DOOR_OPEN -> "Door"; B.GATE, B.GATE_OPEN -> "Gate"; B.WELL -> "Draw\nwater"; B.WAYSTONE -> "Travel"; B.HEARTH -> "Hearth"
         B.BENCH, B.FURNACE, B.CAMPFIRE, B.SMELTER, B.TANNING_RACK, B.DRYING_RACK, B.LOOM, B.AETHER_FORGE -> "Craft"
-        B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.OBELISK, B.OBELISK_LIT -> "Read"; B.HEART -> "Touch"; B.POD -> "Open"; B.CONSOLE -> "Harbor"; B.WAYGATE -> "Step\nthrough"; B.STATION -> "Trains"; B.COUNTER -> "Counter"; B.THINKER -> "Think"; B.TELESCOPE -> "Look up"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
+        B.ALTAR -> "Claim"; B.TABLET -> "Read"; B.PEDESTAL -> "Take"; B.DEEP_GATE -> "Enter"; B.OBELISK, B.OBELISK_LIT -> "Read"; B.HEART -> "Touch"; B.POD -> "Open"; B.CONSOLE -> if (frontier.aboard != null) "Desk" else "Harbor"; B.WAYGATE -> "Step\nthrough"; B.STATION -> "Trains"; B.COUNTER -> "Counter"; B.THINKER -> "Think"; B.TELESCOPE -> "Look up"; B.SEAL, B.ALTAR_USED -> "Look"; else -> "Touch"
     }
 
     private fun gateLabel(x: Int, z: Int, id: Int): String? { if (id != B.DEEP_GATE) return null; val u = deep.floor?.upGate() ?: return null; return if (x == u[0] && z == u[2]) "Go up" else "Go\ndown" }
@@ -1743,11 +1744,12 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("camps", camps::write, camps::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
     private fun desk(x: Int, z: Int) {
+        if (frontier.aboard != null && buildingAt(x, z) == null) { frontier.touch(x, z, B.COUNTER); return }
         val b = buildingAt(x, z)
         when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL, Plan.RIDDLEHALL, Plan.HOSPITAL -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.RIDDLEHALL) wits.hall() else if (b.plan == Plan.HOSPITAL) healers() else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.ALCHEMY, Plan.REFINERY, Plan.FACTORY, Plan.GOLEMWORKS, Plan.SIGNAL, Plan.MUSEUM, Plan.STADIUM, Plan.WEATHERSPIRE, Plan.SKYISLE, Plan.ELEVATOR -> if (!b.done) say("They haven't finished building it.") else works.desk(b); else -> say("Nobody's behind the counter.") }
     }
@@ -1767,8 +1769,8 @@ class Game(val homeSeed: Int) {
             B.BENCH, B.FURNACE, B.CAMPFIRE -> { craftStation = when (id) { B.BENCH -> Recipes.BENCH; B.FURNACE -> Recipes.FURNACE; else -> Recipes.FIRE }; post { openCraft = true }; tip("station", "This is a crafting station. Its recipes are listed first; tap Craft (or ×5). Things you can place go straight into your hand.") }
             B.HEARTH -> hearthDialog(x, y, z)
             B.POD -> voyage.wakePilot()
-            B.CONSOLE -> voyage.harborDialog()
-            B.WAYGATE -> travel.gateDialog()
+            B.CONSOLE -> if (frontier.aboard != null) frontier.touch(x, z, id) else voyage.harborDialog()
+            B.WAYGATE -> if (frontier.aboard != null) frontier.touch(x, z, id) else travel.gateDialog()
             B.COUNTER -> desk(x, z)
             B.STATION -> rail.stationDialog(towns.buildings().firstOrNull { (it.plan == Plan.MAGLEV || it.plan == Plan.UNDERTRAIN) && x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) })
             B.TELESCOPE -> { wantStars = true; bump("telescope") }
@@ -3476,7 +3478,7 @@ class Game(val homeSeed: Int) {
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
         when (m.type) {
-            MobType.SURVIVOR -> if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (camps.of(n) != null) camps.talk(m, n) else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
+            MobType.SURVIVOR -> if (n.town == Frontier.TOWN) frontier.talk(m, n) else if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (camps.of(n) != null) camps.talk(m, n) else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
             MobType.PEDDLER -> peddlerDialog(m, n)
             MobType.RAVEN -> events.letter(m)
             MobType.PILGRIM -> {

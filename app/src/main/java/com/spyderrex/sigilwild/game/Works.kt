@@ -101,9 +101,9 @@ class Works(private val g: Game) {
     }
     private fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
     /** Can you get at it from where you are? */
-    val open get() = here && g.atCamp() && (0 until yard.size).any { yard.counts[it] > 0 }
+    val open get() = (here && g.atCamp() || g.frontier.stores) && (0 until yard.size).any { yard.counts[it] > 0 }
     fun fetch(id: Int) {
-        if (!open) { g.say("The Yard's gates are in your towns. Go to one of them and you can take what you like."); return }
+        if (!open) { g.say("The Yard's gates are in your towns, and on your space stations. Go to one of them and you can take what you like."); return }
         val k = min(I.def(id).stack, yard.count(id)); if (k <= 0) return; val left = g.inv.add(id, k); if (left == k) { g.say("Your pack is full."); return }; yard.remove(id, k - left); g.sound(Sfx.PICKUP); g.say("+${k - left} ${I.name(id)}")
     }
     /** What a place gives in a day, as things stand. */
@@ -126,7 +126,7 @@ class Works(private val g: Game) {
         val t = System.nanoTime(); if (!now && t - countAt < 1_500_000_000L) return; countAt = t; if (!here) return
         val a = HashMap<Plan, Int>(); for (b in all()) if (b.done) a.merge(b.plan, 1, Int::plus); fun k(p: Plan) = a[p] ?: 0
         val fuel = yard.count(I.COAL) / 8 + yard.count(I.GAS) / 4 + yard.count(I.CRUDE) / 4; fires = min(k(Plan.POWERHOUSE), fuel); golems = k(Plan.GOLEMWORKS) * 4
-        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power }
+        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power } + g.frontier.power()
         used = mine.sumOf { intArrayOf(0, 0, 4, 9, 14)[it.stage] } + k(Plan.FACTORY) * 8 + k(Plan.REFINERY) * 6 + k(Plan.ELEVATOR) * 30 + k(Plan.SKYTOWER) + k(Plan.ARCOLOGY) * 4 + k(Plan.MAGLEV) * 3 + k(Plan.UNDERTRAIN) * 2 + k(Plan.GOLEMWORKS) * 4 + k(Plan.WEATHERSPIRE) * 4 + k(Plan.SIGNAL) * 2 + k(Plan.STADIUM) * 2 + k(Plan.HOSPITAL) + k(Plan.SHOP) / 4
         if (made > g.stat("power_made")) g.stats["power_made"] = made
     }

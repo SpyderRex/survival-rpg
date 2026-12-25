@@ -61,14 +61,14 @@ class StarWar(private val g: Game) {
     // ------------------------------------------------------------------ who flies with you
     private fun all(): List<Building> = g.buildings + g.towns.others.flatMap { it.buildings }
     /** Fighters who'd come: two from each hangar, one from each free world, and a couple more if the banners are called. */
-    fun wing() = min(6, min(4, g.stat("hangars") * 2) + min(3, free) + (if (g.realms.called) 1 else 0))
+    fun wing() = min(9, min(4, g.stat("hangars") * 2) + min(3, free) + (if (g.realms.called) 1 else 0) + max(0, g.voyage.tier - 2) * 2 + min(4, g.frontier.fleet[2]))
     fun wingColor(k: Int): Long { val f = fronts.filter { state(it) == 3 && race(it) != null }; val own = min(4, g.stat("hangars") * 2); return if (k < own || f.isEmpty()) 0x5AA8E8L else race(f[(k - own) % f.size])!!.let { if (it == Race.GRUMM) it.trim else it.skin } }
     /** What the guns and the shield are worth to a town when you aren't there. */
     fun guard(b: List<Building>) = b.sumOf { if (!it.done) 0 else when (it.plan) { Plan.TURRET -> 22; Plan.SHIELDSPIRE -> 45; Plan.HANGAR -> 18; else -> 0 } as Int }
 
     // ------------------------------------------------------------------ what's out there
     fun fleets(sys: StarSystem): List<Armada> {
-        val out = ArrayList<Armada>()
+        val out = ArrayList<Armada>(); g.frontier.raiders(sys)?.let { out += it }
         if (sys.isHome) {
             for (f in fronts) if (state(f) == 1) out += Armada("b${f.idx}", Armada.BLOCKADE, "The blockade of ${name(f)}", f.id, 4 + f.idx * 2, 1 + f.idx / 2, if (f.idx >= 4) 1 else 0, 0xFF3A6AL, f.idx, if (f.idx >= 4) "A carrier, and everything that came with it." else "Black ships, hanging over it like flies.")
             if (stage == 2) out += Armada("flag", Armada.FLAGSHIP, "The Severance", 0L, 12, 4, 2, 0xFF3A6AL, 6, "The Shear's own flagship, as long as a town, and every black ship that's left.")
@@ -80,6 +80,7 @@ class StarWar(private val g: Game) {
     /** A line about a world, for the card you see from space. */
     fun word(id: Long): String? { val f = frontAt(id); if (f == null) return if (id == 0L && landing != null) "Troopers are coming down at dusk" else null; return when (state(f)) { 1 -> "The Shear holds it: a fleet above, a spire below"; 2 -> "The sky is open. The spire still stands"; 3 -> "Free, and tied to home"; else -> null } }
     fun beaten(a: Armada) {
+        if (a.kind == Armada.RAID) { g.frontier.beaten(); g.space.refresh(); g.saveRequested = true; return }
         when (a.kind) {
             Armada.BLOCKADE -> { val f = fronts.first { it.id == a.near }; set(f, 2); g.space.target = g.space.bodies.firstOrNull { it.planet?.id == f.id }; g.gainXp(60 + f.idx * 15); g.bump("fleets"); g.give(I.SILVER, 60 + f.idx * 30); g.dialog = Dialog("The sky is open", "The last of them goes out like a coal.\n\nBelow, on ${name(f)}, something tall and black is still standing, with a red light at the top. That's what holds the world shut.\n\n\"One down,\" says somebody on the radio. \"Shall we do the other?\"\n\n(Land on ${name(f)}. The spire is on your map there. Bring soldiers if you can: call the banners from the Realms page.)", listOf(ok), 0xFF7AE8FF) }
             Armada.LANDING -> { val n = landing?.name ?: "home"; landing = null; g.gainXp(80); g.bump("fleets"); g.give(I.SILVER, 120); g.give(I.SHEAR_CORE, 2); g.kin.tell("The landing fleet never landed."); g.say("Not one of them gets as far as the air. $n will never know how close it was, until you tell them.") }

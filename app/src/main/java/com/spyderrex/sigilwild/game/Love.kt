@@ -165,7 +165,9 @@ class Love(private val g: Game) {
         if (v == null) { if (visitDay == g.day) return; val b = dear ?: bonds.filter { b -> b.hearts >= 4 && npc(b)?.let { may(it) && it.mate == null } == true }.maxByOrNull { it.hearts + (if (it.talked < 0) 60 else 0) } ?: return
             if (b.talked == g.day) { visitDay = g.day; return }; val n = npc(b) ?: return; if (n.following || n !in g.npcs) return; if (body(n) == null) return; visitor = b; visitT = 0f; return }
         val n = npc(v); val m = n?.let { body(it) }; visitT += 0.6f; if (m == null || visitT > 50f || v.talked == g.day) { visitor = null; visitDay = g.day; return }
-        val d = m.distTo(g.player); if (d > 3f && !(d < 6f && m.attend > 0f)) { m.goalX = g.player.x; m.goalZ = g.player.z; m.goalR = 2.2f; m.hasGoal = true; if (m.noWay > 4f) { m.noWay = 0f; if (visitT > 20f) { visitor = null; visitDay = g.day } } }
+        val d = m.distTo(g.player); if (d > 3f && !(d < 8f && m.attend > 0f)) { m.goalX = g.player.x; m.goalZ = g.player.z; m.goalR = 2.2f; m.hasGoal = true; 
+            // the long way round: she comes out from behind something, just out of sight
+            if (d > 9f && (m.noWay > 3f || visitT > 16f && (visitT % 12f) < 0.6f)) { m.noWay = 0f; for (k in 0 until 14) { val q = g.camYaw + 3.1416f + (if (k % 2 == 0) k else -k) * 0.17f; val x = g.player.x + cos(q) * 8f; val z = g.player.z + sin(q) * 8f; if (!g.world.ready(floor(x).toInt(), floor(z).toInt()) || !Sense.ground(g.world, x, z)) continue; val y = g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f; if (kotlin.math.abs(y - g.player.y) > 2.5f) continue; m.x = x; m.y = y; m.z = z; m.vx = 0f; m.vz = 0f; m.settle(); break } } }
         else { visitor = null; visitDay = g.day; m.hasGoal = false; m.attend = 8f; m.yaw = atan2(g.player.z - m.z, g.player.x - m.x); hearts(m, 4); g.sound(Sfx.CHIME, m.x, m.z)
             val f = v.first; g.say(if (v.stage >= SWEET) "$f has come to find you, and takes your hand." else if (v.talked < 0) "$f, who came to town a while ago, has come over to say hello. Tap to talk." else "$f waves, and comes over. Tap to talk.")
             if (v.stage < SWEET) g.tip("visit", "$f would like to get to know you. Tap to talk, and choose Sit with $f a while. Talk each day, give small presents, and go out together. The Family page in the Journal shows how it's going.") }
@@ -252,7 +254,7 @@ class Love(private val g: Game) {
     /** What kind of place this is, for two people with nothing else to do: an index into [spots], or -1. */
     fun place(want: Int): Int {
         val p = g.player; val x = floor(p.x).toInt(); val z = floor(p.z).toInt(); val ok = HashSet<Int>()
-        if (g.rail.riding) ok += 4; if (g.aloft && (g.craft.y - g.world.surfaceY(x, z) > 9f)) ok += 3
+        g.frontier.aboard?.let { ok += 0; if (it.has(Fitting.INN)) ok += 4; if (it.has(Fitting.GARDEN)) ok += 2 }; if (g.rail.riding) ok += 4; if (g.aloft && (g.craft.y - g.world.surfaceY(x, z) > 9f)) ok += 3
         if (g.underground || g.deep.active) return -1
         val open = g.world.surfaceY(x, z) <= p.y + 1f; if (g.isNight && open && g.weatherAmt < 0.4f) ok += 0
         if (p.y > 62f && open) ok += 3
