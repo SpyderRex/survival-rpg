@@ -298,7 +298,7 @@ private fun PlayLayer(vm: GameVM) {
                 Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Box(Modifier.width(260.dp).height(9.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).border(1.dp, Color(0x88E05AFF), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(hud.bossFrac.coerceIn(0f, 1f)).background(Color(0xFFB03A6A), RoundedCornerShape(4.dp))) }
             }
-            hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+            hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else if (it.endsWith("at dusk")) Color(0xFFFFB0A0) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
             hud.tip?.let { tp ->
                 Row(Modifier.padding(top = 30.dp).widthIn(max = 310.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✦ ", color = Gold, fontSize = 16.sp)

@@ -33,7 +33,7 @@ class Dogfight(private val g: Game, private val s: Space) {
     private fun meet() {
         if (fray != null || g.dialog != null) return
         for (b in s.bodies) { val a = b.fleet ?: continue; if (b.used || d2(b.x, b.y, b.z, s.x, s.y, s.z) > 330f * 330f) continue
-            for (e in s.foes) s.foes.remove(e); val f = Fray(a, b); b.worn?.let { w -> f.darts = w[0]; f.guns = w[1] }; fray = f; s.auto = false; s.target = b
+            for (e in s.foes) s.foes.remove(e); val f = Fray(a, b); b.worn?.let { w -> f.darts = w[0]; f.guns = w[1] }; fray = f; s.auto = false; s.target = null
             g.sound(Sfx.ROAR, pitch = 0.7f); g.say("${a.title}! ${a.about}")
             repeat(g.stars.wing()) { k -> wing.add(Foe(s.x - cos(s.yaw) * (14f + k * 5f) - sin(s.yaw) * (if (k % 2 == 0) 9f + k * 3 else -9f - k * 3), s.y + 2f, s.z - sin(s.yaw) * (14f + k * 5f) + cos(s.yaw) * (if (k % 2 == 0) 9f + k * 3 else -9f - k * 3), false, k, 0, g.stars.wingColor(k)).also { it.hp = 70 + g.level * 3; it.max = it.hp; it.vx = cos(s.yaw) * 30f; it.vz = sin(s.yaw) * 30f }) }
             if (wing.isNotEmpty()) g.say("${wing.size} fighters of yours fall in beside you.")

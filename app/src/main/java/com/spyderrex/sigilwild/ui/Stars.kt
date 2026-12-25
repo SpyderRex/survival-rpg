@@ -89,7 +89,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
         Box(Modifier.fillMaxSize().pointerInput(g) {
             awaitEachGesture { awaitFirstDown(); do { val ev = awaitPointerEvent(); val c = ev.changes.firstOrNull { it.pressed }; if (c != null) { val d = c.positionChange(); if (d != Offset.Zero) { g.input.look(d.x, d.y); c.consume() } } } while (ev.changes.any { it.pressed }) }
         })
-        if (!s.warping) for (l in g.space.labels) {
+        if (!s.warping) for (l in g.space.labels) { if (s.foes > 0 && !l.aimed) continue
             val x = w * l.fx; val y = ht * l.fy; val col = Color(l.color)
             Column(Modifier.offset(x = x - 60.dp, y = y - 34.dp).width(120.dp).clickable { vm.audio.click(); vm.post { it.space.aim(l.body) } }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(l.text, color = col, fontSize = if (l.aimed) 13.sp else 11.sp, fontWeight = if (l.aimed) FontWeight.Bold else FontWeight.Normal, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.background(Color(0x77000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
@@ -127,7 +127,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
                         Box(Modifier.size(10.dp).background(Color(g.space.colorOf(b)), CircleShape)); Spacer(Modifier.width(7.dp)); Text(b.name, color = Bone, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f)); Text(far(max(0f, d)), color = Dim, fontSize = 10.sp); Text("  Fly", color = Color(0xFF5AE0F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     } }
             }
-            else if (s.target != null && !s.warping) Column(Modifier.width(212.dp).background(Color(0xBB0C1018), RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).padding(8.dp)) {
+            else if (s.target != null && !s.warping && s.foes == 0) Column(Modifier.width(212.dp).background(Color(0xBB0C1018), RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).padding(8.dp)) {
                 for ((i, t) in s.card.withIndex()) Text(t, color = if (i == 0) Sky else if (i == 1) Bone else Dim, fontSize = if (i == 0) 14.sp else 11.sp, lineHeight = if (i == 0) 17.sp else 14.sp, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal)
                 Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(far(s.dist), color = Gold, fontSize = 11.sp, modifier = Modifier.weight(1f))
