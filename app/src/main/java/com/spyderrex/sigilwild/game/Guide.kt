@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * or puts the right thing in your hand.
  */
 object Guide {
-    const val NONE = 0; const val GO = 1; const val CRAFT = 2; const val HOLD = 3; const val BUILD = 4; const val MENU_HERO = 5
+    const val NONE = 0; const val GO = 1; const val CRAFT = 2; const val HOLD = 3; const val BUILD = 4; const val MENU_HERO = 5; const val ASK = 6
     class Step(val text: String, val button: String?, val kind: Int, val x: Float = 0f, val z: Float = 0f, val item: Int = 0, val station: Int = -1, val plan: Plan? = null, val name: String = "")
 
     sealed class Goal {
@@ -83,6 +83,8 @@ object Guide {
             val p = if (lvl >= 4 && g.canAfford(Plan.SKYTOWER.cost)) Plan.SKYTOWER else if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
             return Step("$say There are beds for $beds, so build more homes. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
         }
+        if (!g.worlds.away) g.camps.known().firstOrNull()?.let { c -> return Step("$say There are people camped ${g.camps.far(c)}. Talk to any of them, and ask them to come and live here.", "Show me", GO, c.cx, c.cz, name = if (c.state == 1) "Smoke" else c.title) }
+        if (!g.worlds.away) return Step("$say Other people are camped out in the wild. Ask where they've been seen, find their fire, and bring them home.", "Ask around", ASK)
         if (lvl < 1) return Step("$say Talk to survivors you meet in the wild, and ask them to live at your Hearth.", null, NONE)
         val away = g.towns.others.isEmpty() && g.buildings.none { it.plan == Plan.TAVERN && it.done }
         return Step("$say There's room for ${beds - w.have} more, and nothing left to build for this. New people come at dawn" + (if (away) "; a tavern brings them faster" else "") + ". Sleep in a bed to pass the night, or invite survivors you meet.", null, NONE)
@@ -138,7 +140,7 @@ object Guide {
         if (got >= n) return null
         val need = n - got
         // raw things are gathered, never crafted; sticks come from fallen branches when any lie near
-        if (id in RAW) return gather(g, id, need)
+        if (id in RAW || g.works.makes(id) > 0 || !g.atCamp() && g.works.here && g.works.yard.count(id) >= need) return gather(g, id, need)
         if (id == B.MOONBLOOM && find(g, intArrayOf(B.MOONBLOOM), 40) != null) return gather(g, id, need)
         if (id == I.STICK && find(g, intArrayOf(B.FALLEN_BRANCH), 24) != null) return gather(g, id, need)
         // can it be made?
@@ -214,8 +216,8 @@ object Guide {
     private fun gather(g: Game, id: Int, need: Int): Step {
         val src = sourceOf(g, id)
         // no sense in swinging a pick at what somebody's already digging up by the wagonload
-        val day = g.works.makes(id); if (day > 0) { val had = g.works.yard.count(id); val t = g.towns.main()
-            if (had > 0 && !g.atCamp() && t != null) return Step("There are ${I.many(had, id)} in the Yard already: your people dig up $day a day. Go to any of your towns to use them.", "Show me", GO, t.cx, t.cz, name = t.name)
+        val day = g.works.makes(id); val had = if (g.works.here) g.works.yard.count(id) else 0; if (day > 0 || had >= need && !g.atCamp()) { val t = g.towns.main()
+            if (had > 0 && !g.atCamp() && t != null) return Step("There are ${I.many(had, id)} in the Yard already" + (if (day > 0) ", and your people bring in $day more a day" else "") + ". Go to any of your towns to use them.", "Show me", GO, t.cx, t.cz, name = t.name)
             return Step("You need ${I.many(need, id)} more. Your people bring in $day a day, so you can leave it to them" + (if (day * 3 >= need) ", and it won't be long." else ". Or: ${src.text.replaceFirstChar { it.lowercase() }.trimEnd('.')}."), null, NONE) }
         val label = "Gather ${I.many(need, id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
         if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }

@@ -270,7 +270,7 @@ class Realms(private val g: Game) {
         // anyone stuck down a hole is helped out of it; and if nobody can get at anybody, they go home
         val sum = foes.sumOf { it.hp } + f.foes * 1000; if (sum != f.sum) { f.sum = sum; f.idle = 0f; f.stale = 0 } else if (!g.dead) f.idle += dt
         if (f.idle > 14f && foes.isNotEmpty()) { f.idle = 0f; if (++f.stale > 4 && f.boss == null) { over(f, true); return }
-            for (m in foes) if (!g.foes.moves(m)) { val a = r.nextFloat() * 6.283f; val s = Sense.dry(g.world, m, p.x + cos(a) * 6f, p.y, p.z + sin(a) * 6f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle() } }
+            for (m in foes) if (!g.foes.moves(m)) { val a = r.nextFloat() * 6.283f; val s = Sense.dry(g.world, m, p.x + cos(a) * 6f, p.y, p.z + sin(a) * 6f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle() } else if (f.stale >= 2 && !m.dead && (m.distTo(p) > m.halfW + 6f || kotlin.math.abs(m.y - p.y) > 5f)) { val a = r.nextFloat() * 6.283f; for (k in 0 until 12) { val b = a + k * 0.5236f; val x = p.x + cos(b) * (m.halfW + 5f); val z = p.z + sin(b) * (m.halfW + 5f); if (!Sense.ground(g.world, x, z)) continue; m.x = x; m.z = z; m.y = g.foes.ground(x, z) + 0.1f; m.vx = 0f; m.vz = 0f; m.settle(); break } } }
         // is it over?
         if (f.foes <= 0 && foes.isEmpty() && (f.boss == null || f.boss.dead)) { over(f, true); return }
         if (f.boss != null && !f.boss.dead && f.boss !in g.mobs) { if (g.dist2(f.boss.x, f.boss.z, p.x, p.z) < 75f * 75f) g.mobs.add(f.boss) }

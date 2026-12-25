@@ -172,6 +172,10 @@ class Roads(private val g: Game) {
                 else if (Caches.near(gen, x.toFloat(), z.toFloat(), 1) { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 100f } != null) t += 40f
                 loop@ for (dz in -wide..wide) for (dx in -wide..wide) if (solid(w, x + dx, z + dz, walls)) { t = BLOCKED; break@loop } }
             toll[i] = t }
+        // nor between two of the places it looks at, through the corner of somebody's house
+        val built = HashSet<Long>(); for (c in walls) built += cell((c shr 32).toInt() shr 4, c.toInt() shr 4)
+        fun cuts(i: Int, j: Int): Boolean { val x = ax + i % nx * s; val z = az + i / nx * s; val dx = ax + j % nx * s - x; val dz = az + j / nx * s - z; if (!built.contains(cell(x shr 4, z shr 4)) && !built.contains(cell((x + dx) shr 4, (z + dz) shr 4))) return false
+            for (t in 1 until s) { val px = x + (dx * t / s.toFloat()).roundToInt(); val pz = z + (dz * t / s.toFloat()).roundToInt(); for (oz in -wide..wide) for (ox in -wide..wide) if (walls.contains(cell(px + ox, pz + oz))) return true }; return false }
         // it can set out from anywhere near the one place, and arrive anywhere near the other: the middle of an old town is full of houses
         val N = nx * nz; val bx = (x1 - ax) / s; val bz = (z1 - az) / s; val near = if (wide >= 2 || long) 72f else 44f; val nearB = if (wide >= 2) 72f else 14f; var arrive = 1e9f; var b = -1
         val q = java.util.PriorityQueue<LongArray>(1024) { p, o -> p[0].compareTo(o[0]) }
@@ -179,12 +183,12 @@ class Roads(private val g: Game) {
         for (j in 0 until N) { val d = hypot((ax + j % nx * s - x0).toFloat(), (az + j / nx * s - z0).toFloat()); if (d > near) continue; look(j); if (toll[j] >= BLOCKED) continue; cost[j] = d / s * 2.1f; q.add(longArrayOf(((cost[j] + hope(j)) * 1000).toLong(), j.toLong())) }
         while (q.isNotEmpty()) { val i = q.poll()!![1].toInt(); if (shut[i]) continue; shut[i] = true; if (cost[i] >= arrive) break; val ix = i % nx; val iz = i / nx
             val left = hypot((ax + ix * s - x1).toFloat(), (az + iz * s - z1).toFloat()); if (left <= nearB && cost[i] + left / s * 2.1f < arrive) { arrive = cost[i] + left / s * 2.1f; b = i }
-            for (dz in -1..1) for (dx in -1..1) { if (dx == 0 && dz == 0) continue; val jx = ix + dx; val jz = iz + dz; if (jx !in 0 until nx || jz !in 0 until nz) continue; val j = jz * nx + jx; if (shut[j]) continue; look(j); if (toll[j] >= BLOCKED) continue
+            for (dz in -1..1) for (dx in -1..1) { if (dx == 0 && dz == 0) continue; val jx = ix + dx; val jz = iz + dz; if (jx !in 0 until nx || jz !in 0 until nz) continue; val j = jz * nx + jx; if (shut[j]) continue; look(j); if (toll[j] >= BLOCKED || cuts(i, j)) continue
                 val l = if (dx != 0 && dz != 0) 1.414f else 1f; val rise = abs(hh[j] - hh[i]) / (l * s); val c = cost[i] + l * (1f + max(-0.6f, toll[j]) + rise * 2.2f + (if (rise > 0.8f) 5f else 0f)); if (c < cost[j]) { cost[j] = c; from[j] = i; q.add(longArrayOf(((c + hope(j)) * 1000).toLong(), j.toLong())) } } }
         if (b < 0) { trouble = IllegalStateException("no way from $x0,$z0 to $x1,$z1"); return null }
         val nodes = ArrayList<FloatArray>(); var i = b; while (i >= 0) { nodes += floatArrayOf((ax + i % nx * s).toFloat(), (az + i / nx * s).toFloat()); i = from[i] }; nodes.reverse()
         // round the corners off
-        repeat(3) { for (k in 1 until nodes.size - 1) { val p = nodes[k]; val mx = (nodes[k - 1][0] + nodes[k + 1][0] + p[0] * 2) / 4; val mz = (nodes[k - 1][1] + nodes[k + 1][1] + p[1] * 2) / 4; if (!(-wide..wide).any { d -> solid(w, mx.roundToInt() + d, mz.roundToInt(), walls) || solid(w, mx.roundToInt(), mz.roundToInt() + d, walls) }) { p[0] = mx; p[1] = mz } } }
+        repeat(3) { for (k in 1 until nodes.size - 1) { val p = nodes[k]; val mx = (nodes[k - 1][0] + nodes[k + 1][0] + p[0] * 2) / 4; val mz = (nodes[k - 1][1] + nodes[k + 1][1] + p[1] * 2) / 4; if (!(-wide..wide).any { d -> (-wide..wide).any { e -> solid(w, mx.roundToInt() + d, mz.roundToInt() + e, walls) } } && !(1..5).any { q -> listOf(nodes[k - 1], nodes[k + 1]).any { o -> val fx = (mx + (o[0] - mx) * q / 6f).roundToInt(); val fz = (mz + (o[1] - mz) * q / 6f).roundToInt(); (-wide..wide).any { d -> (-wide..wide).any { e -> walls.contains(cell(fx + d, fz + e)) } } } }) { p[0] = mx; p[1] = mz } } }
         // one point for every pace
         val xs = ArrayList<Int>(); val zs = ArrayList<Int>()
         for (k in 0 until nodes.size - 1) { val p = nodes[k]; val o = nodes[k + 1]; val l = max(1, hypot(o[0] - p[0], o[1] - p[1]).roundToInt()); for (t in 0 until l) { val x = (p[0] + (o[0] - p[0]) * t / l).roundToInt(); val z = (p[1] + (o[1] - p[1]) * t / l).roundToInt(); if (xs.isEmpty() || xs.last() != x || zs.last() != z) { xs += x; zs += z } } }
@@ -247,7 +251,7 @@ class Roads(private val g: Game) {
     }
     internal fun clear(x: Int, y: Int, z: Int) {
         if (!g.world.ready(x, z)) { if (y <= g.world.gen.height(x, z) || g.world.edits[Chunk.key(x shr 4, z shr 4)]?.containsKey(Chunk.idx(x and 15, y, z and 15)) == true) g.folk.lay(x, y, z, B.AIR); return }
-        val b = g.world.get(x, y, z); if (b <= 0) return; val grew = (Timber.trunk[b] || Timber.crown[b]) && !g.isEdit(x, y, z); g.folk.lay(x, y, z, B.AIR); if (grew && Timber.trunk[b]) g.timber.cut(x, y, z, x + 0.5f - g.rnd.nextInt(-1, 2), z + 0.2f, true)
+        val b = g.world.get(x, y, z); if (b <= 0) return; val grew = g.timber.timber(x, y, z, b); g.folk.lay(x, y, z, B.AIR); if (grew) g.timber.cut(x, y, z, x + 0.5f - g.rnd.nextInt(-1, 2), z + 0.2f, true)
     }
 
     // ------------------------------------------------------------------ kept in the save

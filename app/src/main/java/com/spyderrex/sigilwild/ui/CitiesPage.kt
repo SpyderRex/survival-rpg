@@ -67,6 +67,20 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
     val news = g.kin.news.take(12)
     if (news.isNotEmpty()) { Head("NEWS FROM YOUR TOWNS"); for ((day, s) in news) Text("Day $day  ·  $s", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 1.dp)) }
 
+    if (!g.worlds.away) {
+        Head("PEOPLE OUT THERE")
+        val l = g.camps.known()
+        Text(if (l.isEmpty()) "People are camped in the wild, in twos and threes and fives. Ask, and somebody will know where there's been smoke." else "Go and talk to anyone at the fire. Most will come and live with you if you ask.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
+        for (c in l.take(6)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFC890), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text((if (c.state == 1) "Smoke" else c.title) + "  ·  ${sqrt(g.dist2(c.cx, c.cz, g.player.x, g.player.z)).toInt()}m ${g.dirName(c.cx - g.player.x, c.cz - g.player.z)}", color = Color(0xFFFFC890), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(g.camps.many(c) + (if (c.state == 2 && c.trouble > 0) ". ${com.spyderrex.sigilwild.game.Camps.TROUBLES[c.trouble]}" + (if (c.item > 0) ": bring ${I.many(c.n, c.item)}." else ".") else if (c.state == 2) ". They'd come, if you asked." else ", as far as anyone can tell."), color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+            }
+            Ways(vm, g, if (c.state == 1) "Smoke" else c.title, c.cx, c.cz, null)
+        }
+        Row(Modifier.padding(top = 5.dp)) { CardButton("Ask where people have been seen", Color(0xFFFFC890)) { vm.audio.click(); vm.closeMenu(); vm.post { it.camps.ask() } } }
+    }
+
     Head("FOUND ANOTHER TOWN")
     Text("Carry a Hearthstone well away from your other towns (${w.apart(g.townRadius()).toInt()} paces or more from here) and set it down. You can send settlers and a wagon of supplies. The new town is built in the style of the land, is known for something of its own, and has its own people and stockpile. Your other towns keep growing while you're away.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {

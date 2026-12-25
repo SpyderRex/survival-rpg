@@ -42,7 +42,7 @@ private val Sky = Color(0xFF7AC8F0)
 internal fun WorksTab(vm: GameVM, g: Game) {
     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val w = g.works; val lvl = w.level
-    if (g.worlds.away) { Text("The mines, the dams and the Yard are all on your home world. They're getting along without you.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 20.sp); return }
+    if (g.worlds.away || g.space.active) { Text(if (g.frontier.stores) "The mines and the dams are on your home world, getting along without you. But the freighters have been, and everything in the Yard can be had here." else "The mines, the dams and the Yard are all on your home world. They're getting along without you. (On a space station of yours, you can get at everything in the Yard.)", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 20.sp); if (g.frontier.stores) Yard(vm, g); Spacer(Modifier.height(14.dp)); return }
     if (lvl < 2) { Text("Once your home is a village, your people will start looking for what's in the ground, and digging it up by themselves. Coal and iron to begin with, then oil and gas, and machines as big as the town hall.\n\nIf you'd like a head start, craft a Seeker's Rod at a workbench: it leans toward whatever's down there.", color = Bone, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 20.sp); return }
     w.raid?.let { q -> w.dig(q.dig)?.let { d -> Text("⚠ ${g.realms.all[q.realm].name} is on the way to ${d.name}: ${q.n} of them, by dusk${if (q.day > g.day) " tomorrow" else ""}. Be there, or trust to the watch.", color = Bad, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 3.dp)) } }
     val mine = w.mine; val busy = w.busy()
@@ -59,20 +59,7 @@ internal fun WorksTab(vm: GameVM, g: Game) {
     Text(when { made == 0 && used == 0 -> "Nothing needs it yet. Wind Towers, Power Houses, Ley Wells, dams and Star Engines all make it."
         p >= 1f -> "Enough for everything. Your people build a quarter faster with the lights on."
         else -> "Not enough: the big machines are running slow. Your people will build more wind towers, wells, power houses and dams, and you can too." } + (if (w.golems > 0) " You have ${w.golems} golems." else ""), color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
-    // ---- the Yard
-    val inc = w.income().toMap(); val have = (0 until w.yard.size).filter { w.yard.counts[it] > 0 }.sortedByDescending { w.yard.counts[it] }
-    if (have.isNotEmpty() || inc.isNotEmpty()) {
-        Text("THE YARD", color = Gold, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
-        for (row in have.chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            for (i in row) { val id = w.yard.ids[i]
-                Row(Modifier.weight(1f).padding(vertical = 2.dp).background(Color(0x33000000), RoundedCornerShape(7.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(7.dp)).clickable { vm.post { it.works.fetch(id) } }.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(vm.icon(id), null, Modifier.size(20.dp), filterQuality = FilterQuality.None)
-                    Column(Modifier.padding(start = 5.dp)) { Text("${w.yard.counts[i]}" + (inc[id]?.let { "  +$it" } ?: ""), color = Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1); Text(I.name(id), color = Dim, fontSize = 10.sp, lineHeight = 11.sp) }
-                } }
-            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-        Text(if (w.open) "Tap one to take a stack. (+ is what comes in each day.)" else "Go to any of your towns to take things out. (+ is what comes in each day.)", color = Dim, fontSize = 11.sp)
-    }
+    Yard(vm, g)
     // ---- the works
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Text("YOUR WORKS", color = Gold, fontSize = 13.sp, modifier = Modifier.weight(1f)); if (w.digs.any { !it.known && it.owner <= 1 }) CardButton("Send prospectors: 40 silver", Warm) { vm.audio.click(); vm.post { it.works.send() } } }
     if (mine.isEmpty()) Text("None yet.", color = Dim, fontSize = 12.sp)
@@ -111,5 +98,25 @@ private fun Site(vm: GameVM, g: Game, d: Dig, busy: Boolean) {
             if (d.guard < 3 && d.stage > 0) CardButton("Watch: ${50 + d.guard * 50} silver", Warm) { vm.audio.click(); vm.post { it.works.watch(d) } }
             if (d.share > 0) CardButton("Stop sharing", Bad) { vm.audio.click(); vm.post { it.works.stop(d) } }
         }
+    }
+}
+
+/** Everything your people have dug, made and been paid, wherever in the sky they did it. */
+@Composable
+private fun Yard(vm: GameVM, g: Game) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
+    val w = g.works
+    val inc = (w.income() + g.frontier.income()).groupBy { it.first }.mapValues { e -> e.value.sumOf { it.second } }; val have = (0 until w.yard.size).filter { w.yard.counts[it] > 0 }.sortedByDescending { w.yard.counts[it] }
+    if (have.isNotEmpty() || inc.isNotEmpty()) {
+        Text("THE YARD", color = Gold, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+        for (row in have.chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (i in row) { val id = w.yard.ids[i]
+                Row(Modifier.weight(1f).padding(vertical = 2.dp).background(Color(0x33000000), RoundedCornerShape(7.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(7.dp)).clickable { vm.post { it.works.fetch(id) } }.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(vm.icon(id), null, Modifier.size(20.dp), filterQuality = FilterQuality.None)
+                    Column(Modifier.padding(start = 5.dp)) { Text("${w.yard.counts[i]}" + (inc[id]?.let { "  +$it" } ?: ""), color = Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1); Text(I.name(id), color = Dim, fontSize = 10.sp, lineHeight = 11.sp) }
+                } }
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+        Text(if (w.open) "Tap one to take a stack. (+ is what comes in each day.)" else "Go to any of your towns, or a space station of yours, to take things out. (+ is what comes in each day.)", color = Dim, fontSize = 11.sp)
     }
 }

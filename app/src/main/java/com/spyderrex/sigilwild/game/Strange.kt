@@ -81,7 +81,7 @@ object Strange {
     fun space(s: Space, o: FloatList, cam: FloatArray, hidden: (Float, Float, Float) -> Boolean) {
         Models.out = o; o.clear(); val t = now()
         val warp = s.warpT > 0f
-        fly(s.x, s.y, s.z, s.yaw, s.pitch, s.roll, 1f, 1f); if (s.v.tier >= 2) { longthread(s.speed > 60f || warp, false) } else wren(s.speed > 60f || warp, true)
+        fly(s.x, s.y, s.z, s.yaw, s.pitch, s.roll, 1f, 1f); if (s.v.tier >= 4) Orbital.everhome(s.speed > 60f || warp, t) else if (s.v.tier == 3) Orbital.lodestar(s.speed > 60f || warp, t) else if (s.v.tier >= 2) { longthread(s.speed > 60f || warp, false) } else wren(s.speed > 60f || warp, true)
         if (warp) return
         for (k in s.rocks) { if (far(cam, k.x, k.y, k.z, 900f) || hidden(k.x, k.y, k.z)) continue
             begin(k.x, k.y, k.z, t * k.spin * 0.5f + k.r, 1f, 0f, t * k.spin * 0.3f + k.r * 3f, 1f); val c = when (k.ore) { 0 -> 0x9A7A62L; 1 -> 0x7A8AA0L; 2 -> 0x5A5452L; else -> 0x8A7AA0L }; val q = k.r * 0.62f
@@ -90,7 +90,7 @@ object Strange {
         for (e in s.foes) { val ex = s.x - e.x; val ez = s.z - e.z; val ey = s.y - e.y; fly(e.x, e.y, e.z, e.yaw, atan2(ey, sqrt(ex * ex + ez * ez)), sin(e.t * 0.9f + e.seed) * 0.5f, 1f, if (e.big) 2.1f else 1.35f); if (e.kind >= 2) { fly(e.x, e.y, e.z, e.yaw, 0f, 0f, 1f, Space.size(e)); capital(e.col, e.nodes, e.hurt > 0f, e.kind == 3, t) } else if (e.col != 0xFF3A6AL) fighter(e.col, true, t) else shear(e.hurt > 0f, t + e.t) }
         for (e in s.wing) { val v = sqrt(e.vx * e.vx + e.vz * e.vz); fly(e.x, e.y, e.z, atan2(e.vz, e.vx), atan2(e.vy, v), sin(e.t * 0.8f + e.seed) * 0.4f, 1f, 0.95f); fighter(if (e.hurt > 0f) 0xFFFFFFL else e.col, true, t + e.t) }
         for (b in s.bodies) { if (far(cam, b.x, b.y, b.z, 2400f) || hidden(b.x, b.y, b.z)) continue
-            when (b.kind) { Orb.STATION -> station(b, t); Orb.HULK -> hulk(b, t); Orb.WHALE -> for (k in 0 until 3) whale(b, k, t) } }
+            when (b.kind) { Orb.STATION -> station(b, t); Orb.HULK -> hulk(b, t); Orb.POST -> Orbital.draw(s, b, t, hidden); Orb.LAMP -> { fly(b.x, b.y, b.z, 0.7f + sin(t * 0.3f) * 0.4f, sin(t * 0.21f) * 0.3f, t * 0.1f, 1f, 1.1f); wren(false, true); lit { box(0f, 2.4f, 0f, 0.4f, 0.4f, 0.4f, t, if ((t % 3f).let { it < 0.9f || it in 1.3f..1.6f || it in 2f..2.3f }) 0xFFF0A0L else 0x4A4030L, 1f) } }; Orb.WHALE -> for (k in 0 until 3) whale(b, k, t) } }
         for (h in s.shots) { val l = sqrt(h.vx * h.vx + h.vz * h.vz); fly(h.x, h.y, h.z, atan2(h.vz, h.vx), atan2(h.vy, l), 0f, 1f, 1f); if (h.boom > 0f) { box(0f, 0f, 0f, 1.1f, 0.26f, 0.26f, 0f, 0xE4E8ECL, 0.6f); box(-1.4f, 0f, 0f, 0.7f, 0.3f, 0.3f, t * 9f, 0xFFB050L, 1f) } else if (h.mine) box(0f, 0f, 0f, 1.7f, 0.09f, 0.09f, 0f, if (h.friend) 0x7AE8FFL else 0xFFE8A0L, 1f) else { box(0f, 0f, 0f, 0.55f, 0.34f, 0.34f, 0f, 0xE040FFL, 1f); box(0f, 0f, 0f, 0.3f, 0.18f, 0.18f, 0f, 0xFFFFFFL, 1f) } }
         for (l in s.loot) { begin(l.x, l.y, l.z, t * 2f, 1f, 0f, 0f, 1f); val c = if (l.id == I.SILVER) 0xFFE8A0L else I.def(l.id).color and 0xFFFFFF; box(0f, 0f, 0f, 0.38f, 0.38f, 0.38f, 0.785f, c, 0.7f) }
     }

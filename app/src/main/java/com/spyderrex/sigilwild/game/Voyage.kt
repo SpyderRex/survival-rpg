@@ -33,10 +33,15 @@ class Voyage(private val g: Game) {
     var hold = Inventory(18)
     var at = 0L; var x = 0f; var y = 0f; var z = 0f; var yaw = 0f
     val suit get() = fit[Fit.SUIT.ordinal]
-    val hullMax get() = (if (tier >= 2) 140f else 100f) + 50f * fit[Fit.HULL.ordinal]
-    val tank get() = (if (tier >= 2) 30 else 12) + intArrayOf(0, 10, 20, 40)[fit[Fit.HOLD.ordinal]]
-    val range get() = if (tier < 2) 0f else floatArrayOf(1.7f, 2.8f, 4.5f, 8f)[fit[Fit.DRIVE.ordinal]]
-    val shipName get() = if (tier >= 2) "the Longthread" else "the Wren"
+    private fun of(v: IntArray) = v[tier.coerceIn(0, 4)]
+    val hullMax get() = of(intArrayOf(100, 100, 140, 260, 420)) + 50f * fit[Fit.HULL.ordinal]
+    val tank get() = of(intArrayOf(12, 12, 30, 55, 100)) + intArrayOf(0, 10, 20, 40)[fit[Fit.HOLD.ordinal]]
+    val range get() = if (tier < 2) 0f else floatArrayOf(1.7f, 2.8f, 4.5f, 8f)[fit[Fit.DRIVE.ordinal]] + of(intArrayOf(0, 0, 0, 2, 5))
+    /** How much she can carry, as she is now. */
+    private fun roomy() = of(intArrayOf(18, 18, 27, 45, 63)) + 9 * fit[Fit.HOLD.ordinal]
+    private fun refit() { val n = roomy(); if (hold.size >= n) return; val keep = hold; hold = Inventory(n); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]) }
+    fun promote(t: Int) { tier = max(tier, t); refit(); hull = hullMax; fuel = tank }
+    val shipName: String get() = if (tier >= 2 && g.frontier.called.isNotEmpty()) g.frontier.called else when (tier) { 4 -> "the Everhome"; 3 -> "the Lodestar"; 2 -> "the Longthread"; else -> "the Wren" }
     val parkedHere get() = tier > 0 && at == g.worlds.id && !g.space.active
     /** Rising off a world, or coming down onto one: seconds into it. */
     @Volatile var lifting = false; private var liftT = 0f
@@ -71,7 +76,7 @@ class Voyage(private val g: Game) {
         if (g.worlds.away) return null
         val here = floatArrayOf(wx + 0.5f, wz + 0.5f)
         return when (stage) { 1 -> "Find what fell from the sky" to here; 2 -> "Mend the fallen ship (${mended()}/${MEND.size} parts)" to here
-            3 -> if (g.stat("launches") == 0) "Board the Wren and fly" to floatArrayOf(x, z) else if (tier == 1 && g.worlds.healedCount == 0) "Wake the Heart of a world out there" to null else if (tier == 1) (if (g.buildings.any { it.plan == Plan.STARHARBOR && it.done }) "Build a starship at your Star Harbor (${g.stat("star_parts")}/3)" else "Raise a Star Harbor at a village of yours") to null else null
+            3 -> if (g.stat("launches") == 0) "Board the Wren and fly" to floatArrayOf(x, z) else if (tier == 1 && g.worlds.healedCount == 0) "Wake the Heart of a world out there" to null else if (tier == 1) (if (g.buildings.any { it.plan == Plan.STARHARBOR && it.done }) "Build a starship at your Star Harbor (${g.stat("star_parts")}/3)" else "Raise a Star Harbor at a village of yours") to null else if (g.frontier.posts.isEmpty()) "Build a space station (Journal, Space)" to null else null
             else -> null }
     }
     private val MEND = listOf(I.IRON to 8, B.PLANKS to 20, I.CLOTH to 4, B.GLASS to 4, I.GLIMMER to 4, I.AETHER to 2)
@@ -189,7 +194,7 @@ class Voyage(private val g: Game) {
             if (settle) { val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; yaw = g.camYaw + 1.2f; settle = false }
             landT -= dt; val up = max(0f, landT) * max(0f, landT) * 5.5f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true; flames(p.y - 0.8f, dt)
             if (landT <= 0f) { landing = false; step0(); g.skim.unpack(x, y, z); g.sound(Sfx.BREAK, pitch = 0.5f); g.saveRequested = true
-                val n = g.worlds.here; val t = g.worlds.tale; if (g.worlds.away && !n.healed && g.stat("seen_${g.worlds.id}") == 0) { g.stats["seen_${g.worlds.id}"] = 1; val pl = g.worlds.planet!!; g.reading = "${pl.name.uppercase()}\n${pl.kind.title}\n\n${pl.kind.blurb}\n\n" + (if (!pl.air) "There is no air here.  " else "") + (if (pl.gravity < 0.75f) "You feel light on your feet.  " else "") + (if (pl.heat > 1) "It's very hot.  " else if (pl.heat < -1) "It's bitterly cold.  " else "") + (if (pl.race != null) "Smoke rises from a village not far off." else "Nobody has walked here for a long time.") + "\n\nThree obelisks stand somewhere on this world. ${t?.let { "This is its story: ${it.title}." } ?: ""}" } }
+                val n = g.worlds.here; val t = g.worlds.tale; if (g.worlds.away && !Cosmos.isDeck(g.worlds.id) && !n.healed && g.stat("seen_${g.worlds.id}") == 0) { g.stats["seen_${g.worlds.id}"] = 1; val pl = g.worlds.planet!!; g.reading = "${pl.name.uppercase()}\n${pl.kind.title}\n\n${pl.kind.blurb}\n\n" + (if (!pl.air) "There is no air here.  " else "") + (if (pl.gravity < 0.75f) "You feel light on your feet.  " else "") + (if (pl.heat > 1) "It's very hot.  " else if (pl.heat < -1) "It's bitterly cold.  " else "") + (if (pl.race != null) "Smoke rises from a village not far off." else "Nobody has walked here for a long time.") + "\n\nThree obelisks stand somewhere on this world. ${t?.let { "This is its story: ${it.title}." } ?: ""}" } }
         }
     }
     private var fallT = 12f
@@ -212,7 +217,7 @@ class Voyage(private val g: Game) {
         }
         for (f in Fit.entries) { val l = fit[f.ordinal]; if (l >= 3) { opts += "(${f.title}: as good as it gets)" to { _ -> harborDialog() }; continue }; val c = f.cost[l]; val ok = c.all { have(it.first) >= it.second }
             opts += "${if (ok) "" else "✗ "}${f.title} ${Cosmos.roman(l + 1)}: ${f.desc[l].replaceFirstChar { it.lowercase() }}. ${line(c)}${if (!ok && g.needs.has("fit|${f.ordinal}")) "  ·  on your list" else ""}" to { _ -> if (!ok) { if (!g.needs.has("fit|${f.ordinal}")) g.needs.pin("fit|${f.ordinal}", 1, "${f.title} ${Cosmos.roman(l + 1)}") } else { g.needs.finished("fit|${f.ordinal}")
-                 for ((id, n) in c) take(id, n); fit[f.ordinal]++; hull = hullMax; if (f == Fit.HOLD) { val keep = hold; hold = Inventory(27 + 9 * fit[f.ordinal]); for (i in 0 until keep.size) if (keep.counts[i] > 0) hold.add(keep.ids[i], keep.counts[i], keep.meta[i], keep.wear[i]) }; g.sound(Sfx.QUEST); g.bump("ship_fit"); g.say("${f.title} improved.") }; harborDialog() } }
+                 for ((id, n) in c) take(id, n); fit[f.ordinal]++; hull = hullMax; if (f == Fit.HOLD) refit(); g.sound(Sfx.QUEST); g.bump("ship_fit"); g.say("${f.title} improved.") }; harborDialog() } }
         opts += "Done" to { _ -> g.dialog = null }
         g.dialog = Dialog("Star Harbor", "The yard is loud and cheerful. What should they work on?" + (if (Fit.entries.any { fit[it.ordinal] < 3 }) "\n\n(Tap something you can't afford yet to put it on your list in the Journal.)" else ""), opts, 0xFFFFE8A0)
     }

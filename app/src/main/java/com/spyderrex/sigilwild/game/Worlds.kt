@@ -93,7 +93,7 @@ class Worlds(private val g: Game) {
         g.started = false; g.graceT = max(g.graceT, 5f)
         if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d) } }
         n.lastDay = g.day; g.saveRequested = true
-        g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new")
+        if (!Cosmos.isDeck(to)) { g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new") }
     } }
     fun noteDown() { val n = here; n.lastDay = g.day; if (g.hasHome) { n.colony = g.townName(); n.level = Settlement.level(g); n.pop = g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }; g.stats["towns_$id"] = g.towns.count; n.works = g.buildings.count { it.done } } else { n.level = -1; n.pop = 0 } }
 
@@ -192,7 +192,7 @@ class Worlds(private val g: Game) {
     /** Breath left in your suit, 0..1, on worlds without air. */
     @Volatile var breath = 1f
     private var safe: FloatArray? = null; private var safeT = 0f; private var burnT = 0f; private var spawnT = 0f; private var chokeT = 0f
-    val airless get() = planet?.air == false && !g.deep.active
+    val airless get() = planet?.air == false && planet?.kind != WorldKind.ORBIT && !g.deep.active
     private fun sheltered(): Boolean {
         val v = g.voyage; if (v.parkedHere && g.dist2(v.x, v.z, g.player.x, g.player.z) < 15f * 15f) return true
         if (g.hasHome && g.dist2(g.homeX + 0.5f, g.homeZ + 0.5f, g.player.x, g.player.z) < g.safeRadius().let { it * it }) return true
@@ -216,9 +216,10 @@ class Worlds(private val g: Game) {
         if (under == B.LAVA && pl.onGround) { burnT -= dt; if (burnT <= 0f) { burnT = 0.7f; g.hurt(if (g.voyage.suit >= 2) 3f else 8f, "molten rock"); pl.vy = 6f; for (i in 0 until 8) g.particles.add(Particle(pl.x, pl.y + 0.2f, pl.z, r.nextFloat() * 4 - 2, 2f + r.nextFloat() * 3, r.nextFloat() * 4 - 2, 0.6f, 0xFFFF9A30.toInt(), 0.09f, 6f, true)) } }
         safeT -= dt
         if (safeT <= 0f) { safeT = 0.8f; if (pl.onGround && under > 0 && under != B.LAVA && under != B.CLOUD && !g.voyage.lifting) safe = floatArrayOf(pl.x, pl.y, pl.z) }
+        if (p.kind == WorldKind.ORBIT && pl.y < 33f && g.started && !g.voyage.lifting && !g.voyage.landing) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.sound(Sfx.CAST, pitch = 1.4f); g.say("The line on your belt snaps tight, thinks about it, and reels you in.") }
         if (p.kind == WorldKind.ISLES && pl.y < 7f && g.started) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.hp = max(1f, g.hp - 4f); g.sound(Sfx.CAST, pitch = 1.4f); g.say("The clouds catch you, consider you, and put you back.") }
         // ---- drifting motes of the world's own color
-        if (r.nextFloat() < dt * 7f) { val c = p.leaf; val a = r.nextFloat() * 6.283f; val d = 3f + r.nextFloat() * 11f; val col = (0xFF shl 24) or ((c[0] * 200).toInt().coerceIn(0, 255) shl 16) or ((c[1] * 200).toInt().coerceIn(0, 255) shl 8) or (c[2] * 200).toInt().coerceIn(0, 255)
+        if (p.kind != WorldKind.ORBIT && r.nextFloat() < dt * 7f) { val c = p.leaf; val a = r.nextFloat() * 6.283f; val d = 3f + r.nextFloat() * 11f; val col = (0xFF shl 24) or ((c[0] * 200).toInt().coerceIn(0, 255) shl 16) or ((c[1] * 200).toInt().coerceIn(0, 255) shl 8) or (c[2] * 200).toInt().coerceIn(0, 255)
             when (p.kind) { WorldKind.EMBER -> g.particles.add(Particle(pl.x + cos(a) * d, pl.y + r.nextFloat() * 4, pl.z + sin(a) * d, 0.3f, 0.8f, 0f, 3f, 0xFFFF8A3A.toInt(), 0.04f, -0.2f, true)); WorldKind.ICE -> g.particles.add(Particle(pl.x + cos(a) * d, pl.y + 5f, pl.z + sin(a) * d, 0.5f, -0.8f, 0.2f, 4f, 0xFFF0F8FF.toInt(), 0.04f, 0.1f)); WorldKind.DUST, WorldKind.AXIOM -> {}
                 else -> g.particles.add(Particle(pl.x + cos(a) * d, pl.y + 0.5f + r.nextFloat() * 3, pl.z + sin(a) * d, r.nextFloat() * 0.5f - 0.25f, 0.12f, r.nextFloat() * 0.5f - 0.25f, 4f, col, 0.045f, 0f, true)) } }
         spawnT -= dt; if (spawnT <= 0f) { spawnT = 1.1f; spawn(p) }
@@ -227,6 +228,7 @@ class Worlds(private val g: Game) {
 
     // ------------------------------------------------------------------ creatures and people
     private fun spawn(p: Planet) {
+        if (p.kind == WorldKind.ORBIT) return
         if (g.underground && p.kind != WorldKind.ISLES) { cave(); return }
         val pl = g.player
         // the villagers of the place

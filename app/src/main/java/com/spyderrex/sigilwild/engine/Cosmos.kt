@@ -16,6 +16,7 @@ enum class WorldKind(val title: String, val blurb: String, val gravity: Float, v
     CLOCKWORK("Made world", "Someone built this. Brass plateaus, turning gears, lamps still lit, and nobody home.", 1f, true, 0, listOf("The Works", "Gear Terraces", "Oilwater Canals")),
     AXIOM("Perfect world", "Cubes, spheres and cones on an endless checkered plain. It looks like someone's homework.", 0.8f, true, 0, listOf("The Proof", "Plain of Solids", "The Remainder")),
     WATCHER("Watching world", "The hills are soft. The trees have eyes. They turn as you walk by.", 0.9f, true, 1, listOf("The Lashes", "Soft Hills", "The Pupil")),
+    ORBIT("Space station", "Your own: a town with the lid off, and the stars where the ceiling ought to be.", 0.9f, true, 0, listOf("The Landing Circle", "The Promenade", "The Rim")),
 }
 
 /** The peoples of the sky. */
@@ -52,7 +53,7 @@ class Planet(
     // ---- places every world has: three obelisks, a Heart, and sometimes a village
     class Site(val type: Int, val x: Int, val z: Int, val r: Int)
     val sites: List<Site> by lazy {
-        if (isHome) emptyList() else {
+        if (isHome || kind == WorldKind.ORBIT) emptyList() else {
             val out = ArrayList<Site>(); val a0 = Noise.hash(1, 7, 3, seed) * 6.283f
             fun at(a: Float, d: Float) = (kotlin.math.cos(a) * d).toInt() to (kotlin.math.sin(a) * d).toInt()
             out += Site(START, 0, 0, 9)
@@ -107,7 +108,14 @@ object Cosmos {
         cache[k] = s ?: None
         return s
     }
-    fun planet(seed: Int, id: Long): Planet? = system(seed, galaxyOf(id), sxOf(id), syOf(id))?.planets?.firstOrNull { it.id == id }
+    /** Not a world, but somewhere to stand: the deck of a station of yours, one to a star. */
+    const val DECK = 200
+    fun isDeck(id: Long) = indexOf(id) == DECK && id != 0L
+    fun deckId(sysKey: Long) = sysKey or DECK.toLong()
+    val deckNames = java.util.concurrent.ConcurrentHashMap<Long, String>()
+    private fun deck(seed: Int, id: Long): Planet? { val s = system(seed, galaxyOf(id), sxOf(id), syOf(id)) ?: return null; val near = s.planets.indices.filter { s.planets[it].parent < 0 }.let { l -> if (s.isHome) 0 else l.firstOrNull() ?: -1 }; val sun = c(s.star.color.toInt())
+        return Planet(id, deckNames[id] ?: "${s.name} Station", WorldKind.ORBIT, Noise.hashInt(galaxyOf(id) * 977 + sxOf(id), syOf(id), 77, seed) xor 0x1F2E3D4C, 22f, 900f, 0f, 0.92f, false, 0, 1f, ONE, ONE, ONE, ONE, ONE, c(0x02030A), c(0x070A16), floatArrayOf(0.62f + sun[0] * 0.38f, 0.62f + sun[1] * 0.38f, 0.62f + sun[2] * 0.38f), false, 0, null, near) }
+    fun planet(seed: Int, id: Long): Planet? = if (isDeck(id)) deck(seed, id) else system(seed, galaxyOf(id), sxOf(id), syOf(id))?.planets?.firstOrNull { it.id == id }
 
     private fun hsv(h: Float, s: Float, v: Float): FloatArray {
         val hh = (h - floor(h)) * 6f; val i = hh.toInt(); val f = hh - i; val p = v * (1 - s); val q = v * (1 - s * f); val t = v * (1 - s * (1 - f))
@@ -130,7 +138,7 @@ object Cosmos {
         val star = if (hole) StarKind.HOLE else if (r < 0.28f) StarKind.RED else if (r < 0.6f) StarKind.GOLD else if (r < 0.78f) StarKind.WHITE else if (r < 0.88f) StarKind.BLUE else if (r < 0.96f) StarKind.TWIN else StarKind.PULSAR
         val name = word(s, sx * 1009 + sy * 9176 + 5)
         val n = if (hole) Noise.hashInt(sx, sy, 7, s) % 2 else 2 + Noise.hashInt(sx, sy, 7, s) % 4
-        val kinds = WorldKind.entries.drop(1).shuffled(java.util.Random(s * 131L + sx * 7331L + sy * 1277L))
+        val kinds = WorldKind.entries.filter { it != WorldKind.HOME && it != WorldKind.ORBIT }.shuffled(java.util.Random(s * 131L + sx * 7331L + sy * 1277L))
         val sunC = c(star.color.toInt())
         val list = (0 until n).map { i ->
             val ps = Noise.hashInt(sx, sy, 20 + i, s) xor 0x2B3C4D5E

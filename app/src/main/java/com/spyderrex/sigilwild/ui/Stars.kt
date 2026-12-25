@@ -117,7 +117,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
         }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Pill("Star map", Sky) { vm.audio.click(); vm.openMenu(Menu.STARS) }; Pill("Pack", Bone) { vm.audio.click(); vm.openMenu(Menu.PACK) }; Pill("Hold", Bone) { vm.audio.click(); vm.post { it.openChest = Game.HOLD_KEY } }; Pill("☰", Bone) { vm.audio.click(); vm.openMenu(Menu.SETTINGS) }
+                Pill("Build", Color(0xFF9AE8B0)) { vm.audio.click(); vm.journalTab = 15; vm.openMenu(Menu.JOURNAL) }; Pill("Star map", Sky) { vm.audio.click(); vm.openMenu(Menu.STARS) }; Pill("Pack", Bone) { vm.audio.click(); vm.openMenu(Menu.PACK) }; Pill("Hold", Bone) { vm.audio.click(); vm.post { it.openChest = Game.HOLD_KEY } }; Pill("☰", Bone) { vm.audio.click(); vm.openMenu(Menu.SETTINGS) }
             }
             Pill(if (list) "Close ▴" else "Where to? ▾", Gold) { vm.audio.click(); list = !list }
             if (list) Column(Modifier.width(210.dp).heightIn(max = 170.dp).background(Color(0xDD0C1018), RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).verticalScroll(rememberScrollState()).padding(4.dp)) {
@@ -162,10 +162,10 @@ internal fun StarMenu(vm: GameVM) {
     FullPanel("The Star Map", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val live = vm.tick
         Row(verticalAlignment = Alignment.CenterVertically) {
-            for ((i, n) in listOf("This system", "The stars", "Galaxies", "Your worlds").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { vm.audio.click(); tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
+            for ((i, n) in listOf("This system", "The stars", "Galaxies", "Your worlds", "Yours in space").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { vm.audio.click(); tab = i }.padding(horizontal = 10.dp, vertical = 6.dp))
             Spacer(Modifier.weight(1f)); if (g.voyage.tier > 0) Text("Star fuel ${g.voyage.fuel}/${g.voyage.tank}", color = Bone, fontSize = 12.sp)
         }
-        when (tab) { 0 -> SystemMap(vm, g, here); 1 -> StarField(vm, g, here); 2 -> Galaxies(g, here); else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { WorldsList(vm, g) } }
+        when (tab) { 0 -> SystemMap(vm, g, here); 1 -> StarField(vm, g, here); 2 -> Galaxies(g, here); 4 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { SpaceTab(vm, g) }; else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { WorldsList(vm, g) } }
     }
 }
 
@@ -210,11 +210,12 @@ private fun SystemMap(vm: GameVM, g: Game, sys: StarSystem) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.width(220.dp).verticalScroll(rememberScrollState())) {
             val p = sel
-            if (p == null) { Text("Tap a world to read about it.", color = Dim, fontSize = 13.sp); sys.station?.let { Text("There's a ${it.one} station here: fuel, a market, and news.", color = Bone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }; if (sys.wrecks) Text("Something is drifting out past the asteroids.", color = Bone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+            if (p == null) { Text("Tap a world to read about it.", color = Dim, fontSize = 13.sp); for (q in g.frontier.at(sys.key)) Text("⌂ ${q.name}: your ${q.form.lowercase()}", color = Color(0xFF9AE8FF), fontSize = 12.sp, lineHeight = 15.sp); sys.station?.let { Text("There's a ${it.one} station here: fuel, a market, and news.", color = Bone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }; if (sys.wrecks) Text("Something is drifting out past the asteroids.", color = Bone, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             else {
                 Text(p.name, color = Gold, fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text(p.kind.title, color = Sky, fontSize = 13.sp); Text(p.kind.blurb, color = Bone, fontSize = 13.sp, lineHeight = 17.sp, fontFamily = FontFamily.Serif)
                 Spacer(Modifier.height(4.dp))
                 Text("Gravity: ${if (p.gravity < 0.6f) "very light" else if (p.gravity < 0.85f) "light" else "much like home"}\nAir: ${if (p.air) "good to breathe" else "none. Watch your breath"}\nWarmth: ${if (p.heat >= 2) "burning" else if (p.heat == 1) "warm" else if (p.heat == 0) "mild" else if (p.heat == -1) "cold" else "bitter"}" + (if (p.isHome) "" else "\nDanger: ${"●".repeat(p.danger.coerceAtMost(8))}"), color = Bone, fontSize = 12.sp, lineHeight = 16.sp)
+                if (!p.isHome) Text("Rich in ${g.frontier.rich(p)}." + (if (g.frontier.at(sys.key).any { it.kind == com.spyderrex.sigilwild.game.Berth.HOOK && it.world == p.id }) " Your Skyhook lifts it out." else ""), color = Color(0xFF9AE08A), fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 3.dp))
                 Text(p.race?.let { "The ${it.folk} live here. ${it.blurb}" } ?: if (p.isHome) "This is where you woke." else "Nobody has lived here for a long time.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 g.worlds.notes[p.id]?.let { n -> NoteLines(g, n) }
                 Go(vm, g, p.id)
@@ -249,7 +250,7 @@ private fun NoteLines(g: Game, n: com.spyderrex.sigilwild.game.WorldNote) {
         val hereNow = n.id == g.worlds.id
         val lvl = if (hereNow && g.hasHome) Settlement.level(g) else n.level; val pop = if (hereNow) g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop } else n.pop
         if (lvl >= 0) Text("⌂ ${if (hereNow) g.townName() else n.colony}: a ${Settlement.levels[lvl]}, $pop ${if (pop == 1) "person" else "people"}", color = Color(0xFFFFB070), fontSize = 12.sp)
-        if (n.id != 0L) Text(if (n.healed) "❤ Its Heart is awake, and knows you" else "Obelisks awake: ${Integer.bitCount(n.obelisks)} of 3", color = if (n.healed) Color(0xFFFF9AC0) else Bone, fontSize = 12.sp)
+        if (n.id != 0L && !Cosmos.isDeck(n.id)) Text(if (n.healed) "❤ Its Heart is awake, and knows you" else "Obelisks awake: ${Integer.bitCount(n.obelisks)} of 3", color = if (n.healed) Color(0xFFFF9AC0) else Bone, fontSize = 12.sp)
         if (!hereNow) { val d = g.day - n.lastDay; Text(if (d <= 0) "You left today" else "$d day${if (d > 1) "s" else ""} since you left", color = Dim, fontSize = 11.sp) }
     }
 }
@@ -295,7 +296,7 @@ private fun StarField(vm: GameVM, g: Game, here: StarSystem) {
                 for (s in near(cx, cy, r)) { val o = at(s); if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue; val c = Color(0xFF000000 or s.star.color); val q = 5f + s.star.size * 4f
                     drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.7f), Color.Transparent), o, q * 3.2f), q * 3.2f, o)
                     if (s.star == StarKind.HOLE) { drawCircle(Color.Black, q, o); drawCircle(c, q + 2f, o, style = Stroke(2.5f)) } else drawCircle(Color.White, q * 0.62f, o)
-                    val seen = s.isHome || g.stat("sys_${s.key}") > 0; if (seen) drawCircle(Color(0xFF9AE8B0), q + 5f, o, style = Stroke(1.6f)); if (s === sel || s.key == sel?.key) { drawCircle(Gold, q + 9f, o, style = Stroke(2.6f)); drawLine(Color(0x99E8C46A), me, o, 2f) }
+                    val seen = s.isHome || g.stat("sys_${s.key}") > 0; if (seen) drawCircle(Color(0xFF9AE8B0), q + 5f, o, style = Stroke(1.6f)); if (g.frontier.station(s.key) != null) { drawCircle(Color(0xFF9AE8FF), q + 5f, o, style = Stroke(4f)); label(paint, "⌂", o.x, o.y - q - 10f, Color(0xFF9AE8FF), 24f) }; if (g.frontier.strike?.let { k -> g.frontier.post(k.post)?.key == s.key } == true) { drawCircle(Color(0xFFFF6A6A), q + 13f, o, style = Stroke(3f)); label(paint, "black ships", o.x, o.y - q - 32f, Color(0xFFFF8A7A), 20f) }; if (g.frontier.job?.let { (it.kind == com.spyderrex.sigilwild.game.Frontier.CHART || it.kind == com.spyderrex.sigilwild.game.Frontier.LOST) && it.key == s.key } == true) { drawCircle(Color(0xFFFFE070), q + 13f, o, style = Stroke(3f)); label(paint, "your job", o.x, o.y - q - 32f, Color(0xFFFFE070), 20f) }; if (s === sel || s.key == sel?.key) { drawCircle(Gold, q + 9f, o, style = Stroke(2.6f)); drawLine(Color(0x99E8C46A), me, o, 2f) }
                     if (z > size.height / 9f || seen || s.key == sel?.key) label(paint, s.name, o.x, o.y + q + 20f, if (seen) Color(0xFF9AE8B0) else Color(0xFFC0C4D0), 20f) }
                 drawCircle(Color(0xFFFFE8A0), 5f, me); label(paint, "you", me.x, me.y - 16f, Color(0xFFFFE8A0), 20f)
             }
@@ -311,6 +312,7 @@ private fun StarField(vm: GameVM, g: Game, here: StarSystem) {
                 if (s.star == StarKind.HOLE) Text("A knot in the sky. Fly into it and you'll come out in ${Cosmos.galaxyName(s.galaxy + 1, g.homeSeed)}.", color = Color(0xFFFFB060), fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 4.dp))
                 Spacer(Modifier.height(4.dp)); for (p in s.planets) Row(verticalAlignment = Alignment.CenterVertically) { Canvas(Modifier.size(18.dp)) { ball(Offset(size.width / 2, size.height / 2), size.width * 0.3f, p, Offset(-10f, -10f)) }; Text(" ${p.name}: ${p.kind.title.lowercase()}" + (p.race?.let { r -> " (${r.folk})" } ?: ""), color = Bone, fontSize = 12.sp, lineHeight = 15.sp) }
                 s.station?.let { Text("◎ ${it.one} station", color = Sky, fontSize = 12.sp) }
+                for (q in g.frontier.at(s.key)) Text("⌂ ${q.name}: your ${q.form.lowercase()}", color = Color(0xFF9AE8FF), fontSize = 12.sp, lineHeight = 15.sp)
                 if (s.key != here.key) { if (g.space.active) Jump(vm, g, s) else Text(if (g.voyage.tier < 2) "Too far for anything but a starship." else "Lift off first, then jump from space.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
         }

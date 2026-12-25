@@ -72,7 +72,7 @@ class Works(private val g: Game) {
             listOf("Penny Bottom", "Green Kettle", "The Verdigris", "Kettle's End", "Bellmetal"), listOf("Winking Bend", "Fool's Elbow", "The Shallows", "Goldtooth", "Miller's Luck"),
             listOf("The Black Spring", "Greasy Tom", "Old Slow", "Midnight Pool", "Tarkettle"), listOf("The Blue Candle", "Whistling Jack", "The Long Breath", "Saint's Kettle", "Hush"),
             listOf("The Hum", "Seven Notes", "Starwell", "The Low Choir", "Morning Glass"))
-        val need = floatArrayOf(1f, 1.6f, 3f, 4.5f)
+        val need = floatArrayOf(0.5f, 1.4f, 3f, 4.5f)
         val times = floatArrayOf(0f, 1f, 2f, 4f, 7f)
         /** What's near a first town, and how far off to start looking for it. */
         private val near = listOf(Ore.STONE to 205, Ore.COAL to 225, Ore.TIMBER to 210, Ore.IRON to 245, Ore.RIVER to 200, Ore.OIL to 290, Ore.COPPER to 280, Ore.AETHER to 310, Ore.GAS to 340, Ore.COAL to 420, Ore.IRON to 460, Ore.OIL to 480, Ore.RIVER to 400, Ore.GAS to 540, Ore.STONE to 520, Ore.COPPER to 560, Ore.AETHER to 580, Ore.TIMBER to 520, Ore.OIL to 700, Ore.COAL to 720)
@@ -101,9 +101,9 @@ class Works(private val g: Game) {
     }
     private fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
     /** Can you get at it from where you are? */
-    val open get() = here && g.atCamp() && (0 until yard.size).any { yard.counts[it] > 0 }
+    val open get() = (here && g.atCamp() || g.frontier.stores) && (0 until yard.size).any { yard.counts[it] > 0 }
     fun fetch(id: Int) {
-        if (!open) { g.say("The Yard's gates are in your towns. Go to one of them and you can take what you like."); return }
+        if (!open) { g.say("The Yard's gates are in your towns, and on your space stations. Go to one of them and you can take what you like."); return }
         val k = min(I.def(id).stack, yard.count(id)); if (k <= 0) return; val left = g.inv.add(id, k); if (left == k) { g.say("Your pack is full."); return }; yard.remove(id, k - left); g.sound(Sfx.PICKUP); g.say("+${k - left} ${I.name(id)}")
     }
     /** What a place gives in a day, as things stand. */
@@ -126,7 +126,7 @@ class Works(private val g: Game) {
         val t = System.nanoTime(); if (!now && t - countAt < 1_500_000_000L) return; countAt = t; if (!here) return
         val a = HashMap<Plan, Int>(); for (b in all()) if (b.done) a.merge(b.plan, 1, Int::plus); fun k(p: Plan) = a[p] ?: 0
         val fuel = yard.count(I.COAL) / 8 + yard.count(I.GAS) / 4 + yard.count(I.CRUDE) / 4; fires = min(k(Plan.POWERHOUSE), fuel); golems = k(Plan.GOLEMWORKS) * 4
-        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power }
+        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power } + g.frontier.power()
         used = mine.sumOf { intArrayOf(0, 0, 4, 9, 14)[it.stage] } + k(Plan.FACTORY) * 8 + k(Plan.REFINERY) * 6 + k(Plan.ELEVATOR) * 30 + k(Plan.SKYTOWER) + k(Plan.ARCOLOGY) * 4 + k(Plan.MAGLEV) * 3 + k(Plan.UNDERTRAIN) * 2 + k(Plan.GOLEMWORKS) * 4 + k(Plan.WEATHERSPIRE) * 4 + k(Plan.SIGNAL) * 2 + k(Plan.STADIUM) * 2 + k(Plan.HOSPITAL) + k(Plan.SHOP) / 4
         if (made > g.stat("power_made")) g.stats["power_made"] = made
     }
@@ -386,7 +386,7 @@ class Works(private val g: Game) {
         beat -= dt; if (beat <= 0f) { beat = 0.8f; raise(); val p = g.player; if (raid != null) dusk()
             for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.aloft) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
  }
-        grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f }
+        grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f; if (digs.size > 3 && digs.none { it.known }) prospect() }
         tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.12f else 6f }
         hum -= dt; if (hum <= 0f) { hum = 1.7f; digs.filter { it.stage >= 2 }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }?.takeIf { g.dist2(it.cx, it.cz, g.player.x, g.player.z) < 38f * 38f && !g.underground }?.let { g.sound(Sfx.STEP_HARD, it.cx, it.cz, 0.35f + it.ore.ordinal * 0.03f) } }
     }
@@ -413,11 +413,11 @@ class Works(private val g: Game) {
             if (c.t <= 0f) { i.remove(); boom(c) } }
     }
     private fun boom(c: Charge) {
-        val got = HashMap<Int, Int>(); val p = g.player; g.sound(Sfx.THUNDER, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
+        val got = HashMap<Int, Int>(); val trees = ArrayList<IntArray>(); val p = g.player; g.sound(Sfx.THUNDER, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
         for (dy in -3..3) for (dz in -3..3) for (dx in -3..3) { if (dx * dx + dy * dy + dz * dz > 10) continue; val x = c.x + dx; val y = c.y + dy; val z = c.z + dz; if (y <= 1) continue; val b = g.world.get(x, y, z); if (b <= 0 || b == B.WATER || b == B.LAVA) continue; val d = B.def(b); if (!d.breakable || g.isEdit(x, y, z) || g.keepsafe(x, y, z, b) || g.roads.on(x, z)) continue
-            g.world.set(x, y, z, B.AIR); val q = if (d.drop == 0) b else d.drop; if (q > 0) got.merge(q, 1, Int::plus) }
+            if (g.timber.timber(x, y, z, b)) trees += intArrayOf(x, y, z); g.world.set(x, y, z, B.AIR); val q = if (d.drop == 0) b else d.drop; if (q > 0) got.merge(q, 1, Int::plus) }
         for (k in 0 until 40) { val a = r.nextFloat() * 6.283f; val v = 2f + r.nextFloat() * 6f; g.particles.add(Particle(c.x + 0.5f, c.y + 0.8f, c.z + 0.5f, cos(a) * v, 2f + r.nextFloat() * 6f, sin(a) * v, 1f + r.nextFloat() * 0.5f, if (k % 3 == 0) 0xFFFFB040.toInt() else 0xFF8A8078.toInt(), 0.16f, if (k % 3 == 0) 2f else 9f, k % 3 == 0)) }
-        for ((id, n) in got.entries.sortedByDescending { it.value }.take(5)) g.give(id, n); g.bump("blasts")
+        for ((id, n) in got.entries.sortedByDescending { it.value }.take(5)) g.give(id, n); for (t in trees) g.timber.cut(t[0], t[1], t[2], c.x + 0.5f, c.z + 0.5f); g.bump("blasts")
         for (m in g.mobs) if (!m.dead && m.type.hostile && g.dist2(m.x, m.z, c.x + 0.5f, c.z + 0.5f) < 25f && abs(m.y - c.y) < 4f) { m.hp -= 45 + g.level * 2; m.hurt = 0.4f; if (m.hp <= 0) g.kill(m) }
         if (g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f) < 12f && abs(p.y - c.y) < 4f) { g.hp = max(1f, g.hp - 22f); g.hurtFlashAsk = true; g.sound(Sfx.HURT); g.say("You were told about standing back.") }
     }

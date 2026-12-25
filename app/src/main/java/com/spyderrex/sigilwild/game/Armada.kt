@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 
 /** A fleet hanging in the dark somewhere: whose it is, what's in it, and where. */
 class Armada(val key: String, val kind: Int, val title: String, val near: Long, val darts: Int, val guns: Int, val great: Int, val col: Long, val lvl: Int, val about: String) {
-    companion object { const val BLOCKADE = 0; const val FLAGSHIP = 1; const val LANDING = 2; const val QUARREL = 3; const val REMNANT = 4 }
+    companion object { const val BLOCKADE = 0; const val FLAGSHIP = 1; const val LANDING = 2; const val QUARREL = 3; const val REMNANT = 4; const val RAID = 5 }
 }
 /** A battle out there, while it lasts: how many are still to come. */
 class Fray(val a: Armada, val orb: Orb) { var darts = a.darts; var guns = a.guns; var boss: Foe? = null; var t = 0f; var gone = 0f; var beat = 1.5f; var made = 0; var called = false }

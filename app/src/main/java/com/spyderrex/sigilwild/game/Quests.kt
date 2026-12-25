@@ -78,7 +78,7 @@ object Quests {
             { it.stat("craft_${I.IRON}") }, listOf(I.IRON to 3), 6),
         QuestDef("Tempered", "Iron tools break aether veins and last far longer.", "Craft an iron pick or iron sword", 1,
             { minOf(1, it.stat("craft_${I.IRON_PICK}") + it.stat("craft_${I.IRON_SWORD}")) }, listOf(I.STEW to 2), 6),
-        QuestDef("Kindred", "You are not the only one who woke alone. Survivors wander the wild and sit by old camps. Talk to one (tap them, or aim at them and tap Talk) and ask them to live at your Hearth. They will build a hut, work, and fight beside you.", "Bring a survivor home", 1,
+        QuestDef("Kindred", "You are not the only one who woke alone. Others are camped out in the wild, and you can see the smoke of their fires from a long way off. Ask at your Hearth where people have been seen, go there, and talk to one (tap them, or aim at them and tap Talk) and ask them to live at your Hearth. They will build a hut, work, and fight beside you.", "Bring a survivor home", 1,
             { it.stat("recruit") }, listOf(I.STEW to 2), 8),
         QuestDef("Raise a Roof", "Open Build and choose a plan: a cabin is a good start. Aim at the ground near your Hearth; when the outline turns green, tap Build here. Your people will raise it.", "Finish a building", 1,
             { it.stat("buildings") }, listOf(B.PLANKS to 16, B.GLASS to 4), 8),
