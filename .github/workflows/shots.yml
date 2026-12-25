@@ -8,6 +8,10 @@ jobs:
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -28,8 +32,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: ./shots.sh
-      - name: Push screenshots
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: |
-          git config user.name shots; git config user.email shots@users.noreply.github.com
-          git checkout --orphan ui-shots; git rm -rfq --cached . ; git add -f shots; git commit -qm shots; git push -f origin ui-shots
+        with:
+          name: shots-${{ matrix.n }}
+          path: shots

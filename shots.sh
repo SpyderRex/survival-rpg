@@ -6,7 +6,7 @@ adb install -r app/build/outputs/apk/release/*.apk
 shot() { adb exec-out screencap -p > shots/$1.png; }
 sc() { adb shell am start -n $A --activity-single-top --es scene $1 >/dev/null; sleep ${2:-4}; }
 adb shell am start -n $A; sleep 12
-for r in 1 2 3 4; do
+for r in 1 2; do
 sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc say 1; sc notips 1; sc closed 1; sc city 20; sc closed 1; sc say 1
 sc newtown 16; sc closed 1; sc say 1
 sc spset 6; sc closed 1; sc somebody 8; sc closed 1; sc say 1
