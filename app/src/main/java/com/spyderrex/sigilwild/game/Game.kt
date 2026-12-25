@@ -120,6 +120,8 @@ class Game(val homeSeed: Int) {
     val realms = Realms(this)
     /** The war for the sky, and the gates between worlds. */
     val stars = StarWar(this)
+    /** What your people dig up, dam, burn and build with; and who else wants it. */
+    val works = Works(this)
     val raiding get() = raidT >= 0f || raidActive || realms.field != null
     @Volatile var wantStars = false
     @Volatile var hurtFlashAsk = false
@@ -127,6 +129,8 @@ class Game(val homeSeed: Int) {
     val input = Input()
     private val actions = ConcurrentLinkedQueue<(Game) -> Unit>()
     fun post(a: (Game) -> Unit) { actions.add(a) }
+    /** Everything that's been asked for, now rather than next time round. */
+    internal fun runPosted() { while (true) (actions.poll() ?: break)(this) }
 
     /** Below-ground guidance, ladders, Threadburst and the ravens' letters. */
     val delve = Delve(this); val burst = Burst(this); val events = Events(this)
@@ -210,6 +214,8 @@ class Game(val homeSeed: Int) {
     @Volatile var flash = 0f
     @Volatile var seasonTints = floatArrayOf(1f, 1f, 1f, 1f, 1f, 1f, 0f)
     private var weatherT = 90f
+    /** The Weather Spire obliges. */
+    fun askWeather(w: Int) { weather = w; weatherT = if (w == Weather.CLEAR) 1400f else 420f; for (k in 0 until 24) particles.add(Particle(player.x + rnd.nextFloat() * 4 - 2, player.y + rnd.nextFloat() * 2, player.z + rnd.nextFloat() * 4 - 2, 0f, 4f + rnd.nextFloat() * 5f, 0f, 1.6f, 0xFFBFE8FF.toInt(), 0.1f, -1f, true)); sound(if (w == Weather.STORM) Sfx.THUNDER else Sfx.CHIME); say(when (w) { Weather.CLEAR -> "The clouds step back, one at a time, and apologize."; Weather.RAIN -> "It begins to rain, politely."; Weather.SNOW -> "One flake, and then all of them."; Weather.STORM -> "Somewhere above you, something large clears its throat."; else -> "The edges of everything go soft." }) }
     private var thunderT = 8f; private var thunderDelay = -1f
     var exposed = false
     private var bioX = Int.MIN_VALUE; private var bioZ = 0; private var bioOf = 0; @Volatile private var bioIs = 0
@@ -339,13 +345,15 @@ class Game(val homeSeed: Int) {
         // the ship's hold counts when it stands beside you, or in your camp
         if (voyage.parkedHere && (dist2(voyage.x, voyage.z, player.x, player.z) < 144f || home && (dist2(voyage.x, voyage.z, homeX + 0.5f, homeZ + 0.5f) < r * r || voyage.onPad()))) out.add(voyage.hold)
         if (home && army.built()) out.add(army.racks)
+        // and the Yard, where everything from the mines goes
+        if (home && works.here) out.add(works.yard)
         // towns joined by wagon road share what they have
         if (home) for (t in towns.linked()) out.add(t.stock)
         storesCache = out; storesAt = now
         return out
     }
     /** The stores you can put things into from here (not the ones a wagon ride away). */
-    fun localStores(): List<Inventory> { val far = towns.linked().map { it.stock }; return campStores().filter { c -> far.none { it === c } } }
+    fun localStores(): List<Inventory> { val far = towns.linked().map { it.stock }; return campStores().filter { c -> c !== works.yard && far.none { it === c } } }
     /** Everything you can use right now: your pack plus camp storage. */
     fun craftHave(id: Int) = inv.count(id) + campStores().sumOf { it.count(id) }
     fun have(id: Int) = inv.count(id) + (if (hasHome) stockpile.count(id) else 0) + campStores().filter { it !== stockpile }.sumOf { it.count(id) }
@@ -731,7 +739,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1625,6 +1633,7 @@ class Game(val homeSeed: Int) {
         val soil = ray.hit && ray.block == B.FARMLAND && up == B.AIR
         return when {
             held == I.BOAT -> a("Launch", ray.water)
+            held == I.SEEKER -> a("Seek"); held == I.CHARGE -> a("Set", ray.hit)
             held == I.HOE -> a("Till", ray.hit && ray.block in intArrayOf(B.GRASS, B.DIRT, B.SNOW_GRASS, B.MYCEL, B.MUD) && (up == B.AIR || up == B.TALL_GRASS || up == B.FLOWER_RED))
             held == I.SEEDS -> a("Plant", soil)
             held == I.EMBERROOT && soil -> a("Plant")
@@ -1659,6 +1668,8 @@ class Game(val homeSeed: Int) {
             }
         }
         if (held == I.HEARTH_TOKEN) { tokenHome(); return true }
+        if (held == I.SEEKER) { works.seek(); return true }
+        if (held == I.CHARGE) { if (!ray.hit) { say("Aim at the rock you want to be rid of."); return false }; if (works.charge(ray.x, ray.y, ray.z)) inv.takeFrom(selected); return true }
         if (hd.kind == Kind.FOOD || hd.kind == Kind.POTION) { if (eatCd <= 0f) useFromPack(selected); return true }
         if (hd.slot != Slot.NONE) { equipFrom(selected); hotbarItem(); return true }
         // placing
@@ -1730,13 +1741,13 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
     private fun desk(x: Int, z: Int) {
         val b = buildingAt(x, z)
-        when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL, Plan.RIDDLEHALL, Plan.HOSPITAL -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.RIDDLEHALL) wits.hall() else if (b.plan == Plan.HOSPITAL) healers() else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); else -> say("Nobody's behind the counter.") }
+        when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL, Plan.RIDDLEHALL, Plan.HOSPITAL -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.RIDDLEHALL) wits.hall() else if (b.plan == Plan.HOSPITAL) healers() else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.ALCHEMY, Plan.REFINERY, Plan.FACTORY, Plan.GOLEMWORKS, Plan.SIGNAL, Plan.MUSEUM, Plan.STADIUM, Plan.WEATHERSPIRE, Plan.SKYISLE, Plan.ELEVATOR -> if (!b.done) say("They haven't finished building it.") else works.desk(b); else -> say("Nobody's behind the counter.") }
     }
     /** The House of Healing: no charge, no questions, one biscuit. */
     private fun healers() {
@@ -2059,6 +2070,8 @@ class Game(val homeSeed: Int) {
         for (t in towns.others) { val m = towns.isMain(t); out.add(Place(t.name + (if (m) " (your main town)" else " (your ${Settlement.levels[t.level].lowercase()})"), if (m) "★" else "⌂", t.cx, t.cz, if (m) 0xFFFF9A40 else 0xFFFFC070, PlaceKind.HOME)) }
         for (q in towns.heard()) { out.add(Place(q.town.name + (if (q.state >= 5) " (would join you)" else if (q.state >= 3) " (free town)" else " (a town you've heard of)"), "⌂", q.town.cx, q.town.cz, 0xFF9AE0B0, PlaceKind.CACHE)); if (q.state == 4 && q.trouble == Towns.BEASTS && towns.lairX != 0f && stat("slain_${q.key}") == 0) out.add(Place("The thing that hunts ${q.town.name}", "☠", towns.lairX, towns.lairZ, 0xFFE05A5A, PlaceKind.CACHE)) }
         if (!worlds.away) { for (q in realms.all) if (q.met && !q.joined) out.add(Place(q.seat + (if (q.war) " (at war with you)" else if (q.ally) " (your allies)" else ""), "♜", q.x + 0.5f, q.z + 0.5f, if (q.war) 0xFFFF7A6A else 0xFF9AC0F0, PlaceKind.CACHE)); for (b in realms.beasts) if (b.known && b.back <= day) out.add(Place(b.name, "☠", b.x + 0.5f, b.z + 0.5f, 0xFFFFC070, PlaceKind.CACHE)) }
+        // what's in the ground, once somebody's found it
+        if (!worlds.away) { for (d in works.digs) if (d.known) { val q = realms.all.getOrNull(d.owner - 2); out.add(Place("${d.name} (${d.ore.title}" + (if (d.mine && d.stage > 0) ", yours)" else if (d.mine) ", staked out)" else if (q != null) ", ${q.short})" else ")"), "⛏", d.cx, d.cz, if (d.mine) 0xFFFFD070 else if (q != null) 0xFFB8A0D8 else 0xFFB8B0A0, PlaceKind.CACHE)) }; for (d in works.dams) if (d.done) out.add(Place("${d.name} (a dam)", "≋", d.cx, d.cz, 0xFF7AC8F0, PlaceKind.CACHE)) }
         for (w in waypoints) out.add(Place(w.name, "◆", w.x, w.z, 0xFF5AE0F0, PlaceKind.MARK, waypoints.indexOf(w).toLong()))
         // inside a town only the town itself is marked; far from any, the few things you'd want to find again
         for ((k, id) in marks) {
@@ -3188,7 +3201,25 @@ class Game(val homeSeed: Int) {
             when (id) { B.BENCH -> out.add(Recipes.BENCH); B.FURNACE -> { out.add(Recipes.FURNACE); out.add(Recipes.FIRE) }; B.CAMPFIRE -> out.add(Recipes.FIRE)
                 B.SMELTER -> { out.add(Recipes.SMELTER); out.add(Recipes.FURNACE) }; B.AETHER_FORGE -> out.add(Recipes.FORGE); B.TANNING_RACK -> out.add(Recipes.TANNING); B.DRYING_RACK -> out.add(Recipes.DRYING); B.LOOM -> out.add(Recipes.LOOM) }
         }
+        // and so does everything in the workshops your people put up, whether or not you were there to see it
+        if (atCamp()) { val lvl = Settlement.level(this); for (b in buildings) if (b.done) out.addAll(townStations(b.plan, lvl)) }
         return out
+    }
+    /** What you can make at a building of this kind, in a town of this size. */
+    fun townStations(p: Plan, lvl: Int): List<Int> = when (p) {
+        Plan.WORKSHOP -> if (lvl >= 2) listOf(Recipes.BENCH, Recipes.FURNACE, Recipes.FIRE, Recipes.SMELTER, Recipes.TANNING, Recipes.DRYING, Recipes.LOOM) else listOf(Recipes.BENCH, Recipes.FURNACE, Recipes.FIRE)
+        Plan.FORGEHALL -> listOf(Recipes.FORGE, Recipes.SMELTER, Recipes.FURNACE, Recipes.FIRE); Plan.HOMESTEAD -> listOf(Recipes.BENCH, Recipes.FURNACE, Recipes.FIRE); Plan.SHRINE -> listOf(Recipes.ALTAR); Plan.TAVERN -> listOf(Recipes.FIRE)
+        Plan.REACTOR -> listOf(Recipes.BENCH); Plan.FACTORY -> listOf(Recipes.BENCH, Recipes.FURNACE, Recipes.SMELTER, Recipes.LOOM, Recipes.FORGE); Plan.ALCHEMY -> listOf(Recipes.FIRE, Recipes.ALTAR)
+        else -> emptyList()
+    }
+    /** The nearest place on this world where you can make a thing: one you set down yourself, or a building in any town of yours. */
+    fun nearestStation(station: Int, block: Int): Pair<String, FloatArray>? {
+        var best: Pair<String, FloatArray>? = null; var bd = 1e12f
+        fun see(name: String, x: Float, z: Float) { val d = dist2(x, z, player.x, player.z); if (d < bd) { bd = d; best = name to floatArrayOf(x, z, sqrt(d)) } }
+        for ((k, id) in marks) if (id == block) { val (x, _, z) = unpack(k); see("your " + Recipes.stationNames[station], x + 0.5f, z + 0.5f) }
+        if (hasHome) { val l = Settlement.level(this); for (b in buildings) if (b.done && station in townStations(b.plan, l)) see("the ${b.plan.title} in ${townName()}", b.cx, b.cz) }
+        for (t in towns.others) for (b in t.buildings) if (b.done && station in townStations(b.plan, t.level)) see("the ${b.plan.title} in ${t.name}", b.cx, b.cz)
+        return best
     }
 
     fun canCraft(r: Recipe, stations: Set<Int>) = r.station in stations && r.inputs.all { craftHave(it.first) >= it.second }
@@ -3437,7 +3468,7 @@ class Game(val homeSeed: Int) {
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
         when (m.type) {
-            MobType.SURVIVOR -> if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
+            MobType.SURVIVOR -> if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
             MobType.PEDDLER -> peddlerDialog(m, n)
             MobType.RAVEN -> events.letter(m)
             MobType.PILGRIM -> {
@@ -3707,7 +3738,7 @@ class Game(val homeSeed: Int) {
     /** Each dawn, your people leave their work in the stockpile. */
     private fun dailyWork() {
         towns.dawn(); army.dawn(); love.dawn(); biz.dawn(); wits.dawn(); realms.dawn()
-        if (!worlds.away) roads.dawn()
+        if (!worlds.away) { roads.dawn(); works.dawn() }
         if (!hasHome) return
         kin.live(npcs.filter { !it.following && it.home == 0L }, 1, townName()); roads.grow()
         townDaily()

@@ -219,6 +219,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; menu = m; game?.paused = true }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
+    /** Which of the small cards beside your stats is opened out to be read in full: "quest", "camp", "goal", or none. */
+    var unfolded by mutableStateOf<String?>(null)
     /** Pack page: 0 what you carry, 1 what's in your chests; and what you're looking for there. */
     var packTab by mutableIntStateOf(0); var storeSearch by mutableStateOf(""); var storeShelf by mutableIntStateOf(0)
     fun openNeeds() { journalTab = 1; openMenu(Menu.JOURNAL) }

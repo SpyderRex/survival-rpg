@@ -28,7 +28,7 @@ enum class Plan(
         listOf(B.COBBLE to 24), 0),
     HOUSE("Timber House", "A proper house with a tiled roof. Houses three.", 7, 5, 6,
         listOf(B.PLANKS to 30, B.TIMBER to 16, B.ROOF_TILES to 24, B.GLASS to 4), 1, 3),
-    WORKSHOP("Workshop", "A forge, a workbench and a smith's tools. Your smiths and masons make more here. Counts as a Workbench and Furnace.", 7, 5, 5,
+    WORKSHOP("Workshop", "A forge, a workbench and a smith's tools. Counts as a Workbench and a Furnace for the whole town, and in a village or bigger as a Smelter, Loom, Tanning Rack and Drying Rack too. Your smiths and masons make more here.", 7, 5, 5,
         listOf(B.COBBLE to 24, B.PLANKS to 16, I.IRON to 4), 1),
     STOREHOUSE("Storehouse", "Shelves and chests: the Hearth stockpile holds 18 more stacks.", 5, 5, 5,
         listOf(B.PLANKS to 30, B.LOG to 8), 1),
@@ -113,7 +113,34 @@ enum class Plan(
     STARGATE("Star Gate", "A ring as tall as a house. Once one stands in any of your towns at home, every gate you have can open onto other worlds: any that's free of the Shear, and any where you have a town.", 11, 5, 12,
         listOf(B.POLISHED_STONE to 40, B.BRASS to 10, I.STAR_METAL to 6, I.STARGLASS to 4, I.AETHER to 8), 4),
     SHIELDSPIRE("Shield Spire", "Three rings of light around a needle of star metal. Nothing anyone shoots at your town gets through while it's lit.", 5, 5, 15,
-        listOf(B.HULL to 20, B.SKYGLASS to 12, I.STAR_METAL to 6, I.STARGLASS to 4, B.AETHER_LAMP to 2), 5);
+        listOf(B.HULL to 20, B.SKYGLASS to 12, I.STAR_METAL to 6, I.STARGLASS to 4, B.AETHER_LAMP to 2), 5),
+    // ---- a modern town, and the kind of magic that keeps office hours
+    WINDTOWER("Wind Tower", "Three long blades on a white mast, turning over the roofs. Makes 8 power, and asks for nothing.", 5, 5, 17,
+        listOf(B.STONE_BRICK to 12, B.PLANKS to 20, I.IRON to 8, I.CLOTH to 4), 2),
+    POWERHOUSE("Power House", "A brick hall with two chimneys and a very large wheel. Burns coal, gas or oil out of the Yard, and makes 30 power.", 11, 9, 13,
+        listOf(B.BRICK to 40, B.STONE_BRICK to 20, I.IRON to 14, I.STEEL to 4, B.GLASS to 6), 3),
+    LEYWELL("Ley Well", "There's a river under the world that isn't water. This is a well dug down to it. Makes 22 power out of nothing anyone can explain.", 7, 7, 7,
+        listOf(B.POLISHED_STONE to 24, I.GLIMMER to 12, I.AETHER to 6, B.BRASS to 4), 3),
+    ALCHEMY("Alchemists' Hall", "Round, tall, and never the same smell twice. Drafts and tonics go to the stockpile every morning, and nobody in town catches cold.", 7, 7, 11,
+        listOf(B.STONE_BRICK to 36, B.BOOKSHELF to 6, B.SKYGLASS to 8, I.GLIMMER to 6), 3),
+    REFINERY("Refinery", "Silver columns, more pipes than anyone's counted, and a flame at the top that never goes out. Turns crude oil into fuel and plastic, and gas into starfuel.", 11, 11, 13,
+        listOf(B.STONE_BRICK to 30, I.STEEL to 14, I.BRASS_INGOT to 6, B.GLASS to 4), 4),
+    FACTORY("Factory", "A saw-toothed roof, a whistle at eight, and a line that never quite stops. Makes steel, glass and Thinking Plates out of what's in the Yard, and sells the rest. Every kind of workbench is in here somewhere.", 13, 11, 10,
+        listOf(B.STONE_BRICK to 60, I.STEEL to 10, B.GLASS to 16, I.BRASS_INGOT to 6), 4),
+    GOLEMWORKS("Golem Works", "Clay goes in at one end. Something with good manners walks out of the other. Every works brings four golems: they dig, carry, build, and stand in front of people who need standing in front of.", 9, 9, 9,
+        listOf(B.POLISHED_STONE to 40, B.CLAY to 24, I.GLIMMER to 8, I.AETHER to 6, B.BRASS to 6), 4),
+    SIGNAL("Signal Tower", "A lattice of brass with a red light on top. It hears things: what's under the ground for a long way round, and who's on the road, a day before they arrive.", 5, 5, 24,
+        listOf(I.STEEL to 10, I.BRASS_INGOT to 8, I.AETHER to 3, B.STONE_BRICK to 12), 4),
+    MUSEUM("Museum", "Pillars, echoes, and a whale. Everything you've done is in here behind glass, with a small card that gets one detail wrong. Visitors pay at the door.", 11, 9, 9,
+        listOf(B.POLISHED_STONE to 50, B.MARBLE to 10, B.SKYGLASS to 8, B.BOOKSHELF to 4), 4),
+    STADIUM("Stadium", "Rows of benches around a field of good grass. There's a game every fifth day, and other realms send teams. It's hard to go to war with somebody you've just beaten at hoops.", 15, 13, 7,
+        listOf(B.STONE_BRICK to 70, B.PLANKS to 50, B.LANTERN to 6, I.CLOTH to 4), 5),
+    WEATHERSPIRE("Weather Spire", "A brass needle with a cloud tied to it. Go to the counter at the bottom, and tell it what sort of afternoon you'd like.", 5, 5, 20,
+        listOf(B.STONE_BRICK to 40, B.BRASS to 16, B.SKYGLASS to 12, I.AETHER to 10, I.GLIMMER to 10), 5),
+    SKYISLE("Floating Garden", "Somebody asked whether a hill could be persuaded to let go of the ground. It has a tree, a pond, and a ladder, and it feeds forty.", 13, 13, 24,
+        listOf(B.STONE_BRICK to 30, B.DIRT to 40, I.AETHER to 14, I.GLIMMER to 14, B.LADDER to 16), 5),
+    ELEVATOR("Sky Elevator", "A cable goes up from here, and doesn't come down. Cars climb it all day to the mines among the falling stars, and send home star metal and starfuel. Needs 30 power.", 11, 11, 13,
+        listOf(B.HULL to 40, I.STEEL to 24, I.STAR_METAL to 10, I.CIRCUIT to 6, B.AETHER_LAMP to 6), 6);
 
     /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
     fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
@@ -293,6 +320,66 @@ enum class Plan(
                 for (y in 0..9) for (x in 0..W) { val q = (x - 5) * (x - 5) + (y - 4) * (y - 4); if (q in 19..29) put(x, y, 2, if ((x * 3 + y * 5) % 4 == 0) B.BRASS else B.POLISHED_STONE) }
                 for (y in 0..1) { put(0, y, 2, B.POLISHED_STONE); put(W, y, 2, B.POLISHED_STONE) }; put(5, 10, 2, B.AETHER_LAMP); for (x in 4..6) put(x, 0, 2, B.WAYGATE); for (x in listOf(1, W - 1)) { put(x, 0, D, B.STONE_BRICK); put(x, 1, D, B.LANTERN) }
             }
+            WINDTOWER -> {
+                box(0, W, 0, 16, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if ((x == 0 || x == W) && (z == 0 || z == D)) B.GRASS else B.POLISHED_STONE); box(1, 3, 0, 1, 1, 3, B.STONE_BRICK); put(2, 0, 3, B.DOOR); put(2, 1, 3, B.DOOR); put(2, 0, 2, B.LANTERN); put(2, 1, 2, B.AIR)
+                for (y in 2..13) put(2, y, 2, if (y < 5) B.STONE_BRICK else B.HULL); for ((x, z) in listOf(1 to 2, 3 to 2, 2 to 1, 2 to 3)) { put(x, 2, z, B.STONE_BRICK); put(x, 3, z, B.STONE_BRICK) }; put(2, 14, 2, B.BRASS); put(2, 14, 1, B.BRASS)
+            }
+            POWERHOUSE -> {
+                box(0, W, -1, -1, 0, D, B.STONE_BRICK); walls(0, 4, B.BRICK, B.STONE_BRICK); box(0, W, 5, 5, 0, D, B.STONE_BRICK); box(1, W - 1, 6, 6, 2, D - 2, B.SKYGLASS); box(2, W - 2, 5, 5, 3, D - 3, B.AIR); for (x in 1 until W) if (x % 2 == 1) for (y in 2..3) { put(x, y, D, B.GLASS); put(x, y, 0, B.GLASS) }
+                for (c in listOf(1, W - 2)) for (y in 5..12) for (zz in 1..2) for (xx in c..c + 1) put(xx, y, zz, if (y == 12 || y == 9) B.STONE_BRICK else B.BRICK); for (c in listOf(1, W - 2)) box(c, c + 1, 12, 12, 1, 2, B.BASALT)
+                box(3, 4, 0, 1, 1, 2, B.BRASS); box(6, 7, 0, 1, 1, 2, B.BRASS); put(5, 0, 1, B.EMBER_VENT); put(1, 0, 4, B.GEAR); put(W - 1, 0, 4, B.GEAR); put(5, 0, 4, B.COUNTER); put(1, 3, 6, B.LANTERN); put(W - 1, 3, 6, B.LANTERN); put(1, 0, 6, B.CHEST)
+            }
+            LEYWELL -> {
+                box(0, W, 0, 6, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) { val q = (x - 3) * (x - 3) + (z - 3) * (z - 3); if (q <= 13) put(x, -1, z, if (q == 0) B.AETHER_LAMP else if (q <= 2) B.CRYSTAL else if (q in 8..10) B.BRASS else B.POLISHED_STONE) }
+                for (z in 2..4) for (x in 2..4) if (x != 3 || z != 3) put(x, 0, z, if ((x + z) % 2 == 0) B.POLISHED_STONE else B.STONE_BRICK); for ((x, z) in listOf(1 to 1, 5 to 1, 1 to 5, 5 to 5)) { for (y in 0..3) put(x, y, z, if (y == 3) B.CRYSTAL else B.OBSIDIAN) }; put(3, 0, 6, B.LANTERN); put(3, 0, 0, B.COUNTER)
+            }
+            ALCHEMY -> {
+                fun ring(x: Int, z: Int) = (x - 3) * (x - 3) + (z - 3) * (z - 3)
+                for (z in 0..D) for (x in 0..W) { val q = ring(x, z); if (q <= 13) { put(x, -1, z, if ((x + z) % 2 == 0) B.POLISHED_STONE else B.STONE_BRICK); for (y in 0..7) put(x, y, z, if (q < 8) B.AIR else if (y % 4 == 3) B.POLISHED_STONE else if (y % 4 == 1 && (x == 3 || z == 3)) B.SKYGLASS else B.STONE_BRICK); if (q < 8) put(x, 3, z, B.PLANKS); if (q in 4..13) put(x, 8, z, B.ROOF_TILES); if (q < 6) put(x, 9, z, if (q < 2) B.AIR else B.ROOF_TILES); if (q < 2) put(x, 10, z, B.SKYGLASS) } }
+                put(3, 0, D, B.DOOR); put(3, 1, D, B.DOOR); for (y in 0..3) put(1, y, 3, B.LADDER); put(3, 0, 1, B.COUNTER); put(5, 0, 3, B.CAMPFIRE); put(2, 0, 1, B.BOOKSHELF); put(4, 0, 1, B.BOOKSHELF); put(2, 1, 1, B.MOONBLOOM); put(4, 1, 1, B.MUSHROOM); for (x in 2..4) put(x, 4, 1, B.BOOKSHELF); put(4, 4, 4, B.ALTAR_USED); put(3, 6, 3, B.LANTERN); put(3, 2, 3, B.LANTERN)
+            }
+            REFINERY -> {
+                box(0, W, 0, 12, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if (x == 0 || x == W || z == 0 || z == D) B.STONE_BRICK else B.BASALT); for (x in 0..W) if (x !in 4..6) { put(x, 0, D, B.FENCE) }; for (z in 0..D) { put(0, 0, z, B.FENCE); put(W, 0, z, B.FENCE) }; for (x in 0..W) put(x, 0, 0, B.FENCE)
+                for ((c, t) in listOf(intArrayOf(2, 2) to 10, intArrayOf(5, 2) to 8, intArrayOf(8, 2) to 6)) for (y in 0..t) for (dz in 0..1) for (dx in 0..1) put(c[0] + dx, y, c[1] + dz, if (y % 4 == 3) B.BRASS else B.HULL)
+                for (x in 4..7) { put(x, 3, 2, B.BRASS); put(x, 5, 3, B.BRASS) }; for (z in 4..7) put(3, 2, z, B.BRASS); for ((x, z) in listOf(2 to 7, 7 to 6)) for (y in 0..2) for (dz in 0..2) for (dx in 0..2) if (y < 2 || dx == 1 || dz == 1) put(x + dx, y, z + dz, if (y == 1) B.POLISHED_STONE else B.HULL)
+                put(5, 0, 5, B.COUNTER); put(5, 0, 6, B.LANTERN); put(W - 1, 0, 4, B.LANTERN); for (y in 0..11) put(9, y, 9, if (y < 11) B.FENCE else B.BRASS)
+            }
+            FACTORY -> {
+                box(0, W, -1, -1, 0, D, B.STONE_BRICK); walls(0, 4, B.BRICK, B.STONE_BRICK, false); for (x in 1 until W) for (y in 2..3) { if (x % 3 != 0) { put(x, y, 0, B.GLASS); if (x !in 4..8) put(x, y, D, B.GLASS) } }; for (z in 1 until D) if (z % 3 != 0) { put(0, 3, z, B.GLASS); put(W, 3, z, B.GLASS) }
+                box(5, 7, 0, 2, D, D, B.AIR); box(4, 4, 0, 3, D, D, B.BRASS); box(8, 8, 0, 3, D, D, B.BRASS); box(4, 8, 3, 3, D, D, B.BRASS)
+                box(0, W, 5, 5, 0, D, B.STONE_BRICK); box(1, W - 1, 5, 5, 1, D - 1, B.AIR); for (s in 0..2) { val x0 = s * 4 + (if (s == 0) 0 else 1); for (k in 0..3) for (z in 0..D) { put(x0 + k, 5 + (if (k == 0) 0 else k), z, if (z == 0 || z == D) B.BRICK else B.ROOF_TILES); if (z == 0 || z == D) for (y in 5..5 + k) put(x0 + k, y, z, B.BRICK) }; for (z in 1 until D) for (y in 5..8) put(minOf(W, x0 + 3), y, z, if (y == 8) B.STONE_BRICK else B.SKYGLASS) }
+                for (y in 5..9) put(1, y, 1, B.BRICK); put(1, 9, 1, B.BASALT); for (x in 2..10) put(x, 0, 3, B.POLISHED_STONE); put(1, 0, 6, B.AETHER_FORGE); put(1, 0, 7, B.BENCH); put(W - 1, 0, 6, B.SMELTER); put(W - 1, 0, 7, B.FURNACE); put(6, 0, 6, B.COUNTER); put(3, 0, 1, B.GEAR); put(9, 0, 1, B.GEAR); put(6, 4, 5, B.LANTERN); put(2, 3, 8, B.LANTERN); put(10, 3, 8, B.LANTERN); put(W - 1, 0, 9, B.CHEST)
+            }
+            GOLEMWORKS -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE); walls(0, 5, B.STONE_BRICK, B.OBSIDIAN, false); box(3, 5, 0, 4, D, D, B.AIR); box(2, 2, 0, 5, D, D, B.BRASS); box(6, 6, 0, 5, D, D, B.BRASS); box(3, 5, 5, 5, D, D, B.CRYSTAL); box(0, W, 6, 6, 0, D, B.POLISHED_STONE); box(2, W - 2, 6, 6, 2, D - 2, B.SKYGLASS); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { put(x, 7, z, B.OBSIDIAN); put(x, 8, z, B.AETHER_LAMP) }
+                box(3, 5, -1, -1, 2, 4, B.CLAY); put(1, 0, 1, B.CLAY); put(1, 1, 1, B.CLAY); put(2, 0, 1, B.CLAY); put(W - 1, 0, 1, B.OBELISK_LIT); put(W - 1, 0, 6, B.BENCH); put(1, 0, 6, B.COUNTER); put(1, 3, 4, B.LANTERN); put(W - 1, 3, 4, B.LANTERN)
+            }
+            SIGNAL -> {
+                box(0, W, 0, 23, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.STONE_BRICK); for (y in 0..21) { val i = if (y < 8) 0 else if (y < 15) 1 else 2; if (i < 2) for ((x, z) in listOf(i to i, W - i to i, i to D - i, W - i to D - i)) put(x, y, z, if (y % 4 == 3) B.BRASS else B.FENCE) else put(2, y, 2, B.BRASS); if (y == 7 || y == 14) for (z in i..D - i) for (x in i..W - i) put(x, y, z, if (x == i || z == i || x == W - i || z == D - i) B.BRASS else B.STONE_BRICK) }
+                put(2, 22, 2, B.AETHER_LAMP); put(2, 0, 2, B.THINKER); put(2, 0, 3, B.COUNTER); put(1, 8, 2, B.LANTERN); for (y in 0..7) put(2, y, 1, B.LADDER)
+            }
+            MUSEUM -> {
+                box(0, W, -1, -1, 0, D, B.MARBLE); for (y in 0..4) for (z in 0 until D) for (x in 0..W) { val e0 = x == 0 || x == W || z == 0 || z == D - 2; if (z > D - 2) continue; put(x, y, z, if (!e0) B.AIR else if (z == D - 2 && x in 4..6 && y <= 2) B.AIR else if (y in 2..3 && (x % 4 == 2) && z == 0) B.SKYGLASS else B.POLISHED_STONE) }
+                for (x in 0..W step 2) for (y in 0..4) put(x, y, D, B.MARBLE); box(0, W, 5, 5, 0, D, B.MARBLE); for (k in 0..2) for (x in 1 + k * 2..W - 1 - k * 2) put(x, 6 + k, D, B.MARBLE); box(1, W - 1, 6, 6, 1, D - 2, B.SKYGLASS); put(5, 6, D, B.BRASS)
+                put(5, 0, 1, B.COUNTER); for ((x, id) in listOf(1 to B.PEDESTAL, 3 to B.OBELISK, 7 to B.PEDESTAL_EMPTY, 9 to B.ANCIENT)) put(x, 0, 2, id); put(1, 0, 4, B.CLOCK); put(9, 0, 4, B.TELESCOPE); put(1, 3, 3, B.LANTERN); put(9, 3, 3, B.LANTERN); put(1, 0, 6, B.CRYSTAL); put(9, 0, 6, B.URN)
+            }
+            STADIUM -> {
+                box(0, W, 0, 6, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) { val r = minOf(x, W - x, z, D - z); put(x, -1, z, if (r < 3) B.STONE_BRICK else if (r == 3) B.SAND else B.GRASS); val gate = x in 6..8 && z > D - 3; if (r < 3 && !gate) for (y in 0..(2 - r)) put(x, y, z, if (y == 2 - r) B.PLANKS else B.STONE_BRICK); if (r == 0 && !gate) put(x, 3, z, B.FENCE) }
+                for (z in 4..D - 4) put(7, -1, z, B.POLISHED_STONE); for (x in listOf(4, W - 4)) { put(x, 0, D / 2, B.FENCE); put(x, 1, D / 2, B.FENCE); put(x, 2, D / 2, B.GEAR) }; for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { for (y in 3..5) put(x, y, z, B.BRASS); put(x, 6, z, B.AETHER_LAMP) }; put(7, 0, 3, B.COUNTER)
+            }
+            WEATHERSPIRE -> {
+                box(0, W, 0, 19, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if ((x + z) % 2 == 0) B.MARBLE else B.BASALT); for (y in 0..3) for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, y, z, B.MARBLE); box(0, W, 4, 4, 0, D, B.POLISHED_STONE); box(1, 3, 5, 5, 1, 3, B.BRASS)
+                for (y in 6..17) put(2, y, 2, if (y % 3 == 0) B.BRASS else B.SKYGLASS); for ((x, z) in listOf(1 to 2, 3 to 2, 2 to 1, 2 to 3)) { put(x, 6, z, B.BRASS); put(x, 11, z, B.BRASS) }; put(2, 18, 2, B.AETHER_LAMP); put(2, 0, 2, B.COUNTER); put(2, 3, 2, B.LANTERN); put(0, 5, 0, B.LANTERN); put(W, 5, D, B.LANTERN)
+            }
+            SKYISLE -> {
+                box(0, W, 0, 23, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) { val q = (x - 6) * (x - 6) + (z - 6) * (z - 6); if (q <= 5) put(x, -1, z, if (q == 0) B.AETHER_LAMP else B.POLISHED_STONE) else if (q in 26..36) put(x, -1, z, B.POLISHED_STONE); if (q <= 38) { val deep = ((38 - q) * 0.13f).toInt(); for (y in 14 - deep..14) put(x, y, z, if (y == 14) B.GRASS else if (y > 11) B.DIRT else if ((x * 3 + z + y) % 7 == 0) B.CRYSTAL else B.STONE) } }
+                for (y in 0..15) put(6, y, 11, if (y < 15) B.LADDER else B.AIR); for (z in 3..5) for (x in 3..5) put(x, 14, z, B.WATER); for (y in 15..18) put(8, y, 5, B.LOG); for (y in 17..20) for (dz in -2..2) for (dx in -2..2) if (dx * dx + dz * dz <= (if (y == 20) 1 else if (y == 17) 5 else 6) && !(dx == 0 && dz == 0 && y < 19)) put(8 + dx, y, 5 + dz, B.BLOSSOM_LEAVES)
+                for ((x, z) in listOf(3 to 8, 4 to 8, 5 to 8, 3 to 9, 4 to 9, 5 to 9)) { put(x, 14, z, B.FARMLAND); put(x, 15, z, B.CROPS) }; put(9, 15, 9, B.FLOWER_RED); put(10, 15, 7, B.MOONBLOOM); put(2, 15, 6, B.FLOWER_RED); put(8, 15, 8, B.LANTERN); for ((x, z) in listOf(1 to 1, 11 to 1, 1 to 11, 11 to 11)) { put(x, -1, z, B.POLISHED_STONE); put(x, 0, z, B.CRYSTAL) }
+            }
+            ELEVATOR -> {
+                box(0, W, 0, 12, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) { val q = (x - 5) * (x - 5) + (z - 5) * (z - 5); put(x, -1, z, if (q in 14..22) B.AETHER_LAMP.takeIf { (x + z) % 4 == 0 } ?: B.BASALT else B.HULL); if (q in 23..29 && !(x in 4..6 && z > 5)) for (y in 0..2) put(x, y, z, if (y == 1) B.SKYGLASS else B.HULL) }
+                for (y in 0..11) { val r = if (y < 3) 2 else if (y < 7) 1 else 1; for ((sx, sz) in listOf(-1 to -1, 1 to -1, -1 to 1, 1 to 1)) put(5 + sx * r, y, 5 + sz * r, if (y % 4 == 3) B.BRASS else B.HULL) }; for (z in 4..6) for (x in 4..6) if (x != 5 || z != 5) put(x, 12, z, B.BRASS); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) { for (y in 0..4) put(x, y, z, B.HULL); put(x, 5, z, B.AETHER_LAMP) }; put(5, 0, 8, B.COUNTER)
+            }
             SHIELDSPIRE -> {
                 box(0, W, 0, 14, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if ((x + z) % 2 == 0) B.POLISHED_STONE else B.BASALT); box(1, 3, 0, 0, 1, 3, B.BRASS); box(1, 3, 1, 1, 1, 3, B.STONE_BRICK)
                 for (y in 2..12) put(2, y, 2, if (y % 4 == 2) B.BRASS else B.HULL); for ((x, z) in listOf(1 to 2, 3 to 2, 2 to 1, 2 to 3)) { put(x, 2, z, B.HULL); put(x, 6, z, B.SKYGLASS); put(x, 10, z, B.SKYGLASS) }; put(2, 13, 2, B.AETHER_LAMP); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 0, z, B.LANTERN)
@@ -468,7 +555,7 @@ enum class Plan(
 
     /** Rotated world blocks: (x, y, z, id) relative to the footprint's corner. rot turns it by quarter turns. */
     fun blocks(rot: Int, style: Style = Style.TIMBER): List<IntArray> {
-        val out = ArrayList<IntArray>(); val fixed = this == PAD || this == SPIRE || this == STARHARBOR || this == ARCOLOGY || this == REACTOR || this == GLASSHOUSE || this == RIDDLEHALL || this == HOSPITAL || this == MONUMENT || this == TURRET || this == HANGAR || this == STARGATE || this == SHIELDSPIRE
+        val out = ArrayList<IntArray>(); val fixed = this == PAD || this == SPIRE || this == STARHARBOR || this == ARCOLOGY || this == REACTOR || this == GLASSHOUSE || this == RIDDLEHALL || this == HOSPITAL || this == MONUMENT || this == TURRET || this == HANGAR || this == STARGATE || this == SHIELDSPIRE || ordinal > SHIELDSPIRE.ordinal
         draw { x, y, z, id0 -> val id = if (fixed) id0 else style.of(id0); out += rotate(x, z, rot).let { intArrayOf(it.first, y, it.second, id) } }
         return out
     }
@@ -481,7 +568,7 @@ enum class Plan(
     }
     fun footW(rot: Int) = if (rot and 1 == 0) w else d
     fun footD(rot: Int) = if (rot and 1 == 0) d else w
-    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT, STARGATE, SHIELDSPIRE) - STOREHOUSE - WELL } }
+    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT, STARGATE, SHIELDSPIRE, ALCHEMY, SIGNAL, MUSEUM, STADIUM, WEATHERSPIRE, SKYISLE, ELEVATOR) - STOREHOUSE - WELL } }
 }
 
 class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {

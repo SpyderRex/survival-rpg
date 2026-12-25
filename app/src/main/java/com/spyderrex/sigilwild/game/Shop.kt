@@ -27,7 +27,7 @@ object Shop {
 
     private val prices = mapOf(
         I.HIDE to 2, I.FUR to 3, I.RAW_MEAT to 1, I.COOKED_MEAT to 2, I.RAW_FISH to 1, I.COOKED_FISH to 2, I.WHEAT to 1, I.BREAD to 3, I.EMBERROOT to 1,
-        I.ROAST_ROOT to 2, I.JERKY to 3, I.DRIED_FISH to 3, I.LEATHER to 4, I.WOOL to 2, I.CLOTH to 3, I.IRON to 5, I.STEEL to 12, I.COAL to 1, I.GLIMMER to 7,
+        I.ROAST_ROOT to 2, I.JERKY to 3, I.DRIED_FISH to 3, I.LEATHER to 4, I.WOOL to 2, I.CLOTH to 3, I.IRON to 5, I.CRUDE to 3, I.GAS to 3, I.FUEL to 5, I.PLASTIC to 4, I.GOLD to 60, I.CIRCUIT to 24, I.CHARGE to 3, I.SEEKER to 12, I.DRILL to 160, I.CHAINSAW to 120, I.STEEL to 12, I.COAL to 1, I.GLIMMER to 7,
         I.AETHER to 20, I.BONE to 1, I.FEATHER to 1, I.TUSK to 8, I.EMBER_GLAND to 6, I.DUSKBERRY to 1, I.STEW to 4, B.LOG to 1, B.PLANKS to 1,
         B.COBBLE to 1, B.STONE_BRICK to 1, B.GLASS to 2, I.BRASS_INGOT to 14, I.ECHO to 25, I.HEAL_DRAUGHT to 6, I.MANA_TONIC to 6,
     )

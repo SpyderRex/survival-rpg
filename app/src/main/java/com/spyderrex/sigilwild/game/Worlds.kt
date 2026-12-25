@@ -91,7 +91,7 @@ class Worlds(private val g: Game) {
         g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
-        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d) } }
+        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d) } }
         n.lastDay = g.day; g.saveRequested = true
         g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new")
     } }

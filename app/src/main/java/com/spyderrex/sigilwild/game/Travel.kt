@@ -89,6 +89,7 @@ class Travel(private val g: Game) {
             Plan.MAGLEV, Plan.UNDERTRAIN -> g.rail.stale()
             Plan.STARGATE, Plan.HANGAR, Plan.TURRET, Plan.SHIELDSPIRE -> g.stars.built(b)
             Plan.SHOP -> g.biz.open()
+            Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.GOLEMWORKS, Plan.WEATHERSPIRE, Plan.ELEVATOR, Plan.SIGNAL, Plan.SKYISLE -> if (!g.towns.stranger) g.works.built(b)
             Plan.HOMESTEAD -> g.tip("homestead", if (g.love.spouse != null) "Your house is finished! You and ${g.love.spouse!!.first} live here now." else "Your own house! If you marry, this is where you'll live, and where children will grow up.")
             else -> {}
         }
