@@ -1616,7 +1616,7 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
                 Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home" + (if (g.towns.others.isEmpty()) "" else g.towns.main()?.let { " to ${it.name}" } ?: ""), color = Bone) }
+                OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home" + (if (g == null || g.towns.others.isEmpty()) "" else g.towns.main()?.let { " to ${it.name}" } ?: ""), color = Bone) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Helpful tips", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.tipsOn, onCheckedChange = { vm.changeTips(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Step-by-step guide (the ➜ line on the camp card)", color = Bone, modifier = Modifier.weight(1f)); Switch(checked = vm.guideOn, onCheckedChange = { vm.changeGuide(it) }) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
