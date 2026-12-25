@@ -1176,7 +1176,7 @@ class Game(val homeSeed: Int) {
         // one hold does one kind of thing: picking up a stone won't go on to cut the grass behind it
         val grp = mineGroup(ray.block)
         if (mineLatch == 0) mineLatch = grp else if (mineLatch != grp) { mineT = 0f; return }
-        val d = B.def(ray.block)
+        val d = B.def(if (timber.odd(ray.block) && timber.timber(ray.x, ray.y, ray.z, ray.block)) B.LOG else ray.block)
         if (!d.breakable) { mineT = 0f; return }
         if (keepsafe(ray.x, ray.y, ray.z, ray.block)) { mineT = 0f; return }
         // the best tool you carry does the work, whatever is in your hand
@@ -1345,9 +1345,9 @@ class Game(val homeSeed: Int) {
         val id = world.get(x, y, z)
         if (id <= 0) return
         if (id == B.LOOSE_STONES || id == B.FALLEN_BRANCH) { pickAt = System.currentTimeMillis(); pickX = x; pickZ = z }
-        val grew = (Timber.trunk[id] || Timber.crown[id]) && !isEdit(x, y, z)
+        val set = timber.planted(x, y, z); val grew = !set && timber.grew(x, y, z, id); val wood = grew && timber.timber(x, y, z, id)
         if (!world.set(x, y, z, B.AIR)) return
-        if (grew) timber.cut(x, y, z, player.x, player.z)
+        if (grew) timber.cut(x, y, z, player.x, player.z, whole = wood) else if (set) timber.cutPlanted(x, y, z, player.x, player.z)
         lights.remove(pack(x, y, z)); marks.remove(pack(x, y, z))
         sound(if (id == B.URN) Sfx.URN else Sfx.BREAK, x + 0.5f, z + 0.5f)
         if (id == B.HEARTH && hasHome && x == homeX && y == homeY && z == homeZ) { hasHome = false; say("Your Hearth goes cold. Your people will wait for a new one.") }
@@ -1355,6 +1355,7 @@ class Game(val homeSeed: Int) {
         // a chest spills its contents
         if (id == B.CHEST) chestAt(x, y, z)
         chests.remove(pack(x, y, z))?.let { c -> for (i in 0 until c.size) if (c.counts[i] > 0) give(c.ids[i], c.counts[i], false, c.meta[i], c.wear[i]) }
+        if (wood && timber.odd(id)) { give(B.LOG, 1, true); return }
         if (!drop) { say("Too hard. You need a better pick."); return }
         val d = B.def(id)
         // the other half of a door comes away too
@@ -3596,8 +3597,8 @@ class Game(val homeSeed: Int) {
             val force = j.size > 4 && (j[3] != B.AIR || (cur > 0 && B.def(cur).breakable && !B.def(cur).interact && cur != B.HEARTH))
             if (cur >= 0 && (force || B.def(cur).replaceable || cur == B.AIR || cur == B.LEAVES || cur == B.VIOLET_LEAVES || (j[3] == B.AIR && !B.def(cur).interact && cur != B.HEARTH && B.def(cur).breakable))) {
                 if (force && cur > 0 && B.def(cur).interact) continue
-                val grew = cur > 0 && (Timber.trunk[cur] || Timber.crown[cur]) && !isEdit(j[0], j[1], j[2])
-                world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
+                val grew = timber.grew(j[0], j[1], j[2], cur); val wood = grew && timber.timber(j[0], j[1], j[2], cur)
+                world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true, wood); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
                 if (B.light[j[3]] > 0) lights.add(pack(j[0], j[1], j[2]))
                 if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(Sfx.PLACE, j[0].toFloat(), j[2].toFloat())
             }
@@ -4086,7 +4087,7 @@ class Game(val homeSeed: Int) {
     private fun publishHud(dt: Float) {
         val tm = targetMob ?: rangedMob
         val target = tm?.let { wild.label(it) ?: "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
-            ?: if (ray.hit) B.def(ray.block).name else if (ray.water) "Water" else ""
+            ?: if (ray.hit) (if (timber.odd(ray.block) && timber.timber(ray.x, ray.y, ray.z, ray.block)) (if (ray.block == B.BASALT) "Burnt tree" else "Watching tree") else B.def(ray.block).name) else if (ray.water) "Water" else ""
         val t = time
         val hours = ((t * 24 + 6) % 24); val hh = hours.toInt(); val mm = ((hours - hh) * 60).toInt()
         val place = deep.floor?.let { "The Deep, floor ${it.depth}" } ?: worlds.placeName() ?: Sanctum.near(seed, floor(player.x).toInt(), floor(player.z).toInt())?.let { if (player.y < Sanctum.FY + 8) "Sanctum, tier ${it.tier + 1}" else null }

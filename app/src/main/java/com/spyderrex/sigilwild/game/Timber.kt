@@ -1,7 +1,9 @@
 package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
+import com.spyderrex.sigilwild.engine.Biome
 import com.spyderrex.sigilwild.engine.Chunk
+import com.spyderrex.sigilwild.engine.WorldKind
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -31,40 +33,79 @@ class Timber(private val g: Game) {
         private const val HANG = 5
         private val SIDES = arrayOf(intArrayOf(1, 0, 0), intArrayOf(-1, 0, 0), intArrayOf(0, 1, 0), intArrayOf(0, -1, 0), intArrayOf(0, 0, 1), intArrayOf(0, 0, -1))
     }
-    private fun wild(x: Int, y: Int, z: Int) = !g.isEdit(x, y, z)
-    private fun wood(x: Int, y: Int, z: Int): Boolean { val id = g.world.get(x, y, z); return id > 0 && trunk[id] && wild(x, y, z) }
+    private fun wild(x: Int, y: Int, z: Int) = garden || !g.isEdit(x, y, z)
+    /** While a tree somebody planted is coming down. */
+    private var garden = false
+    /** A tree set out by hand, in a park or on a terrace: a trunk standing clear, with a crown on top of it. Not a post, a wall or a pergola. */
+    fun planted(x: Int, y: Int, z: Int): Boolean {
+        val id = g.world.get(x, y, z); if (id <= 0 || !trunk[id] || !g.isEdit(x, y, z)) return false
+        val seen = HashSet<Long>(); val q = ArrayDeque<IntArray>(); q += intArrayOf(x, y, z); val w = ArrayList<IntArray>()
+        while (q.isNotEmpty()) { val c = q.removeFirst(); if (!seen.add(Game.pack(c[0], c[1], c[2]))) continue; val b = g.world.get(c[0], c[1], c[2]); if (b <= 0 || !trunk[b]) continue; w += c; if (w.size > 14) return false; for (dy in -1..1) for (dz in -1..1) for (dx in -1..1) q += intArrayOf(c[0] + dx, c[1] + dy, c[2] + dz) }
+        for (c in w) for (d in SIDES) { if (d[1] != 0) continue; val b = g.world.get(c[0] + d[0], c[1], c[2] + d[2]); if (b > 0 && B.solid[b] && !trunk[b] && !crown[b] && b != B.FENCE) return false }
+        val top = w.maxOf { it[1] }; if (top == w.minOf { it[1] }) return false
+        var n = 0; for (c in w) if (c[1] == top) for (dy in 0..1) for (dz in -1..1) for (dx in -1..1) { val b = g.world.get(c[0] + dx, top + dy, c[2] + dz); if (b > 0 && crown[b]) n++ }; return n >= 2
+    }
+    fun cutPlanted(x: Int, y: Int, z: Int, bx: Float, bz: Float) { garden = true; try { cut(x, y, z, bx, bz) } finally { garden = false } }
+    private fun wood(x: Int, y: Int, z: Int): Boolean = timber(x, y, z, g.world.get(x, y, z))
     /** Does this piece of trunk reach the ground, straight down through itself? */
-    private fun rooted(x: Int, y: Int, z: Int): Boolean { var yy = y; while (yy > 0) { val id = g.world.get(x, yy - 1, z); if (id < 0) return true; if (trunk[id] && wild(x, yy - 1, z)) { yy--; continue }; return B.solid[id] && !crown[id] }; return true }
+    private fun rooted(x: Int, y: Int, z: Int): Boolean { var yy = y; while (yy > 0) { val id = g.world.get(x, yy - 1, z); if (id < 0) return true; if (timber(x, yy - 1, z, id)) { yy--; continue }; return B.solid[id] && !crown[id] }; return true }
 
-    /** A piece of trunk is gone from here. `by`: who cut it, so it falls the other way. `keep`: the town has the wood. */
-    fun cut(x: Int, y: Int, z: Int, bx: Float, bz: Float, keep: Boolean = false) {
-        // everything above that no longer stands on anything
-        val seen = HashSet<Long>(); val logs = ArrayList<IntArray>(); val q = ArrayDeque<IntArray>()
-        for (d in SIDES) q += intArrayOf(x + d[0], y + d[1], z + d[2]); for (dz in -1..1) for (dx in -1..1) if (dx != 0 || dz != 0) q += intArrayOf(x + dx, y + 1, z + dz)
-        while (q.isNotEmpty() && logs.size < 90) { val c = q.removeFirst(); if (!seen.add(Game.pack(c[0], c[1], c[2])) || abs(c[0] - x) > 6 || abs(c[2] - z) > 6 || !wood(c[0], c[1], c[2]) || rooted(c[0], c[1], c[2])) continue
-            logs += intArrayOf(c[0], c[1], c[2], g.world.get(c[0], c[1], c[2])); for (d in SIDES) q += intArrayOf(c[0] + d[0], c[1] + d[1], c[2] + d[2]); for (dz in -1..1) for (dx in -1..1) q += intArrayOf(c[0] + dx, c[1] + 1, c[2] + dz) }
+    /** What a block is to a tree: 1 its wood, 2 its crown, 0 nothing. The burnt trees of the Ashlands are trees too, whatever they've turned into, and so are the ones that look back at you. */
+    private fun part(x: Int, y: Int, z: Int, id: Int): Int = when {
+        id <= 0 -> 0; trunk[id] -> 1
+        id == B.LEAVES -> if (g.world.get(x, y - 1, z) == B.WATER) 0 else 2      // lily pads
+        crown[id] -> 2
+        id == B.BASALT -> if (burnt(x, y, z)) 1 else 0
+        id == B.FLESH || id == B.EYE -> if (g.worlds.planet?.kind != WorldKind.WATCHER || y <= g.world.gen.height(x, z)) 0 else if (id == B.EYE) 2 else if (soft(x + 1, y, z) || soft(x - 1, y, z) || soft(x, y, z + 1) || soft(x, y, z - 1)) 2 else 1
+        else -> 0 }
+    private fun soft(x: Int, y: Int, z: Int): Boolean { val b = g.world.get(x, y, z); return b == B.FLESH || b == B.EYE }
+    private fun burnt(x: Int, y: Int, z: Int): Boolean { if (g.worlds.away || g.deep.active || y <= 30) return false; val h = g.world.gen.height(x, z); return y > h && y < h + 9 && g.world.gen.biome(x, z, h) == Biome.ASHLANDS }
+    /** Is this part of something that grew: a trunk, or the crown of one? */
+    fun grew(x: Int, y: Int, z: Int, id: Int) = part(x, y, z, id) > 0 && wild(x, y, z)
+    fun timber(x: Int, y: Int, z: Int, id: Int) = part(x, y, z, id) == 1 && wild(x, y, z)
+    /** Wood that isn't sold as wood by its look: burnt trunks, soft ones. */
+    fun odd(id: Int) = id == B.BASALT || id == B.FLESH
+
+    /** A piece of trunk is gone from here, and the whole tree comes down with it: what's above the cut, the stump, and every side of a thick one. `by`: who cut it, so it falls the other way. `keep`: the town has the wood. */
+    fun cut(x: Int, y: Int, z: Int, bx: Float, bz: Float, keep: Boolean = false, whole: Boolean = true) {
+        val seen = HashSet<Long>(); var logs = ArrayList<IntArray>(); val q = ArrayDeque<IntArray>(); val here = Game.pack(x, y, z)
+        if (whole) {
+            fun round(c: IntArray) { for (dy in -1..1) for (dz in -1..1) for (dx in -1..1) if (dx != 0 || dy != 0 || dz != 0) q += intArrayOf(c[0] + dx, c[1] + dy, c[2] + dz) }
+            round(intArrayOf(x, y, z)); val wide = HashMap<Int, Int>(); wide[y] = 1
+            while (q.isNotEmpty() && logs.size < 170) { val c = q.removeFirst(); if (!seen.add(Game.pack(c[0], c[1], c[2])) || abs(c[0] - x) > 6 || abs(c[2] - z) > 6 || !wood(c[0], c[1], c[2])) continue; logs += intArrayOf(c[0], c[1], c[2], g.world.get(c[0], c[1], c[2])); wide.merge(c[1], 1, Int::plus); round(c) }
+            // a wall of logs isn't a tree: only what's left hanging comes down
+            if (logs.size >= 170 || wide.values.max() > 6) { seen.clear(); q.clear(); logs = hanging(x, y, z, seen, q) }
+        } else logs = hanging(x, y, z, seen, q)
         val gone = HashSet<Long>(); for (l in logs) gone += Game.pack(l[0], l[1], l[2])
-        val top = logs.maxOfOrNull { it[1] } ?: y; val leaves = loose(x, (y + top) / 2, z, (top - y) / 2 + 6, gone)
+        val top = max(y, logs.maxOfOrNull { it[1] } ?: y); val low = min(y, logs.minOfOrNull { it[1] } ?: y); val leaves = loose(x, (low + top) / 2, z, (top - low) / 2 + 6, gone, if (whole) here else 0L, whole)
         if (logs.isEmpty() && leaves.isEmpty()) return
         fall(x, y, z, logs, leaves, bx, bz, keep)
     }
-    /** Leaves around here that hang from nothing. */
-    private fun loose(x: Int, y: Int, z: Int, up: Int, gone: Set<Long>): List<IntArray> {
-        val r = 11; val h = min(16, up + HANG); val n = 2 * r + 1; val m = 2 * h + 1; val step = ByteArray(n * n * m) { -1 }; val q = ArrayDeque<Int>()
+    /** Everything above that no longer stands on anything. */
+    private fun hanging(x: Int, y: Int, z: Int, seen: HashSet<Long>, q: ArrayDeque<IntArray>): ArrayList<IntArray> {
+        val logs = ArrayList<IntArray>(); for (d in SIDES) q += intArrayOf(x + d[0], y + d[1], z + d[2]); for (dz in -1..1) for (dx in -1..1) if (dx != 0 || dz != 0) q += intArrayOf(x + dx, y + 1, z + dz)
+        while (q.isNotEmpty() && logs.size < 90) { val c = q.removeFirst(); if (!seen.add(Game.pack(c[0], c[1], c[2])) || abs(c[0] - x) > 6 || abs(c[2] - z) > 6 || !wood(c[0], c[1], c[2]) || rooted(c[0], c[1], c[2])) continue
+            logs += intArrayOf(c[0], c[1], c[2], g.world.get(c[0], c[1], c[2])); for (d in SIDES) q += intArrayOf(c[0] + d[0], c[1] + d[1], c[2] + d[2]); for (dz in -1..1) for (dx in -1..1) q += intArrayOf(c[0] + dx, c[1] + 1, c[2] + dz) }
+        return logs
+    }
+    /** Leaves around here that hang from nothing, or that belonged to this tree sooner than to the one beside it. */
+    private fun loose(x: Int, y: Int, z: Int, up: Int, gone: Set<Long>, stump: Long, whole: Boolean): List<IntArray> {
+        val r = 11; val h = min(16, up + HANG); val n = 2 * r + 1; val m = 2 * h + 1; val step = ByteArray(n * n * m) { -1 }; val mine = ByteArray(n * n * m) { -1 }; val q = ArrayDeque<Int>(); val p = ArrayDeque<Int>()
         fun at(dx: Int, dy: Int, dz: Int) = ((dy + h) * n + dz + r) * n + dx + r
         val id = ByteArray(n * n * m); var any = false
-        for (dy in -h..h) for (dz in -r..r) for (dx in -r..r) { val b = g.world.get(x + dx, y + dy, z + dz); if (b <= 0) continue; val k = at(dx, dy, dz)
-            if (trunk[b] && Game.pack(x + dx, y + dy, z + dz) !in gone) { step[k] = 0; q += k } else if (crown[b]) { id[k] = b.toByte(); any = true } }
+        for (dy in -h..h) for (dz in -r..r) for (dx in -r..r) { val key = Game.pack(x + dx, y + dy, z + dz); val k = at(dx, dy, dz); if (key == stump && whole) { mine[k] = 0; p += k; continue }; val b = g.world.get(x + dx, y + dy, z + dz); if (b <= 0) continue
+            if (key in gone) { mine[k] = 0; p += k } else if (trunk[b]) { step[k] = 0; q += k } else when (part(x + dx, y + dy, z + dz, b)) { 1 -> { step[k] = 0; q += k }; 2 -> { id[k] = b.toByte(); any = true } } }
         if (!any) return emptyList()
-        while (q.isNotEmpty()) { val k = q.removeFirst(); val s = step[k]; if (s >= HANG) continue; val dx = k % n - r; val dz = k / n % n - r; val dy = k / (n * n) - h
-            for (ey in -1..1) for (ez in -1..1) for (ex in -1..1) { val a = dx + ex; val b = dy + ey; val c = dz + ez; if (abs(a) > r || abs(b) > h || abs(c) > r) continue; val o = at(a, b, c); if (id[o].toInt() != 0 && step[o] < 0) { step[o] = (s + 1).toByte(); q += o } } }
+        fun spread(q: ArrayDeque<Int>, step: ByteArray) { while (q.isNotEmpty()) { val k = q.removeFirst(); val s = step[k]; if (s >= HANG) continue; val dx = k % n - r; val dz = k / n % n - r; val dy = k / (n * n) - h
+            for (ey in -1..1) for (ez in -1..1) for (ex in -1..1) { val a = dx + ex; val b = dy + ey; val c = dz + ez; if (abs(a) > r || abs(b) > h || abs(c) > r) continue; val o = at(a, b, c); if (id[o].toInt() != 0 && step[o] < 0) { step[o] = (s + 1).toByte(); q += o } } } }
+        spread(q, step); if (whole) spread(p, mine)
         val out = ArrayList<IntArray>(); val e = r - HANG
-        for (dy in -h..h) for (dz in -e..e) for (dx in -e..e) { val k = at(dx, dy, dz); if (id[k].toInt() != 0 && step[k] < 0 && wild(x + dx, y + dy, z + dz)) out += intArrayOf(x + dx, y + dy, z + dz, id[k].toInt()) }
+        for (dy in -h..h) for (dz in -e..e) for (dx in -e..e) { val k = at(dx, dy, dz); if (id[k].toInt() != 0 && (step[k] < 0 || mine[k] in 0..step[k]) && wild(x + dx, y + dy, z + dz)) out += intArrayOf(x + dx, y + dy, z + dz, id[k].toInt()) }
         return out
     }
     private fun fall(x: Int, y: Int, z: Int, logs: List<IntArray>, leaves: List<IntArray>, bx: Float, bz: Float, keep: Boolean) {
         for (l in logs) g.world.set(l[0], l[1], l[2], B.AIR); for (l in leaves) g.world.set(l[0], l[1], l[2], B.AIR)
-        val n = logs.groupBy { it[3] }.mapValues { it.value.size }
+        val n = logs.groupBy { if (odd(it[3])) B.LOG else it[3] }.mapValues { it.value.size }
         if (keep) { for ((id, k) in n) g.stockpile.add(id, k) }
         val low = logs.minOfOrNull { it[1] } ?: y; val far = g.dist2(x + 0.5f, z + 0.5f, g.player.x, g.player.z) > 60f * 60f
         if (far) { if (!keep) spill(x + 0.5f, low.toFloat(), z + 0.5f, 0f, 0f, logs, leaves); return }
@@ -79,17 +120,19 @@ class Timber(private val g: Game) {
         val cr = if (leaves.size <= 64) leaves else leaves.filterIndexed { i, _ -> i * 64 / leaves.size != (i - 1) * 64 / leaves.size || i == 0 }
         fun turn(l: IntArray): IntArray { val ox = l[0] - x; val oz = l[2] - z; return intArrayOf(ox * dx + oz * dz, l[1] - low, -ox * dz + oz * dx, l[3]) }
         falling += Falling(x + 0.5f, low.toFloat(), z + 0.5f, k * (PI / 2).toFloat(), logs.map(::turn).toTypedArray(), cr.map(::turn).toTypedArray(), if (logs.isEmpty()) -1f else max(0.5f, stop), tall)
-        if (logs.isNotEmpty()) { g.sound(Sfx.BREAK, x + 0.5f, z + 0.5f, 0.55f); if (!keep) g.tip("timber", "Timber! Cut through a trunk and the whole tree comes down, away from you. Walk along it to gather the logs.") }
+        if (logs.isNotEmpty()) { g.sound(Sfx.BREAK, x + 0.5f, z + 0.5f, 0.55f); if (!keep) g.tip("timber", "Timber! Cut through a trunk anywhere and the whole tree comes down, away from you, whatever kind it is. Walk along it to gather the logs.") }
         if (keep) kept += falling.last()
         real[falling.last()] = logs to leaves
     }
     private val kept = HashSet<Falling>(); private val real = HashMap<Falling, Pair<List<IntArray>, List<IntArray>>>()
     /** What's left once it's down: wood along the length of it, a few sticks, and whatever the crown was hiding. */
     private fun spill(x: Float, y: Float, z: Float, dx: Float, dz: Float, logs: List<IntArray>, leaves: List<IntArray>) {
-        for ((id, l) in logs.groupBy { it[3] }) { val heaps = min(4, (l.size + 1) / 2).coerceAtLeast(1); var left = l.size
+        if (logs.isNotEmpty() && logs[0][3] == B.BASALT) lay(x + dx, y, z + dz, I.COAL, 1 + logs.size / 4)
+        for ((id, l) in logs.groupBy { if (odd(it[3])) B.LOG else it[3] }) { val heaps = min(4, (l.size + 1) / 2).coerceAtLeast(1); var left = l.size
             for (h in 0 until heaps) { val n = if (h == heaps - 1) left else l.size / heaps; left -= n; if (n <= 0) continue; val d = (h + 0.6f) * l.size / heaps; lay(x + dx * d, y, z + dz * d, id, n) } }
         val f = leaves.size; val tall = logs.size.toFloat(); if (f == 0) return; val caps = leaves[0][3] == B.CAP_RED || leaves[0][3] == B.CAP_BLUE
         if (caps) lay(x + dx * tall, y, z + dz * tall, leaves[0][3], max(1, f / 3)) else { val s = f / 14 + (if (g.rnd.nextFloat() < 0.5f) 1 else 0); if (s > 0) lay(x + dx * tall * 0.9f, y, z + dz * tall * 0.9f, I.STICK, s) }
+        val eyes = leaves.count { it[3] == B.EYE }; if (eyes > 0) lay(x + dx * tall, y, z + dz * tall, B.EYE, min(3, eyes))
         if (leaves[0][3] == B.VIOLET_LEAVES && g.rnd.nextFloat() < 0.35f) lay(x + dx * tall, y, z + dz * tall, I.GLIMMER, 1)
     }
     private fun lay(x: Float, y: Float, z: Float, id: Int, n: Int) {
@@ -112,7 +155,7 @@ class Timber(private val g: Game) {
         val c = cos(f.yaw); val s = sin(f.yaw); if (f.stop < 0f) return floatArrayOf(f.x + l[0] * c - l[2] * s, f.y + l[1] + 0.5f - f.a, f.z + l[0] * s + l[2] * c)
         val h = l[1] + 0.5f; val u = l[0] * cos(f.a) + h * sin(f.a); val v = h * cos(f.a) - l[0] * sin(f.a); return floatArrayOf(f.x + u * c - l[2] * s, f.y + v, f.z + u * s + l[2] * c)
     }
-    private fun tone(id: Int): Int = when (id) { B.LEAVES -> { val t = g.seasonTints; (0xFF shl 24) or ((0x4E * t[0]).toInt().coerceAtMost(255) shl 16) or ((0x86 * t[1]).toInt().coerceAtMost(255) shl 8) or (0x34 * t[2]).toInt().coerceAtMost(255) }; B.VIOLET_LEAVES -> 0xFF8A5AC8.toInt(); B.BLOSSOM_LEAVES -> 0xFFF2B4CC.toInt(); B.CAP_RED -> 0xFFC8483A.toInt(); B.CAP_BLUE -> 0xFF4A6AC8.toInt(); B.PALE_LOG -> 0xFFD8D0C0.toInt(); B.STEM -> 0xFFE0D4BC.toInt(); B.CACTUS -> 0xFF4E8A4A.toInt(); else -> 0xFF6E4E30.toInt() }
+    private fun tone(id: Int): Int = when (id) { B.BASALT -> 0xFF3A3436.toInt(); B.FLESH -> 0xFFD08078.toInt(); B.EYE -> 0xFFF4ECE0.toInt(); B.LEAVES -> { val t = g.seasonTints; (0xFF shl 24) or ((0x4E * t[0]).toInt().coerceAtMost(255) shl 16) or ((0x86 * t[1]).toInt().coerceAtMost(255) shl 8) or (0x34 * t[2]).toInt().coerceAtMost(255) }; B.VIOLET_LEAVES -> 0xFF8A5AC8.toInt(); B.BLOSSOM_LEAVES -> 0xFFF2B4CC.toInt(); B.CAP_RED -> 0xFFC8483A.toInt(); B.CAP_BLUE -> 0xFF4A6AC8.toInt(); B.PALE_LOG -> 0xFFD8D0C0.toInt(); B.STEM -> 0xFFE0D4BC.toInt(); B.CACTUS -> 0xFF4E8A4A.toInt(); else -> 0xFF6E4E30.toInt() }
     fun color(id: Int): Long = tone(id).toLong() and 0xFFFFFFL
     private fun leaf(f: Falling, k: Float) { val l = f.crown[g.rnd.nextInt(f.crown.size)]; val p = at(f, l); g.particles.add(Particle(p[0] + g.rnd.nextFloat() - 0.5f, p[1], p[2] + g.rnd.nextFloat() - 0.5f, g.rnd.nextFloat() * 2 - 1, g.rnd.nextFloat() * 1.5f * k, g.rnd.nextFloat() * 2 - 1, 1.1f + g.rnd.nextFloat() * 0.9f, tone(l[3]), 0.09f, 2.6f)) }
     private fun crash(f: Falling) {
@@ -136,7 +179,7 @@ class Timber(private val g: Game) {
         tick -= dt; if (tick > 0f || falling.size > 2) return; tick = 0.4f
         if (lastWorld !== g.world) { lastWorld = g.world; done.clear(); todo.clear() }
         if (g.underground || g.deep.active) return
-        if (todo.isNotEmpty()) { val c = todo.removeFirst(); if (g.world.ready(c[0] - 12, c[2] - 12) && g.world.ready(c[0] + 12, c[2] + 12) && g.world.ready(c[0] + 12, c[2] - 12) && g.world.ready(c[0] - 12, c[2] + 12) && g.world.get(c[0], c[1], c[2]) == B.AIR) cut(c[0], c[1], c[2], g.player.x, g.player.z); return }
+        if (todo.isNotEmpty()) { val c = todo.removeFirst(); if (g.world.ready(c[0] - 12, c[2] - 12) && g.world.ready(c[0] + 12, c[2] + 12) && g.world.ready(c[0] + 12, c[2] - 12) && g.world.ready(c[0] - 12, c[2] + 12) && g.world.get(c[0], c[1], c[2]) == B.AIR) cut(c[0], c[1], c[2], g.player.x, g.player.z, whole = false); return }
         val px = floor(g.player.x / 16f).toInt(); val pz = floor(g.player.z / 16f).toInt()
         for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(px + dx, pz + dz); if (k in done || g.world.chunk(px + dx, pz + dz)?.generated != true) continue; done += k
             val e = g.world.edits[k] ?: continue

@@ -251,7 +251,7 @@ class Roads(private val g: Game) {
     }
     internal fun clear(x: Int, y: Int, z: Int) {
         if (!g.world.ready(x, z)) { if (y <= g.world.gen.height(x, z) || g.world.edits[Chunk.key(x shr 4, z shr 4)]?.containsKey(Chunk.idx(x and 15, y, z and 15)) == true) g.folk.lay(x, y, z, B.AIR); return }
-        val b = g.world.get(x, y, z); if (b <= 0) return; val grew = (Timber.trunk[b] || Timber.crown[b]) && !g.isEdit(x, y, z); g.folk.lay(x, y, z, B.AIR); if (grew && Timber.trunk[b]) g.timber.cut(x, y, z, x + 0.5f - g.rnd.nextInt(-1, 2), z + 0.2f, true)
+        val b = g.world.get(x, y, z); if (b <= 0) return; val grew = g.timber.timber(x, y, z, b); g.folk.lay(x, y, z, B.AIR); if (grew) g.timber.cut(x, y, z, x + 0.5f - g.rnd.nextInt(-1, 2), z + 0.2f, true)
     }
 
     // ------------------------------------------------------------------ kept in the save

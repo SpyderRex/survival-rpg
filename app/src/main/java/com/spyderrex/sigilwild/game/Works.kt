@@ -413,11 +413,11 @@ class Works(private val g: Game) {
             if (c.t <= 0f) { i.remove(); boom(c) } }
     }
     private fun boom(c: Charge) {
-        val got = HashMap<Int, Int>(); val p = g.player; g.sound(Sfx.THUNDER, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
+        val got = HashMap<Int, Int>(); val trees = ArrayList<IntArray>(); val p = g.player; g.sound(Sfx.THUNDER, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
         for (dy in -3..3) for (dz in -3..3) for (dx in -3..3) { if (dx * dx + dy * dy + dz * dz > 10) continue; val x = c.x + dx; val y = c.y + dy; val z = c.z + dz; if (y <= 1) continue; val b = g.world.get(x, y, z); if (b <= 0 || b == B.WATER || b == B.LAVA) continue; val d = B.def(b); if (!d.breakable || g.isEdit(x, y, z) || g.keepsafe(x, y, z, b) || g.roads.on(x, z)) continue
-            g.world.set(x, y, z, B.AIR); val q = if (d.drop == 0) b else d.drop; if (q > 0) got.merge(q, 1, Int::plus) }
+            if (g.timber.timber(x, y, z, b)) trees += intArrayOf(x, y, z); g.world.set(x, y, z, B.AIR); val q = if (d.drop == 0) b else d.drop; if (q > 0) got.merge(q, 1, Int::plus) }
         for (k in 0 until 40) { val a = r.nextFloat() * 6.283f; val v = 2f + r.nextFloat() * 6f; g.particles.add(Particle(c.x + 0.5f, c.y + 0.8f, c.z + 0.5f, cos(a) * v, 2f + r.nextFloat() * 6f, sin(a) * v, 1f + r.nextFloat() * 0.5f, if (k % 3 == 0) 0xFFFFB040.toInt() else 0xFF8A8078.toInt(), 0.16f, if (k % 3 == 0) 2f else 9f, k % 3 == 0)) }
-        for ((id, n) in got.entries.sortedByDescending { it.value }.take(5)) g.give(id, n); g.bump("blasts")
+        for ((id, n) in got.entries.sortedByDescending { it.value }.take(5)) g.give(id, n); for (t in trees) g.timber.cut(t[0], t[1], t[2], c.x + 0.5f, c.z + 0.5f); g.bump("blasts")
         for (m in g.mobs) if (!m.dead && m.type.hostile && g.dist2(m.x, m.z, c.x + 0.5f, c.z + 0.5f) < 25f && abs(m.y - c.y) < 4f) { m.hp -= 45 + g.level * 2; m.hurt = 0.4f; if (m.hp <= 0) g.kill(m) }
         if (g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f) < 12f && abs(p.y - c.y) < 4f) { g.hp = max(1f, g.hp - 22f); g.hurtFlashAsk = true; g.sound(Sfx.HURT); g.say("You were told about standing back.") }
     }
