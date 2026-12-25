@@ -72,7 +72,7 @@ class Works(private val g: Game) {
             listOf("Penny Bottom", "Green Kettle", "The Verdigris", "Kettle's End", "Bellmetal"), listOf("Winking Bend", "Fool's Elbow", "The Shallows", "Goldtooth", "Miller's Luck"),
             listOf("The Black Spring", "Greasy Tom", "Old Slow", "Midnight Pool", "Tarkettle"), listOf("The Blue Candle", "Whistling Jack", "The Long Breath", "Saint's Kettle", "Hush"),
             listOf("The Hum", "Seven Notes", "Starwell", "The Low Choir", "Morning Glass"))
-        val need = floatArrayOf(1f, 1.6f, 3f, 4.5f)
+        val need = floatArrayOf(0.5f, 1.4f, 3f, 4.5f)
         val times = floatArrayOf(0f, 1f, 2f, 4f, 7f)
         /** What's near a first town, and how far off to start looking for it. */
         private val near = listOf(Ore.STONE to 205, Ore.COAL to 225, Ore.TIMBER to 210, Ore.IRON to 245, Ore.RIVER to 200, Ore.OIL to 290, Ore.COPPER to 280, Ore.AETHER to 310, Ore.GAS to 340, Ore.COAL to 420, Ore.IRON to 460, Ore.OIL to 480, Ore.RIVER to 400, Ore.GAS to 540, Ore.STONE to 520, Ore.COPPER to 560, Ore.AETHER to 580, Ore.TIMBER to 520, Ore.OIL to 700, Ore.COAL to 720)
@@ -386,7 +386,7 @@ class Works(private val g: Game) {
         beat -= dt; if (beat <= 0f) { beat = 0.8f; raise(); val p = g.player; if (raid != null) dusk()
             for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.aloft) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
  }
-        grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f }
+        grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f; if (digs.size > 3 && digs.none { it.known }) prospect() }
         tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.12f else 6f }
         hum -= dt; if (hum <= 0f) { hum = 1.7f; digs.filter { it.stage >= 2 }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }?.takeIf { g.dist2(it.cx, it.cz, g.player.x, g.player.z) < 38f * 38f && !g.underground }?.let { g.sound(Sfx.STEP_HARD, it.cx, it.cz, 0.35f + it.ore.ordinal * 0.03f) } }
     }

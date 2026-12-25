@@ -80,6 +80,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -269,7 +270,7 @@ private fun PlayLayer(vm: GameVM) {
             QuestTracker(vm, hud)
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
-        vm.unfolded?.let { Unfolded(vm, hud, it, Modifier.align(Alignment.TopStart).statusBarsPadding()) }
+        vm.unfolded?.let { Unfolded(vm, hud, it, Modifier.align(Alignment.TopStart).zIndex(5f).statusBarsPadding()) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End) {
             TopButtons(vm, hud, Modifier)
             Spacer(Modifier.height(6.dp))

@@ -138,7 +138,7 @@ object Guide {
         if (got >= n) return null
         val need = n - got
         // raw things are gathered, never crafted; sticks come from fallen branches when any lie near
-        if (id in RAW) return gather(g, id, need)
+        if (id in RAW || g.works.makes(id) > 0 || !g.atCamp() && g.works.here && g.works.yard.count(id) >= need) return gather(g, id, need)
         if (id == B.MOONBLOOM && find(g, intArrayOf(B.MOONBLOOM), 40) != null) return gather(g, id, need)
         if (id == I.STICK && find(g, intArrayOf(B.FALLEN_BRANCH), 24) != null) return gather(g, id, need)
         // can it be made?
@@ -214,8 +214,8 @@ object Guide {
     private fun gather(g: Game, id: Int, need: Int): Step {
         val src = sourceOf(g, id)
         // no sense in swinging a pick at what somebody's already digging up by the wagonload
-        val day = g.works.makes(id); if (day > 0) { val had = g.works.yard.count(id); val t = g.towns.main()
-            if (had > 0 && !g.atCamp() && t != null) return Step("There are ${I.many(had, id)} in the Yard already: your people dig up $day a day. Go to any of your towns to use them.", "Show me", GO, t.cx, t.cz, name = t.name)
+        val day = g.works.makes(id); val had = if (g.works.here) g.works.yard.count(id) else 0; if (day > 0 || had >= need && !g.atCamp()) { val t = g.towns.main()
+            if (had > 0 && !g.atCamp() && t != null) return Step("There are ${I.many(had, id)} in the Yard already" + (if (day > 0) ", and your people bring in $day more a day" else "") + ". Go to any of your towns to use them.", "Show me", GO, t.cx, t.cz, name = t.name)
             return Step("You need ${I.many(need, id)} more. Your people bring in $day a day, so you can leave it to them" + (if (day * 3 >= need) ", and it won't be long." else ". Or: ${src.text.replaceFirstChar { it.lowercase() }.trimEnd('.')}."), null, NONE) }
         val label = "Gather ${I.many(need, id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
         if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }
