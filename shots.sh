@@ -8,11 +8,15 @@ sc() { adb shell am start -n $A --activity-single-top --es scene $1 >/dev/null; 
 adb shell am start -n $A; sleep 12
 sc start 8; sc play 60; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc closed 1; sc city 20; sc closed 1
 sc newtown 16; sc closed 1; sc say 1
-sc metro 22; sc closed 1; sc cities 4; shot 01_cities; adb shell input swipe 800 600 800 200 300; sleep 2; shot 02_cities2; sc closed 1
-sc hall 3; shot 03_hall; sc pick0 3; shot 04_question; sc pick1 3; shot 05_judged; sc closed 1
-sc pz0 3; shot 06_lamps; sc pz2 3; shot 07_runes; sc pz3 3; shot 08_thread; sc pz4 3; shot 09_square; sc pz5 2; shot 10_stones; sc pz7 3; shot 11_letters; sc pz9 2; shot 12_pairs; sc pzwin 3; shot 13_win; sc pzx 2
-sc street 8; shot 14_street; sc stone 3; shot 15_stone; sc map 4; shot 16_map; sc closed 1
-sc pit 8; shot 17_pit; sc climbout 3; shot 18_climb; sleep 4; shot 19_out; sc build 4; shot 20_build; sc say 1
+sc realmset 6; sc closed 1; sc realms 4; shot 01_realms; adb shell input swipe 800 600 800 150 300; sleep 2; shot 02_realms2; adb shell input swipe 800 600 800 150 300; sleep 2; shot 03_realms3; sc closed 1
+sc audience 3; shot 04_audience; sc closed 1; sc map 4; shot 05_map; sc closed 1
+sc lineup 3; shot 06_lineup; sleep 5
+sc capital 40; sc closed 1; shot 07_capital; sleep 6; shot 08_capital2; sc say 1
+sc gates 22; shot 09_gates; sc attack 5; sc face 1; shot 10_siege; sleep 3; sc face 1; shot 11_siege2; sc face 1; sc leave 6; sc closed 1
+sc beast3 18; sc closed 1; sc face 1; shot 12_hill; sleep 3; sc face 1; shot 13_hill2; sc leave 6; sc closed 1
+sc beast2 18; sc closed 1; sc face 1; shot 14_wyrm; sleep 4; sc face 1; shot 15_wyrm2; sc leave 6; sc closed 1
+sc beast1 16; sc closed 1; sc face 1; shot 16_brood; sc leave 6; sc closed 1
+sc beast0 16; sc closed 1; sc face 1; shot 17_horn; sc say 1
 adb logcat -d | grep SigilTest > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime" | tail -60 > shots/log.txt
 exit 0
