@@ -72,6 +72,24 @@ class MainActivity : ComponentActivity() {
             "ontheroof" -> g.post { val v = it.voyage; v.tier = 1; v.fuel = 9; v.at = 0L; it.stats["launches"] = 2; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.HOUSE }; v.x = b.x.toFloat(); v.z = b.cz; v.y = b.y + 5f }
             "atpad" -> g.post { val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.PAD }; it.player.x = b.cx; it.player.z = b.cz + 13f; it.player.y = it.world.surfaceY(it.player.x.toInt(), it.player.z.toInt()) + 1.2f; it.camYaw = -1.57f; it.camPitch = -0.3f }
             "camp" -> { vm.journalTab = 2; vm.openMenu(Menu.JOURNAL) }
+            "lines" -> g.post { for (t in listOf<com.spyderrex.sigilwild.game.Town?>(null) + it.towns.others) { val f = { for (nm in "WAYGATE SKYPORT MAGLEV UNDERTRAIN ARMORY".split(' ')) { val pl = com.spyderrex.sigilwild.game.Plan.valueOf(nm); if (it.buildings.none { b -> b.plan == pl }) it.folk.site(pl)?.let { s -> it.folk.raise(pl, s) } } }; if (t == null) f() else it.towns.visit(t) { f() } }; it.rail.stale(); val r = kotlin.random.Random(3); repeat(30) { q -> val (i, m) = com.spyderrex.sigilwild.game.Gear.loot(r, 3, 1, 1); if (q < 18) it.army.racks.add(i, 1, m) else it.inv.add(i, 1, m) } }
+            "tohome" -> g.post { it.dialog = null; it.reading = null; it.goHome() }
+            "gate" -> g.post { val b = it.travel.gateOf(null)!!; val f = it.travel.front(b, 7f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = -0.12f; it.time = 0.25f; it.dialog = null; it.reading = null }
+            "gate2" -> g.post { it.travel.gateDialog() }
+            "warp" -> g.post { val b = it.travel.gateOf(null)!!; it.player.x = b.cx; it.player.z = b.cz + 3f; it.dialog = null; it.travel.warp(it.towns.others[0]) }
+            "map" -> vm.openMenu(Menu.MAP)
+            "skim" -> g.post { it.dialog = null; it.reading = null; it.skim.call() }
+            "up" -> g.post { it.input.moveY = 0.9f; it.camPitch = -0.3f }
+            "stop" -> g.post { it.input.moveY = 0f }
+            "land" -> g.post { it.craft.land() }
+            "armory" -> g.post { it.goHome(); it.dialog = null; it.army.dialog() }
+            "train" -> g.post { it.dialog!!.options.first { o -> o.first.startsWith("Train") }.second(it) }
+            "racks" -> g.post { it.dialog!!.options.first { o -> o.first.startsWith("Look") }.second(it) }
+            "ride" -> g.post { it.dialog = null; it.reading = null; it.rail.go(it.towns.others[0], com.spyderrex.sigilwild.game.Plan.MAGLEV) }
+            "tube" -> g.post { it.dialog = null; it.reading = null; it.rail.go(it.towns.others[0], com.spyderrex.sigilwild.game.Plan.UNDERTRAIN) }
+            "station" -> g.post { val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.MAGLEV }; val f = it.travel.front(b, 14f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = 0.15f; it.dialog = null; it.reading = null }
+            "tree" -> g.post { it.dialog = null; it.reading = null; val px = it.player.x.toInt(); val pz = it.player.z.toInt(); var best: IntArray? = null; for (r in 0..60) for (dz in -r..r) for (dx in -r..r) if (best == null && (kotlin.math.abs(dx) == r || kotlin.math.abs(dz) == r)) for (y in 34..70) { val i = it.world.get(px + dx, y, pz + dz); if (i > 0 && com.spyderrex.sigilwild.game.Timber.trunk[i] && it.world.get(px + dx, y - 1, pz + dz).let { b -> b > 0 && !com.spyderrex.sigilwild.game.Timber.trunk[b] } && !it.isEdit(px + dx, y, pz + dz)) best = intArrayOf(px + dx, y, pz + dz) }
+                best?.let { b -> it.player.x = b[0] + 0.5f; it.player.z = b[2] + 7.5f; it.player.y = it.world.surfaceY(b[0], b[2] + 7) + 1.2f; it.camYaw = -1.57f; it.camPitch = 0f; it.breakBlock(b[0], b[1] + 1, b[2], true) } }
             "cities" -> { vm.journalTab = 9; vm.openMenu(Menu.JOURNAL) }
             "market" -> g.post { it.inv.add(I.SILVER, 40); it.worlds.trade(null, com.spyderrex.sigilwild.engine.Race.COGNI) }
             "backout" -> vm.leaveDialog()
