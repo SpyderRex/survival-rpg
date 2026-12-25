@@ -34,7 +34,7 @@ object Fleet {
             box(0f, 0.2f, 0f, 0.42f, 0.05f, 0.24f, 0f, wood); for (q in intArrayOf(-1, 1)) { box(0f, 0.36f, 0.24f * q, 0.42f, 0.13f, 0.03f, 0f, wood); box(0.42f * q, 0.4f, 0f, 0.03f, 0.2f, 0.24f, 0f, 0x6E4826L); box(0.3f * q, 0.07f, 0f, 0.05f, 0.05f, 0.32f, 0f, 0x6E4826L) }
             box(-0.05f, 0.33f, 0f, 0.33f, 0.07f, 0.19f, 0f, 0xE8DCC0L); if (c[3] > 0f) { box(-0.08f, 0.42f, 0f, 0.24f, 0.06f, 0.15f, 0f, 0xF2B4CCL); box(0.24f, 0.46f, 0f, 0.09f, 0.08f, 0.09f, 0f, 0xD8A880L); box(0.2f, 0.52f, 0f, 0.08f, 0.04f, 0.08f, 0f, 0x4A3020L) } else lit { for (k in 0 until 6) box(-0.25f + k * 0.1f, 0.43f, sin(k * 1.9f) * 0.05f, 0.05f, 0.02f, 0.02f, k * 0.7f, if (k % 2 == 0) 0xFFE8B0L else 0xFF9AB8L, 0.9f) } } }
         gates(g, camX, camZ, far); if (g.worlds.away) return
-        traffic(g, camX, camZ, far); for (t in g.rail.lines) track(g, t, camX, camZ, far)
+        carts(g, camX, camZ, far); traffic(g, camX, camZ, far); for (t in g.rail.lines) track(g, t, camX, camZ, far)
         if (g.rail.riding) for (c in 0..2) { val p = g.rail.car(c); fly(p[0], p[1], p[2], p[3], p[4], 0f, day(g), 1f); car(g, c, 0x2F6E9CL) }
     }
 
@@ -68,6 +68,32 @@ object Fleet {
         val o = g.towns.others; val hx = g.homeX + 0.5f; val hz = g.homeZ + 0.5f
         if (g.hasHome) town(hx, g.homeY, hz, Settlement.level(g), g.npcs.size, Game.pack(g.homeX, g.homeY, g.homeZ), o.minByOrNull { g.dist2(it.cx, it.cz, hx, hz) }?.let { floatArrayOf(it.cx, it.cz) })
         for (t in o) town(t.cx, t.y, t.cz, t.level, t.pop, t.key, if (g.hasHome) floatArrayOf(hx, hz) else null)
+    }
+
+    // ------------------------------------------------------------------ the roads, and the small suns
+    /** Carriages with nothing pulling them, back and forth along every finished road. */
+    private fun carts(g: Game, camX: Float, camZ: Float, far: Float) {
+        if (g.underground || g.deep.active) return; val t = now()
+        for (r in g.roads.all) { if (r.street || !r.done || r.n < 40) continue; val n = min(7, r.n / 90 + 1)
+            for (k in 0 until n) { val back = k % 2 == 1; val u = ((t * 4.6f + k * (r.n - 8f) / n * 1.0f + k * 37f) % (r.n - 8f)); val s = 4f + (if (back) r.n - 8f - u else u); val i = s.toInt().coerceIn(1, r.n - 3); if (g.dist2(r.x(i).toFloat(), r.z(i).toFloat(), camX, camZ) > far * far) continue
+                val q = s - i; fun at(o: Float): FloatArray { val v = (s + o).coerceIn(0f, r.n - 1.01f); val j = v.toInt(); val w = v - j; return floatArrayOf(r.x(j) + (r.x(j + 1) - r.x(j)) * w, r.z(j) + (r.z(j + 1) - r.z(j)) * w, r.h(j) + (r.h(j + 1) - r.h(j)) * w) }
+                val a = at(-3f); val b = at(3f); val p = at(0f); val dir = if (back) -1f else 1f; val yaw = atan2((b[1] - a[1]) * dir, (b[0] - a[0]) * dir); val y = (a[2] + b[2] + p[2]) / 3f + 1f
+                // each keeps to its own side
+                val x = p[0] + 0.5f - sin(yaw) * 1.05f; val z = p[1] + 0.5f + cos(yaw) * 1.05f; val near = g.dist2(x, z, g.player.x, g.player.z) < 5f && kotlin.math.abs(g.player.y - y) < 2f || g.dist2(x, z, g.camPos[0], g.camPos[2]) < 6f && kotlin.math.abs(g.camPos[1] - y) < 3f; if (near) continue
+                fly(x, y + 0.12f + sin(t * 3f + k) * 0.03f, z, yaw, atan2((b[2] - a[2]) * dir, 6f), 0f, max(0.35f, Models.lightAt(g, x, y + 1f, z)), 1f); cart(paints[(k * 5 + r.n) % paints.size], k % 3, g.daylight < 0.45f) } }
+        fun engine(b: Building) { if (b.plan != Plan.REACTOR || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > (far + 6f) * (far + 6f)) return
+            for (k in 0..2) { val tilt = 0.5f + k * 1.05f + t * (0.5f + k * 0.17f); begin(b.cx, b.y + 3.9f, b.cz, k * 1.05f + t * 0.3f, 1f, 0f, tilt, 1f); val rad = 2.1f + k * 0.55f; for (q in 0 until 18) { val a = q * 0.349f; box(cos(a) * rad, 0f, sin(a) * rad, 0.09f, 0.07f, rad * 0.19f, 0f, 0xD8A840L, 0.45f) } }
+            begin(b.cx, b.y + 3.9f, b.cz, t * 0.7f, 1f, 0f, t * 0.4f, 1f); val z = 0.86f + sin(t * 2.2f) * 0.05f; box(0f, 0f, 0f, z, z, z, 0f, 0xFFE8A0L, 1f); box(0f, 0f, 0f, z * 0.92f, z * 0.92f, z * 0.92f, 0.785f, 0xFFD070L, 1f); box(0f, 0f, 0f, z * 1.18f, z * 0.42f, z * 0.42f, 0.4f, 0xFFF6D8L, 1f)
+            begin(b.cx, b.y.toFloat(), b.cz, 0f, 1f, 0f, 0f, 1f); for (q in 0 until 10) { val u = (t * 0.35f + q * 0.1f) % 1f; val a = q * 2.1f; box(cos(a) * (0.6f + u), u * 7f, sin(a) * (0.6f + u), 0.05f, 0.09f, 0.05f, 0f, AETHER, 1f) } }
+        for (b in g.buildings) if (b.plan == Plan.REACTOR) engine(b); for (o in g.towns.others) if (g.dist2(o.cx, o.cz, camX, camZ) < 220f * 220f) for (b in o.buildings) if (b.plan == Plan.REACTOR) engine(b)
+    }
+    private fun cart(paint: Long, kind: Int, night: Boolean) {
+        val brass = 0xC89A38L; val wood = 0x7A5230L; val dark = 0x2A3038L
+        box(0f, 0.42f, 0f, 1.15f, 0.08f, 0.55f, 0f, wood); for (sx in floatArrayOf(-0.75f, 0.75f)) for (sz in floatArrayOf(-0.6f, 0.6f)) { box(sx, 0.32f, sz, 0.32f, 0.32f, 0.06f, 0f, dark); box(sx, 0.32f, sz, 0.23f, 0.23f, 0.07f, 0.785f, brass) }
+        when (kind) { 0 -> { box(-0.1f, 0.95f, 0f, 0.95f, 0.46f, 0.5f, 0f, paint); box(-0.1f, 1.45f, 0f, 1.05f, 0.06f, 0.58f, 0f, brass); for (s in intArrayOf(-1, 1)) box(-0.1f, 1.08f, 0.505f * s, 0.6f, 0.2f, 0.02f, 0f, if (night) 0xFFE2A8L else 0x24384AL, if (night) 0.95f else 0.1f) }
+            1 -> { box(-0.2f, 0.62f, 0f, 0.9f, 0.14f, 0.5f, 0f, wood); box(-0.5f, 0.92f, 0.1f, 0.3f, 0.2f, 0.3f, 0f, 0xC8A868L); box(0.15f, 0.88f, -0.12f, 0.26f, 0.16f, 0.28f, 0f, paint); box(-0.2f, 1.18f, 0f, 0.24f, 0.13f, 0.24f, 0.3f, 0x8A6A44L) }
+            else -> { box(-0.2f, 0.7f, 0f, 0.95f, 0.22f, 0.52f, 0f, wood); for (k in 0..4) box(-0.8f + k * 0.3f, 1.0f, (k % 2) * 0.2f - 0.1f, 0.16f, 0.14f, 0.2f, k * 0.4f, longArrayOf(0xB83A2AL, 0x6A9A3AL, 0xE0A030L)[k % 3]) } }
+        lit { box(1.18f, 0.62f, 0.32f, 0.05f, 0.07f, 0.07f, 0f, 0xFFF0B8L, 1f); box(1.18f, 0.62f, -0.32f, 0.05f, 0.07f, 0.07f, 0f, 0xFFF0B8L, 1f); box(0f, 0.16f, 0f, 0.9f, 0.025f, 0.3f, 0f, AETHER, 0.8f) }
     }
 
     // ------------------------------------------------------------------ gates

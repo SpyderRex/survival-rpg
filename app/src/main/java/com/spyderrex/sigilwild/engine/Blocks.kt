@@ -80,7 +80,7 @@ object B {
     const val LOOSE_STONES = 94; const val FALLEN_BRANCH = 95; const val AETHER_LAMP = 96; const val BRASS = 97; const val SKYGLASS = 98; const val AETHER_FORGE = 99; const val CLOCK = 100; const val WAYSTONE = 101; const val DEEP_GATE = 102
     const val LAVA = 103; const val CRYSTAL = 104; const val DUST = 105; const val CORAL = 106; const val FROND = 107; const val BULB = 108; const val PODS = 109; const val GEAR = 110
     const val MARBLE = 111; const val OBSIDIAN = 112; const val FLESH = 113; const val EYE = 114; const val OBELISK = 115; const val OBELISK_LIT = 116; const val HEART = 117; const val STAR_ORE = 118
-    const val HULL = 119; const val CONSOLE = 120; const val CLOUD = 121; const val TELESCOPE = 122; const val POD = 123; const val WAYGATE = 124; const val STATION = 125; const val COUNTER = 126
+    const val HULL = 119; const val CONSOLE = 120; const val CLOUD = 121; const val TELESCOPE = 122; const val POD = 123; const val WAYGATE = 124; const val STATION = 125; const val COUNTER = 126; const val THINKER = 127
     const val COUNT = 102
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
@@ -207,6 +207,7 @@ object B {
         d(BlockDef(POD, "Sleeper's Pod", shape = Shape.PROP, opaque = false, hardness = 99f, light = 10, top = T.HULL, breakable = false, interact = true))
         d(BlockDef(WAYGATE, "Waygate", shape = Shape.PROP, solid = false, opaque = false, hardness = 99f, light = 14, top = T.LENS, breakable = false, interact = true))
         d(BlockDef(STATION, "Station Board", shape = Shape.PROP, opaque = false, hardness = 99f, light = 11, top = T.CONSOLE, breakable = false, interact = true))
+        d(BlockDef(THINKER, "Thinking Stone", shape = Shape.PROP, opaque = false, hardness = 99f, light = 9, top = T.OBELISK_LIT, breakable = false, interact = true))
         d(BlockDef(COUNTER, "Counter", shape = Shape.PROP, opaque = false, hardness = 1.4f, tool = Tool.AXE, light = 3, top = T.PLANKS, interact = true))
         d(BlockDef(CLOCK, "Clock Face", hardness = 1.5f, tool = Tool.PICK, light = 6, top = T.BRASS, side = T.CLOCK))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))

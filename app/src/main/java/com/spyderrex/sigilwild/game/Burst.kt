@@ -56,7 +56,7 @@ class Burst(private val g: Game) {
     }
 
     fun unleash() {
-        if (gauge < 100f || g.dead || g.delve.climbing) { if (gauge < 100f) g.say("Threadburst fills as you fight (${gauge.toInt()}%)."); return }
+        if (gauge < 100f || g.dead || g.delve.climbing || g.climb.on) { if (gauge < 100f) g.say("Threadburst fills as you fight (${gauge.toInt()}%)."); return }
         gauge = 0f; fired = false; cinema = 0.5f; g.bump("burst")
         g.flash = max(g.flash, 0.5f)
         val a = chosen

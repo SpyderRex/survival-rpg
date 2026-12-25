@@ -165,6 +165,7 @@ fun App(vm: GameVM) {
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
+        vm.board?.let { PuzzleOverlay(vm, it) }
         vm.dialog?.let { DialogOverlay(vm, it) }
         vm.reading?.let { ReadingOverlay(vm, it) }
         vm.crashReport?.let { CrashCard(vm, it) }
@@ -1323,6 +1324,9 @@ private fun MapMenu(vm: GameVM) {
                         drawImage(img.bmp, dstOffset = IntOffset(o.x.toInt(), o.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((img.bmp.width * img.step * zoom).toInt(), (img.bmp.height * img.step * zoom).toInt()), filterQuality = FilterQuality.None)
                     }
                     fun mark(wx: Float, wz: Float, col: Color, r: Float) { val o = scr(wx, wz); if (o.x in -20f..size.width + 20f && o.y in -20f..size.height + 20f) { drawCircle(Color.Black, r + 2.5f, o); drawCircle(col, r, o) } }
+                    // roads and streets, as far as they've been laid
+                    if (!g.worlds.away) for (r in g.roads.all) { val st = if (r.street) 5 else 7; var i = st; val n = r.laid; val col = if (r.street) Color(0xFFB8AC94) else Color(0xFFE8D8B0); val wd = maxOf(if (r.street) 1.5f else 3f, (r.wide * 2 + 1) * zoom * 0.8f)
+                        while (i < n) { val a = scr(r.x(i - st) + 0.5f, r.z(i - st) + 0.5f); val e = scr(r.x(i) + 0.5f, r.z(i) + 0.5f); if (a.x > -200f && a.x < size.width + 200f && a.y > -200f && a.y < size.height + 200f) drawLine(col, a, e, wd); i += st } }
                     // sanctums seen
                     val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
                     for (dz in -8..8) for (dx in -8..8) {
@@ -1553,7 +1557,7 @@ private fun BuildMenu(vm: GameVM) {
             if (g.housing() > g.pop() && lvl >= 1) Text("There is room for ${g.housing() - g.pop()} more. New people arrive at dawn; a tavern and a town hall bring them faster.", color = Dim, fontSize = 12.sp)
             else if (lvl >= 1) Text("Every bed is taken, so nobody new can come. Build more houses.", color = Dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
-            if (lvl < 5) {
+            if (lvl < com.spyderrex.sigilwild.game.Settlement.MAX) {
                 Text("TO BECOME ${g.towns.article(com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1]).uppercase()}", color = Gold, fontSize = 12.sp)
                 for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
             } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
@@ -1656,13 +1660,23 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Somebody to share it with. Once a few people live at your Hearth, someone will ask you by the fire whether you'd like to meet a woman, a man, or anyone at all, or whether it isn't for you. If you'd like to, a newcomer arrives, and the rest is up to you both. See the Family page in the Journal.
-· A family of your own. Marry at the Shrine, live in a Family House, and raise children who play in the streets, go to school, and grow up to live and work in your town.
-· Shops. Build a Shop, and somebody in town opens a business in it: a bakery, a florist, a jeweler, a toyshop, a skimworks and more. They earn silver every day. You can buy from them, or put silver into one and get a share every morning. See the Business page in the Journal.
-· Schools make a town's shops earn more, and you can teach a lesson yourself.
-· Skytowers of glass and brass sleep sixteen, and a Garden Square gives a town somewhere to be on a nice evening.
-· Your people build all of these on their own as their towns grow.
-· Since 0.20: Home goes to your main town, Waygates, the skimmer, trains, trees that fall, the Armory, and a map without the furniture on it.
+· Climb. Walk into any wall and hold Jump, and up you go, by hand. If you drop into a cavern or dig yourself into a pit, tap Climb out: you find your own way up to daylight, by ledge and wall and rope.
+· The far view underground holds still now, however tight the corners.
+· Cities that keep going. Past Aether City come Metropolis, Grand Metropolis and World City. A city spreads quarter by quarter, each with a name, a plaza and a street of its own, and your people lay it all out themselves.
+· Roads. Once your towns are big enough, their people build a road between them, over rivers and through hills, with lamps all along it. Carriages run on it, you walk faster on it, and the towns it joins share what they have.
+· Families. Your townspeople fall in love, marry and have children, who grow up and take a trade. The Cities page in the Journal keeps the news.
+· Riddles, sums, trivia and puzzles, without end: at the Hall of Riddles, from people in the street, and at Thinking Stones out in the wild.
+· New buildings: Plaza, Hall of Riddles, House of Healing, Sky Garden, Star Engine, Arcology and Monument.
+· Since 0.21: love and family, shops, schools and skytowers.
+
+RIDDLES AND PUZZLES
+Build a Hall of Riddles (or wait: a town of any size builds its own) and step up to the Riddlemaster's counter. Ask to be asked, about anything or about one subject: you have three candles, and one goes out for each wrong answer. Every right one pays silver, and more the longer your run. Three questions a day are worth three times as much.
+Thinking Stones stand about in open country, on every world. Tap one and it shows you a puzzle. Solve it for a gift; in three days it will have thought of another. The ones you've found are on your map, marked with a question mark.
+Stuck? The first hint is free, and there's no shame in New one. Everything you solve earns insight, and as it adds up you're given a better title and learn faster from everything you do.
+
+METROPOLIS
+You don't have to plan any of it. When a town becomes a City it opens its first new quarter, and then more as it grows. People come to live in it, and children are born in it, for as long as there are beds. If you'd like to help, build homes: Tall Houses, Skytowers and, in a Metropolis, Arcologies. A Star Engine makes aether and silver every day, and a Sky Garden grows as much as three farms.
+To tell your people to stop building, ask them at the Hearth.
 
 LOVE AND FAMILY
 Talk to someone and choose Sit a while: once a day, you learn something about them. Choose Give something for a present; everyone has things they love, and flowers, honeycakes and books are never wrong. When you're friends, choose Come out with me, then stand still together somewhere lovely: under the stars, by water, among blossom, up high, in a tavern, in a forest, on a train, or in the air. The orange line at the top reminds you where they'd like to be.

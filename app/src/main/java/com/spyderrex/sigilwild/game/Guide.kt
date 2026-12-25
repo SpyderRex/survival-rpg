@@ -117,7 +117,7 @@ object Guide {
         val here = Settlement.level(g); val t = w.others.filter { it.level < level }.maxByOrNull { it.level * 1000 + it.pop }
         if (here < level && (g.atCamp() || t == null || here * 1000 + g.pop() >= t.level * 1000 + t.pop)) return settle(g, level)
         if (t == null) return found(g)
-        return Step("${t.name} is the furthest along: ${w.article(Settlement.levels[t.level])} of ${t.pop}. To become ${w.article(Settlement.levels[min(5, t.level + 1)])}, it ${t.next.ifEmpty { "needs only time" }}.", "Show me", GO, t.cx, t.cz, name = t.name)
+        return Step("${t.name} is the furthest along: ${w.article(Settlement.levels[t.level])} of ${t.pop}. To become ${w.article(Settlement.levels[min(Settlement.MAX, t.level + 1)])}, it ${t.next.ifEmpty { "needs only time" }}.", "Show me", GO, t.cx, t.cz, name = t.name)
     }
 
     private fun place(g: Game, id: Int, how: String? = null): Step {

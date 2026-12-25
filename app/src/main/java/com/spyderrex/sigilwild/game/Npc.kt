@@ -34,6 +34,13 @@ class Npc(
     /** The free town they live in, if they aren't yours. */
     var town = 0L
     val backstory: String get() = Npcs.backstory(look, trade)
+    val first get() = name.substringBefore(' ')
+    /** Who they're married to, since when, and (kept by one of the two) their children. */
+    var mate: Npc? = null; var wed = 0; var little: java.util.concurrent.CopyOnWriteArrayList<Little>? = null
+    /** A child; and someone who was a child here, and has grown up. */
+    var small = false; var homegrown = false
+    /** Indoors, or in another part of town, when last looked for. */
+    var absent = false
 }
 
 /** Dialogue shown in the talk window: a title, words, and choices. Choices run on the game thread. */
@@ -42,8 +49,10 @@ class Dialog(val title: String, val text: String, val options: List<Pair<String,
     val must: Boolean = false)
 
 object Npcs {
-    private val first = listOf("Ada", "Bram", "Cael", "Dov", "Edda", "Fen", "Garrow", "Hesk", "Ilse", "Jory", "Kestrel", "Lio", "Marr", "Nell", "Orrin", "Pell", "Quill", "Rhea", "Sable", "Tobin", "Ulla", "Vesk", "Wren", "Yarrow", "Zeph", "Mabli", "Corwin", "Tamsin", "Osk", "Briar")
-    private val last = listOf("Ashby", "of the Fens", "Coldwater", "Thistle", "Underhill", "Graywick", "Hollin", "Marsh", "Pike", "Stonefield", "the Younger", "Rook", "Fallow", "Brightwater", "Vane")
+    private val first = listOf("Ada", "Bram", "Cael", "Dov", "Edda", "Fen", "Garrow", "Hesk", "Ilse", "Jory", "Kestrel", "Lio", "Marr", "Nell", "Orrin", "Pell", "Quill", "Rhea", "Sable", "Tobin", "Ulla", "Vesk", "Wren", "Yarrow", "Zeph", "Mabli", "Corwin", "Tamsin", "Osk", "Briar",
+        "Anwen", "Celandine", "Dara", "Elowen", "Freya", "Greta", "Hester", "Imogen", "Kerensa", "Lark", "Maud", "Nora", "Orla", "Petra", "Rosalind", "Signe", "Tilda", "Una", "Vera", "Winifred",
+        "Aldric", "Barnaby", "Caspian", "Dunstan", "Edmund", "Felix", "Gideon", "Hugo", "Ivor", "Kit", "Leopold", "Magnus", "Nico", "Oswin", "Percival", "Rufus", "Silas", "Theo", "Ulric", "Wystan")
+    private val last = listOf("Ashby", "of the Fens", "Coldwater", "Thistle", "Underhill", "Graywick", "Hollin", "Marsh", "Pike", "Stonefield", "the Younger", "Rook", "Fallow", "Brightwater", "Vane", "Applegarth", "Fenwick", "Hawthorn", "Larkspur", "Merriweather", "Quickwater", "Redfern", "Saltmarsh", "Tanner", "Wainwright", "Yarborough", "of the Hill", "Copperpot")
 
     fun name(r: Random) = first.random(r) + " " + last.random(r)
 

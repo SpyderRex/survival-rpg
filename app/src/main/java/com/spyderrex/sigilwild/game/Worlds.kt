@@ -88,7 +88,7 @@ class Worlds(private val g: Game) {
         val f = file(to); val back = f != null && f.exists()
         if (back) try { restore(f!!) } catch (e: Exception) { clear() }
         g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
-        val n = here
+        g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
         if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d) } }
@@ -103,7 +103,7 @@ class Worlds(private val g: Game) {
         planet = p; id = p?.id ?: 0L
         g.seed = p?.seed ?: g.homeSeed
         g.world = World(g.seed, p).also { it.radius = old.radius }
-        old.shutdown()
+        g.roads.mind(g.world); old.shutdown()
         safe = null; breath = 1f; spawnT = 0f
     }
     /** A save that was made on another world: hand the edits read from it to the right land. */
@@ -124,7 +124,7 @@ class Worlds(private val g: Game) {
         g.sky.store()
         val tmp = File(f.path + ".tmp")
         DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp)), 1 shl 16)).use { o ->
-            o.writeInt(2); val p = g.player
+            o.writeInt(3); val p = g.player
             for (v in floatArrayOf(p.x, p.y, p.z, g.spawnX, g.spawnY, g.spawnZ)) o.writeFloat(v)
             for (s in listOf(g.solved, g.opened, g.cachesKnown, g.bossesDown, g.lights)) { val l = s.toList(); o.writeInt(l.size); for (k in l) o.writeLong(k) }
             val tb = g.tabletBySanctum.toMap(); o.writeInt(tb.size); for ((k, v) in tb) { o.writeLong(k); o.writeInt(v) }
@@ -143,7 +143,7 @@ class Worlds(private val g: Game) {
             val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) for (v in z) o.writeFloat(v)
             val st = g.stats.filterKeys { it.startsWith("ship") || it.startsWith("ev_") }; o.writeInt(st.size); for ((k, v) in st) { o.writeUTF(k); o.writeInt(v) }
             val mc = g.mapColors.toMap(); o.writeInt(mc.size); for ((k, c) in mc) { o.writeLong(k); for (v in c) { o.writeShort(((v shr 8) and 0xF800) or ((v shr 5) and 0x7E0) or ((v shr 3) and 0x1F)) } }
-            g.towns.write(o)
+            g.towns.write(o); g.kin.write(o)
         }
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
     }
@@ -169,6 +169,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
             if (ver >= 2) { g.towns.read(i); g.reworkAll() }
+            if (ver >= 3) g.kin.read(i, false)
             g.sky.load(); g.towns.tidy()
         }
     }

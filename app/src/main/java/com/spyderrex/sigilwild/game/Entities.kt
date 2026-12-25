@@ -130,6 +130,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     val maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
+    var little: Little? = null
     /** Someone who has noticed you want to talk stands still for a moment. */
     var attend = 0f
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var goalR = 1.6f; var allyCd = 0f
