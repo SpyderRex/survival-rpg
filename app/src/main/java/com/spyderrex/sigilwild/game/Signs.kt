@@ -27,7 +27,7 @@ class Signs(private val g: Game) {
     private fun height(id: Int) = when (id) { B.BED, B.CAMPFIRE -> 0.95f; B.CHEST, B.BENCH, B.HEARTH, B.ALTAR, B.ALTAR_USED -> 1.3f; B.TANNING_RACK, B.DRYING_RACK, B.LOOM -> 1.55f; B.WELL, B.FURNACE, B.AETHER_FORGE -> 2.0f; B.SMELTER, B.WAYSTONE -> 2.4f; B.DEEP_GATE -> 3.2f; else -> 1.35f }
 
     fun step(dt: Float) {
-        if (!on) { if (list.isNotEmpty()) list = emptyList(); return }
+        if (!on || g.rail.tunnel) { if (list.isNotEmpty()) list = emptyList(); return }
         for (s in list) s.a += (s.want - s.a) * minOf(1f, dt * 7f)
         timer -= dt; if (timer > 0f) return
         timer = 0.3f
@@ -62,7 +62,7 @@ class Signs(private val g: Game) {
     }
 
     /** People carry their names over their heads, updated as they walk. */
-    fun people(): List<Mob> = if (!on) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
+    fun people(): List<Mob> = if (!on || g.rail.tunnel) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
     fun personName(m: Mob): String { val n = m.npc; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${g.army.of(n)?.title ?: n.trade.title}" else m.title }
 
     /** A chest says what's in it: the two things it has most of. */

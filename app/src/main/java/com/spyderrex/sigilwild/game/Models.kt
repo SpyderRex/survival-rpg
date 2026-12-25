@@ -57,6 +57,8 @@ object Models {
     fun build(g: Game, o: FloatList, camX: Float, camZ: Float, maxDist: Float) {
         out = o
         o.clear(); armyOf = g.army
+        // below ground there's the train, the tunnel, and nothing else
+        if (g.rail.tunnel) { Fleet.draw(g, camX, camZ, maxDist); return }
         val p = g.player
         if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing && !g.rail.riding) {
             val lift = if (g.mount != null) 0.92f else 0f

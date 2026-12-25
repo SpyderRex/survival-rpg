@@ -309,7 +309,7 @@ private fun PlayLayer(vm: GameVM) {
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).widthIn(max = 176.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
         hud.train?.let { tr ->
-            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr, color = Color(0xFF9AE8F0), fontSize = 14.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp))
                 CardButton("Arrive now", Gold) { vm.audio.click(); vm.post { it.rail.skip() } }
             }
