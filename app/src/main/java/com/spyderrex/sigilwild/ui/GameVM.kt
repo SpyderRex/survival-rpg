@@ -69,6 +69,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var brightness by mutableFloatStateOf(prefs.getFloat("bright", 1f))
     var lookSpeed by mutableFloatStateOf(prefs.getFloat("look", 1f))
     var firstPerson by mutableStateOf(prefs.getBoolean("fp", false))
+    var board by mutableStateOf<com.spyderrex.sigilwild.game.Board?>(null)
     var camDist by mutableFloatStateOf(prefs.getFloat("camdist", 4.2f))
     var camZoom by mutableFloatStateOf(prefs.getFloat("camzoom", 0f))
 
@@ -114,7 +115,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { if (g.openBox() == null) g.openChest = Long.MIN_VALUE else { chestOpen = true; g.paused = true } }
                 g.reading?.let { reading = it; g.remember(it, true); g.reading = null; g.paused = true }
                 val d = g.dialog
-                if (d !== dialog) { dialog = d; g.paused = d != null || menu != Menu.NONE || chestOpen || reading != null }
+                val bd = g.wits.board; if (bd !== board) { board = bd; g.paused = bd != null || g.dialog != null || menu != Menu.NONE || chestOpen || reading != null }
+                if (d !== dialog) { dialog = d; g.paused = d != null || bd != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (g.saveRequested) { g.saveRequested = false; save() }
             }
         }

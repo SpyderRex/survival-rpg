@@ -78,6 +78,8 @@ object Models {
             }
         }
         drops(g, camX, camZ)
+        // the rope you're on
+        g.climb.let { c -> if (c.on && c.roped) { val h = c.rope[1] - (p.y - 1.4f); if (h > 0.5f) { begin(c.rope[0], p.y - 1.4f + h / 2f, c.rope[2], p.yaw, max(0.35f, lightAt(g, p.x, p.y + 1f, p.z)), 0f, 0f, 1f); box(0.24f, 0f, 0f, 0.035f, h / 2f, 0.035f, 0f, 0xC8A870L); box(0.24f, h / 2f, 0f, 0.09f, 0.09f, 0.3f, 0f, 0x8A8E98L); for (k in 0 until min(14, (h / 1.2f).toInt())) box(0.24f, h / 2f - 0.8f - k * 1.2f, 0f, 0.06f, 0.05f, 0.06f, 0f, 0x9A7A48L) } } }
         // pillars of light over the place you're heading for, and over your Hearth
         fun beam(x: Float, z: Float, col: Long, w: Float) {
             val dx = x - camX; val dz = z - camZ

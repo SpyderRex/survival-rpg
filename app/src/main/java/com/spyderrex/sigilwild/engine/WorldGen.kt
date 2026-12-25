@@ -335,6 +335,8 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         }
     }
 
+    /** Places kept clear of trees: roads, and the ground beside them. */
+    @Volatile var bare: ((Int, Int) -> Boolean)? = null
     /** Trees are decided per 5x5 cell, so trees near chunk edges come out the same from both sides. */
     private fun placeTrees(c: Chunk) {
         val x0 = c.cx * 16; val z0 = c.cz * 16
@@ -349,6 +351,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
             val bio = biome(tx, tz, h)
             val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; Biome.FUNGAL -> 0.4f; Biome.BLOSSOM -> 0.3f; Biome.ASHLANDS -> 0.1f; else -> 0f }
             if (Noise.hash(gx, gz, 3, seed + 91) > density) continue
+            if (bare?.invoke(tx, tz) == true) continue
             if (Sanctum.near(seed, tx, tz) != null) continue
             // the ground must be soil; steep columns get no tree
             if (abs(height(tx + 1, tz) - h) > 2 || abs(height(tx, tz + 1) - h) > 2) continue

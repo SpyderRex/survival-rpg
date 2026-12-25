@@ -48,7 +48,7 @@ class Towns(private val g: Game) {
     val count get() = others.size + (if (g.hasHome) 1 else 0)
     fun yard() = g.buildings.any { it.plan == Plan.CARAVAN && it.done }
     /** Stockpiles your wagons can reach from here. */
-    fun linked(): List<Town> = if (others.isEmpty() || !g.hasHome) emptyList() else { val y = yard(); val r = g.rail.has(null); if (!y && !r) emptyList() else others.filter { y && it.yard || r && g.rail.joined(it) } }
+    fun linked(): List<Town> = if (others.isEmpty() || !g.hasHome) emptyList() else { val y = yard(); val r = g.rail.has(null); others.filter { y && it.yard || r && g.rail.joined(it) || g.roads.joined(it) } }
     fun people() = (if (g.hasHome) g.pop() else 0) + others.sumOf { it.pop } + g.npcs.count { it.home != 0L }
     /** Everywhere, other worlds too. */
     fun allPeople() = people() + g.worlds.notes.values.filter { it.id != g.worlds.id }.sumOf { max(0, it.pop) }
@@ -92,7 +92,7 @@ class Towns(private val g: Game) {
     }
     /** The furthest this town has come. It doesn't go back to being a village because somebody moved out. */
     @Volatile var best = 0
-    private fun look(t: Town) { t.level = max(0, Settlement.level(g)); t.best = max(best, t.level); t.pop = g.npcs.count { !it.following && it.home == 0L }; t.beds = g.housing(); t.radius = g.townRadius(); t.yard = yard(); t.next = if (t.level >= 5) "" else Settlement.lacking(g, t.level + 1) }
+    private fun look(t: Town) { t.level = max(0, Settlement.level(g)); t.best = max(best, t.level); t.pop = g.npcs.count { !it.following && it.home == 0L }; t.beds = g.housing(); t.radius = g.townRadius(); t.yard = yard(); t.next = if (t.level >= Settlement.MAX) "" else Settlement.lacking(g, t.level + 1) }
     private fun put(t: Town) {
         g.hasHome = true; g.homeX = t.x; g.homeY = t.y; g.homeZ = t.z; name = t.name; style = t.style; since = t.since; best = t.best
         g.npcs.clear(); g.npcs.addAll(t.npcs); g.buildings.clear(); g.buildings.addAll(t.buildings); g.chests[Game.HOME_KEY] = t.stock
@@ -198,7 +198,7 @@ class Towns(private val g: Game) {
     }
     /** Who'd go: a few of each trade, and never so many that home stands empty. */
     private fun settlers(k: Int): List<Npc> {
-        val home = g.npcs.filter { !it.following && it.home == 0L && !g.love.isDear(it) }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
+        val home = g.npcs.filter { !it.following && it.home == 0L && !g.love.isDear(it) }.sortedBy { if (it.mate == null) 1 else 0 }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
         val out = ArrayList<Npc>(); val by = home.groupBy { it.trade }.mapValues { it.value.toMutableList() }; val order = listOf(Trade.FORAGER, Trade.MASON, Trade.HUNTER, Trade.COOK, Trade.SMITH, Trade.GUARD, Trade.MYSTIC)
         while (out.size < n) for (t in order) { if (out.size >= n) break; by[t]?.removeLastOrNull()?.let { out += it } }
         return out
@@ -413,7 +413,11 @@ class Towns(private val g: Game) {
         Aim("One Realm", "Three free towns have asked to join you.", 3, listOf(I.ECHO to 4, I.AETHER to 8), 120, Guide.Goal.Neighbor) { it.stat("towns_joined") },
         Aim("Under Other Skies", "A village of yours on another world.", 1, listOf(I.STAR_METAL to 10, I.STARGLASS to 6), 120, Guide.Goal.Text("Take a Hearthstone in your ship, place it on another world, and bring people to live there.")) { g -> g.worlds.notes.values.count { it.id != 0L && it.level >= 2 } },
         Aim("Three Crowns", "Three Aether Cities.", 3, listOf(I.SILVER to 1500, I.ECHO to 8, I.STAR_METAL to 12), 250, Guide.Goal.Raise(5)) { it.towns.atLeast(5) },
-    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "Doors of Light" -> 20; "Lines of Light" -> 21; "A Going Concern" -> 22; else -> k++ } }
+        Aim("All Roads", "Two of your towns joined by a road. Your people lay it themselves, once two of your towns are villages or bigger.", 1, listOf(I.SILVER to 300, I.HONEYCAKE to 4), 80, Guide.Goal.Text("Your people lay roads between your towns by themselves: one town has to be a Town, and the other at least a Village. The Cities page shows how far along they are.")) { it.stat("roads_built") },
+        Aim("A Metropolis", "One of your towns grown into a Metropolis, with quarters, streets and towers.", 1, listOf(I.SILVER to 1000, I.ECHO to 5), 200, Guide.Goal.Raise(6)) { it.towns.atLeast(6) },
+        Aim("Generations", "Ten children of your towns, grown up and living in them.", 10, listOf(I.SILVER to 600, I.AETHER to 8), 150, Guide.Goal.Text("Your people marry and have children by themselves. A child is grown after ${Kin.GROWN} days, and takes a trade.")) { it.stat("grown") },
+        Aim("The Capital of Everything", "A World City: a hundred and thirty people, three arcologies, and lamps as far as you can see.", 1, listOf(I.SILVER to 3000, I.ECHO to 12, I.STAR_METAL to 20), 400, Guide.Goal.Raise(8)) { it.towns.atLeast(8) },
+    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "All Roads" -> 23; "A Metropolis" -> 24; "Generations" -> 25; "The Capital of Everything" -> 26; "Doors of Light" -> 20; "Lines of Light" -> 21; "A Going Concern" -> 22; else -> k++ } }
     fun yards() = others.count { it.yard } + (if (yard()) 1 else 0)
     fun lands() = (others.map { it.style } + (if (g.hasHome) listOf(style) else emptyList())).toSet().size + (if (!g.worlds.away && g.worlds.notes.values.any { it.id != 0L && it.level >= 0 }) 1 else 0)
     fun met(i: Int) = g.stat("realm_${aims[i].no}") > 0
@@ -422,7 +426,7 @@ class Towns(private val g: Game) {
     val open get() = g.stat("town_level") >= 2 || count >= 2 || allTowns() >= 2
     fun aim(): Pair<Int, Aim>? = aims.withIndex().firstOrNull { !met(it.index) }?.let { it.index to it.value }
     fun line(): String? {
-        if (g.hasHome) { val l = Settlement.level(g); if (l < 5) return "${g.townName()}, toward ${Settlement.levels[l + 1]}: ${Settlement.lacking(g, l + 1)}" }
+        if (g.hasHome) { val l = Settlement.level(g); if (l < Settlement.MAX) return "${g.townName()}, toward ${Settlement.levels[l + 1]}: ${Settlement.lacking(g, l + 1)}" }
         if (!open) return null
         val (_, a) = aim() ?: return "Realm: a feast when ${crown()} people live in your towns (${allPeople()} so far)"
         // what it asks for next, in the town that still needs it

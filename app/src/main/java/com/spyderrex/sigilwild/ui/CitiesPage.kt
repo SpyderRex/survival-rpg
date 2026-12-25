@@ -62,6 +62,11 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
     val far = g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }
     if (far.isNotEmpty()) { Head("ON OTHER WORLDS"); for (f in far) Text("⌂ ${f.colony}, on ${f.name}: ${w.article(Settlement.levels[f.level])}, ${f.pop} ${if (f.pop == 1) "person" else "people"}", color = Bone, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
 
+    if (!g.worlds.away) { val r = g.roads.all.filter { !it.street }
+        if (r.isNotEmpty()) { Head("ROADS"); for (e in r) Text((if (e.done) "✓ " else "○ ") + e.name.replaceFirstChar { it.uppercase() } + (if (e.done) ": ${e.n} paces" else ": ${e.laid * 100 / e.n}% laid"), color = if (e.done) Leaf else Bone, fontSize = 12.sp) } }
+    val news = g.kin.news.take(12)
+    if (news.isNotEmpty()) { Head("NEWS FROM YOUR TOWNS"); for ((day, s) in news) Text("Day $day  ·  $s", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 1.dp)) }
+
     Head("FOUND ANOTHER TOWN")
     Text("Carry a Hearthstone well away from your other towns (${w.apart(g.townRadius()).toInt()} paces or more from here) and set it down. You can send settlers and a wagon of supplies. The new town is built in the style of the land, is known for something of its own, and has its own people and stockpile. Your other towns keep growing while you're away.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
@@ -139,8 +144,12 @@ private fun TownCard(vm: GameVM, g: Game, t: Town?) {
             if (g.towns.isMain(t)) Text("★ Your main town: Home brings you here", color = Gold, fontSize = 12.sp) else CardButton("☆ Make this my main town", Gold) { vm.audio.click(); vm.post { it.towns.makeMain(t) } }
         }
         Text("$pop ${if (pop == 1) "person" else "people"}, beds for $beds  ·  ${style.title}  ·  known for ${style.good}", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
-        val next = if (lvl >= 5) "" else t?.next ?: Settlement.lacking(g, lvl + 1)
-        Text(if (next.isEmpty()) "A true Aether City. There's nothing it lacks." else "To become ${g.towns.article(Settlement.levels[lvl + 1])}, it $next.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+        // who lives with whom, and how far it has spread
+        val folk = if (t != null) t.npcs.toList() else g.npcs.filter { it.home == 0L }; val pairs = g.kin.couples(folk); val young = g.kin.children(folk)
+        if (pairs > 0) Text("$pairs ${if (pairs == 1) "couple" else "couples"}" + (if (young > 0) "  ·  $young ${if (young == 1) "child" else "children"}" else ""), color = Color(0xFFF2B4CC), fontSize = 12.sp)
+        if (!g.worlds.away) { val q = g.roads.quarters(t?.key ?: Game.pack(g.homeX, g.homeY, g.homeZ)); if (q.isNotEmpty()) Text("Quarters: ${q.joinToString(", ") { it.name }}", color = Color(0xFFD8C8A8), fontSize = 12.sp, lineHeight = 15.sp) }
+        val next = if (lvl >= Settlement.MAX) "" else t?.next ?: Settlement.lacking(g, lvl + 1)
+        Text(if (next.isEmpty()) "A World City. There's nothing it lacks, and it's still growing." else "To become ${g.towns.article(Settlement.levels[lvl + 1])}, it $next.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
         if (lvl >= 2 || t == null && g.travel.gateOf(null) != null) { val w = g.travel.gateOf(t) != null; val r = g.rail.has(t); Text((if (w) "✓ Waygate" else "○ No Waygate yet") + (if (r) "  ·  ✓ Railway station" else ""), color = if (w) Color(0xFFC8A8FF) else Dim, fontSize = 11.sp, lineHeight = 14.sp) }
         if (g.towns.others.isNotEmpty()) { val y = t?.yard ?: g.towns.yard(); Text(if (y) "✓ On the wagon road: it shares its stockpile with your other towns that have a Caravan Yard." else "○ No Caravan Yard yet. With one in two towns, they share what they have and you can ride between them.", color = if (y) Leaf else Dim, fontSize = 11.sp, lineHeight = 14.sp) }
     }

@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         vm.reading != null -> vm.closeReading()
                         vm.dialog != null -> vm.leaveDialog()
+                        vm.board != null -> vm.post { it.wits.close() }
                         vm.chestOpen -> vm.closeChest()
                         vm.menu == Menu.HELP && vm.game == null -> vm.closeMenu()
                         vm.menu != Menu.NONE -> vm.closeMenu()

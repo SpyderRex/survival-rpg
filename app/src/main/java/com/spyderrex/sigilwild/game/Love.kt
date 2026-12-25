@@ -33,7 +33,7 @@ class Love(private val g: Game) {
     companion object {
         const val FRIEND = 1; const val SWEET = 2; const val PROMISED = 3; const val WED = 4
         val stages = listOf("someone you know", "a friend", "your sweetheart", "your betrothed", "your ")
-        val women = setOf("Ada", "Edda", "Fen", "Ilse", "Kestrel", "Marr", "Nell", "Rhea", "Sable", "Ulla", "Wren", "Yarrow", "Mabli", "Tamsin", "Briar")
+        val women = setOf("Ada", "Edda", "Fen", "Ilse", "Kestrel", "Marr", "Nell", "Rhea", "Sable", "Ulla", "Wren", "Yarrow", "Mabli", "Tamsin", "Briar", "Anwen", "Celandine", "Dara", "Elowen", "Freya", "Greta", "Hester", "Imogen", "Kerensa", "Lark", "Maud", "Nora", "Orla", "Petra", "Rosalind", "Signe", "Tilda", "Una", "Vera", "Winifred")
         val spots = listOf("under the stars, somewhere open, at night", "by the water", "among blossom or in a garden", "somewhere high, or up in the air", "in a tavern, or on a train going anywhere", "in the shade of the forest")
         val short = listOf("stars", "water", "blossom", "height", "company", "forest")
         val girls = listOf("Isa", "Mira", "Tansy", "Linnet", "Odile", "Pippa", "Sorrel", "Vela", "Hazel", "Juno", "Elsie", "Clover")
@@ -84,7 +84,7 @@ class Love(private val g: Game) {
     @Volatile var taste = 0
     private val bonds = java.util.concurrent.CopyOnWriteArrayList<Bond>()
     val kids = java.util.concurrent.CopyOnWriteArrayList<Kid>()
-    fun she(n: Npc) = if (n.race != null) n.look and 1 == 0 else n.name.substringBefore(' ').let { f -> f in women || kids.firstOrNull { it.npc === n }?.girl ?: (f in girls) }
+    fun she(n: Npc) = if (n.race != null) n.look and 1 == 0 else n.name.substringBefore(' ').let { f -> f in women || kids.firstOrNull { it.npc === n }?.girl ?: (f in girls || f in Kin.girls) }
     fun heart(b: Bond) = hearts[Math.floorMod(b.look / 13, hearts.size)]
     fun bond(n: Npc): Bond? = bonds.firstOrNull { it.look == n.look && it.name == n.name }
     /** The one you're with, if there is one. */
@@ -97,11 +97,13 @@ class Love(private val g: Game) {
     fun grown(n: Npc) = !isKid(n)
     fun npc(b: Bond): Npc? = (g.npcs + g.towns.others.flatMap { it.npcs }).firstOrNull { it.look == b.look && it.name == b.name }
     /** Some people already have somebody. */
-    private fun taken(n: Npc) = Math.floorMod(n.look / 5, 6) == 0 && bond(n)?.met != true
+    private fun taken(n: Npc) = n.mate != null
+    /** Somebody who matters to you, or came here to meet you: nobody else in town goes courting them. */
+    fun spoken(n: Npc) = n.look and MET != 0 || (bond(n)?.stage ?: 0) >= FRIEND
     private val Bond.met get() = since > 0 && stage >= SWEET || look and MET != 0
     private val MET = 1 shl 19
     /** Might something come of it? Grown, not family, not of another people, and the sort of person you said you'd like to meet. */
-    fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.town == 0L && n.recruited && grown(n) && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
+    fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.town == 0L && n.recruited && grown(n) && !n.small && !n.homegrown && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
     /** Words with the right he and she in them. */
     fun many(n: Int, s: String) = if (n == 1) "1 $s" else "$n ${s}s"
     fun say(s: String, n: String, she: Boolean) = s.replace("{n}", n).replace("{he}", if (she) "she" else "he").replace("{He}", if (she) "She" else "He").replace("{him}", if (she) "her" else "him").replace("{his}", if (she) "her" else "his")

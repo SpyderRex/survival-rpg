@@ -194,7 +194,7 @@ class Wild(private val g: Game) {
     /** Cats and water don't mix: when you swim, sail or ride, yours sits on your shoulder. True while it's up there. */
     private fun shoulders(m: Mob, d2p: Float, n: Int, dt: Float): Boolean {
         val p = g.player; val up = p.inWater || g.riding != null || g.mount != null
-        if (m.perch == 0) { if (!up || m.sitting || d2p > (if (g.riding != null) 81f else 12.5f) || abs(m.y - p.y) > 4f || g.delve.climbing) return false; hop(m) }
+        if (m.perch == 0) { if (!up || m.sitting || d2p > (if (g.riding != null) 81f else 12.5f) || abs(m.y - p.y) > 4f || g.delve.climbing || g.climb.on) return false; hop(m) }
         else if (landT > 0.45f) {
             val s = Sense.dry(g.world, m, p.x + cos(p.yaw + 1.6f) * 1.1f, p.y, p.z + sin(p.yaw + 1.6f) * 1.1f)
             m.perch = 0; m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle(); return false

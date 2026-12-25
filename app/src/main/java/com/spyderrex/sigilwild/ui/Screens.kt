@@ -165,6 +165,7 @@ fun App(vm: GameVM) {
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
+        vm.board?.let { PuzzleOverlay(vm, it) }
         vm.dialog?.let { DialogOverlay(vm, it) }
         vm.reading?.let { ReadingOverlay(vm, it) }
         vm.crashReport?.let { CrashCard(vm, it) }
@@ -1323,6 +1324,9 @@ private fun MapMenu(vm: GameVM) {
                         drawImage(img.bmp, dstOffset = IntOffset(o.x.toInt(), o.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((img.bmp.width * img.step * zoom).toInt(), (img.bmp.height * img.step * zoom).toInt()), filterQuality = FilterQuality.None)
                     }
                     fun mark(wx: Float, wz: Float, col: Color, r: Float) { val o = scr(wx, wz); if (o.x in -20f..size.width + 20f && o.y in -20f..size.height + 20f) { drawCircle(Color.Black, r + 2.5f, o); drawCircle(col, r, o) } }
+                    // roads and streets, as far as they've been laid
+                    if (!g.worlds.away) for (r in g.roads.all) { val st = if (r.street) 5 else 7; var i = st; val n = r.laid; val col = if (r.street) Color(0xFFB8AC94) else Color(0xFFE8D8B0); val wd = maxOf(if (r.street) 1.5f else 3f, (r.wide * 2 + 1) * zoom * 0.8f)
+                        while (i < n) { val a = scr(r.x(i - st) + 0.5f, r.z(i - st) + 0.5f); val e = scr(r.x(i) + 0.5f, r.z(i) + 0.5f); if (a.x > -200f && a.x < size.width + 200f && a.y > -200f && a.y < size.height + 200f) drawLine(col, a, e, wd); i += st } }
                     // sanctums seen
                     val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
                     for (dz in -8..8) for (dx in -8..8) {
@@ -1553,7 +1557,7 @@ private fun BuildMenu(vm: GameVM) {
             if (g.housing() > g.pop() && lvl >= 1) Text("There is room for ${g.housing() - g.pop()} more. New people arrive at dawn; a tavern and a town hall bring them faster.", color = Dim, fontSize = 12.sp)
             else if (lvl >= 1) Text("Every bed is taken, so nobody new can come. Build more houses.", color = Dim, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
-            if (lvl < 5) {
+            if (lvl < com.spyderrex.sigilwild.game.Settlement.MAX) {
                 Text("TO BECOME ${g.towns.article(com.spyderrex.sigilwild.game.Settlement.levels[lvl + 1]).uppercase()}", color = Gold, fontSize = 12.sp)
                 for ((txt, ok) in com.spyderrex.sigilwild.game.Settlement.requirements(g, lvl + 1)) Text((if (ok) "✓ " else "○ ") + txt, color = if (ok) Color(0xFF9AE08A) else Bone, fontSize = 13.sp)
             } else Text("A true city of the Sigilwild. The Loom itself takes notice.", color = Gold, fontSize = 13.sp)
