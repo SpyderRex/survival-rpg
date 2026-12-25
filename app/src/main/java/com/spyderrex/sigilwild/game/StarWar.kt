@@ -118,7 +118,7 @@ class StarWar(private val g: Game) {
         val peril = g.realms.peril && g.difficulty > 0
         if (peril && landing == null && g.realms.coming == null && lvl >= 4 && g.day >= g.stat("sw_next") && (stage < 3 || r.nextFloat() < 0.4f)) {
             g.stats["sw_next"] = g.day + (if (stage == 3) 12 else 7); val t = (g.towns.others.map { it.name to it.key } + (g.townName() to 0L)).random(r); val n = 9 + free * 2 + lvl; landing = Landing(t.first, t.second, g.day, n)
-            letters += Dialog("Lights over ${t.first}", "They were there at breakfast, high up: a row of red ones, and they aren't blinking.\n\n\"Barges,\" says the woman from the Observatory, who hasn't been to bed. \"$n troopers, I make it. They'll be down by dusk.\"\n\n(Be in ${t.first} at dusk, and fight beside its people. Or lift off, and stop them before they land. If you do neither, the town will hold them or it won't: Lamp Cannons help.)", listOf("We'll be ready" to { z: Game -> z.dialog = null }, "Call the banners" to { z: Game -> z.dialog = null; z.realms.call() }), 0xFFFF8A9A); g.kin.tell("The Shear is coming down on ${t.first}."); g.space.refresh() }
+            letters += Dialog("Lights over ${t.first}", "They were there at breakfast, high up: a row of red ones, and they aren't blinking.\n\n\"Barges,\" says the woman from the Observatory, who hasn't been to bed. \"$n troopers, I make it. They'll be down by dusk.\"\n\n(Be in ${t.first} at dusk, and fight beside its people. Or lift off, and stop them before they land. If you do neither, the town will hold them or it won't: Lamp Cannons help.)", listOf("We'll be ready" to { z: Game -> z.dialog = null }, "Call the banners" to { z: Game -> z.dialog = null; z.realms.call() }), 0xFFFF8A9A); g.kin.tell("The Shear is coming down on ${t.first}."); g.say("The Shear is coming down on ${t.first} at dusk: $n troopers."); g.space.refresh() }
         // the free worlds have quarrels of their own
         quarrel?.let { if (g.day > it.day + 3) { val w = if (r.nextBoolean()) it.a else it.b; quarrel = null; g.kin.tell("The ${it.a.folk} and the ${it.b.folk} have settled it. The ${w.folk} say they won."); g.space.refresh() } }
         val l = fronts.filter { state(it) == 3 && race(it) != null }
@@ -216,9 +216,9 @@ class StarWar(private val g: Game) {
         if (to !in doors()) return; if (g.raiding) { g.say("Not while there's fighting in the streets."); return }
         g.dialog = null; g.sound(Sfx.CAST, pitch = 0.5f); g.leaveMount(); g.cancelAct(); g.worlds.go(to); val p = g.player; g.flash = 1.8f; g.bump("crossings"); g.bump("travel"); val f = frontAt(to)
         val gate = if (g.hasHome) (g.buildings.firstOrNull { it.plan == Plan.STARGATE && it.done } ?: g.buildings.firstOrNull { it.plan == Plan.WAYGATE && it.done }) else null
-        if (gate != null) { val s = g.travel.front(gate, 2f); p.x = s[0]; p.z = s[2]; p.y = s[1] + 0.1f; p.yaw = atan2(s[2] - gate.cz, s[0] - gate.cx) }
+        if (gate != null) { val s = g.travel.front(gate, 3f); p.x = s[0]; p.z = s[2]; p.y = s[1] + 0.1f; p.yaw = atan2(s[2] - gate.cz, s[0] - gate.cx) }
         else if (g.hasHome) { p.x = g.homeX + 2.5f; p.z = g.homeZ + 0.5f; p.y = g.homeY + 0.2f }
-        else if (f != null) { while (g.stat("sw_ring${f.idx}") == 0) ringUp(f); val q = ring(); p.x = q[0] + 3.5f; p.z = q[2] + 6.5f; p.y = q[1] + 0.2f; p.yaw = 1.57f }
+        else if (f != null) { while (g.stat("sw_ring${f.idx}") == 0) ringUp(f); val q = ring(); p.x = q[0] + 3.5f; p.z = q[2] + 7.5f; p.y = q[1] + 0.2f; p.yaw = 1.57f }
         g.camYaw = p.yaw; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; g.started = false; g.travel.hold(); g.graceT = max(g.graceT, 5f)
         for (m in g.mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
         g.say(if (to == 0L) "One step, and you're home." else "One step, and a different sky."); g.tip("cross", "You've crossed between worlds without your ship! Step back through a gate to go home. If you need your ship here, the Stars page in the Journal can send for it."); g.saveRequested = true
@@ -228,7 +228,7 @@ class StarWar(private val g: Game) {
     val ringHere get() = g.worlds.away && frontAt(g.worlds.id)?.let { state(it) == 3 && g.stat("sw_ring${it.idx}") > 0 } == true
     private fun ringUp(f: Front) {
         if (g.stat("sw_ring${f.idx}") > 0) return; if (sx(f) == 0 && sz(f) == 0) choose(f); g.stats["sw_ring${f.idx}"] = 1; val q = ring(); val y = base(); way(q[0] + 3, q[2] + 2, 4, 7)
-        for (dz in -2..7) for (dx in -2..8) { g.folk.lay(q[0] + dx, y, q[2] + dz, if (dx in 0..6 && dz in 0..4) B.POLISHED_STONE else B.HULL); g.folk.lay(q[0] + dx, y - 1, q[2] + dz, B.HULL); val h = g.world.gen.height(q[0] + dx, q[2] + dz); for (k in 1..8) if (h >= y + k || g.world.gen.waterLevel(q[0] + dx, q[2] + dz) >= y + k) g.folk.lay(q[0] + dx, y + k, q[2] + dz, B.AIR) }
+        for (dz in -2..9) for (dx in -2..8) { g.folk.lay(q[0] + dx, y, q[2] + dz, if (dx in 0..6 && dz in 0..4) B.POLISHED_STONE else B.HULL); g.folk.lay(q[0] + dx, y - 1, q[2] + dz, B.HULL); val h = g.world.gen.height(q[0] + dx, q[2] + dz); for (k in 1..8) if (h >= y + k || g.world.gen.waterLevel(q[0] + dx, q[2] + dz) >= y + k) g.folk.lay(q[0] + dx, y + k, q[2] + dz, B.AIR) }
         for ((dx, dy, dz, id) in Plan.WAYGATE.blocks(0)) if (id != B.AIR) g.folk.lay(q[0] + dx, q[1] + dy, q[2] + dz, id); g.saveRequested = true
     }
     private operator fun IntArray.component4() = this[3]
@@ -252,6 +252,8 @@ class StarWar(private val g: Game) {
     }
     private fun clear(x: Float, y: Float, z: Float, m: Mob): Boolean { val dx = m.x - x; val dy = m.y + m.height * 0.6f - y; val dz = m.z - z; val l = sqrt(dx * dx + dy * dy + dz * dz); var s = 1.8f; while (s < l - 0.8f) { val b = g.world.get(floor(x + dx / l * s).toInt(), floor(y + dy / l * s).toInt(), floor(z + dz / l * s).toInt()); if (b > 0 && B.solid[b] && !Timber.crown[b]) return false; s += 0.9f }; return true }
 
+    /** For the top of the screen, on a day when somebody's coming. */
+    val alert: String? get() = if (g.realms.field != null || g.worlds.away) null else landing?.let { "The Shear lands on ${it.name} at dusk" } ?: g.realms.coming
     // ------------------------------------------------------------------ on the map, and in the save
     fun markers(): List<Game.Place> { val f = frontAt(g.worlds.id) ?: return emptyList(); if (sx(f) == 0 && sz(f) == 0) return emptyList(); return when (state(f)) { 1, 2 -> listOf(Game.Place("The Shear's spire" + (if (state(f) == 1) " (clear the sky first)" else ""), "▲", sx(f) + 0.5f, sz(f) + 0.5f, 0xFFFF7A6A, Game.PlaceKind.CACHE)); 3 -> if (ringHere) { val q = ring(); listOf(Game.Place("The gate home", "◎", q[0] + 3.5f, q[2] + 4.5f, 0xFF7AE8FF, Game.PlaceKind.CACHE)) } else emptyList(); else -> emptyList() } }
     fun write(o: DataOutputStream) { o.writeInt(1); val m = landing; o.writeBoolean(m != null); if (m != null) { o.writeUTF(m.name); o.writeLong(m.key); o.writeInt(m.day); o.writeInt(m.n) }; val q = quarrel; o.writeBoolean(q != null); if (q != null) { o.writeUTF(q.a.name); o.writeUTF(q.b.name); o.writeInt(q.day); o.writeInt(q.side) } }

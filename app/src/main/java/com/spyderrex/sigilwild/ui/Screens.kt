@@ -293,7 +293,7 @@ private fun PlayLayer(vm: GameVM) {
         if (!hud.riding) Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
         if (hud.planTitle == null && !hud.riding) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
         hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) }
-        Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (hud.bossName != null) 58.dp else 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             hud.bossName?.let { bn ->
                 Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Box(Modifier.width(260.dp).height(9.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).border(1.dp, Color(0x88E05AFF), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(hud.bossFrac.coerceIn(0f, 1f)).background(Color(0xFFB03A6A), RoundedCornerShape(4.dp))) }

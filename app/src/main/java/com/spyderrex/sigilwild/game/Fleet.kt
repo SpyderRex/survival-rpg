@@ -112,8 +112,11 @@ object Fleet {
         fun one(b: Building, open: Boolean) {
             val great = b.plan == Plan.STARGATE; if (b.plan != Plan.WAYGATE && !great || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > far * far) return
             val t = now(); begin(b.cx, b.y + (if (great) 4.3f else 2.35f), b.cz, if (b.rot and 1 == 0) 0f else 1.5708f, 1f, 0f, 0f, if (great) 2.25f else 1f); val c = if (open) AETHER else 0x5A6A8AL; val v = if (open) 0xC8A8FFL else 0x4A5068L
-            box(0f, 0f, 0f, 0.92f, 1.75f, 0.03f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f); box(0f, 0f, 0f, 1.3f, 1.3f, 0.028f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f)
-            if (open) for (k in 0 until 4) { val q = 0.8f - k * 0.19f + sin(t * 1.7f + k) * 0.035f; box(0f, 0f, 0f, 1.12f * q, 1.6f * q, 0.036f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f); box(0f, 0f, 0f, 1.45f * q, 1.12f * q, 0.035f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f) }
+            // seen from inside the light there'd be nothing else to see
+            val even = b.rot and 1 == 0; val sc = if (great) 2.25f else 1f; val cn = if (even) g.camPos[2] - b.cz else g.camPos[0] - b.cx; val cu = if (even) g.camPos[0] - b.cx else g.camPos[2] - b.cz; val pn = if (even) g.player.z - b.cz else g.player.x - b.cx
+            val inside = kotlin.math.abs(cu) < 1.9f * sc && kotlin.math.abs(g.camPos[1] - b.y - 2.35f * sc) < 2.6f * sc && (kotlin.math.abs(cn) < 0.9f || cn * pn < 0f && kotlin.math.abs(pn) < 9f)
+            if (!inside) box(0f, 0f, 0f, 0.92f, 1.75f, 0.03f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f); if (!inside) box(0f, 0f, 0f, 1.3f, 1.3f, 0.028f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f)
+            if (open && !inside) for (k in 0 until 4) { val q = 0.8f - k * 0.19f + sin(t * 1.7f + k) * 0.035f; box(0f, 0f, 0f, 1.12f * q, 1.6f * q, 0.036f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f); box(0f, 0f, 0f, 1.45f * q, 1.12f * q, 0.035f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f) }
             for (k in 0 until 14) { val a = k * 0.4488f + t * 0.5f; box(cos(a) * 1.42f, sin(a) * 1.95f, 0f, 0.1f, 0.1f, 0.07f, a, if (k % 2 == 0) c else v, 1f) }
             for (k in 0 until 15) { val u = ((t * 0.22f + k / 15f) % 1f); val r = 1f - u; val a = k * 2.4f + u * 5f; box(cos(a) * 1.3f * r, sin(a) * 1.8f * r, 0f, 0.05f + 0.13f * r, 0.03f + 0.05f * r, 0.05f, a + 1.57f, if (k % 3 == 0) v else 0xE8FCFFL, 1f) }
         }
