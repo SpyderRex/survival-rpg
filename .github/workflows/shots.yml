@@ -32,8 +32,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: ./shots.sh
-      - uses: actions/upload-artifact@v4
+      - name: What happened
         if: always()
-        with:
-          name: shots-${{ matrix.n }}
-          path: shots
+        run: cat shots/test*.txt
