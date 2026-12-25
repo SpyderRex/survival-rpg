@@ -78,6 +78,12 @@ object Models {
             }
         }
         drops(g, camX, camZ)
+        // whatever's in the air: arrows, bolts, and now and then a boulder
+        for (q in g.projectiles) { val dx = q.x - camX; val dz = q.z - camZ; if (dx * dx + dz * dz > maxDist * maxDist) continue
+            val hv = sqrt(q.vx * q.vx + q.vz * q.vz); val tilt = kotlin.math.atan2(q.vy, hv); val yaw = kotlin.math.atan2(q.vz, q.vx)
+            if (q.big) { val t = q.life * 5f; begin(q.x, q.y, q.z, yaw + t * 0.3f, lightAt(g, q.x, q.y, q.z), 0f, 0f, 1f); box(0f, 0f, 0f, 0.55f, 0.5f, 0.52f, t, 0x7E7A70L); box(0.1f, 0.12f, 0.05f, 0.42f, 0.5f, 0.46f, t + 0.7f, 0x6E6A62L) }
+            else if (q.arrow) { begin(q.x, q.y, q.z, yaw, max(0.5f, lightAt(g, q.x, q.y, q.z)), 0f, 0f, 1f); box(0f, 0f, 0f, 0.34f, 0.018f, 0.018f, tilt, 0x9A7448L); val c = cos(tilt); val s = sin(tilt); box(c * 0.36f, s * 0.36f, 0f, 0.06f, 0.035f, 0.035f, tilt, 0xD0D4DCL); box(-c * 0.28f, -s * 0.28f, 0f, 0.08f, 0.055f, 0.012f, tilt, 0xE8E0D0L); box(-c * 0.28f, -s * 0.28f, 0f, 0.08f, 0.012f, 0.055f, tilt, 0xE8E0D0L) }
+            else { begin(q.x, q.y, q.z, yaw, 1f, 0f, 0f, 1f); val w = q.color and 0xFFFFFF; box(0f, 0f, 0f, 0.26f, 0.07f, 0.07f, tilt, w, 1f); box(0f, 0f, 0f, 0.16f, 0.1f, 0.1f, tilt, 0xFFFFFFL, 1f) } }
         // the rope you're on
         g.climb.let { c -> if (c.on && c.roped) { val h = c.rope[1] - (p.y - 1.4f); if (h > 0.5f) { begin(c.rope[0], p.y - 1.4f + h / 2f, c.rope[2], p.yaw, max(0.35f, lightAt(g, p.x, p.y + 1f, p.z)), 0f, 0f, 1f); box(0.24f, 0f, 0f, 0.035f, h / 2f, 0.035f, 0f, 0xC8A870L); box(0.24f, h / 2f, 0f, 0.09f, 0.09f, 0.3f, 0f, 0x8A8E98L); for (k in 0 until min(14, (h / 1.2f).toInt())) box(0.24f, h / 2f - 0.8f - k * 1.2f, 0f, 0.06f, 0.05f, 0.06f, 0f, 0x9A7A48L) } } }
         // pillars of light over the place you're heading for, and over your Hearth
@@ -179,7 +185,7 @@ object Models {
             begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
-            when (m.type) {
+            if (FoeModels.draw(m)) { } else when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
                 MobType.HOLLOW -> hollow(m)
                 MobType.HOLLOW_KING -> { hollow(m); val wl = light; light = 1f; for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.16f, 1.98f, sin(a) * 0.16f, 0.035f, 0.08f, 0.035f, 0f, 0xD8B040L, 0.6f) }; light = wl }
@@ -524,7 +530,7 @@ object Models {
             }
             else -> {}
         }
-        val cloth = when (m.type) {
+        val cloth = if (m.coat >= 0) m.coat else when (m.type) {
             MobType.CUTTER -> 0x7A1E1EL
             MobType.PILGRIM -> 0x8A8A90L
             MobType.PEDDLER -> longArrayOf(0x6A4A2AL, 0x4A5A3AL, 0x5A3A5AL)[look % 3]

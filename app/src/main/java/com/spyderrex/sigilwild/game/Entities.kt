@@ -123,14 +123,35 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     STALKER("Stalker", 32, 8, 4.0f, true, 0.4f, 1.1f, animal = false),
     TITAN("Titan", 420, 13, 2.8f, true, 0.8f, 3.4f, animal = false, boss = true),
     OTTER("River Otter", 14, 0, 3.4f, false, 0.24f, 0.36f, skittish = true),
+    // harder things, each with a trick to it
+    RUST_KNIGHT("Rust Knight", 90, 13, 2.7f, true, 0.36f, 2.1f, animal = false),
+    GRAVEMAW("Gravemaw", 140, 14, 3.6f, true, 0.6f, 1.5f, animal = false),
+    HEXER("Loom Hexer", 58, 9, 3.0f, true, 0.3f, 1.9f, animal = false),
+    SHADE("Shade", 46, 10, 4.9f, true, 0.3f, 1.9f, animal = false),
+    DRAKE("Cinder Drake", 120, 11, 5f, true, 0.7f, 1.0f, animal = false),
+    SOLDIER("Soldier", 80, 9, 3.7f, true, 0.3f, 1.8f, animal = false),
+    COLOSSUS("Walking Hill", 9000, 34, 2.3f, true, 1.7f, 7.4f, animal = false, boss = true),
+    ASHWYRM("Ashwyrm", 4800, 28, 6f, true, 1.5f, 2.2f, animal = false, boss = true),
+    THUNDERHORN("Thunderhorn", 4200, 26, 3.4f, true, 1.5f, 3.6f, animal = false, boss = true),
+    BROODMOTHER("Broodmother", 5400, 26, 3.6f, true, 1.7f, 2.9f, animal = false, boss = true),
+    // what the Shear builds
+    DRONE("Shear Drone", 34, 7, 7f, true, 0.35f, 0.6f, animal = false),
+    TROOPER("Shear Trooper", 70, 10, 3.8f, true, 0.3f, 1.8f, animal = false),
+    WALKER("Shear Walker", 4200, 28, 2.8f, true, 1.3f, 4.6f, animal = false, boss = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    val maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    var maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
     var little: Little? = null
+    /** In a battle: 1 on your side, 2 against you, 3 on their way home. Whose colors, a helmet or not, and how hard they hit. */
+    var side = 0; var coat = -1L; var helm = false; var power = 0f
+    /** Somebody other than you that it's fighting. */
+    var target: Mob? = null; var pickT = 0f
+    /** The big ones' tricks: what it's about to do, and for how long it's doing it. */
+    var stun = 0f; var tele = 0f; var act = 0; var dashT = 0f; var dashA = 0f; var leap = 0f; var orbit = 0f; var mark = 0; var calls = 0; var shots = 0; var tramT = 0f
     /** Someone who has noticed you want to talk stands still for a moment. */
     var attend = 0f
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var goalR = 1.6f; var allyCd = 0f
@@ -158,7 +179,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     val wade = Sense.wade(type); val tallBody = height > 1f
     /** Watches its step: everything but a foe that has seen you. */
     val careful get() = !(type.hostile && aggro)
-    var side = if (Random.nextBoolean()) 1f else -1f
+    var veer = if (Random.nextBoolean()) 1f else -1f
     private var steerT = 0f; private var steerWant = 0f; private var steerOut = 0f
     private var path: FloatArray? = null; private var pathI = 0; private var pathT = 0f; private var pathGX = 0f; private var pathGZ = 0f
     private var lookT = Random.nextFloat() * 0.3f; private var straight = true
@@ -276,7 +297,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (onGround && !inWater) climbT = 0f
         val sp = sqrt(vx * vx + vz * vz)
         if (mag > 0.2f && sp < speed * mag * 0.2f) stuckT += dt else stuckT = (stuckT - dt * 2f).coerceAtLeast(0f)
-        if (stuckT > 1.3f) { stuckT = 0f; path = null; straight = false; lookT = 1.2f; pathT = 0f; side = -side; wanderT = 0f; steerT = 0f }
+        if (stuckT > 1.3f) { stuckT = 0f; path = null; straight = false; lookT = 1.2f; pathT = 0f; veer = -veer; wanderT = 0f; steerT = 0f }
         walkPhase += (if (inWater && !onGround) max(sp, 1.2f) else sp) * dt * 3f
         return blocked
     }
@@ -391,7 +412,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (bait && flee <= 0f && !aggro && dist < 14f && abs(p.y - y) < 6f) lure = (lure + dt * (if (calmT > 0f || herd) 1.2f else if (ps < 1f) 0.45f else if (ps < 8f) 0.28f else 0.12f)).coerceAtMost(1f)
         else lure = (lure - dt * 0.2f).coerceAtLeast(0f)
         if (type.hostile || (type.neutral && aggro)) {
-            val sees = type.hostile && dist < (if (daylight < 0.3f) 22f else 14f) * stealth && abs(p.y - y) < 8f
+            val sees = type.hostile && target == null && dist < (if (daylight < 0.3f) 22f else 14f) * stealth && abs(p.y - y) < 8f
             if (sees) aggro = true
             if (dist > 40f) aggro = false
             if (wardActive) {
