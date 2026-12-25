@@ -309,7 +309,7 @@ private fun PlayLayer(vm: GameVM) {
         hud.townText?.let { Text(it, color = Color(0xFFFF9A40), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontFamily = FontFamily.Serif, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).widthIn(max = 176.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         if (!hud.riding) ActionButtons(vm, g, hud, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 14.dp, bottom = 10.dp))
         hud.train?.let { tr ->
-            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr, color = Color(0xFF9AE8F0), fontSize = 14.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 4.dp))
                 CardButton("Arrive now", Gold) { vm.audio.click(); vm.post { it.rail.skip() } }
             }
@@ -1190,7 +1190,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities").withIndex().sortedBy { if (it.index == 9) 2.5f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1238,6 +1238,8 @@ private fun JournalMenu(vm: GameVM) {
                 }
                 3 -> AnimalsTab(vm, g)
                 9 -> CitiesTab(vm, g)
+                10 -> FamilyTab(vm, g)
+                11 -> BusinessTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1654,15 +1656,22 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· The Caravan Yard goal wants one yard in each of two towns. It kept asking for another in a town that already had one. It now says which town still needs one, and Show me takes you there. Every goal about towns has been gone over in the same way, and Build tells you when one of something is all a town needs.
-· Your main town. Home always takes you there now, even when another town of yours is closer. It's marked with a ★. To choose a different one: Journal, then Cities.
-· Waygates. Once a town is a village, its people raise a ring of light. Step into it and out of any other town's gate, however far.
-· The skimmer. A small, fast flyer for getting about the world. Your people build you one once a town is big enough. Tap Skimmer beside the map, anywhere outdoors, and it comes to you. The bigger your towns are, the more of their own you'll see overhead.
-· Trains. Cities can build Maglev Stations, whose lines run high over the hills, and Undertrain Stations, whose lines run beneath everything. Two towns joined by train share their stockpiles, and the ride is worth taking.
-· Trees fall. Cut through a trunk and the whole tree comes down, away from you, and the logs are yours to pick up. Nothing is left hanging in the air, and old floating leftovers come down when you pass. Walls and roofs built of logs stay put.
-· The Armory. Weapons and armor each take a space of their own, so they used to fill your chests until nothing more would fit. An Armory has racks for 150. Stash all sends your spare gear there. Train soldiers, and they'll wear the best of it.
-· The map marks places, not furniture: your towns, ships, pins, Sanctums, catacombs and caches. The buildings inside a town no longer crowd it.
-· Standing under an arch or inside a tall building no longer counts as being underground.
+· Somebody to share it with. Once a few people live at your Hearth, someone will ask you by the fire whether you'd like to meet a woman, a man, or anyone at all, or whether it isn't for you. If you'd like to, a newcomer arrives, and the rest is up to you both. See the Family page in the Journal.
+· A family of your own. Marry at the Shrine, live in a Family House, and raise children who play in the streets, go to school, and grow up to live and work in your town.
+· Shops. Build a Shop, and somebody in town opens a business in it: a bakery, a florist, a jeweler, a toyshop, a skimworks and more. They earn silver every day. You can buy from them, or put silver into one and get a share every morning. See the Business page in the Journal.
+· Schools make a town's shops earn more, and you can teach a lesson yourself.
+· Skytowers of glass and brass sleep sixteen, and a Garden Square gives a town somewhere to be on a nice evening.
+· Your people build all of these on their own as their towns grow.
+· Since 0.20: Home goes to your main town, Waygates, the skimmer, trains, trees that fall, the Armory, and a map without the furniture on it.
+
+LOVE AND FAMILY
+Talk to someone and choose Sit a while: once a day, you learn something about them. Choose Give something for a present; everyone has things they love, and flowers, honeycakes and books are never wrong. When you're friends, choose Come out with me, then stand still together somewhere lovely: under the stars, by water, among blossom, up high, in a tavern, in a forest, on a train, or in the air. The orange line at the top reminds you where they'd like to be.
+When your hearts are far enough along, say how you feel. Later, a Promise Ring (made at a workbench, or bought from a jeweler), a question, and a wedding at the Shrine. The one you marry can travel with you without taking up a place in your party, and has something for you each morning.
+Children need a Family House. A baby sleeps in the cradle upstairs for a few days, then runs about for eight or so, then is nearly grown, and at twenty days old takes up a trade in your town. Play with them once a day, and bring them treats. Mornings at school give them better trades.
+Everything about it can wait as long as you like, and if it isn't for you, nobody will bring it up again.
+
+SHOPS AND SCHOOLS
+Step up to a shop's counter to see what it sells. Half of what each shop takes goes into the town's stockpile every day. Shops do better in bigger towns, with a school nearby, with time, and when your towns are joined by wagon road or rail. The Journal's Business page lists all of them. Silver you put into a shop pays you a share each morning, and you can take it out whenever you like.
 
 GETTING ABOUT
 The skimmer: the stick steers. It follows the ground by itself and rises over trees and roofs. Hold Rise or Sink to fly higher or lower, and tap Land to step off. With a pin on your map, or after tapping Fly beside a town in the Journal, it flies there by itself. It goes with you to other worlds, folded into your ship's hold.

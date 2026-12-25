@@ -158,11 +158,11 @@ class Towns(private val g: Game) {
         tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() ?: g.love.news() }
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */
-    private fun calm(f: () -> Dialog?) { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
+    private fun calm(f: () -> Dialog?) { if (g.dialog == null && !g.skim.onWay && g.love.date == null && g.planMode == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
     fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && g.rnd.nextFloat() < 0.5f) rumor() }
     private fun live(t: Town, days: Int) {
         val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }
@@ -198,7 +198,7 @@ class Towns(private val g: Game) {
     }
     /** Who'd go: a few of each trade, and never so many that home stands empty. */
     private fun settlers(k: Int): List<Npc> {
-        val home = g.npcs.filter { !it.following && it.home == 0L }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
+        val home = g.npcs.filter { !it.following && it.home == 0L && !g.love.isDear(it) }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
         val out = ArrayList<Npc>(); val by = home.groupBy { it.trade }.mapValues { it.value.toMutableList() }; val order = listOf(Trade.FORAGER, Trade.MASON, Trade.HUNTER, Trade.COOK, Trade.SMITH, Trade.GUARD, Trade.MYSTIC)
         while (out.size < n) for (t in order) { if (out.size >= n) break; by[t]?.removeLastOrNull()?.let { out += it } }
         return out
@@ -409,10 +409,11 @@ class Towns(private val g: Game) {
         Aim("Many Lands", "Towns in four different kinds of country. Each is built its own way, and is known for something of its own.", 4, listOf(I.AETHER to 6, I.GLIMMER to 10), 80, Guide.Goal.Found) { it.towns.lands() },
         Aim("Two Cities", "Two of your towns grown into cities.", 2, listOf(I.SILVER to 500, I.ECHO to 3), 120, Guide.Goal.Raise(4)) { it.towns.atLeast(4) },
         Aim("Lines of Light", "Two towns joined by train: a Maglev Station in each, or an Undertrain Station in each.", 1, listOf(I.SILVER to 400, I.STEEL to 10), 100, Guide.Goal.Ask { q -> val p = if (Plan.MAGLEV.open(q)) Plan.MAGLEV else Plan.UNDERTRAIN; Guide.pair(q, p, { t -> (t?.buildings ?: q.buildings).any { it.plan == p && it.done } }) { t -> p.open(q, t?.level ?: Settlement.level(q)) } }) { q -> if (listOf(Plan.MAGLEV, Plan.UNDERTRAIN).any { p -> q.towns.others.count { t -> t.buildings.any { it.plan == p && it.done } } + (if (q.buildings.any { it.plan == p && it.done }) 1 else 0) >= 2 }) 1 else 0 },
+        Aim("A Going Concern", "Five shops open for business, across all your towns.", 5, listOf(I.SILVER to 250, I.HONEYCAKE to 4), 60, Guide.Goal.Ask { q -> if (Settlement.level(q) < Plan.SHOP.minLevel) Guide.step(q, Guide.Goal.Settle(Plan.SHOP.minLevel)) else Guide.step(q, Guide.Goal.Build(Plan.SHOP)) }) { q -> (listOf<Town?>(null) + q.towns.others).sumOf { t -> q.biz.of(t).size } },
         Aim("One Realm", "Three free towns have asked to join you.", 3, listOf(I.ECHO to 4, I.AETHER to 8), 120, Guide.Goal.Neighbor) { it.stat("towns_joined") },
         Aim("Under Other Skies", "A village of yours on another world.", 1, listOf(I.STAR_METAL to 10, I.STARGLASS to 6), 120, Guide.Goal.Text("Take a Hearthstone in your ship, place it on another world, and bring people to live there.")) { g -> g.worlds.notes.values.count { it.id != 0L && it.level >= 2 } },
         Aim("Three Crowns", "Three Aether Cities.", 3, listOf(I.SILVER to 1500, I.ECHO to 8, I.STAR_METAL to 12), 250, Guide.Goal.Raise(5)) { it.towns.atLeast(5) },
-    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "Doors of Light" -> 20; "Lines of Light" -> 21; else -> k++ } }
+    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "Doors of Light" -> 20; "Lines of Light" -> 21; "A Going Concern" -> 22; else -> k++ } }
     fun yards() = others.count { it.yard } + (if (yard()) 1 else 0)
     fun lands() = (others.map { it.style } + (if (g.hasHome) listOf(style) else emptyList())).toSet().size + (if (!g.worlds.away && g.worlds.notes.values.any { it.id != 0L && it.level >= 0 }) 1 else 0)
     fun met(i: Int) = g.stat("realm_${aims[i].no}") > 0

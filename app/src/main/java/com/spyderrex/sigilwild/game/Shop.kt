@@ -14,7 +14,7 @@ object Shop {
         Ware(B.ROOF_TILES, 12, 10, 2), Ware(B.STONE_BRICK, 16, 12, 2), Ware(I.STONE_PICK, 1, 10, 2), Ware(I.LEATHER_VEST, 1, 45, 2),
         // a town (level 3)
         Ware(I.STEEL, 1, 22, 3), Ware(I.MANA_TONIC, 1, 15, 3), Ware(I.GLIMMER, 1, 14, 3), Ware(I.WOOL_CLOAK, 1, 40, 3), Ware(I.CLOTH_TUNIC, 1, 55, 3),
-        Ware(I.CHART, 1, 30, 3), Ware(I.HEARTH_TOKEN, 1, 20, 3), Ware(I.IRON_SHIELD, 1, 70, 3), Ware(I.STEEL_SWORD, 1, 130, 3), Ware(I.STEEL_HELM, 1, 110, 3),
+        Ware(I.HONEYCAKE, 1, 9, 3), Ware(I.BOUQUET, 1, 10, 3), Ware(I.CHART, 1, 30, 3), Ware(I.HEARTH_TOKEN, 1, 20, 3), Ware(I.IRON_SHIELD, 1, 70, 3), Ware(I.STEEL_SWORD, 1, 130, 3), Ware(I.STEEL_HELM, 1, 110, 3),
         Ware(B.POLISHED_STONE, 16, 14, 3), Ware(B.BOOKSHELF, 2, 16, 3),
         // a city (level 4)
         Ware(I.AETHER, 1, 40, 4), Ware(I.BRASS_INGOT, 2, 30, 4), Ware(B.AETHER_LAMP, 1, 30, 4), Ware(B.SKYGLASS, 8, 28, 4), Ware(I.AETHER_LENS, 1, 35, 4),

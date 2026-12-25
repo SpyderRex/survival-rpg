@@ -144,6 +144,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
     var hop = 0f; var hopX = 0f; var hopY = 0f; var hopZ = 0f
     var young = false
+    /** How tall for their kind: children grow. */
+    var build = 1f
     /** Who it runs from (you, unless it's something with teeth), who it hunts, and who it keeps close to: a mother, or the head of the herd. */
     var scare: Mob? = null; var prey: Mob? = null; var fed = 0f; var leader: Mob? = null; var wasWet = false
     /** Set down somewhere new: forget the way it was going. */

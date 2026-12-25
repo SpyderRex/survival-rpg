@@ -80,7 +80,7 @@ object Guide {
         if (w.plan != null) return build(g, w.plan)
         val lvl = Settlement.level(g); val beds = g.housing(); val say = "${g.townName()} has ${w.have} of the ${w.need} people it needs."
         if (beds < w.need) {
-            val p = if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
+            val p = if (lvl >= 4 && g.canAfford(Plan.SKYTOWER.cost)) Plan.SKYTOWER else if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
             return Step("$say There are beds for $beds, so build more homes. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
         }
         if (lvl < 1) return Step("$say Talk to survivors you meet in the wild, and ask them to live at your Hearth.", null, NONE)

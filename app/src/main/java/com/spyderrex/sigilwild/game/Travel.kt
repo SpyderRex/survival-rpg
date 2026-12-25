@@ -83,6 +83,8 @@ class Travel(private val g: Game) {
             Plan.SKYPORT -> if (!g.skim.built && (!g.towns.elsewhere || Settlement.level(g) >= 3)) { g.skim.moor(b); present() }
             Plan.WAYGATE -> g.tip("waygate", "A Waygate! Any two of your towns that have one are a step apart. Walk into the light, or tap it, and choose where to go. A town raises its own once it's a village. You can also warp from the Journal, under Cities, whenever you're in a town with a gate.")
             Plan.MAGLEV, Plan.UNDERTRAIN -> g.rail.stale()
+            Plan.SHOP -> g.biz.open()
+            Plan.HOMESTEAD -> g.tip("homestead", if (g.love.spouse != null) "Your house is finished! You and ${g.love.spouse!!.first} live here now." else "Your own house! If you marry, this is where you'll live, and where children will grow up.")
             else -> {}
         }
     }

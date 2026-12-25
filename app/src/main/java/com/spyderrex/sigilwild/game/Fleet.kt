@@ -20,12 +20,19 @@ object Fleet {
     private inline fun lit(f: () -> Unit) { val l = light; light = 1f; f(); light = l }
     private const val AETHER = 0x6AE8FFL
     private val paints = longArrayOf(0x3F6F9CL, 0xB8483AL, 0x4E8A5AL, 0xC89A38L, 0x7A5AA0L, 0xD8D2C4L)
+    /** The paint on your own skimmer. */
+    private fun coat(g: Game) = longArrayOf(0x2F6E9CL, 0xB03A2EL, 0x4E8A4AL, 0xD8A030L, 0x6A4A9AL, 0xE4DECEL, 0x1E2434L, 0xD87A98L)[g.stat("skim_paint").coerceIn(0, 7)]
     private fun day(g: Game) = 0.28f + 0.8f * g.daylight
 
     fun draw(g: Game, camX: Float, camZ: Float, far: Float) {
         if (g.rail.tunnel) { under(g); return }
         val k = g.skim
-        if (k.built) { val dx = k.x - camX; val dz = k.z - camZ; if (dx * dx + dz * dz < (far + 6f) * (far + 6f)) { val up = sin(k.bob * 2.2f) * 0.05f + (if (k.flying) 0f else 0.02f); fly(k.x, k.y + up, k.z, k.yaw, 0f, k.bank, max(0.4f, Models.lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 1f); skimmer(0x2F6E9CL, k.speed) } }
+        if (k.built) { val dx = k.x - camX; val dz = k.z - camZ; if (dx * dx + dz * dz < (far + 6f) * (far + 6f)) { val up = sin(k.bob * 2.2f) * 0.05f + (if (k.flying) 0f else 0.02f); fly(k.x, k.y + up, k.z, k.yaw, 0f, k.bank, max(0.4f, Models.lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 1f); skimmer(coat(g), k.speed)
+            // somebody holding on behind you
+            val o = g.love.date; if (k.flying && o != null) { fly(k.x - cos(k.yaw) * 0.72f, k.y + up + 0.12f, k.z - sin(k.yaw) * 0.72f, k.yaw, 0f, k.bank, max(0.4f, Models.lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 1f); rider(longArrayOf(0x4A5A6AL, 0x6A5A3AL, 0x3A5A4AL, 0x6A3A3AL, 0x5A5A5AL, 0x4A3A6AL)[o.look % 6], longArrayOf(0x2A1E14L, 0x6A4A2AL, 0xC8A860L, 0x1A1A1AL, 0x8A8A8AL, 0x8A3A1AL)[(o.look / 3) % 6]) } } }
+        g.love.cradle()?.let { c -> if (g.dist2(c[0], c[2], camX, camZ) < 40f * 40f) { val t = now(); begin(c[0], c[1], c[2], 0.4f, max(0.35f, Models.lightAt(g, c[0], c[1] + 0.5f, c[2])), 0f, sin(t * 1.3f) * 0.07f, 1f); val wood = 0x8A5E34L
+            box(0f, 0.2f, 0f, 0.42f, 0.05f, 0.24f, 0f, wood); for (q in intArrayOf(-1, 1)) { box(0f, 0.36f, 0.24f * q, 0.42f, 0.13f, 0.03f, 0f, wood); box(0.42f * q, 0.4f, 0f, 0.03f, 0.2f, 0.24f, 0f, 0x6E4826L); box(0.3f * q, 0.07f, 0f, 0.05f, 0.05f, 0.32f, 0f, 0x6E4826L) }
+            box(-0.05f, 0.33f, 0f, 0.33f, 0.07f, 0.19f, 0f, 0xE8DCC0L); if (c[3] > 0f) { box(-0.08f, 0.42f, 0f, 0.24f, 0.06f, 0.15f, 0f, 0xF2B4CCL); box(0.24f, 0.46f, 0f, 0.09f, 0.08f, 0.09f, 0f, 0xD8A880L); box(0.2f, 0.52f, 0f, 0.08f, 0.04f, 0.08f, 0f, 0x4A3020L) } else lit { for (k in 0 until 6) box(-0.25f + k * 0.1f, 0.43f, sin(k * 1.9f) * 0.05f, 0.05f, 0.02f, 0.02f, k * 0.7f, if (k % 2 == 0) 0xFFE8B0L else 0xFF9AB8L, 0.9f) } } }
         gates(g, camX, camZ, far); if (g.worlds.away) return
         traffic(g, camX, camZ, far); for (t in g.rail.lines) track(g, t, camX, camZ, far)
         if (g.rail.riding) for (c in 0..2) { val p = g.rail.car(c); fly(p[0], p[1], p[2], p[3], p[4], 0f, day(g), 1f); car(g, c, 0x2F6E9CL) }

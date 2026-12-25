@@ -55,8 +55,10 @@ class Folk(private val g: Game) {
         val pop = g.pop(); val lvl = Settlement.level(g); if (lvl < 0) return null
         fun n(p: Plan) = g.buildings.count { it.plan == p }
         fun ok(p: Plan) = p.open(g, lvl) && skip[key(p)] != g.day
-        if (g.housing() - pop < (if (lvl >= 3) 3 else 1)) { if (lvl >= 3 && ok(Plan.TALLHOUSE)) return Plan.TALLHOUSE; val h = if (ok(Plan.HOUSE) && lvl >= 1) Plan.HOUSE else Plan.CABIN; if (ok(h)) return h }
+        if (g.housing() - pop < (if (lvl >= 3) 3 else 1)) { if (lvl >= 4 && ok(Plan.SKYTOWER) && n(Plan.TALLHOUSE) >= 1) return Plan.SKYTOWER; if (lvl >= 3 && ok(Plan.TALLHOUSE)) return Plan.TALLHOUSE; val h = if (ok(Plan.HOUSE) && lvl >= 1) Plan.HOUSE else Plan.CABIN; if (ok(h)) return h }
         val want = ArrayList<Plan>()
+        // a wedding present, if there's somebody to give it to
+        if (g.love.spouse != null && !g.towns.elsewhere && g.towns.isMain(null) && n(Plan.HOMESTEAD) < 1 && g.towns.others.none { t -> t.buildings.any { it.plan == Plan.HOMESTEAD } }) want += Plan.HOMESTEAD
         if (n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE) < 3) want += Plan.CABIN
         if (n(Plan.FARM) < 1 + pop / 7) want += Plan.FARM
         if (n(Plan.WELL) < 1) want += Plan.WELL
@@ -66,6 +68,8 @@ class Folk(private val g: Game) {
         if (n(Plan.WORKSHOP) < 1) want += Plan.WORKSHOP; if (n(Plan.STOREHOUSE) < 1) want += Plan.STOREHOUSE
         if (n(Plan.WATCHTOWER) < (if (lvl >= 3) 3 else 1)) want += Plan.WATCHTOWER; if (n(Plan.TAVERN) < 1) want += Plan.TAVERN
         if (n(Plan.ARMORY) < 1 && pop >= 6) want += Plan.ARMORY
+        if (n(Plan.SHOP) < 1 && lvl >= 2) want += Plan.SHOP; if (n(Plan.SCHOOL) < 1 && pop >= 8) want += Plan.SCHOOL
+        if (n(Plan.SHOP) < min(10, pop / 6)) want += Plan.SHOP; if (n(Plan.PARK) < 1 && lvl >= 3) want += Plan.PARK
         for (p in listOf(Plan.OBSERVATORY, Plan.SHRINE, Plan.MARKET, Plan.TOWNHALL, Plan.FORGEHALL, Plan.ACADEMY, Plan.CLOCKTOWER, Plan.SPIRE)) if (n(p) < 1) want += p
         if (n(Plan.SKYLAMP) < 6) want += Plan.SKYLAMP
         if (g.towns.count >= 2 && !g.towns.stranger && !g.worlds.away) { if (n(Plan.MAGLEV) < 1) want += Plan.MAGLEV; if (n(Plan.UNDERTRAIN) < 1) want += Plan.UNDERTRAIN }
@@ -155,6 +159,7 @@ class Folk(private val g: Game) {
             if (on && built.size < 14) { effort = min(400f, effort + workers() * PER_DAY); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
         }
+        if (!g.towns.stranger) repeat(4) { g.biz.open(true) }
         return Lived(built, came, lvl0, Settlement.level(g))
     }
     private fun newcomer(): Npc { val race = g.worlds.planet?.race; val n = if (race != null && g.rnd.nextFloat() < 0.6f) g.worlds.native(race, g.rnd) else if (g.worlds.away && g.rnd.nextFloat() < 0.3f) g.worlds.native(Race.entries.random(g.rnd), g.rnd) else Npcs.make(g.rnd); n.recruited = true; n.hutBuilt = true; n.wantN = 0; return n }

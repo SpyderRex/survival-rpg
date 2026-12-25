@@ -25,7 +25,7 @@ object Models {
     private var bx = 0f; private var by = 0f; private var bz = 0f; private var byaw = 0f; internal var pit = 0f
     internal var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
     internal lateinit var out: FloatList
-    private var armyOf: Army? = null
+    private var armyOf: Army? = null; private var loveOf: Love? = null
     /** While set, everything drawn is a ghost of light in this color (the Aspects). */
     private var ghost = -1L
 
@@ -56,7 +56,9 @@ object Models {
 
     fun build(g: Game, o: FloatList, camX: Float, camZ: Float, maxDist: Float) {
         out = o
-        o.clear(); armyOf = g.army
+        o.clear(); armyOf = g.army; loveOf = g.love
+        // below ground there's the train, the tunnel, and nothing else
+        if (g.rail.tunnel) { Fleet.draw(g, camX, camZ, maxDist); return }
         val p = g.player
         if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing && !g.rail.riding) {
             val lift = if (g.mount != null) 0.92f else 0f
@@ -171,7 +173,7 @@ object Models {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView) continue
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
-            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
+            val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * m.build * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
             begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
@@ -528,9 +530,14 @@ object Models {
         }
         val trousers = if (m.type == MobType.PILGRIM) cloth else longArrayOf(0x3A3028L, 0x2A2A30L, 0x4A3A2AL)[(look / 7) % 3]
         val tall = if (m.type == MobType.PILGRIM) 1.08f else 1f
+        val she = m.type == MobType.SURVIVOR && m.npc?.let { loveOf?.she(it) } == true
         limb(0f, 0.78f * tall, -0.12f, 0.78f * tall, 0.1f, 0.1f, sw, trousers)
         limb(0f, 0.78f * tall, 0.12f, 0.78f * tall, 0.1f, 0.1f, -sw, trousers)
-        box(0f, 1.1f * tall, 0f, 0.14f, 0.32f * tall, 0.24f, 0f, cloth)
+        if (she) { // a narrower waist, and a skirt or a long coat for most
+            box(0f, 1.24f, 0f, 0.13f, 0.19f, 0.215f, 0f, cloth); box(0f, 0.98f, 0f, 0.12f, 0.1f, 0.18f, 0f, longArrayOf(0xC8A860L, 0x3A2A20L, 0xB8483AL)[(look / 11) % 3])
+            box(0f, 0.84f, 0f, 0.135f, 0.08f, 0.205f, 0f, trousers)
+            if ((look / 5) % 3 != 0) { box(0f, 0.78f, 0f, 0.16f, 0.13f, 0.22f, 0f, cloth); box(0f, 0.6f, 0f, 0.19f, 0.09f, 0.25f, 0f, cloth) }
+        } else box(0f, 1.1f * tall, 0f, 0.14f, 0.32f * tall, 0.24f, 0f, cloth)
         if (m.type == MobType.PILGRIM) box(0f, 0.6f, 0f, 0.16f, 0.5f, 0.26f, 0f, cloth)     // the robe's skirt
         limb(0f, 1.38f * tall, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, cloth)
         limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth)
@@ -549,7 +556,12 @@ object Models {
             else -> {
                 // hair, and a hood for some
                 val hair = longArrayOf(0x2A1E14L, 0x6A4A2AL, 0xC8A860L, 0x1A1A1AL, 0x8A8A8AL, 0x8A3A1AL)[(look / 3) % 6]
-                if (look % 4 == 0) box(-0.04f, hy + 0.07f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloth)
+                if (she) {
+                    box(-0.05f, hy + 0.1f, 0f, 0.17f, 0.12f, 0.205f, 0f, hair); box(0.02f, hy + 0.2f, 0f, 0.195f, 0.03f, 0.205f, 0f, hair)
+                    when ((look / 17) % 3) { 0 -> { box(-0.17f, hy - 0.12f, 0f, 0.05f, 0.24f, 0.19f, 0f, hair); for (q in intArrayOf(-1, 1)) box(-0.03f, hy - 0.06f, 0.2f * q, 0.12f, 0.16f, 0.025f, 0f, hair) }      // worn long
+                        1 -> { box(-0.2f, hy - 0.02f, 0f, 0.05f, 0.1f, 0.07f, 0f, hair); limb(-0.2f, hy - 0.08f, 0f, 0.42f, 0.045f, 0.045f, -0.12f - kotlin.math.abs(sw) * 0.3f, hair); box(-0.24f, hy - 0.5f, 0f, 0.035f, 0.03f, 0.05f, 0f, 0xE05A6AL) }      // in a braid
+                        else -> { box(-0.16f, hy + 0.24f, 0f, 0.09f, 0.08f, 0.09f, 0f, hair); for (q in intArrayOf(-1, 1)) box(0.02f, hy - 0.02f, 0.2f * q, 0.05f, 0.1f, 0.02f, 0f, hair) } }      // up, with a pin
+                } else if (look % 4 == 0) box(-0.04f, hy + 0.07f, 0f, 0.2f, 0.17f, 0.215f, 0f, cloth)
                 else { box(-0.05f, hy + 0.1f, 0f, 0.17f, 0.12f, 0.2f, 0f, hair); box(0.02f, hy + 0.2f, 0f, 0.19f, 0.03f, 0.2f, 0f, hair) }
                 val arms = armyOf?.of(m.npc)
                 if (arms != null) {      // a soldier: whatever the racks had for them

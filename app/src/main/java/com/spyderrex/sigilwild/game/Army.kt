@@ -65,7 +65,7 @@ class Army(private val g: Game) {
     fun dismiss(n: Npc) { val s = synchronized(all) { all.remove(key(n)) } ?: return; for (k in slots.indices) if (s.ids[k] != 0 && racks.add(s.ids[k], 1, s.metas[k]) > 0) g.stockpile.add(s.ids[k], 1, s.metas[k]) }
     private fun recruit(k: Int): List<Npc> {
         val order = listOf(Trade.GUARD, Trade.HUNTER, Trade.MASON, Trade.SMITH, Trade.FORAGER, Trade.COOK, Trade.MYSTIC)
-        val l = g.npcs.filter { !it.following && it.home == 0L && of(it) == null }.sortedBy { order.indexOf(it.trade) }.take(k); for (n in l) enlist(n); return l
+        val l = g.npcs.filter { !it.following && it.home == 0L && of(it) == null && !g.love.isDear(it) }.sortedBy { order.indexOf(it.trade) }.take(k); for (n in l) enlist(n); return l
     }
     /** How hard a blow of theirs lands, and how much of one they turn aside. */
     fun power(n: Npc): Float { val s = of(n) ?: return 0f; val w = GearStats(); if (s.ids[0] != 0) Gear.addStats(s.ids[0], s.metas[0], w); return (3f + w.damage * 0.55f) * (1f + s.drill / 100f) }
