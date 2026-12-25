@@ -173,7 +173,7 @@ class Rail(private val g: Game) {
         if (p == Plan.MAGLEV) { stale(); step(0f); legs = route(t) ?: return; total = legs.sumOf { it.t.len.toDouble() }.toFloat(); s = 0.5f }
         else { val b = g.buildings.first { it.plan == Plan.UNDERTRAIN && it.done }; val o = t.buildings.first { it.plan == Plan.UNDERTRAIN && it.done }; yaw = atan2(o.cz - b.cz, o.cx - b.cx); total = 11f; s = 0f }
         g.leaveMount(); g.cancelAct(); dest = t; name = t.name; v = 0f; clock = 0f; moved = false; skipIt = false; roll = 0f; tunnel = p == Plan.UNDERTRAIN; riding = true
-        g.sound(Sfx.DOOR, pitch = 1.2f); g.bump("train"); g.bump(if (tunnel) "undertrain" else "maglev"); if (!tunnel) place(); g.camYaw = yaw; g.camPitch = if (tunnel) -0.08f else -0.16f
+        g.sound(Sfx.DOOR, pitch = 1.2f); g.bump("train"); g.bump(if (tunnel) "undertrain" else "maglev"); if (!tunnel) place(); g.camYaw = yaw + (if (tunnel) 0f else 0.45f); g.camPitch = if (tunnel) -0.08f else -0.14f
         g.tip("train", "Sit back and look around: drag to turn your head. Tap Arrive now if you're in a hurry.")
     }
     /** The way there, changing trains without getting up. */

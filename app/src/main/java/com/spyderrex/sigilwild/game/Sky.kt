@@ -169,7 +169,7 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
         val cx = floor(x).toInt(); val cz = floor(z).toInt()
         var best: FloatArray? = null; var bd = 1e9f
         for (dz in -5..5) for (dx in -5..5) {
-            if (dx * dx + dz * dz > 34 || !ship && dx == 0 && dz == 0) continue
+            if (dx * dx + dz * dz > 34 || !ship && dx * dx + dz * dz < 4) continue
             val t = footing(cx + dx, cz + dz) ?: continue
             val d = dx * dx + dz * dz + abs(t - ground) * 1.5f
             if (d < bd) { bd = d; best = floatArrayOf(cx + dx + 0.5f, t, cz + dz + 0.5f) }
