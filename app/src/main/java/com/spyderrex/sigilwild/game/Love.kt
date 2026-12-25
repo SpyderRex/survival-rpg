@@ -233,7 +233,7 @@ class Love(private val g: Game) {
     }
     private fun propose(n: Npc, b: Bond) {
         g.inv.remove(I.PROMISE_RING, 1); b.stage = PROMISED; g.sound(Sfx.LEVEL); g.gainXp(40); g.saveRequested = true; g.mobs.firstOrNull { it.npc === n }?.let { hearts(it, 30) }
-        g.dialog = Dialog("The question", say("You'd meant to do it somewhere better. You'd meant to do it with cleaner hands. You hold out the ring, and the words go off somewhere without you.\n\n\"Is that,\" says {n}. \"Are you.\"\n\nYou nod. It seems to cover it.\n\n\"Yes,\" says {n}. \"Yes. Obviously yes. Give it here before you drop it.\"\n\n(You're going to be married. ${if (shrine() != null) "When you're both ready, tell {him} it's time for the wedding: it'll be at the Shrine." else "The wedding will be at the Shrine. ${g.townName()} doesn't have one yet: you'll find it in Build."})", b), listOf("Yes?" to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
+        g.dialog = Dialog("The question", say("You'd meant to do it somewhere better. You'd meant to do it with cleaner hands. You hold out the ring, and the words go off somewhere without you.\n\n\"Is that,\" says {n}. \"Are you.\"\n\nYou nod. It seems to cover it.\n\n\"Yes,\" says {n}. \"Yes. Obviously yes. Give it here before you drop it.\"\n\n(You're going to be married. ${if (shrine() != null) "When you're both ready, tell {him} it's time for the wedding: it'll be at the Shrine." else "The wedding will be at the Shrine. ${g.townName()} doesn't have one yet: you'll find it in Build."})", b), listOf(say("{He} said yes!", b) to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     private fun shrine() = g.buildings.firstOrNull { it.plan == Plan.SHRINE && it.done }
     private var petals = 0f

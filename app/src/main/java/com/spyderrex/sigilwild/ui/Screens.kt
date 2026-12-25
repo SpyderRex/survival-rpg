@@ -1957,10 +1957,16 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
     val tint = remember(d.color) { val c = Color(d.color or 0xFF000000L); val l = c.red * 0.3f + c.green * 0.59f + c.blue * 0.11f; if (l >= 0.45f) c else androidx.compose.ui.graphics.lerp(c, Color.White, 0.55f) }
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).blockTouches(), contentAlignment = Alignment.BottomCenter) {
         Row(Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.8f).padding(bottom = 10.dp).background(Color(0xF0181614), RoundedCornerShape(12.dp)).border(1.dp, tint.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).padding(14.dp)) {
-            Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
-                Text(d.title, color = tint, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(d.text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
+            // every new thing said starts at its beginning, and says so when there's more of it below
+            val words = rememberScrollState()
+            LaunchedEffect(d) { words.scrollTo(0) }
+            Column(Modifier.weight(1.1f)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(words)) {
+                    Text(d.title, color = tint, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(d.text, color = Color(0xFFE8DCC0), fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 21.sp)
+                }
+                if (words.canScrollForward) Text("▾  there's more: swipe up", color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.width(12.dp))
             // the last choice is the way out, and it never leaves the screen, however long the list above it is
