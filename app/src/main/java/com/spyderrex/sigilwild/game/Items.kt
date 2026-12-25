@@ -50,6 +50,8 @@ object I {
     const val STAR_JAM = 242;
     // small lovely things
     const val PROMISE_RING = 243; const val BOUQUET = 244; const val HONEYCAKE = 245; const val VERSES = 246; const val TOY = 247
+    // what comes of taking the Shear's things apart
+    const val SHEAR_CORE = 248; const val SPARK_PISTOL = 249; const val STORM_RIFLE = 250; const val THUNDER_TUBE = 251; const val PULSE_BLADE = 252; const val AEGIS_SUIT = 253; const val AEGIS_HELM = 254; const val JUMP_BOOTS = 255
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -177,11 +179,19 @@ object I {
         d(ItemDef(BRASS_INGOT, "Brass Ingot", Kind.MATERIAL, "Iron, coal and a breath of glimmer, made at an Aether Forge. The metal of the Aether Age.", glyph = "▬", color = 0xFFE0B84A))
         d(ItemDef(AETHER_LENS, "Aether Lens", Kind.MATERIAL, "Skyglass ground to focus aether. Lamps, clocks and finer things need it.", glyph = "◉", color = 0xFF7AE0FF))
         d(ItemDef(STORMBRAND, "Stormbrand", Kind.WEAPON, "Steel and brass around a living spark. Crackles when it strikes.", stack = 1, glyph = "ϟ", color = 0xFF9AE0FF, damage = 24, durability = 1200, slot = Slot.WEAPON, wclass = WClass.SWORD))
+        d(ItemDef(SHEAR_CORE, "Shear Core", Kind.MATERIAL, "The part of a Shear machine that does the deciding. It's still warm. The best weapons and armor need one.", glyph = "◈", color = 0xFFFF6A5A))
+        d(ItemDef(SPARK_PISTOL, "Spark Pistol", Kind.WEAPON, "Quick, light, and never runs out: it charges itself. Hold Strike to keep firing.", stack = 1, glyph = "¬", color = 0xFFE0B84A, damage = 9, durability = 1800, slot = Slot.WEAPON, wclass = WClass.GUN))
+        d(ItemDef(STORM_RIFLE, "Storm Rifle", Kind.WEAPON, "Six bolts of lightning a second, for as long as it stays cool. Hold Strike to keep firing.", stack = 1, glyph = "¬", color = 0xFF9AE0FF, damage = 9, durability = 5000, slot = Slot.WEAPON, wclass = WClass.GUN, gtier = 2))
+        d(ItemDef(THUNDER_TUBE, "Thunder Tube", Kind.WEAPON, "Fires a rocket. Everything near where it lands goes somewhere else.", stack = 1, glyph = "¬", color = 0xFFFF8A4A, damage = 62, durability = 1200, slot = Slot.WEAPON, wclass = WClass.GUN, gtier = 2))
+        d(ItemDef(PULSE_BLADE, "Pulse Blade", Kind.WEAPON, "A hilt, and a line of light where the sword should be. It hums when you move it.", stack = 1, glyph = "†", color = 0xFF7AF0FF, damage = 29, durability = 3000, slot = Slot.WEAPON, wclass = WClass.SWORD, gtier = 2))
+        d(ItemDef(AEGIS_SUIT, "Aegis Suit", Kind.ARMOR, "Star metal over leather, with a small engine in the back. It's warm, and it does some of the walking for you.", stack = 1, color = 0xFFB8C8DC, armor = 13, warmth = 6, move = 0.05f, hpBonus = 25, slot = Slot.BODY, gtier = 2))
+        d(ItemDef(AEGIS_HELM, "Aegis Helm", Kind.ARMOR, "It tells you things in a small calm voice. Mostly how much danger you're in.", stack = 1, color = 0xFFB8C8DC, armor = 8, manaBonus = 15, slot = Slot.HEAD, gtier = 2))
+        d(ItemDef(JUMP_BOOTS, "Jump Boots", Kind.ARMOR, "Hold Jump in the air, and they hold you up for a while.", stack = 1, color = 0xFF9AD8E8, armor = 5, move = 0.08f, slot = Slot.FEET, gtier = 2))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
     fun def(id: Int): ItemDef = defs[id and 255] ?: defs[B.DIRT]!!
-    private val ONES = setOf("Ring", "Bouquet", "Honeycake", "Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic", "Token", "Draft")
+    private val ONES = setOf("Ring", "Bouquet", "Honeycake", "Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Core", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic", "Token", "Draft")
     /** "4 Aether Shards", "1 Log", "20 Planks". */
     fun many(n: Int, id: Int): String { val s = name(id); val last = s.substringAfterLast(' '); return "$n " + if (n == 1) s else if (last in ONES) s + "s" else if (last == "Torch" || last == "Lens") s + "es" else if (last == "Bookshelf") "Bookshelves" else s }
     fun name(id: Int) = def(id).name
@@ -345,6 +355,13 @@ object Recipes {
         Recipe(I.COOKED_MEAT, 1, listOf(I.STRANGE_MEAT to 1), FIRE),
         Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), SMELTER),
         Recipe(B.TELESCOPE, 1, listOf(I.BRASS_INGOT to 2, B.GLASS to 2, B.PLANKS to 4), BENCH),
+        Recipe(I.SPARK_PISTOL, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.GLIMMER to 4), BENCH),
+        Recipe(I.STORM_RIFLE, 1, listOf(I.STEEL to 4, I.STAR_METAL to 3, I.SHEAR_CORE to 2, I.AETHER_LENS to 1), FORGE),
+        Recipe(I.THUNDER_TUBE, 1, listOf(I.STEEL to 6, I.BRASS_INGOT to 4, I.STAR_METAL to 4, I.SHEAR_CORE to 4), FORGE),
+        Recipe(I.PULSE_BLADE, 1, listOf(I.STAR_METAL to 4, I.STARGLASS to 4, I.SHEAR_CORE to 3, I.AETHER to 4), FORGE),
+        Recipe(I.AEGIS_SUIT, 1, listOf(I.STAR_METAL to 6, I.STEEL to 4, I.LEATHER to 4, I.SHEAR_CORE to 3), FORGE),
+        Recipe(I.AEGIS_HELM, 1, listOf(I.STAR_METAL to 3, I.STARGLASS to 2, I.SHEAR_CORE to 1), FORGE),
+        Recipe(I.JUMP_BOOTS, 1, listOf(I.STAR_METAL to 3, I.LEATHER to 4, I.AETHER to 2, I.SHEAR_CORE to 2), FORGE),
         Recipe(I.STORMBRAND, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.AETHER to 2), FORGE),
         Recipe(B.AETHER_FORGE, 1, listOf(I.STEEL to 4, I.AETHER to 2, I.GLIMMER to 4, B.STONE_BRICK to 8), BENCH),
     ).filter { it.inputs.isNotEmpty() }

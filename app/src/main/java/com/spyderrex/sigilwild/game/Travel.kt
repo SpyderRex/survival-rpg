@@ -30,10 +30,13 @@ class Travel(private val g: Game) {
         return floatArrayOf(b.cx + dx * (hx + out), b.y.toFloat(), b.cz + dz * (hz + out))
     }
     fun gateDialog() {
-        val here = gateOf(null); val near = here != null && g.dist2(here.cx, here.cz, g.player.x, g.player.z) < 20f * 20f
+        val here = gateOf(null); val near = here != null && g.dist2(here.cx, here.cz, g.player.x, g.player.z) < 20f * 20f; val sky = if (g.raiding) emptyList() else g.stars.doors()
         val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val l = doors().sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }
         if (near && !g.raiding) for (t in l) opts += "${if (g.towns.isMain(t)) "★ " else ""}${t.name}, ${g.towns.article(Settlement.levels[t.level])} of ${t.pop}  ·  ${sqrt(g.dist2(t.cx, t.cz, g.player.x, g.player.z)).toInt()}m" to { q: Game -> q.dialog = null; warp(t) }
+        for (id in sky) opts += "✦ ${g.stars.place(id)}" to { q: Game -> q.dialog = null; q.stars.cross(id) }
+        if (g.stars.canCall) opts += "Send for my ship" to { q: Game -> q.dialog = null; q.stars.callShip() }
         opts += "Step away" to { q: Game -> q.dialog = null }
+        if (sky.isNotEmpty()) { g.dialog = Dialog(if (g.worlds.away) "The gate" else "Star Gate", "The light in the ring turns over, and there's somebody else's weather in it.\n\nWhere to?", opts, 0xFF7AE8FF); return }
         val wait = g.towns.others.filter { gateOf(it) == null }.maxByOrNull { it.level * 1000 + it.pop }
         g.dialog = Dialog("Waygate", if (g.raiding) "The light in the ring has drawn itself small. It won't open while there are raiders in the streets." else if (!near) "The ring is dark." else if (l.isNotEmpty()) "The light in the ring turns over, slowly, like something asleep. Through it you can smell other people's cooking.\n\nWhere to?"
             else "The light in the ring shows you your own face. It needs another gate to open onto.\n\n" + (if (wait == null) "Found another town. Once it's a village, its people will raise a Waygate too." else if (wait.level >= Plan.WAYGATE.minLevel) "${wait.name} has room for one. Its people will raise it soon, or you can build it there yourself." else "${wait.name} is ${g.towns.article(Settlement.levels[wait.level])}. Once it's a village, its people will raise one. It ${wait.next}."), opts, 0xFF7AE8FF)
@@ -50,6 +53,7 @@ class Travel(private val g: Game) {
     private fun sparkle() { val p = g.player; for (k in 0 until 34) g.particles.add(Particle(p.x, p.y + 1f, p.z, g.rnd.nextFloat() * 5 - 2.5f, g.rnd.nextFloat() * 4 - 0.5f, g.rnd.nextFloat() * 5 - 2.5f, 1f, if (k % 3 == 0) 0xFFC8A8FF.toInt() else 0xFF7AE8FF.toInt(), 0.1f, 1f, true)) }
     /** So that arriving through a gate doesn't at once ask where you'd like to go. */
     private var shut = false
+    fun hold() { shut = true }
 
     // ------------------------------------------------------------------ what a town gives itself
     private val gifts = listOf(Plan.WAYGATE to 2, Plan.SKYPORT to 3)
@@ -83,6 +87,7 @@ class Travel(private val g: Game) {
             Plan.SKYPORT -> if (!g.skim.built && (!g.towns.elsewhere || Settlement.level(g) >= 3)) { g.skim.moor(b); present() }
             Plan.WAYGATE -> g.tip("waygate", "A Waygate! Any two of your towns that have one are a step apart. Walk into the light, or tap it, and choose where to go. A town raises its own once it's a village. You can also warp from the Journal, under Cities, whenever you're in a town with a gate.")
             Plan.MAGLEV, Plan.UNDERTRAIN -> g.rail.stale()
+            Plan.STARGATE, Plan.HANGAR, Plan.TURRET, Plan.SHIELDSPIRE -> g.stars.built(b)
             Plan.SHOP -> g.biz.open()
             Plan.HOMESTEAD -> g.tip("homestead", if (g.love.spouse != null) "Your house is finished! You and ${g.love.spouse!!.first} live here now." else "Your own house! If you marry, this is where you'll live, and where children will grow up.")
             else -> {}

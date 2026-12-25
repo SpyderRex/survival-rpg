@@ -105,7 +105,15 @@ enum class Plan(
     ARCOLOGY("Arcology", "A whole neighborhood stood on its end: eleven floors, terraces of trees, and a lamp at the top that ships steer by. Houses forty.", 11, 11, 46,
         listOf(B.STONE_BRICK to 90, B.SKYGLASS to 70, B.BRASS to 24, I.STEEL to 16, B.AETHER_LAMP to 6), 6, 40),
     MONUMENT("Monument", "It's you. They've made the nose too big, and they won't hear a word about it.", 5, 5, 14,
-        listOf(B.POLISHED_STONE to 40, B.BRASS to 4, B.AETHER_LAMP to 1), 5);
+        listOf(B.POLISHED_STONE to 40, B.BRASS to 4, B.AETHER_LAMP to 1), 5),
+    TURRET("Lamp Cannon", "A brass gun on a stone tower, with a lamp for an eye. It shoots at anything within 26 paces that means harm, and it helps a town hold when you aren't there.", 3, 3, 8,
+        listOf(B.STONE_BRICK to 20, I.STEEL to 4, I.BRASS_INGOT to 4), 3),
+    HANGAR("Hangar", "Two star-fighters, their pilots, and a cat who isn't allowed in. They fly beside your ship whenever there's trouble out there.", 11, 9, 7,
+        listOf(B.HULL to 24, B.STONE_BRICK to 30, I.STEEL to 8, I.STAR_METAL to 2), 4),
+    STARGATE("Star Gate", "A ring as tall as a house. Once one stands in any of your towns at home, every gate you have can open onto other worlds: any that's free of the Shear, and any where you have a town.", 11, 5, 12,
+        listOf(B.POLISHED_STONE to 40, B.BRASS to 10, I.STAR_METAL to 6, I.STARGLASS to 4, I.AETHER to 8), 4),
+    SHIELDSPIRE("Shield Spire", "Three rings of light around a needle of star metal. Nothing anyone shoots at your town gets through while it's lit.", 5, 5, 15,
+        listOf(B.HULL to 20, B.SKYGLASS to 12, I.STAR_METAL to 6, I.STARGLASS to 4, B.AETHER_LAMP to 2), 5);
 
     /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
     fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
@@ -271,6 +279,23 @@ enum class Plan(
                     // a step back, and trees along the edge of it
                     if (i0 > prev) { val o = prev; for (z in o..W - o) for (x in o..W - o) if (x == o || x == W - o || z == o || z == W - o) { val c = (x == o || x == W - o) && (z == o || z == W - o); put(x, y0, z, if (c) B.LOG else if ((x + z) % 3 == 0) B.LEAVES else B.FENCE); if (c) { put(x, y0 + 1, z, B.LOG); put(x, y0 + 2, z, B.BLOSSOM_LEAVES); put(x, y0 + 3, z, B.BLOSSOM_LEAVES) } } } }
                 box(4, 6, 44, 44, 4, 6, B.BRASS); put(5, 45, 5, B.AETHER_LAMP); for ((x, z) in listOf(2 to 2, 8 to 2, 2 to 8, 8 to 8)) put(x, 44, z, B.AETHER_LAMP)
+            }
+            TURRET -> {
+                box(0, W, 0, 7, 0, D, B.AIR); box(0, W, -1, 4, 0, D, B.STONE_BRICK); put(1, 1, D, B.LANTERN); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 5, z, B.BRASS); put(1, 5, 1, B.BASALT)
+            }
+            HANGAR -> {
+                box(0, W, 0, 6, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if (x == 0 || x == W || z == 0) B.STONE_BRICK else if (x == 5) B.POLISHED_STONE else if ((x == 2 || x == 8) && z % 3 == 1) B.AETHER_LAMP else B.BASALT)
+                for (z in 0..D) { for (y in 0..3) { put(0, y, z, if (y == 0) B.STONE_BRICK else B.HULL); put(W, y, z, if (y == 0) B.STONE_BRICK else B.HULL) }; put(1, 4, z, B.HULL); put(W - 1, 4, z, B.HULL); for (x in 2..W - 2) put(x, 5, z, if (x == 5) B.SKYGLASS else B.HULL) }
+                for (y in 0..4) for (x in 1 until W) put(x, y, 0, if (y in 2..3 && x % 3 == 2) B.SKYGLASS else B.HULL); for (x in listOf(0, W)) { put(x, 4, D, B.AETHER_LAMP); put(x, 4, 0, B.LANTERN) }; put(5, 0, 1, B.BENCH); put(5, 4, 1, B.LANTERN); put(1, 0, 1, B.CHEST)
+            }
+            STARGATE -> {
+                box(0, W, 0, 11, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if (z == 2 && x in 3..7 || x == 5) B.BASALT else B.POLISHED_STONE)
+                for (y in 0..9) for (x in 0..W) { val q = (x - 5) * (x - 5) + (y - 4) * (y - 4); if (q in 19..29) put(x, y, 2, if ((x * 3 + y * 5) % 4 == 0) B.BRASS else B.POLISHED_STONE) }
+                for (y in 0..1) { put(0, y, 2, B.POLISHED_STONE); put(W, y, 2, B.POLISHED_STONE) }; put(5, 10, 2, B.AETHER_LAMP); for (x in 4..6) put(x, 0, 2, B.WAYGATE); for (x in listOf(1, W - 1)) { put(x, 0, D, B.STONE_BRICK); put(x, 1, D, B.LANTERN) }
+            }
+            SHIELDSPIRE -> {
+                box(0, W, 0, 14, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if ((x + z) % 2 == 0) B.POLISHED_STONE else B.BASALT); box(1, 3, 0, 0, 1, 3, B.BRASS); box(1, 3, 1, 1, 1, 3, B.STONE_BRICK)
+                for (y in 2..12) put(2, y, 2, if (y % 4 == 2) B.BRASS else B.HULL); for ((x, z) in listOf(1 to 2, 3 to 2, 2 to 1, 2 to 3)) { put(x, 2, z, B.HULL); put(x, 6, z, B.SKYGLASS); put(x, 10, z, B.SKYGLASS) }; put(2, 13, 2, B.AETHER_LAMP); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 0, z, B.LANTERN)
             }
             MONUMENT -> {
                 box(0, W, 0, 2, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.STONE_BRICK); box(1, 3, 0, 1, 1, 3, B.STONE_BRICK); put(2, 1, 3, B.BRASS)
@@ -443,7 +468,7 @@ enum class Plan(
 
     /** Rotated world blocks: (x, y, z, id) relative to the footprint's corner. rot turns it by quarter turns. */
     fun blocks(rot: Int, style: Style = Style.TIMBER): List<IntArray> {
-        val out = ArrayList<IntArray>(); val fixed = this == PAD || this == SPIRE || this == STARHARBOR || this == ARCOLOGY || this == REACTOR || this == GLASSHOUSE || this == RIDDLEHALL || this == HOSPITAL || this == MONUMENT
+        val out = ArrayList<IntArray>(); val fixed = this == PAD || this == SPIRE || this == STARHARBOR || this == ARCOLOGY || this == REACTOR || this == GLASSHOUSE || this == RIDDLEHALL || this == HOSPITAL || this == MONUMENT || this == TURRET || this == HANGAR || this == STARGATE || this == SHIELDSPIRE
         draw { x, y, z, id0 -> val id = if (fixed) id0 else style.of(id0); out += rotate(x, z, rot).let { intArrayOf(it.first, y, it.second, id) } }
         return out
     }
@@ -456,7 +481,7 @@ enum class Plan(
     }
     fun footW(rot: Int) = if (rot and 1 == 0) w else d
     fun footD(rot: Int) = if (rot and 1 == 0) d else w
-    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT) - STOREHOUSE - WELL } }
+    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT, STARGATE, SHIELDSPIRE) - STOREHOUSE - WELL } }
 }
 
 class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {
