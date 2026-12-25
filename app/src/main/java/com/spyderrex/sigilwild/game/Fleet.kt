@@ -85,7 +85,18 @@ object Fleet {
             for (k in 0..2) { val tilt = 0.5f + k * 1.05f + t * (0.5f + k * 0.17f); begin(b.cx, b.y + 3.9f, b.cz, k * 1.05f + t * 0.3f, 1f, 0f, tilt, 1f); val rad = 2.1f + k * 0.55f; for (q in 0 until 18) { val a = q * 0.349f; box(cos(a) * rad, 0f, sin(a) * rad, 0.09f, 0.07f, rad * 0.19f, 0f, 0xD8A840L, 0.45f) } }
             begin(b.cx, b.y + 3.9f, b.cz, t * 0.7f, 1f, 0f, t * 0.4f, 1f); val z = 0.86f + sin(t * 2.2f) * 0.05f; box(0f, 0f, 0f, z, z, z, 0f, 0xFFE8A0L, 1f); box(0f, 0f, 0f, z * 0.92f, z * 0.92f, z * 0.92f, 0.785f, 0xFFD070L, 1f); box(0f, 0f, 0f, z * 1.18f, z * 0.42f, z * 0.42f, 0.4f, 0xFFF6D8L, 1f)
             begin(b.cx, b.y.toFloat(), b.cz, 0f, 1f, 0f, 0f, 1f); for (q in 0 until 10) { val u = (t * 0.35f + q * 0.1f) % 1f; val a = q * 2.1f; box(cos(a) * (0.6f + u), u * 7f, sin(a) * (0.6f + u), 0.05f, 0.09f, 0.05f, 0f, AETHER, 1f) } }
+        for (b in g.buildings) arms(g, b, camX, camZ, far); for (o in g.towns.others) if (g.dist2(o.cx, o.cz, camX, camZ) < 260f * 260f) for (b in o.buildings) arms(g, b, camX, camZ, far)
         for (b in g.buildings) if (b.plan == Plan.REACTOR) engine(b); for (o in g.towns.others) if (g.dist2(o.cx, o.cz, camX, camZ) < 220f * 220f) for (b in o.buildings) if (b.plan == Plan.REACTOR) engine(b)
+    }
+    /** Guns, and fighters asleep in their hangar, and the rings around a shield. */
+    private fun arms(g: Game, b: Building, camX: Float, camZ: Float, far: Float) {
+        if (b.plan != Plan.TURRET && b.plan != Plan.HANGAR && b.plan != Plan.SHIELDSPIRE || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > far * far) return; val t = now()
+        when (b.plan) {
+            Plan.TURRET -> { val a = g.stars.aimOf(b); val k = a[2]; fly(b.cx, b.y + 6.55f, b.cz, a[0], a[1], 0f, max(0.4f, Models.lightAt(g, b.cx, b.y + 6.5f, b.cz)), 1f); box(0f, 0f, 0f, 0.55f, 0.36f, 0.42f, 0f, 0xD0A048L); box(-0.5f, 0.05f, 0f, 0.2f, 0.26f, 0.3f, 0f, 0x4A5468L); for (s in intArrayOf(-1, 1)) { box(0.95f - k * 0.25f, 0.02f, 0.18f * s, 0.6f, 0.08f, 0.08f, 0f, 0x3A3E4AL); box(1.5f - k * 0.25f, 0.02f, 0.18f * s, 0.08f, 0.11f, 0.11f, 0f, 0xD0A048L) }
+                lit { box(0.56f, 0.2f, 0f, 0.03f, 0.08f, 0.13f, 0f, if (k > 0f || a[3] > 0f) 0xFF7A5AL else 0x7AE8FFL, 1f); if (k > 0.5f) box(1.75f, 0.02f, 0f, 0.2f, 0.14f, 0.3f, t * 20f, 0xFFF0B0L, 1f) }; begin(b.cx, b.y + 6.05f, b.cz, 0f, 0.8f, 0f, 0f, 1f); box(0f, 0f, 0f, 0.3f, 0.2f, 0.3f, 0f, 0x6A5A3AL) }
+            Plan.HANGAR -> { val gone = g.space.active; if (!gone) for (s in intArrayOf(-1, 1)) { val out = b.rot and 3; val fx = intArrayOf(0, -1, 0, 1)[out]; val fz = intArrayOf(1, 0, -1, 0)[out]; val x = b.cx + (if (fx == 0) s * 2.7f else fx * 0.6f); val z = b.cz + (if (fz == 0) s * 2.7f else fz * 0.6f); fly(x, b.y + 0.85f, z, atan2(fz.toFloat(), fx.toFloat()), 0f, 0f, 0.95f, 0.9f); Strange.fighter(0x5AA8E8L, false, t) } }
+            else -> { for (k in 0..2) { val y = b.y + 4.4f + k * 3.2f; val r = 1.9f - k * 0.35f; val a0 = t * (0.5f + k * 0.2f) * (if (k % 2 == 0) 1f else -1f); begin(b.cx, y + sin(t * 1.1f + k) * 0.12f, b.cz, a0, 1f, 0f, sin(t * 0.7f + k) * 0.12f, 1f); for (q in 0 until 12) { val a = q * 0.5236f; box(cos(a) * r, 0f, sin(a) * r, 0.1f, 0.05f, r * 0.24f, 0f, if (q % 3 == 0) 0xFFFFFFL else 0x7AE8FFL, 1f) } } }
+        }
     }
     private fun cart(paint: Long, kind: Int, night: Boolean) {
         val brass = 0xC89A38L; val wood = 0x7A5230L; val dark = 0x2A3038L
@@ -99,14 +110,15 @@ object Fleet {
     // ------------------------------------------------------------------ gates
     private fun gates(g: Game, camX: Float, camZ: Float, far: Float) {
         fun one(b: Building, open: Boolean) {
-            if (b.plan != Plan.WAYGATE || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > far * far) return
-            val t = now(); begin(b.cx, b.y + 2.35f, b.cz, if (b.rot and 1 == 0) 0f else 1.5708f, 1f, 0f, 0f, 1f); val c = if (open) AETHER else 0x5A6A8AL; val v = if (open) 0xC8A8FFL else 0x4A5068L
+            val great = b.plan == Plan.STARGATE; if (b.plan != Plan.WAYGATE && !great || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > far * far) return
+            val t = now(); begin(b.cx, b.y + (if (great) 4.3f else 2.35f), b.cz, if (b.rot and 1 == 0) 0f else 1.5708f, 1f, 0f, 0f, if (great) 2.25f else 1f); val c = if (open) AETHER else 0x5A6A8AL; val v = if (open) 0xC8A8FFL else 0x4A5068L
             box(0f, 0f, 0f, 0.92f, 1.75f, 0.03f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f); box(0f, 0f, 0f, 1.3f, 1.3f, 0.028f, 0f, if (open) 0x1E5A9AL else 0x1A2434L, 0.55f)
             if (open) for (k in 0 until 4) { val q = 0.8f - k * 0.19f + sin(t * 1.7f + k) * 0.035f; box(0f, 0f, 0f, 1.12f * q, 1.6f * q, 0.036f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f); box(0f, 0f, 0f, 1.45f * q, 1.12f * q, 0.035f + k * 0.007f, 0f, longArrayOf(0x2A72B8L, 0x3E90D0L, 0x5CB4E6L, 0x9ADCF6L)[k], 0.6f + k * 0.1f) }
             for (k in 0 until 14) { val a = k * 0.4488f + t * 0.5f; box(cos(a) * 1.42f, sin(a) * 1.95f, 0f, 0.1f, 0.1f, 0.07f, a, if (k % 2 == 0) c else v, 1f) }
             for (k in 0 until 15) { val u = ((t * 0.22f + k / 15f) % 1f); val r = 1f - u; val a = k * 2.4f + u * 5f; box(cos(a) * 1.3f * r, sin(a) * 1.8f * r, 0f, 0.05f + 0.13f * r, 0.03f + 0.05f * r, 0.05f, a + 1.57f, if (k % 3 == 0) v else 0xE8FCFFL, 1f) }
         }
-        val any = g.towns.others.any { g.travel.gateOf(it) != null }
+        val any = g.towns.others.any { g.travel.gateOf(it) != null } || g.stars.gated
+        if (g.stars.ringHere) { val r = g.stars.ring(); one(Building(Plan.WAYGATE, r[0], r[1], r[2], 0), true) }
         for (b in g.buildings) one(b, any); for (t in g.towns.others) for (b in t.buildings) one(b, g.travel.gateOf(null) != null || g.towns.others.count { g.travel.gateOf(it) != null } > 1)
     }
 

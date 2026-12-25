@@ -60,7 +60,7 @@ class Realms(private val g: Game) {
     fun mine() = strength(g.npcs) + g.towns.others.sumOf { strength(it.npcs) } + g.level * 2
     private fun friends() = all.filter { it.met && !it.war && !it.joined && (it.ally || it.mood >= 45) }
     /** Who'd come if you sent for them: your own soldiers, and a company from each good friend. */
-    fun muster(): Int = min(14, soldiers()) + friends().sumOf { if (it.ally) 6 else 3 as Int }
+    fun muster(): Int = min(14, soldiers()) + g.stars.free * 2 + friends().sumOf { if (it.ally) 6 else 3 as Int }
     val called get() = g.stat("banners") >= g.day
     fun call() { g.stats["banners"] = g.day + 1; g.sound(Sfx.ROAR, pitch = 1.6f); g.sound(Sfx.QUEST); g.say("Riders go out to every town. Until tomorrow night, ${muster()} fighters will come wherever you call them to stand."); g.saveRequested = true }
 
@@ -165,7 +165,7 @@ class Realms(private val g: Game) {
             mad.calm = g.day + 4; val ask = 150 + lvl * 50
             letters += Dialog("A letter from ${mad.ruler}", "It's on good paper, and it's sealed with a thumbprint in soot.\n\n${mad.threat}\n\nHe'd take $ask silver to forget the whole matter.".replace("He'd", if (mad.id == 1) "She'd" else "They'd"), listOf("Send the silver" to { z: Game -> z.dialog = null; if (g.craftHave(I.SILVER) >= ask) { g.takeForCraft(I.SILVER, ask); feel(mad, 25); g.sound(Sfx.COINS) } else { g.say("You haven't that much. The rider writes that down."); feel(mad, -4) } }, "Send back a rude drawing" to { z: Game -> z.dialog = null; if (mad.mood <= -55 || r.nextFloat() < 0.6f) { war(mad, false); g.reading = "WAR\n\n${mad.name} has marched.\n\nIt will be a day or two before anyone sees them. When they come for a town of yours, you'll have a day's warning. Be there, and you'll fight beside your soldiers. If you aren't, they'll do what they can without you.\n\nTrain soldiers at the Armory, and give them your spare gear. When you're ready, go to ${mad.seat} and end it. Or ask for peace: it's all on the Realms page in the Journal." } else feel(mad, -10) }), col(mad)) }
         // a war goes on
-        for (q in open) if (q.war && q.score < 100 && plan == null && q.calm <= g.day && peril) { q.calm = g.day + 4; val t = (g.towns.others.map { it.name to it.key } + (g.townName() to 0L)).random(r); plan = March(q, t.first, t.second, g.day, (q.might / 4).coerceIn(10, 40)); letters += Dialog("A rider", "She's off the horse before it's stopped.\n\n\"${q.name}! ${plan!!.n} of them, on the road to ${t.first}. They'll be there by dusk.\"\n\n(If you're in ${t.first} at dusk, you'll fight beside its soldiers. If you're not, they'll hold it or they won't.)", listOf("We'll be ready" to { z: Game -> z.dialog = null }, "Call the banners" to { z: Game -> z.dialog = null; call() }), col(q)); g.kin.tell("${q.name} is marching on ${t.first}.") }
+        for (q in open) if (q.war && q.score < 100 && plan == null && g.stars.landing == null && q.calm <= g.day && peril) { q.calm = g.day + 4; val t = (g.towns.others.map { it.name to it.key } + (g.townName() to 0L)).random(r); plan = March(q, t.first, t.second, g.day, (q.might / 4).coerceIn(10, 40)); letters += Dialog("A rider", "She's off the horse before it's stopped.\n\n\"${q.name}! ${plan!!.n} of them, on the road to ${t.first}. They'll be there by dusk.\"\n\n(If you're in ${t.first} at dusk, you'll fight beside its soldiers. If you're not, they'll hold it or they won't.)", listOf("We'll be ready" to { z: Game -> z.dialog = null }, "Call the banners" to { z: Game -> z.dialog = null; call() }), col(q)); g.kin.tell("${q.name} is marching on ${t.first}.") }
         // word of a Beast
         if (r.nextFloat() < 0.22f || lvl >= 4 && beasts.none { it.known }) beasts.filter { it.placed && !it.known }.minByOrNull { it.need }?.let { b -> b.known = true; g.sound(Sfx.ROAR, pitch = 0.5f); val hx = g.towns.main()?.cx ?: g.player.x; val hz = g.towns.main()?.cz ?: g.player.z
             letters += Dialog("Something on the horizon", "${b.warn}\n\nA shepherd comes in without his sheep, and sits down, and asks for something strong.\n\n\"${b.name},\" he says. \"I thought it was a story.\"\n\n${b.about}\n\n(It sleeps ${sqrt(g.dist2(hx, hz, b.x.toFloat(), b.z.toFloat())).toInt()} paces ${g.dirName(b.x - hx, b.z - hz)} of ${g.towns.main()?.name ?: "here"}, and won't stir unless you go to it. You'll want about ${b.need} fighters beside you: call the banners from the Realms page in the Journal.)", listOf("I'll think about it" to { z: Game -> z.dialog = null }), 0xFFFFC070); g.kin.tell("${b.name} has been seen.") }
@@ -183,11 +183,17 @@ class Realms(private val g: Game) {
             val a = r.nextFloat() * 6.283f; begin(Field("${m.who.name} at the gates of ${m.name}", g.homeX + cos(a) * 26f, g.homeZ + sin(a) * 26f, m.who.color, min(44, m.n), friends().sumOf { if (it.ally) 5 else 2 as Int } + (if (called) min(8, soldiers() - men) else 0), g.levelHere() + 1, false, null, listOf(MobType.SOLDIER)) { won -> after(m.who, m.name, won, null) }.also { it.dir[0] = cos(a); it.dir[1] = sin(a) })
             g.say("Drums. ${m.who.name} is here!"); g.sound(Sfx.ROAR, pitch = 0.6f); return }
         // nobody waited for you
-        plan = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + (t?.buildings ?: g.buildings).count { it.plan == Plan.WATCHTOWER } * 14 + 12; val theirs = m.n * 5; after(m.who, m.name, r.nextInt(mine + theirs) < mine, t)
+        plan = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; after(m.who, m.name, holds(t, m.n * 5), t)
     }
+    /** Does a town keep its gates shut without you? Null: the one you live in. */
+    fun holds(t: Town?, theirs: Int): Boolean { val b = t?.buildings ?: g.buildings; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + b.count { it.plan == Plan.WATCHTOWER } * 14 + g.stars.guard(b) + 12; return r.nextInt(mine + theirs) < mine }
+    /** A quarter of whatever's in the stockpile, gone over the hill. */
+    fun plunder(t: Town?) { val st = t?.stock ?: g.stockpile; for (i in 0 until st.size) if (st.counts[i] > 3) st.counts[i] -= st.counts[i] / 4 }
+    /** There's something worse overhead: everyone puts down what they were holding. */
+    fun truce() { plan = null; for (q in all) if (q.met && !q.joined) { q.war = false; q.score = 0; q.mood = max(q.mood, 0) + 5; q.calm = g.day + 12 } }
     private fun after(q: Realm, name: String, won: Boolean, t: Town?) {
         if (won) { q.score = min(100, q.score + 30); q.might = max(25, q.might - 24); val s = 60 + q.might; g.stockpile.add(I.SILVER, s); g.stockpile.add(I.IRON, 8); g.bump("battles_won"); for (o in all) if (o !== q && o.met && !o.war) feel(o, 4); g.say("$name holds! ${q.name} falls back. $s silver of theirs is in the stockpile."); g.kin.tell("$name held against ${q.name}."); g.gainXp(40); g.sound(Sfx.LEVEL) }
-        else { q.score = max(-100, q.score - 25); val st = t?.stock ?: g.stockpile; var took = 0; for (i in 0 until st.size) if (st.counts[i] > 3) { val k = st.counts[i] / 4; st.counts[i] -= k; took += k }; g.say("$name couldn't be held. ${q.name} took what it could carry from the stockpile, and went home. Nobody was killed."); g.kin.tell("${q.name} plundered $name."); g.sound(Sfx.HURT, pitch = 0.6f) }
+        else { q.score = max(-100, q.score - 25); plunder(t); g.say("$name couldn't be held. ${q.name} took what it could carry from the stockpile, and went home. Nobody was killed."); g.kin.tell("${q.name} plundered $name."); g.sound(Sfx.HURT, pitch = 0.6f) }
         g.saveRequested = true
         if (q.war && q.score >= 100) beaten(q)
     }
@@ -234,7 +240,7 @@ class Realms(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ the fight itself
-    private fun begin(f: Field) { field = f; if (g.mount != null) g.leaveMount(); if (f.allies > 0) g.tip("field", "Fighters are with you. They'll pick their own targets and keep near you. Anyone who's hurt too badly is carried off, and mends in a few days.") }
+    internal fun begin(f: Field) { field = f; if (g.mount != null) g.leaveMount(); if (f.allies > 0) g.tip("field", "Fighters are with you. They'll pick their own targets and keep near you. Anyone who's hurt too badly is carried off, and mends in a few days.") }
     val line: String? get() = this.field?.let { f -> val left = f.foes + g.mobs.count { it.side == 2 && !it.dead && it !== f.boss }; val ours = f.allies + g.mobs.count { it.side == 1 && !it.dead }; val l = listOfNotNull(if (left > 0) "$left to beat" else null, if (ours > 0) "$ours beside you" else null).joinToString("  ·  "); if (f.boss != null && !f.siege) l.ifEmpty { null } else if (l.isEmpty()) f.title else f.title + "\n" + l }
     private fun put(f: Field, side: Int) {
         val p = g.player; var x = 0f; var z = 0f; var ok = false
@@ -243,7 +249,7 @@ class Realms(private val g: Game) {
             x = ox + cos(a) * e; z = oz + sin(a) * e; if (g.world.ready(floor(x).toInt(), floor(z).toInt()) && Sense.ground(g.world, x, z)) { ok = true; break } }
         if (!ok) return; val y = g.foes.ground(x, z); val bx = floor(x).toInt(); val bz = floor(z).toInt(); for (k in 0..1) g.world.get(bx, floor(y).toInt() + k, bz).let { b -> if (b < 0 || B.solid[b]) return }
         if (side == 2) { f.foes--; g.mobs.add(Mob(f.kinds.random(r), x, y, z, f.level).also { it.side = 2; it.coat = f.color; it.helm = true; it.raider = true; it.archer = it.type == MobType.SOLDIER && r.nextFloat() < 0.28f; it.aggro = true; it.goalX = p.x; it.goalZ = p.z; it.hasGoal = true }) }
-        else { f.allies--; val q = friends().randomOrNull(r)?.takeIf { r.nextFloat() < 0.4f }; val own = (g.towns.others.flatMap { it.npcs } + g.npcs.filter { !it.following }).filter { n -> g.army.of(n) != null && g.mobs.none { it.npc?.name == n.name } }.randomOrNull(r); val from = if (q == null) own else null; val n = Npc(from?.name ?: Npcs.name(r), from?.trade ?: Trade.GUARD, from?.look ?: r.nextInt(1 shl 20), 0, 0, false)
+        else { f.allies--; val q = friends().randomOrNull(r)?.takeIf { r.nextFloat() < 0.4f }; val own = (g.towns.others.flatMap { it.npcs } + g.npcs.filter { !it.following }).filter { n -> g.army.of(n) != null && g.mobs.none { it.npc?.name == n.name } }.randomOrNull(r); val kin = if (g.stars.free > 0 && r.nextFloat() < 0.15f + g.stars.free * 0.06f) g.stars.fronts.filter { g.stars.state(it) == 3 }.mapNotNull { g.stars.race(it) }.randomOrNull(r) else null; val from = if (q == null && kin == null) own else null; val n = Npc(from?.name ?: Npcs.name(r), from?.trade ?: Trade.GUARD, from?.look ?: (r.nextInt(1 shl 20) or (if (kin != null) (kin.ordinal + 1) shl 24 else 0)), 0, 0, false)
             g.mobs.add(Mob(MobType.SURVIVOR, x, y, z).also { it.npc = n; it.side = 1; it.coat = q?.color ?: 0x3E7A4AL; it.helm = true; it.power = 11f + g.level * 1.3f + (if (from != null) g.army.power(from) * 0.8f else (q?.might ?: 60) / 12f); it.hp = 90 + g.level * 6 }) }
     }
     /** Somebody on your side has been hit. */
@@ -257,8 +263,8 @@ class Realms(private val g: Game) {
             val o = m.target; if (o == null || g.foes.moves(m)) { if (o == null && !g.foes.moves(m)) { if (m.distTo(p) < 40f) m.aggro = true; m.goalX = p.x; m.goalZ = p.z }; continue }
             m.aggro = false; m.hasGoal = true; m.goalX = o.x; m.goalZ = o.z; m.goalR = 1.1f + m.halfW; if (m.stun <= 0f && m.allyCd <= 0f && m.distTo(o) < 1.7f + m.halfW) { m.allyCd = 1.2f; m.attackAnim = 1f; wound(o, (m.damage * 0.9f).toInt()) } }
         for ((k, m) in ours.withIndex()) { val e = foes.minByOrNull { it.distTo(m) - (if (it === f.boss) 3f else 0f) }
-            if (e != null && e.distTo(m) < 34f) { m.hasGoal = true; m.goalX = e.x; m.goalZ = e.z; m.goalR = 1.1f + e.halfW; val low = e.y - m.y < 3.2f
-                if (low && m.allyCd <= 0f && sqrt(g.dist2(e.x, e.z, m.x, m.z)) < 1.8f + e.halfW) { m.allyCd = 1f; m.attackAnim = 1f; strike(m, e) } else if (!low && m.allyCd <= 0f && m.distTo(e) < 20f) { m.allyCd = 1.8f; m.attackAnim = 1f; val dx = e.x - m.x; val dy = e.y + e.height * 0.5f - m.y - 1.4f; val dz = e.z - m.z; val l = sqrt(dx * dx + dy * dy + dz * dz); g.projectiles.add(Projectile(m.x + dx / l * 0.6f, m.y + 1.5f, m.z + dz / l * 0.6f, dx / l * 28f, dy / l * 28f, dz / l * 28f, (m.power * (if (g.foes.moves(e)) 0.35f else 0.4f)).toInt(), 0xFFB08A5A, arrow = true, gravity = 0f)); g.sound(Sfx.BOW, m.x, m.z) } }
+            if (e != null && e.distTo(m) < 34f) { m.hasGoal = true; m.goalX = e.x; m.goalZ = e.z; m.goalR = if (g.stars.modern && m.id % 2 == 0) 9f else 1.1f + e.halfW; val low = e.y - m.y < 3.2f
+                if (low && m.allyCd <= 0f && sqrt(g.dist2(e.x, e.z, m.x, m.z)) < 1.8f + e.halfW) { m.allyCd = 1f; m.attackAnim = 1f; strike(m, e) } else if ((!low || g.stars.modern && m.id % 2 == 0) && m.allyCd <= 0f && m.distTo(e) < 20f) { m.allyCd = 1.8f; m.attackAnim = 1f; val dx = e.x - m.x; val dy = e.y + e.height * 0.5f - m.y - 1.4f; val dz = e.z - m.z; val l = sqrt(dx * dx + dy * dy + dz * dz); g.projectiles.add(Projectile(m.x + dx / l * 0.6f, m.y + 1.5f, m.z + dz / l * 0.6f, dx / l * 28f, dy / l * 28f, dz / l * (if (g.stars.modern) 40f else 28f), (m.power * (if (g.foes.moves(e)) 0.35f else 0.4f)).toInt(), if (g.stars.modern) 0xFF7AE8FF else 0xFFB08A5A, arrow = !g.stars.modern, src = if (g.stars.modern) Projectile.TOWER else -1, gravity = 0f)); g.sound(if (g.stars.modern) Sfx.BOLT else Sfx.BOW, m.x, m.z, 1.4f) } }
             else { val a = g.camYaw + PI.toFloat() + (k - ours.size / 2f) * 0.5f; m.goalX = p.x + cos(a) * 3.5f; m.goalZ = p.z + sin(a) * 3.5f; m.goalR = 1.6f; m.hasGoal = m.distTo(p) > 4f }
             if (m.distTo(p) > 48f) { m.dead = true; m.deathT = 0.79f; f.allies++ } }
         // anyone stuck down a hole is helped out of it; and if nobody can get at anybody, they go home
@@ -278,6 +284,8 @@ class Realms(private val g: Game) {
         if (won) { g.sound(Sfx.QUEST); if (f.lost > 0) g.say("${f.lost} ${if (f.lost == 1) "fighter was" else "fighters were"} carried off the field. They'll mend."); for (n in g.npcs + g.towns.others.flatMap { it.npcs }) if (g.army.of(n) != null && (called || n.following)) g.army.learned(n, 4f) }
         f.done(won)
     }
+    /** You've gone somewhere a battle can't follow. */
+    fun quit() { val f = field ?: return; field = null; for (m in g.mobs) if (m.side != 0) { m.dead = true; m.deathT = 0.79f }; f.done(false) }
     /** The ones who came to help, on their way home. */
     fun straggle(m: Mob) { if (m.side == 3 && (m.distTo(g.player) > 26f || r.nextFloat() < 0.004f)) { m.dead = true; m.deathT = 0.79f } }
 

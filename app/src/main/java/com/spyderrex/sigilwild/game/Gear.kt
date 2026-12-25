@@ -12,13 +12,16 @@ object Slot {
 
 /** Weapon families: each attacks differently. */
 object WClass {
-    const val NONE = 0; const val DAGGER = 1; const val SWORD = 2; const val AXE = 3; const val MACE = 4; const val SPEAR = 5; const val BOW = 6; const val WAND = 7
-    val names = listOf("", "Dagger", "Sword", "Axe", "Mace", "Spear", "Bow", "Wand")
-    val interval = floatArrayOf(0.5f, 0.3f, 0.45f, 0.65f, 0.75f, 0.55f, 0.75f, 0.6f)   // seconds between attacks
-    val reach = floatArrayOf(4.2f, 4.0f, 4.6f, 4.6f, 4.4f, 6.5f, 40f, 30f)
-    val critBase = floatArrayOf(0.04f, 0.15f, 0.08f, 0.06f, 0.05f, 0.07f, 0.08f, 0.05f)
+    const val NONE = 0; const val DAGGER = 1; const val SWORD = 2; const val AXE = 3; const val MACE = 4; const val SPEAR = 5; const val BOW = 6; const val WAND = 7; const val GUN = 8
+    val names = listOf("", "Dagger", "Sword", "Axe", "Mace", "Spear", "Bow", "Wand", "Gun")
+    val interval = floatArrayOf(0.5f, 0.3f, 0.45f, 0.65f, 0.75f, 0.55f, 0.75f, 0.6f, 0.3f)   // seconds between attacks
+    val reach = floatArrayOf(4.2f, 4.0f, 4.6f, 4.6f, 4.4f, 6.5f, 40f, 30f, 45f)
+    val critBase = floatArrayOf(0.04f, 0.15f, 0.08f, 0.06f, 0.05f, 0.07f, 0.08f, 0.05f, 0.08f)
     val note = listOf("", "Very fast, frequent criticals.", "Balanced speed and damage.", "Slow, heavy blows. Strong against armored foes.", "Slowest, crushing. Strong against armored foes; knocks back.",
-        "Long reach. Keep foes at a distance.", "Shoots arrows where you aim. Needs arrows.", "Shoots a bolt of will at range. Strengthens your spells.")
+        "Long reach. Keep foes at a distance.", "Shoots arrows where you aim. Needs arrows.", "Shoots a bolt of will at range. Strengthens your spells.", "Shoots straight, and needs no arrows. Hold to keep firing; let it cool now and then. Trains Archery.")
+    /** Some guns are quicker than others. */
+    fun pace(id: Int) = when (id) { I.STORM_RIFLE -> 0.16f; I.THUNDER_TUBE -> 1.5f; I.SPARK_PISTOL -> 0.3f; else -> interval[I.def(id).wclass] }
+    fun shoots(c: Int) = c == BOW || c == WAND || c == GUN
     fun isBlade(c: Int) = c == DAGGER || c == SWORD || c == SPEAR
     fun isHeavy(c: Int) = c == AXE || c == MACE
 }
@@ -84,7 +87,7 @@ object Gear {
         if (d.slot == Slot.WEAPON || d.kind == Kind.WEAPON) {
             s.damage = d.damage * q
             s.wclass = d.wclass
-            s.interval = WClass.interval[d.wclass]
+            s.interval = WClass.pace(id)
             s.reach = WClass.reach[d.wclass]
             s.crit += WClass.critBase[d.wclass]
             if (d.wclass == WClass.WAND) s.power += (d.power - 1f) * q

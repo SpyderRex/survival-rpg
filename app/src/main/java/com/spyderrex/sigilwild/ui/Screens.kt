@@ -1191,7 +1191,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1242,6 +1242,7 @@ private fun JournalMenu(vm: GameVM) {
                 10 -> FamilyTab(vm, g)
                 11 -> BusinessTab(vm, g)
                 12 -> RealmsTab(vm, g)
+                13 -> StarsTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1661,11 +1662,26 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Other powers in the land. Four realms, each with a capital, a ruler, and soldiers in its colors. Send gifts, trade, become allies, or go to war. It's all on the Realms page in the Journal.
-· Battles. When a realm marches on one of your towns you're warned at dawn, and it comes at dusk. Your soldiers fight beside you, and so do your allies. You can march on a capital, too, and decide what happens after.
-· Great Beasts. Four of them, asleep in four far places: Thunderhorn, the Broodmother, the Ashwyrm and the Walking Hill. You'll want help. Call the banners, and everyone who's on your side comes.
-· Tougher creatures, in the wild and at night, each with a trick to beating it.
-· Since 0.22: climbing, cities that keep growing, roads between towns, families, riddles and puzzles.
+· The Shear comes to your own sun. It holds the moons and worlds around yours, one after another. Free each one twice: beat the fleet above it, then the spire on the ground. The Stars page in the Journal keeps track.
+· Battles in space. Fighters fly beside you, carriers have shield lamps to put out, and you have torpedoes.
+· Star Gates. Build one at home, and step from world to world without your ship. The worlds you free fight on your side, and send things every morning.
+· They come to you, too. Lamp Cannons shoot by themselves, a Shield Spire stops whatever's fired at your town, and you can meet a landing fleet in the sky before it lands.
+· Modern weapons: the Spark Pistol, the Storm Rifle, the Thunder Tube, the Pulse Blade, and Aegis armor. Jump Boots, too.
+· Other worlds fall out with each other, and ask you what to do about it. And at other stars, there's always another black fleet.
+· Bows, wands and guns hit what you're pointing at, even close up.
+· Since 0.23: other realms, wars, Great Beasts and tougher creatures.
+
+THE WAR FOR THE SKY
+It begins when your home is a town and you've flown. There's no hurry: held worlds wait for you, and any towns you have there are safe.
+In space, hold Fire and your ship turns toward the nearest enemy. Tap Torpedo when it's ready. A carrier can't be hurt until every blue shield lamp on it is out. If it goes badly, hold Boost and fly well away: what you've already beaten stays beaten until you land.
+On the ground, the spire is marked on your map. Its Warden goes down for a few seconds when you've hurt it enough, and that's when to hit it. Call the banners first (Journal, Realms) and your fighters come too, whatever world you're on.
+After that, every few days, the Shear may come down on one of your towns at dusk. You're warned that morning. Turning Wars off on the Realms page stops this as well.
+
+MODERN WEAPONS
+Shear machines leave Shear Cores behind. Take them to an Aether Forge. Guns need no ammunition, but they get hot: fire in bursts. A Spark Pistol needs no cores at all, only steel, brass and glimmer, at a workbench. Wearing Jump Boots, hold Jump in the air to rise, and keep holding it to come down gently.
+
+GATES BETWEEN WORLDS
+A Star Gate needs a City, and one is enough for everybody: after that, every Waygate you have opens onto every free world, and onto any world where you have a town. Your ship stays where you left it, and you can send for it from the Stars page.
 
 REALMS, WAR AND PEACE
 When your home is a town, envoys start to arrive. How each realm feels about you runs from -100 to 100. At 10 they'll trade, which is worth silver every day. At 55 they'll be your allies, and come when you call the banners. Gifts help, and so does beating a Great Beast. Every ruler is fond of something in particular.

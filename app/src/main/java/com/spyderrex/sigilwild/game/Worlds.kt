@@ -78,7 +78,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        noteDown()
+        g.realms.quit(); noteDown()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet()); for (n in crew) n.home = 0L

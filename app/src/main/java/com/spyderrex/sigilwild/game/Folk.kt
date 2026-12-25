@@ -51,7 +51,7 @@ class Folk(private val g: Game) {
     private val skip = HashMap<Long, Int>()
     private fun key(p: Plan) = Game.pack(g.homeX, g.homeY, g.homeZ) * 64 + p.ordinal
     /** Things that dress a town rather than crowd it. */
-    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT)
+    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT, Plan.TURRET, Plan.STARGATE, Plan.SHIELDSPIRE)
 
     /** What the town wants most right now. */
     fun next(): Plan? {
@@ -83,6 +83,8 @@ class Folk(private val g: Game) {
         if (lvl >= 3) { if (n(Plan.HOSPITAL) < 1) want += Plan.HOSPITAL; if (n(Plan.RIDDLEHALL) < 1) want += Plan.RIDDLEHALL }
         if (lvl >= 4) { if (n(Plan.GLASSHOUSE) < pop / 22) want += Plan.GLASSHOUSE; if (n(Plan.SKYTOWER) < min(8, pop / 14)) want += Plan.SKYTOWER; if (n(Plan.PARK) < 1 + pop / 40) want += Plan.PARK }
         if (lvl >= 5) { if (n(Plan.REACTOR) < 1 + pop / 90) want += Plan.REACTOR; if (n(Plan.MONUMENT) < 1 && !g.towns.elsewhere && g.towns.isMain(null)) want += Plan.MONUMENT; if (n(Plan.SHOP) < min(24, pop / 6)) want += Plan.SHOP; if (n(Plan.TAVERN) < 1 + pop / 45) want += Plan.TAVERN; if (n(Plan.MARKET) < 1 + pop / 60) want += Plan.MARKET; if (n(Plan.SKYLAMP) < 6 + g.roads.quarters().size * 4) want += Plan.SKYLAMP }
+        // and with trouble about, something to meet it with
+        if (g.stars.uneasy && !g.towns.stranger) { if (lvl >= 3 && n(Plan.TURRET) < min(5, lvl - 1)) want.add(0, Plan.TURRET); if (lvl >= 4 && n(Plan.HANGAR) < 1 && g.stars.stage > 0) want += Plan.HANGAR; if (lvl >= 5 && n(Plan.SHIELDSPIRE) < 1 && g.stars.stage > 0) want += Plan.SHIELDSPIRE; if (lvl >= 5 && !g.worlds.away && g.stars.stage > 0 && !g.stars.gated && !g.towns.elsewhere) want += Plan.STARGATE }
         if (lvl >= 6 && n(Plan.ARCOLOGY) < 1 + pop / 60) want += Plan.ARCOLOGY
         if (lvl >= 7) { if (n(Plan.MONUMENT) < 1) want += Plan.MONUMENT; if (n(Plan.OBSERVATORY) < 2) want += Plan.OBSERVATORY }
         if (g.buildings.count { it.plan !in decor } > 6 + pop * 2) return null

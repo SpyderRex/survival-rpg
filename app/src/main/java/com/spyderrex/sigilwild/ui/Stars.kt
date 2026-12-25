@@ -109,7 +109,10 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
         }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(s.system, color = Sky, fontSize = 13.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 2.dp))
-            if (s.foes > 0) Text("The Shear: ${s.foes} black ship${if (s.foes > 1) "s" else ""}", color = Color(0xFFFF8AB0), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+            s.line?.let { ln -> Text(ln, color = Color(0xFFFF8AB0), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+            s.big?.let { (k, up, of) -> Column(Modifier.padding(top = 4.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.width(210.dp).height(8.dp).background(Color(0x66000000), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(k.coerceIn(0f, 1f)).fillMaxHeight().background(if (up > 0) Color(0xFF6A7A9A) else Color(0xFFE05A7A), RoundedCornerShape(4.dp))) }
+                Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { for (q in 0 until of) Box(Modifier.size(9.dp).background(if (q < up) Color(0xFF7AE8FF) else Color(0xFF2A3040), CircleShape)); Text(if (up > 0) "Put out the shield lamps" else "Its shield is down!", color = if (up > 0) Color(0xFF9AE8FF) else Color(0xFFFFB0A0), fontSize = 11.sp) } } }
             h.tip?.let { tp -> Row(Modifier.padding(top = 6.dp).widthIn(max = 330.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Text(tp, color = Bone, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f)); TextButton(onClick = { vm.post { it.tipNow = null } }) { Text("Got it") } } }
         }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,6 +145,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
                 at(46, 46, 90) { HoldButton("Boost", 90, Color(0xFF2A6A9A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
                 at(136, 34, 68) { HoldButton("Fire", 68, if (s.foes > 0) Color(0xFFB04030) else Color(0xFF6A3A2A), onDown = { g.input.attack = true }, onUp = { g.input.attack = false }) }
                 at(196, 84, 54) { HoldButton("Slow", 54, Color(0xFF4A4A6A), small = true, onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
+                if (s.foes > 0) at(46, 126, 62) { HoldButton(if (s.torp > 0f) "${kotlin.math.ceil(s.torp).toInt()}" else "Torpedo", 62, if (s.torp > 0f) Color(0xFF3A3030) else Color(0xFFC07A20), small = true, onDown = { g.input.taps.add("torp") }) }
                 s.act?.let { a -> at(112, 116, 78) { HoldButton(a, 78, Color(0xFF3A9A4A), onDown = { g.input.taps.add("use") }) } }
             }
         } else Text("Between the stars...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 60.dp))

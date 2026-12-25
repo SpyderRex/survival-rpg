@@ -20,17 +20,20 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Something you can fly to: a world, a star, a station, a field of rocks, a wreck, or something alive. */
-class Orb(val kind: Int, val name: String, val r: Float, val planet: Planet? = null, val race: Race? = null, val seed: Int = 0) {
+class Orb(val kind: Int, val name: String, val r: Float, val planet: Planet? = null, val race: Race? = null, val seed: Int = 0, val fleet: Armada? = null) {
     var x = 0f; var y = 0f; var z = 0f; var used = false
-    companion object { const val STAR = 0; const val WORLD = 1; const val STATION = 2; const val ROCKS = 3; const val HULK = 4; const val WHALE = 5; const val HOLE = 6 }
+    /** What a fight has already cost a fleet: darts, gunships, and how much is left of the big one and its lamps. */
+    var worn: IntArray? = null
+    companion object { const val STAR = 0; const val WORLD = 1; const val STATION = 2; const val ROCKS = 3; const val HULK = 4; const val WHALE = 5; const val HOLE = 6; const val FLEET = 7 }
 }
 class Rock(var x: Float, var y: Float, var z: Float, val r: Float, val ore: Int, val spin: Float) { var hp = (3 + r * 2.5f).toInt() }
-class Foe(var x: Float, var y: Float, var z: Float, val big: Boolean, val seed: Int = 0) { var hp = if (big) 130 else 48; var yaw = 0f; var cd = 2f; var t = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var hurt = 0f }
-class Shot(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val dmg: Int, val mine: Boolean) { var life = 2.4f; var aim: Any? = null }
+/** Something that flies and fights. Kinds: 0 a dart, 1 a gunship, 2 a carrier, 3 a flagship; the last two have shield lamps along them. */
+class Foe(var x: Float, var y: Float, var z: Float, val big: Boolean, val seed: Int = 0, val kind: Int = if (big) 1 else 0, val col: Long = 0xFF3A6AL, val nodes: IntArray = IntArray(0)) { var hp = if (big) 130 else 48; var max = hp; var yaw = 0f; var cd = 2f; var t = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var hurt = 0f; var aim: Foe? = null }
+class Shot(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val dmg: Int, val mine: Boolean) { var life = 2.4f; var aim: Any? = null; var boom = 0f; var friend = false }
 class Float3(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int) { var t = 0f }
 /** What the space view needs drawn over it. */
 class SpaceLabel(val fx: Float, val fy: Float, val text: String, val sub: String, val color: Int, val body: Orb, val aimed: Boolean)
-class SpaceHud(val system: String, val target: String?, val dist: Float, val speed: Float, val hull: Float, val hullMax: Float, val fuel: Int, val act: String?, val bodies: List<Orb>, val auto: Boolean, val warping: Boolean, val foes: Int, val card: List<String>, val foeAt: FloatArray? = null)
+class SpaceHud(val system: String, val target: String?, val dist: Float, val speed: Float, val hull: Float, val hullMax: Float, val fuel: Int, val act: String?, val bodies: List<Orb>, val auto: Boolean, val warping: Boolean, val foes: Int, val card: List<String>, val foeAt: FloatArray? = null, val line: String? = null, val big: Triple<Float, Int, Int>? = null, val torp: Float = 0f)
 
 /** Flight between the worlds. Your ship flies like a kite and stops like a cat: point it, push it, or name a place and let it take you there. */
 class Space(private val g: Game) {
@@ -43,7 +46,7 @@ class Space(private val g: Game) {
     val rocks = CopyOnWriteArrayList<Rock>(); val foes = CopyOnWriteArrayList<Foe>(); val shots = CopyOnWriteArrayList<Shot>(); val loot = CopyOnWriteArrayList<Float3>()
     val dust = CopyOnWriteArrayList<Particle>()
     @Volatile var warpT = 0f; private var warpTo: LongArray? = null; private var knot = false
-    var clock = 0f; private var fireCd = 0f; private var foeT = 60f; private var calmT = 0f; private var hitT = 0f; private var near: Orb? = null; private var humT = 0f
+    var clock = 0f; val fight = Dogfight(g, this); val wing get() = fight.wing; private var calmT = 0f; private var hitT = 0f; private var near: Orb? = null; private var humT = 0f
     @Volatile var labels: List<SpaceLabel> = emptyList()
     /** Where the camera hangs, trailing a little behind your turns. */
     var camYaw = 0f; var camPitch = 0f
@@ -52,6 +55,7 @@ class Space(private val g: Game) {
 
     // ------------------------------------------------------------------ arriving
     fun enter(from: Long) {
+        g.realms.quit()
         sys = Cosmos.system(g.homeSeed, Cosmos.galaxyOf(from), Cosmos.sxOf(from), Cosmos.syOf(from))!!
         build(); val b = bodies.firstOrNull { it.planet?.id == from } ?: bodies.first()
         // on the bright side, with the world you've just left filling half the window
@@ -62,7 +66,7 @@ class Space(private val g: Game) {
     private fun dayside(b: Orb, k: Float, d: Float, turn: Float): FloatArray { val l = sqrt(b.x * b.x + b.z * b.z).coerceAtLeast(1f); val a = atan2(-b.z / l, -b.x / l) + turn; val r = b.r * k + d; return floatArrayOf(b.x + cos(a) * r, b.y + b.r * 0.35f, b.z + sin(a) * r) }
     private var faceT = 0f
     private fun place(px: Float, py: Float, pz: Float) { x = px; y = py; z = pz }
-    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; foes.clear(); shots.clear(); loot.clear(); dust.clear(); faceT = 0f; foeT = 45f + r.nextFloat() * 50f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
+    private fun start() { active = true; pitch = 0f; roll = 0f; speed = 14f; target = null; auto = false; fight.fresh(); loot.clear(); dust.clear(); faceT = 0f; near = null; g.input.jump = false; g.input.attack = false; g.input.sink = false }
 
     private fun build() {
         val s = Noise.hashInt(sys.sx, sys.sy, 91 + sys.galaxy, g.homeSeed); val out = ArrayList<Orb>(); fun h(k: Int) = Noise.hash(k, 1, 1, s)
@@ -74,15 +78,18 @@ class Space(private val g: Game) {
         if (sys.wrecks) at(Orb(Orb.HULK, "Drifting hulk", 12f, seed = s + 2), 16, 900f + h(18) * 1500f)
         if (h(19) < 0.45f) at(Orb(Orb.WHALE, "Something large", 40f, seed = s + 3), 20, 1200f + h(22) * 900f)
         for (b in out) if (b.kind == Orb.HULK && g.stat("hulk_${sys.key}") > 0) b.used = true
-        bodies = out; orbit(); rocks.clear()
+        fleets = g.stars.fleets(sys).map { Orb(Orb.FLEET, it.title, if (it.great > 0) 40f else 24f, seed = it.key.hashCode() and 0xFFFF, fleet = it) }; bodies = out + fleets; orbit(); rocks.clear()
         val f = out.firstOrNull { it.kind == Orb.ROCKS }; if (f != null) { val q = java.util.Random(f.seed.toLong()); repeat(34) { rocks.add(Rock(f.x + (q.nextFloat() - 0.5f) * 230f, f.y + (q.nextFloat() - 0.5f) * 80f, f.z + (q.nextFloat() - 0.5f) * 230f, 2.2f + q.nextFloat() * q.nextFloat() * 9f, q.nextInt(4), q.nextFloat() - 0.5f)) } }
     }
-    private fun orbit() { val t = g.day + g.time; for (b in bodies) { val p = b.planet; if (p != null) { val q = Cosmos.place(sys, p, t); b.x = q[0]; b.y = q[1]; b.z = q[2] } else if (b.kind == Orb.WHALE) { val a = clock * 0.01f + b.seed % 7; b.x += cos(a) * 0.12f; b.z += sin(a) * 0.12f } } }
+    private var fleets: List<Orb> = emptyList()
+    /** Somebody has arrived, or gone. */
+    fun refresh() { if (!active) return; val now = g.stars.fleets(sys); if (now.map { it.key } == fleets.map { it.fleet!!.key } && fleets.none { it.used }) return; val old = fleets; fleets = now.map { a -> old.firstOrNull { it.fleet!!.key == a.key && !it.used } ?: Orb(Orb.FLEET, a.title, if (a.great > 0) 40f else 24f, seed = a.key.hashCode() and 0xFFFF, fleet = a) }; bodies = bodies.filter { it.kind != Orb.FLEET } + fleets; if (target?.kind == Orb.FLEET && target !in bodies) target = null; orbit() }
+    private fun orbit() { for (b in fleets) { val w = bodies.firstOrNull { it.planet?.id == b.fleet!!.near } ?: continue; val home = w.planet!!.parent.takeIf { it >= 0 }?.let { q -> bodies.firstOrNull { it.planet?.id == sys.planets[q].id } }; val a = if (home != null) atan2(w.z - home.z, w.x - home.x) else b.seed % 628 / 100f; val far = w.r * 1.7f + 210f; b.x = w.x + cos(a) * far; b.y = w.y + 14f; b.z = w.z + sin(a) * far };  val t = g.day + g.time; for (b in bodies) { val p = b.planet; if (p != null) { val q = Cosmos.place(sys, p, t); b.x = q[0]; b.y = q[1]; b.z = q[2] } else if (b.kind == Orb.WHALE) { val a = clock * 0.01f + b.seed % 7; b.x += cos(a) * 0.12f; b.z += sin(a) * 0.12f } } }
 
     // ------------------------------------------------------------------ flying
     fun fwd() = floatArrayOf(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch))
     private fun d(b: Orb) = sqrt((b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) + (b.z - z) * (b.z - z))
-    fun reach(b: Orb) = b.r + when (b.kind) { Orb.WORLD -> b.r * 0.95f + 44f; Orb.STATION -> 34f; Orb.HULK -> 26f; Orb.WHALE -> 40f; Orb.HOLE -> 170f; Orb.ROCKS -> 60f; else -> 120f }
+    fun reach(b: Orb) = b.r + when (b.kind) { Orb.WORLD -> b.r * 0.95f + 44f; Orb.STATION -> 34f; Orb.HULK -> 26f; Orb.WHALE -> 40f; Orb.HOLE -> 170f; Orb.ROCKS -> 60f; Orb.FLEET -> 200f; else -> 120f }
 
     fun step(dt: Float) {
         clock += dt; orbit()
@@ -115,24 +122,24 @@ class Space(private val g: Game) {
         }
         // the ship won't let you hit anything big, nor hurry past it
         var lim = 460f; var nb: Orb? = null; var nd = 1e9f
-        for (b in bodies) { val e = d(b) - b.r; if (b.kind != Orb.ROCKS) lim = min(lim, max(if (e < 14f && toward(b)) 3f else 22f, (e - b.r * 0.35f) * 0.85f)); if (d(b) < reach(b) && e < nd) { nd = e; nb = b } }
+        for (b in bodies) { val e = d(b) - b.r; if (b.kind != Orb.ROCKS && b.kind != Orb.FLEET) lim = min(lim, max(if (e < 14f && toward(b)) 3f else 22f, (e - b.r * 0.35f) * 0.85f)); if (d(b) < reach(b) && e < nd) { nd = e; nb = b } }
         if (foes.isNotEmpty()) lim = min(lim, 95f)
         near = nb
         speed += (min(want, lim) - speed) * min(1f, dt * (if (want < speed) 2.4f else 1.1f))
         val f = fwd(); x += f[0] * speed * dt; y += f[1] * speed * dt; z += f[2] * speed * dt
-        for (b in bodies) if (b.kind != Orb.ROCKS) { val m = d(b); val mn = b.r * 1.08f + 3f; if (m < mn) { val k = mn / m.coerceAtLeast(0.1f); x = b.x + (x - b.x) * k; y = b.y + (y - b.y) * k; z = b.z + (z - b.z) * k } }
+        for (b in bodies) if (b.kind != Orb.ROCKS && b.kind != Orb.FLEET) { val m = d(b); val mn = b.r * 1.08f + 3f; if (m < mn) { val k = mn / m.coerceAtLeast(0.1f); x = b.x + (x - b.x) * k; y = b.y + (y - b.y) * k; z = b.z + (z - b.z) * k } }
         camYaw += wrap(yaw - camYaw) * min(1f, dt * 3.2f); camPitch += (pitch - camPitch) * min(1f, dt * 3.2f)
         streaks(dt, speed / 130f); camera()
         // too near a sun is too near a sun
         bodies.firstOrNull { it.kind == Orb.STAR }?.let { if (d(it) < it.r * 1.45f) { harm(dt * 9f); if (r.nextFloat() < dt) g.say("The hull is blistering. Turn away from the sun!") } }
-        combat(dt); lootStep(dt)
+        fight.step(dt); lootStep(dt)
         // life aboard: slower than on the ground
         g.hunger = max(0f, g.hunger - dt / 34f * Difficulty.drain[g.difficulty]); g.thirst = max(0f, g.thirst - dt / 26f * Difficulty.drain[g.difficulty]); g.lookAfterYourself(dt); g.warmth = min(100f, g.warmth + dt)
         if (g.hunger > 40f && g.thirst > 40f) g.hp = min(g.maxHp.toFloat(), g.hp + dt * 0.8f)
         g.mana = min(g.maxMana.toFloat(), g.mana + dt)
         calmT += dt; if (calmT > 7f && v.hull < v.hullMax) v.hull = min(v.hullMax, v.hull + dt * (if (v.fit[Fit.HULL.ordinal] >= 3) 8f else 2.2f))
         humT -= dt; if (humT <= 0f) { humT = 1.3f; g.sound(Sfx.PADDLE, pitch = 0.3f + speed * 0.0012f) }
-        while (true) { when (g.input.taps.poll() ?: break) { "use" -> act()?.second?.invoke() } }
+        while (true) { when (g.input.taps.poll() ?: break) { "use" -> act()?.second?.invoke(); "torp" -> fight.torpedo() } }
     }
     /** Hangs the camera behind the ship, trailing a little on the turns, and never inside anything. */
     fun camera() {
@@ -158,49 +165,24 @@ class Space(private val g: Game) {
 
     // ------------------------------------------------------------------ company out here
     fun nearFoe(): Foe? = foes.minByOrNull { (it.x - x) * (it.x - x) + (it.y - y) * (it.y - y) + (it.z - z) * (it.z - z) }
-    private fun combat(dt: Float) {
-        val danger = (sys.planets.firstOrNull { !it.isHome }?.danger ?: 1)
-        if (g.difficulty > 0 && foes.isEmpty() && !sys.isHome || g.difficulty > 1 && foes.isEmpty()) { foeT -= dt * (if (sys.isHome) 0.35f else 1f); if (foeT <= 0f && near?.kind != Orb.STATION) { foeT = 110f + r.nextFloat() * 120f; val n = 1 + r.nextInt(min(3, 1 + danger / 2)); val a = r.nextFloat() * 6.283f
-            repeat(n) { foes.add(Foe(x + cos(a) * 150f + it * 12f, y + r.nextFloat() * 40f - 20f, z + sin(a) * 150f + it * 9f, it == 0 && danger >= 3, it).also { e -> e.hp += danger * (if (e.big) 14 else 6) }) }; auto = false; calmT = 0f; g.sound(Sfx.ROAR, pitch = 1.4f); g.say(if (n > 1) "Shears! $n black ships fold out of the dark." else "A Shear! A black ship folds out of the dark."); g.tip("shears", "The Shear's ships cut whatever ties worlds together. Hold Fire: the ship turns toward the nearest one, and your lances lean the same way. Or hold Boost and outrun them.") } }
-        fireCd -= dt; val f = fwd()
-        if (g.input.attack && fireCd <= 0f) {
-            fireCd = 0.24f; val gl = v.fit[Fit.GUNS.ordinal]; val dmg = 6 + g.level / 4 + gl * 4
-            // lances lean toward what you mean to hit
-            var dx = f[0]; var dy = f[1]; var dz = f[2]; var best = 0.86f; var aim: Any? = null
-            fun consider(ox: Float, oy: Float, oz: Float, o: Any, bias: Float) { val l = sqrt((ox - x) * (ox - x) + (oy - y) * (oy - y) + (oz - z) * (oz - z)); if (l > 170f || l < 1f) return; val c = ((ox - x) * f[0] + (oy - y) * f[1] + (oz - z) * f[2]) / l + bias; if (c > best) { best = c; aim = o; dx = (ox - x) / l; dy = (oy - y) / l; dz = (oz - z) / l } }
-            for (e in foes) consider(e.x + e.vx * 0.3f, e.y + e.vy * 0.3f, e.z + e.vz * 0.3f, e, 0.06f); for (k in rocks) consider(k.x, k.y, k.z, k, 0f)
-            for (s in if (gl >= 2) listOf(-1.4f, -0.7f, 0.7f, 1.4f) else listOf(-0.9f, 0.9f)) shots.add(Shot(x - sin(yaw) * s + f[0] * 2f, y + f[1] * 2f - 0.2f, z + cos(yaw) * s + f[2] * 2f, dx * 190f, dy * 190f, dz * 190f, dmg, true).also { it.aim = if (gl >= 3) aim else null })
-            g.sound(Sfx.CAST, pitch = 1.9f)
-        }
-        for (e in foes) {
-            e.t += dt; e.cd -= dt; e.hurt -= dt; val ex = x - e.x; val ey = y - e.y; val ez = z - e.z; val l = sqrt(ex * ex + ey * ey + ez * ez).coerceAtLeast(1f)
-            if (l > 420f) { foes.remove(e); if (foes.isEmpty()) g.say("You leave the black ships behind."); continue }
-            // they dance ahead of you, where you can see them, and now and then dive past
-            val w = e.seed * 2.1f; val dive = (e.t + w) % 9f > 7.2f; val sway = sin(e.t * 0.75f + w) * 24f; val lift = cos(e.t * 1.1f + w) * 9f; val ahead = if (dive) -30f else 52f + e.seed * 7f
-            val gx = x + f[0] * ahead - sin(yaw) * sway; val gy = y + f[1] * ahead + lift; val gz = z + f[2] * ahead + cos(yaw) * sway; var hx = gx - e.x; var hy = gy - e.y; var hz = gz - e.z; val hl = sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(0.5f)
-            val sp = min(if (dive) 80f else 66f, hl * 1.4f + 8f) + speed * 0.7f; hx = hx / hl * sp; hy = hy / hl * sp; hz = hz / hl * sp
-            e.vx += (hx - e.vx) * min(1f, dt * 1.5f); e.vy += (hy - e.vy) * min(1f, dt * 1.5f); e.vz += (hz - e.vz) * min(1f, dt * 1.5f); e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.yaw = atan2(ez, ex)
-            if (e.cd <= 0f && l < 130f) { e.cd = (if (e.big) 1.3f else 2.2f) + r.nextFloat(); shots.add(Shot(e.x, e.y, e.z, ex / l * 62f + r.nextFloat() * 5 - 2.5f, ey / l * 62f, ez / l * 62f + r.nextFloat() * 5 - 2.5f, (4 + danger).coerceAtMost(14), false).also { it.life = 3.4f }) }
-        }
-        for (s in shots) {
-            s.life -= dt; if (s.life <= 0f) { shots.remove(s); continue }
-            s.aim?.let { a -> val (ax, ay, az) = if (a is Foe) Triple(a.x, a.y, a.z) else if (a is Rock) Triple(a.x, a.y, a.z) else return@let; val l = sqrt((ax - s.x) * (ax - s.x) + (ay - s.y) * (ay - s.y) + (az - s.z) * (az - s.z)).coerceAtLeast(1f); s.vx += ((ax - s.x) / l * 190f - s.vx) * dt * 6f; s.vy += ((ay - s.y) / l * 190f - s.vy) * dt * 6f; s.vz += ((az - s.z) / l * 190f - s.vz) * dt * 6f }
-            val steps = 3; var gone = false
-            for (q in 0 until steps) { if (gone) break; s.x += s.vx * dt / steps; s.y += s.vy * dt / steps; s.z += s.vz * dt / steps
-                if (s.mine) { for (e in foes) if (hit(s, e.x, e.y, e.z, if (e.big) 5f else 3.4f)) { e.hp -= s.dmg; e.hurt = 0.15f; gone = true; sparks(s, 0xFFFFC070.toInt(), 5); if (e.hp <= 0) down(e); break }
-                    if (!gone) for (k in rocks) if (hit(s, k.x, k.y, k.z, k.r + 0.6f)) { k.hp -= s.dmg; gone = true; sparks(s, 0xFFB0A898.toInt(), 4); if (k.hp <= 0) crack(k); break } }
-                else if (hit(s, x, y, z, 2f)) { gone = true; harm(s.dmg.toFloat() * Difficulty.dmg[g.difficulty]); sparks(s, 0xFFE05AFF.toInt(), 8) } }
-            if (gone) shots.remove(s)
-        }
+    /** Alongside somebody who'd rather there was no shooting. */
+    val docking get() = near?.kind == Orb.STATION
+    fun stir() { calmT = 0f }
+    fun shove(dx: Float, dy: Float, dz: Float) { x += dx; y += dy; z += dz }
+    companion object {
+        /** The shield lamps on a big ship: where they are along it. */
+        private val NODES = arrayOf(floatArrayOf(17f, 3.6f, 0f), floatArrayOf(-18f, 4.8f, 0f), floatArrayOf(-4f, 1.4f, 13f), floatArrayOf(-4f, 1.4f, -13f), floatArrayOf(10f, -5f, 0f), floatArrayOf(-10f, -5f, 0f))
+        fun node(i: Int) = NODES[i % NODES.size]
+        fun size(e: Foe) = if (e.kind == 3) 1.55f else 1f
+        fun nodeAt(e: Foe, i: Int): FloatArray { val q = node(i); val k = size(e); val c = cos(e.yaw); val s = sin(e.yaw); return floatArrayOf(e.x + (q[0] * c - q[2] * s) * k, e.y + (q[1] + (if (q[1] > 0) 0.9f else -0.9f)) * k, e.z + (q[0] * s + q[2] * c) * k) }
     }
-    private fun hit(s: Shot, ox: Float, oy: Float, oz: Float, q: Float) = (s.x - ox) * (s.x - ox) + (s.y - oy) * (s.y - oy) + (s.z - oz) * (s.z - oz) < q * q
-    private fun sparks(s: Shot, c: Int, n: Int) = burst(s.x, s.y, s.z, c, n, 14f)
-    private fun burst(bx: Float, by: Float, bz: Float, c: Int, n: Int, k: Float) { repeat(n) { dust.add(Particle(bx, by, bz, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, 0.5f + r.nextFloat() * 0.6f, c, 0.25f + r.nextFloat() * 0.3f, 0f, true)) } }
-    private fun harm(h: Float) { calmT = 0f; v.hull -= h; hitT = 0.4f; if (h > 1f) { g.sound(Sfx.HURT, pitch = 0.7f); g.hurtFlashAsk = true }; if (v.hull <= 0f) lost() }
-    private fun down(e: Foe) { foes.remove(e); burst(e.x, e.y, e.z, 0xFFFF9A40.toInt(), 34, 22f); g.sound(Sfx.BREAK, pitch = 0.6f); g.bump("shears"); g.gainXp(if (e.big) 24 else 10); loot.add(Float3(e.x, e.y, e.z, I.SILVER, 6 + r.nextInt(10))); loot.add(Float3(e.x + 2, e.y, e.z, listOf(I.STARFUEL, I.STEEL, I.AETHER, I.STAR_METAL).random(r), 1 + r.nextInt(2))); if (foes.isEmpty()) g.say("Quiet again.") }
-    private fun crack(k: Rock) { rocks.remove(k); burst(k.x, k.y, k.z, 0xFFB8AE9A.toInt(), 16, 12f); g.sound(Sfx.BREAK, pitch = 0.8f); val id = when (k.ore) { 0 -> I.IRON; 1 -> I.STAR_METAL; 2 -> I.COAL; else -> if (r.nextFloat() < 0.5f) I.STARGLASS else I.AETHER }; loot.add(Float3(k.x, k.y, k.z, id, 1 + (k.r / 3.5f).toInt())) ; g.bump("rocks") }
+    internal fun sparks(s: Shot, c: Int, n: Int) = burst(s.x, s.y, s.z, c, n, 14f)
+    internal fun burst(bx: Float, by: Float, bz: Float, c: Int, n: Int, k: Float) { repeat(n) { dust.add(Particle(bx, by, bz, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, 0.5f + r.nextFloat() * 0.6f, c, 0.25f + r.nextFloat() * 0.3f, 0f, true)) } }
+    internal fun harm(h: Float) { calmT = 0f; v.hull -= h; hitT = 0.4f; if (h > 1f) { g.sound(Sfx.HURT, pitch = 0.7f); g.hurtFlashAsk = true }; if (v.hull <= 0f) lost() }
+    internal fun down(e: Foe) { foes.remove(e); if (e.kind >= 2) { for (k in 0..5) { val q = nodeAt(e, k); burst(q[0], q[1], q[2], if (k % 2 == 0) 0xFFFFB050.toInt() else 0xFFFFF0C0.toInt(), 30, 30f) }; g.sound(Sfx.THUNDER, pitch = 0.6f); g.bump("capitals"); g.gainXp(120); loot.add(Float3(e.x, e.y + 4f, e.z, I.SHEAR_CORE, 3 + e.kind)); loot.add(Float3(e.x + 6f, e.y, e.z, I.STAR_METAL, 6)) } else if (r.nextFloat() < (if (e.big) 0.5f else 0.14f)) loot.add(Float3(e.x, e.y + 2f, e.z, I.SHEAR_CORE, 1)); burst(e.x, e.y, e.z, 0xFFFF9A40.toInt(), 34, 22f); g.sound(Sfx.BREAK, pitch = 0.6f); g.bump("shears"); g.gainXp(if (e.big) 24 else 10); loot.add(Float3(e.x, e.y, e.z, I.SILVER, 6 + r.nextInt(10))); loot.add(Float3(e.x + 2, e.y, e.z, listOf(I.STARFUEL, I.STEEL, I.AETHER, I.STAR_METAL).random(r), 1 + r.nextInt(2))); if (foes.isEmpty() && fight.fray == null) g.say("Quiet again.") }
+    internal fun crack(k: Rock) { rocks.remove(k); burst(k.x, k.y, k.z, 0xFFB8AE9A.toInt(), 16, 12f); g.sound(Sfx.BREAK, pitch = 0.8f); val id = when (k.ore) { 0 -> I.IRON; 1 -> I.STAR_METAL; 2 -> I.COAL; else -> if (r.nextFloat() < 0.5f) I.STARGLASS else I.AETHER }; loot.add(Float3(k.x, k.y, k.z, id, 1 + (k.r / 3.5f).toInt())) ; g.bump("rocks") }
     private fun lootStep(dt: Float) { for (q in loot) { q.t += dt; val dx = x - q.x; val dy = y - q.y; val dz = z - q.z; val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 5f) { loot.remove(q); g.give(q.id, q.n); g.sound(Sfx.PICKUP) } else if (l < 90f) { val s = (110f - l) * 0.9f; q.x += dx / l * s * dt; q.y += dy / l * s * dt; q.z += dz / l * s * dt } else if (q.t > 90f) loot.remove(q) } }
-    private fun lost() { v.hull = v.hullMax * 0.5f; foes.clear(); shots.clear(); g.sound(Sfx.MOB_DIE, pitch = 0.5f); val home = bodies.firstOrNull { it.planet?.id == v.at } ?: bodies.firstOrNull { it.kind == Orb.WORLD }
+    private fun lost() { v.hull = v.hullMax * 0.5f; fight.clear(); g.sound(Sfx.MOB_DIE, pitch = 0.5f); val home = bodies.firstOrNull { it.planet?.id == v.at } ?: bodies.firstOrNull { it.kind == Orb.WORLD }
         if (home != null) { place(home.x + home.r * 1.6f, home.y + 8f, home.z + home.r * 1.2f) }; auto = false; speed = 0f; g.say("The hull gives, and then a thread you'd forgotten pulls tight. You come to in quiet orbit, a little singed.") }
 
     // ------------------------------------------------------------------ what you can do where you are
@@ -215,7 +197,7 @@ class Space(private val g: Game) {
             else -> null
         }
     }
-    fun land(p: Planet) { active = false; labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.CAST, pitch = 0.5f); g.bump("landings") }
+    fun land(p: Planet) { active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.CAST, pitch = 0.5f); g.bump("landings") }
 
     private fun dock(b: Orb) {
         val race = b.race!!; val f = g.worlds.friends(race); val cost = max(1, 5 - f / 4); val room = v.tank - v.fuel; val afford = min(room, g.inv.count(I.SILVER) / cost)
@@ -263,17 +245,18 @@ class Space(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ for the screen
-    fun colorOf(b: Orb): Int = 0xFF000000.toInt() or when (b.kind) { Orb.STAR, Orb.HOLE -> 0xFFD890; Orb.STATION -> b.race!!.skin.toInt(); Orb.ROCKS -> 0xC8B8A0; Orb.HULK -> 0x9AA8B8; Orb.WHALE -> 0x9AC8FF; else -> if (b.planet!!.isHome) 0x9AE8B0 else 0xE8ECF4 }
+    fun colorOf(b: Orb): Int = 0xFF000000.toInt() or when (b.kind) { Orb.STAR, Orb.HOLE -> 0xFFD890; Orb.STATION -> b.race!!.skin.toInt(); Orb.ROCKS -> 0xC8B8A0; Orb.HULK -> 0x9AA8B8; Orb.WHALE -> 0x9AC8FF; Orb.FLEET -> b.fleet!!.col.toInt() or 0x606060; else -> if (b.planet!!.isHome) 0x9AE8B0 else 0xE8ECF4 }
     fun aim(b: Orb) { target = b; auto = false }
     fun flyTo(b: Orb) { target = b; auto = true; g.say("Course set for ${b.name}.") }
     fun card(b: Orb): List<String> {
-        val p = b.planet ?: return listOf(b.name, when (b.kind) { Orb.STAR -> sys.star.title; Orb.STATION -> "Fuel, a market, news and a hot meal"; Orb.ROCKS -> "Shoot the rocks for metal and crystal"; Orb.HULK -> if (b.used) "Searched" else "Dark and silent"; Orb.WHALE -> "Very large, and singing"; else -> "A black hole. The way to another galaxy" })
+        b.fleet?.let { a -> return listOf(b.name, a.about, "${a.darts} fighters, ${a.guns} gunships" + (if (a.great == 2) ", and the flagship" else if (a.great == 1) ", and a carrier" else ""), "Your wing: ${g.stars.wing()}") }; val p = b.planet ?: return listOf(b.name, when (b.kind) { Orb.STAR -> sys.star.title; Orb.STATION -> "Fuel, a market, news and a hot meal"; Orb.ROCKS -> "Shoot the rocks for metal and crystal"; Orb.HULK -> if (b.used) "Searched" else "Dark and silent"; Orb.WHALE -> "Very large, and singing"; else -> "A black hole. The way to another galaxy" })
         val n = g.worlds.notes[p.id]; val out = arrayListOf(p.name, p.kind.title + " · gravity ${"%.1f".format(p.gravity)}" + (if (!p.air) " · no air" else "") + (if (p.heat > 1) " · burning hot" else if (p.heat < -1) " · freezing" else ""))
         out += if (p.race != null) "Lights below: the ${p.race.folk} live here" else if (p.isHome) "Home" else "No lights below"
         if (n != null) out += (if (n.level >= 0) "${n.colony}: ${Settlement.levels[max(0, n.level)]}, ${n.pop} people. " else "") + (if (p.isHome) "" else if (n.healed) "Its Heart is awake." else "Obelisks ${Integer.bitCount(n.obelisks)}/3.") else out += "No one from home has set foot here"
+        g.stars.word(p.id)?.let { out += it }
         return out
     }
-    fun hud(): SpaceHud { val t = target ?: near; return SpaceHud(sys.name + " · " + Cosmos.galaxyName(sys.galaxy, g.homeSeed), t?.name, t?.let { max(0f, d(it) - it.r) } ?: 0f, speed, v.hull, v.hullMax, v.fuel, if (warpT > 0f) null else act()?.first, bodies, auto, warpT > 0f, foes.size, t?.let { card(it) } ?: emptyList(), foeBearing()) }
+    fun hud(): SpaceHud { val t = target ?: near; return SpaceHud(sys.name + " · " + Cosmos.galaxyName(sys.galaxy, g.homeSeed), t?.name, t?.let { max(0f, d(it) - it.r) } ?: 0f, speed, v.hull, v.hullMax, v.fuel, if (warpT > 0f) null else act()?.first, bodies, auto, warpT > 0f, foes.size, t?.let { card(it) } ?: emptyList(), foeBearing(), fight.line(), fight.big(), fight.torpT) }
     /** Which way to turn for the nearest black ship: right (+) and up (+), or null when it's ahead of you. */
     private fun foeBearing(): FloatArray? { val e = nearFoe() ?: return null; val l = sqrt((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) + (e.z - z) * (e.z - z)).coerceAtLeast(1f); val a = wrap(atan2(e.z - z, e.x - x) - yaw); val p = asin(((e.y - y) / l).coerceIn(-1f, 1f)) - pitch; return if (abs(a) < 0.45f && abs(p) < 0.35f) null else floatArrayOf(a, p) }
 

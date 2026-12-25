@@ -40,7 +40,7 @@ class Input {
     val taps = ConcurrentLinkedQueue<String>()
 }
 
-class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f, val hostile: Boolean = false, val by: String = "") { var big = false; var life = 2.5f; var dead = false }
+class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f, val hostile: Boolean = false, val by: String = "") { var big = false; /** How far it reaches when it goes off. */ var boom = 0f; companion object { /** Fired by a town, not by a person. */ const val TOWER = -2 }; var life = 2.5f; var dead = false }
 /** Something lying on the ground, waiting to be picked up. */
 class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, val meta: Int) { var vy = 4f; var life = 900f; var t = 0f; /** Gathered, not bought or won: it counts toward what you've gathered. */ var found = false }
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
@@ -118,6 +118,8 @@ class Game(val homeSeed: Int) {
     /** The worse things out there, and the other powers of the land. */
     val foes = Foes(this)
     val realms = Realms(this)
+    /** The war for the sky, and the gates between worlds. */
+    val stars = StarWar(this)
     val raiding get() = raidT >= 0f || raidActive || realms.field != null
     @Volatile var wantStars = false
     @Volatile var hurtFlashAsk = false
@@ -677,6 +679,8 @@ class Game(val homeSeed: Int) {
             player.vy += ((if (input.jump) 3.5f else if (mag > 0.1f) (if (player.headInWater) 2f else 0.3f) else -1.2f) - player.vy) * (dt * 4f).coerceAtMost(1f)
         } else {
             player.vy -= 28f * dt * worlds.gravity()
+            // boots that hold you up for a while
+            if (player.onGround) jetT = min(0.85f, jetT + dt * 2f) else if (input.jump && player.vy < 3f && jetT > 0f && equip[Slot.FEET] == I.JUMP_BOOTS && mount == null) { jetT -= dt; player.vy = min(5.2f, player.vy + 62f * dt); player.fallSpeed = 0f; if (rnd.nextFloat() < dt * 40f) particles.add(Particle(player.x + rnd.nextFloat() * 0.4f - 0.2f, player.y, player.z + rnd.nextFloat() * 0.4f - 0.2f, 0f, -4f, 0f, 0.35f, 0xFFFFC060.toInt(), 0.09f, 0f, true)) } else if (input.jump && player.vy < -4.5f && equip[Slot.FEET] == I.JUMP_BOOTS && mount == null) { player.vy = -4.5f; player.fallSpeed = 0f }
             if ((input.jump || autoJump) && player.onGround) player.vy = (if (mount != null) 10.6f else 9.2f) * (1f + 0.07f * gift(com.spyderrex.sigilwild.engine.WorldKind.ISLES))
         }
         player.vy = player.vy.coerceAtLeast(-40f)
@@ -717,7 +721,7 @@ class Game(val homeSeed: Int) {
         survival(dt, sprint, mag)
         // ---- targeting / actions
         aim()
-        attackCd -= dt; spellCd -= dt; eatCd -= dt
+        attackCd -= dt; spellCd -= dt; eatCd -= dt; if (hotT > 0f) { hotT -= dt; heat = max(0f, hotT / 1.7f) } else if (attackCd < -0.05f) heat = max(0f, heat - dt * 0.55f)
         if (input.attack) {
             // nothing under the crosshair? swing at the nearest thing in front of you
             if (targetMob == null) autoFoe()?.takeIf { f -> !ray.hit || ray.dist > camBack + 3f || f.aggro && f.type.hostile && dist2(f.x, f.z, player.x, player.z) < (f.halfW + 1.2f).let { it * it } }?.let { f -> targetMob = f; rangedMob = rangedMob ?: f; player.yaw = turnToward(player.yaw, atan2(f.z - player.z, f.x - player.x), dt * 14f) }
@@ -727,7 +731,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1111,7 +1115,7 @@ class Game(val homeSeed: Int) {
         planMode?.let { computePlan(it) }
         // anything along the crosshair for bows and wands
         rangedMob = null
-        if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) {
+        if (WClass.shoots(gs.wclass)) {
             var rb = if (ray.hit) ray.dist else 60f
             for (m in mobs) {
                 if (m.dead || m.type.person || m.tame || m.distTo(player) > 45f) continue
@@ -1137,7 +1141,7 @@ class Game(val homeSeed: Int) {
 
     private fun attackOrMine(dt: Float) {
         val wc = gs.wclass
-        val ranged = wc == WClass.BOW || wc == WClass.WAND
+        val ranged = WClass.shoots(wc)
         // bows and wands shoot at anything under the crosshair, or into the open air; up close to a block, you mine
         if (ranged && (rangedMob != null || targetMob != null || !ray.hit)) {
             mineT = 0f
@@ -1219,12 +1223,19 @@ class Game(val homeSeed: Int) {
         val sx = player.x - sin(camYaw) * 0.3f; val sy = player.y + 1.5f; val sz = player.z + cos(camYaw) * 0.3f
         // aim at the point the crosshair looks at
         val tgt = rangedMob ?: targetMob
-        val aimD = if (tgt != null) max(2f, tgt.distTo(player)) else if (ray.hit) ray.dist else 30f
+        val aimD = if (tgt != null) { val cx = tgt.x - camPos[0]; val cy = tgt.y + tgt.height * 0.5f - camPos[1]; val cz = tgt.z - camPos[2]; max(camBack + 1f, sqrt(cx * cx + cy * cy + cz * cz)) } else if (ray.hit) ray.dist else 30f + camBack
         val am = actMob?.takeIf { actKind == Act.STRIKE } ?: (if (tgt != null && (ray.dist > aimD + 2f || !ray.hit) && tgt === targetMob) tgt else null)
         val tx = am?.x ?: (camPos[0] + camDir[0] * aimD); val ty = am?.let { it.y + it.height * 0.6f } ?: (camPos[1] + camDir[1] * aimD); val tz = am?.z ?: (camPos[2] + camDir[2] * aimD)
         var dx = tx - sx; var dy = ty - sy; var dz = tz - sz
         val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f); dx /= l; dy /= l; dz /= l
-        if (wc == WClass.BOW) {
+        if (wc == WClass.GUN) {
+            if (hotT > 0f) { attackCd = 0.1f; return }
+            val id = weaponId(); attackCd = gs.interval; val rocket = id == I.THUNDER_TUBE; val sp = if (rocket) 34f else 58f; val wild = if (rocket) 0f else heat * 0.03f
+            projectiles.add(Projectile(sx, sy, sz, (dx + (rnd.nextFloat() - 0.5f) * wild) * sp, (dy + (rnd.nextFloat() - 0.5f) * wild) * sp, (dz + (rnd.nextFloat() - 0.5f) * wild) * sp, gs.damage.toInt().coerceAtLeast(1), if (rocket) 0xFFFF8A4A else if (id == I.STORM_RIFLE) 0xFF9AE0FF else 0xFFFFE08A, src = WClass.GUN, gravity = 0f).also { if (rocket) it.boom = 3.8f })
+            if (rocket) { sound(Sfx.ROAR, pitch = 2f); shake = max(shake, 0.12f) } else sound(Sfx.BOLT, pitch = if (id == I.STORM_RIFLE) 1.9f else 1.5f)
+            heat += if (rocket) 0f else if (id == I.STORM_RIFLE) 0.036f else 0.045f
+            if (heat >= 1f) { heat = 1f; hotT = 1.7f; sound(Sfx.SPLASH, pitch = 1.8f); tip("heat", "Your gun is too hot, and needs a couple of seconds. Fire in bursts and it never stops.") }
+        } else if (wc == WClass.BOW) {
             attackCd = gs.interval * (if (perk(Skill.ARCHERY, 10)) 0.8f else 1f)
             if (!inv.remove(I.ARROW, 1)) { say("You have no arrows. Make them from sticks and flint."); attackCd = 1.5f; return }
             val steady = perk(Skill.ARCHERY, 5)
@@ -1249,7 +1260,7 @@ class Game(val homeSeed: Int) {
     fun strike(m: Mob, base: Float, src: Int, main: Boolean) {
         if (m.tame) return      // never your own
         var dmg = base
-        val skill = when { WClass.isBlade(src) -> Skill.BLADES; WClass.isHeavy(src) -> Skill.HEAVY; src == WClass.BOW -> Skill.ARCHERY; src == WClass.WAND || src < 0 -> Skill.SORCERY; else -> null }
+        val skill = when { WClass.isBlade(src) -> Skill.BLADES; WClass.isHeavy(src) -> Skill.HEAVY; src == WClass.BOW || src == WClass.GUN -> Skill.ARCHERY; src == WClass.WAND || src < 0 -> Skill.SORCERY; else -> null }
         val lv = if (skill != null) skillLv(skill) else 0
         dmg *= when (skill) { Skill.SORCERY -> 1f + lv * 0.025f; null -> 1f; else -> 1f + lv * 0.03f }
         if (skill == Skill.HEAVY && perk(Skill.HEAVY, 5)) dmg *= 1.1f
@@ -1275,7 +1286,7 @@ class Game(val homeSeed: Int) {
         if (inParty(Trade.SMITH)) dmg *= 1.1f
         // a foe that hasn't noticed you takes the full weight of the blow
         val sneak = main && src >= 0 && !m.aggro && m.type.hostile && !m.type.boss
-        if (sneak) dmg *= if (src == WClass.BOW || src == WClass.WAND) 2f else 3f
+        if (sneak) dmg *= if (WClass.shoots(src)) 2f else 3f
         val dealt = max(1, dmg.toInt())
         burst.add((dealt * 0.22f).coerceIn(1f, 7f))
         if (sneak) { pop(m.x, m.y + m.height + 0.7f, m.z, "Sneak attack!", 0xFFB8A8FF.toInt()); bump("sneak") }
@@ -1283,10 +1294,10 @@ class Game(val homeSeed: Int) {
         m.hp -= dealt; m.hurt = 0.3f
         if (gs.lifesteal > 0f && src >= 0) hp = min(maxHp.toFloat(), hp + dealt * gs.lifesteal)
         val kx = m.x - player.x; val kz = m.z - player.z; val kl = sqrt(kx * kx + kz * kz) + 0.01f
-        val kb = (when (src) { WClass.MACE -> 8f; WClass.AXE -> 5f; WClass.SPEAR -> 5f; WClass.SWORD -> 3.5f; WClass.DAGGER, WClass.NONE -> 2f; else -> 2f }) * (if (m.champion) 0.4f else 1f)
-        if (!foes.moves(m)) { m.vx += kx / kl * kb; m.vz += kz / kl * kb }; if (!foes.moves(m) && main && src != WClass.BOW && src != WClass.DAGGER) m.vy = 3f
+        val kb = (when (src) { WClass.MACE -> 8f; WClass.AXE -> 5f; WClass.SPEAR -> 5f; WClass.SWORD -> 3.5f; WClass.DAGGER, WClass.NONE -> 2f; WClass.GUN -> 0.6f; else -> 2f }) * (if (m.champion) 0.4f else 1f)
+        if (!foes.moves(m)) { m.vx += kx / kl * kb; m.vz += kz / kl * kb }; if (!foes.moves(m) && main && src != WClass.BOW && src != WClass.GUN && src != WClass.DAGGER) m.vy = 3f
         // a solid hit staggers them for a moment
-        m.attackCd = max(m.attackCd, 0.35f)
+        if (src != WClass.GUN) m.attackCd = max(m.attackCd, 0.35f)
         pop(m.x, m.y + m.height + 0.2f, m.z, if (isCrit) "$dealt!" else "$dealt", if (isCrit) 0xFFFFD040.toInt() else 0xFFFFFFFF.toInt())
         sound(if (isCrit) Sfx.CRIT else Sfx.HIT, m.x, m.z)
         m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
@@ -1457,9 +1468,9 @@ class Game(val homeSeed: Int) {
             MobType.SHADE -> { give(I.GLIMMER, 1 + rnd.nextInt(2)); gainXp(7) }
             MobType.DRAKE -> { give(I.EMBER_GLAND, 2); give(I.HIDE, 2); if (rnd.nextFloat() < 0.35f) give(I.AETHER, 1); gainXp(14) }
             MobType.SOLDIER -> { if (rnd.nextFloat() < 0.4f) give(I.SILVER, 3 + rnd.nextInt(6)); if (rnd.nextFloat() < 0.12f) give(I.IRON, 1); gainXp(4) }
-            MobType.DRONE -> { if (rnd.nextFloat() < 0.5f) give(I.BRASS_INGOT, 1); gainXp(5) }
-            MobType.TROOPER -> { if (rnd.nextFloat() < 0.35f) give(I.STAR_METAL, 1); if (rnd.nextFloat() < 0.3f) give(I.SILVER, 8); gainXp(8) }
-            MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER -> { bump("boss"); sound(Sfx.ROAR, m.x, m.z, 0.45f); shake = max(shake, 0.6f) }
+            MobType.DRONE -> { if (rnd.nextFloat() < 0.5f) give(I.BRASS_INGOT, 1); if (rnd.nextFloat() < 0.08f) give(I.SHEAR_CORE, 1); gainXp(5) }
+            MobType.TROOPER -> { if (rnd.nextFloat() < 0.12f) give(I.SHEAR_CORE, 1); if (rnd.nextFloat() < 0.35f) give(I.STAR_METAL, 1); if (rnd.nextFloat() < 0.3f) give(I.SILVER, 8); gainXp(8) }
+            MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER -> { if (m.type == MobType.WALKER) { give(I.SHEAR_CORE, 2); give(I.STAR_METAL, 3) }; bump("boss"); sound(Sfx.ROAR, m.x, m.z, 0.45f); shake = max(shake, 0.6f) }
             MobType.STRIDER -> { give(I.FEATHER, 4); give(I.RAW_MEAT, 2); gainXp(2) }
             MobType.BONEGUARD -> { give(I.BONE, 2 + rnd.nextInt(3)); if (rnd.nextFloat() < 0.3f) give(I.ARROW, 4); gainXp(4) }
             MobType.HOLLOW_KING, MobType.BONE_MATRIARCH, MobType.THORN_MOTHER -> {
@@ -1719,7 +1730,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -2059,7 +2070,7 @@ class Game(val homeSeed: Int) {
         }
         if (events.known() && events.kind != Events.BOUNTY) out.add(Place(events.title(), "✉", events.x + 0.5f, events.z + 0.5f, 0xFFFFD070, PlaceKind.MARK, -1L))
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
-        out.addAll(worlds.markers())
+        out.addAll(worlds.markers()); out.addAll(stars.markers())
         for (k in wits.knownStones()) { val (x, _, z) = unpack(k); out.add(Place("Thinking Stone" + (if (wits.rested(k)) "" else " (asleep)"), "?", x + 0.5f, z + 0.5f, if (wits.rested(k)) 0xFFC8A8FF else 0xFF7A7488, PlaceKind.CACHE)) }
         if (!worlds.away) { if (voyage.stage in 1..2) out.add(Place(if (voyage.stage == 1) "Something fell here" else "The fallen ship", "✺", stat("star_x") + 0.5f, stat("star_z") + 0.5f, 0xFF9EC8E8, PlaceKind.CACHE)); if (voyage.parkedHere) out.add(Place("Your ship", "▲", voyage.x, voyage.z, 0xFFFFE8A0, PlaceKind.BOAT)) }
         if (sky.built && !aloft) out.add(Place("Your airship", "✈", sky.x, sky.z, 0xFFE8D8A0, PlaceKind.BOAT))
@@ -2459,7 +2470,7 @@ class Game(val homeSeed: Int) {
     /** How close you must stand to act on the current target. */
     private fun actReach(): Float = when {
         actKind == Act.WALK -> 0.9f
-        actMob != null && actKind == Act.STRIKE -> if (gs.wclass == WClass.BOW || gs.wclass == WClass.WAND) 22f else (gs.reach.coerceAtMost(4f) + (actMob?.halfW ?: 0f) - 0.2f).coerceAtLeast(1.6f)
+        actMob != null && actKind == Act.STRIKE -> if (WClass.shoots(gs.wclass)) 22f else (gs.reach.coerceAtMost(4f) + (actMob?.halfW ?: 0f) - 0.2f).coerceAtLeast(1.6f)
         actMob != null -> if (actMob?.tame == false && actMob?.type?.person == false) 3.9f else 2.6f
         else -> 3.4f
     }
@@ -2925,7 +2936,7 @@ class Game(val homeSeed: Int) {
                     continue
                 }
                 for (m in mobs) if (!m.dead && !m.type.person && !m.tame && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
-                    if (p.src < 0) { val wk = if (p.arrow) 1f else Weak.mul(m.type, Weak.FIRE); val dd = (p.damage * wk).toInt(); m.hp -= dd; pop(m.x, m.y + m.height + 0.2f, m.z, if (wk > 1f) "$dd weak!" else "$dd", if (wk > 1f) 0xFFFF9A40.toInt() else 0xFFFFFFFF.toInt()); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
+                    if (p.src < 0) { val wk = if (p.arrow || p.src == Projectile.TOWER) 1f else Weak.mul(m.type, Weak.FIRE); val dd = (p.damage * wk).toInt(); m.hp -= dd; pop(m.x, m.y + m.height + 0.2f, m.z, if (wk > 1f) "$dd weak!" else "$dd", if (wk > 1f) 0xFFFF9A40.toInt() else 0xFFFFFFFF.toInt()); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
                     else strike(m, p.damage.toFloat(), p.src, true)
                     if (p.arrow) { m.vx += p.vx * 0.08f; m.vz += p.vz * 0.08f }
                     p.dead = true; break
@@ -2933,6 +2944,8 @@ class Game(val homeSeed: Int) {
                 if (p.dead) break
             }
             if (!p.arrow && rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
+            if (p.boom > 0f && (p.dead || p.life <= 0)) { explode(p); it.remove(); continue }
+            if ((p.src == WClass.GUN || p.src == Projectile.TOWER) && (p.dead || p.life <= 0)) { if (particles.size < 600) for (i in 0 until 4) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.35f, p.color.toInt(), 0.07f, 3f, true)); it.remove(); continue }
             if (p.big && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.COBBLE, 14); sound(Sfx.BREAK, p.x, p.z, 0.6f); if (dist2(p.x, p.z, player.x, player.z) < 400f) shake = max(shake, 0.2f); if (p.hostile && !dead && graceT <= 0f && dodgeT <= 0f && dist2(p.x, p.z, player.x, player.z) < 4f && abs(p.y - player.y) < 2.5f) hurt(p.damage * 0.5f, p.by); it.remove(); continue }
             if (p.arrow && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.PLANKS, 3); it.remove(); continue }
             if ((p.dead || p.life <= 0) && p.src == WClass.WAND) {
@@ -2948,6 +2961,14 @@ class Game(val homeSeed: Int) {
         }
     }
 
+    /** A rocket, at the end of its career. */
+    private fun explode(p: Projectile) {
+        val r = p.boom; glows.add(Glow(p.x, p.y, p.z, 9f, 1f, 0.6f, 0.25f, 5f)); sound(Sfx.BREAK, p.x, p.z, 0.45f); sound(Sfx.THUNDER, p.x, p.z, 1.5f); val pd = dist2(p.x, p.z, player.x, player.z); if (pd < 400f) shake = max(shake, 0.35f)
+        for (k in 0 until 26) { val a = rnd.nextFloat() * 6.283f; val v = 2f + rnd.nextFloat() * 6f; particles.add(Particle(p.x, p.y + 0.2f, p.z, cos(a) * v, rnd.nextFloat() * 6f, sin(a) * v, 0.5f + rnd.nextFloat() * 0.4f, if (k % 3 == 0) 0xFFFFF0C0.toInt() else if (k % 3 == 1) 0xFFFF8A30.toInt() else 0xFF6A6058.toInt(), 0.16f, 3f, k % 3 != 2)) }
+        for (m in mobs) { if (m.dead || m.tame || m.type.person) continue; val d = sqrt(dist2(p.x, p.z, m.x, m.z)) - m.halfW; if (d > r || abs(m.y + m.height * 0.4f - p.y) > r + m.height * 0.5f) continue; strike(m, p.damage * (1f - max(0f, d) / r * 0.55f), WClass.GUN, true); if (!foes.moves(m)) { m.vy = 6f; m.vx += (m.x - p.x) * 2.5f; m.vz += (m.z - p.z) * 2.5f } }
+    }
+    /** How hot your gun is, and how long until it's fit to fire. */
+    @Volatile var heat = 0f; @Volatile var hotT = 0f; private var jetT = 1.3f
     private fun stepParticles(dt: Float) {
         val it = particles.iterator()
         while (it.hasNext()) {
@@ -4050,7 +4071,7 @@ class Game(val homeSeed: Int) {
             if (worlds.away) worlds.tale?.title else currentQuest()?.title, if (worlds.away) worlds.objective()?.let { o -> o.first + (o.second?.let { questTarget = it; "  ·  ${sqrt(dist2(player.x, player.z, it[0], it[1])).toInt()}m ${dirName(it[0] - player.x, it[1] - player.z)}" } ?: "") } ?: "Its Heart is awake. Stay, build, or fly on." else currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
             if (worlds.away) null.also { if (worlds.objective()?.second == null) questTarget = null } else currentQuest()?.pointer?.invoke(this)?.let { pt -> questTarget = pt; "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" } ?: run { questTarget = null; null },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
-            when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
+            when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; WClass.GUN -> if (hotT > 0f) "Cooling" else "Fire\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
             talkTarget()?.let { if (it.type == MobType.RAVEN) "A letter for you" else it.title },
             if (underground && exitName != null) { val d = sqrt(dist2(player.x, player.z, exitX, exitZ)); if (d < 2.5f) "$exitName: here" + (if (deep.active) "" else ", climb!") else "$exitName ${d.toInt()}m ${dirName(exitX - player.x, exitZ - player.z)}" }
             else if (towns.main() != null) { val m = towns.main()!!; val d = sqrt(dist2(player.x, player.z, m.cx, m.cz)); (if (d < 30f) "Home" + (if (blessT > 0f) " · blessed" else "") else "${if (towns.others.isEmpty()) "Home" else m.name} ${d.toInt()}m ${dirName(m.cx - player.x, m.cz - player.z)}") + (if (hasPin) "  ◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else "") }

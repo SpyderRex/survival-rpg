@@ -145,6 +145,8 @@ class Voyage(private val g: Game) {
         // the land has to be there before you come down on it
         p.x = x; p.z = z; p.y = max(p.y, 40f); p.vx = 0f; p.vy = 0f; p.vz = 0f; g.started = false; settle = true
     }
+    /** Sent for, from another world. */
+    fun come() { at = g.worlds.id; val p = g.player; x = p.x; z = p.z; if (g.hasHome) pad()?.let { x = it.cx; z = it.cz } ?: run { x = g.homeX + 0.5f; z = g.homeZ + 0.5f }; val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; g.saveRequested = true }
     /** A ship left somewhere awkward, from before there was a pad to land on, is walked over to one. */
     private var berthT = 3f
     private fun berth(dt: Float) {

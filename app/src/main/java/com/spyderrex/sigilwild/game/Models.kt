@@ -410,6 +410,10 @@ object Models {
                 WClass.AXE -> { along(0.12f, 0.03f, 0.26f, 0.03f, wood); along(0.34f, 0.03f, 0.08f, 0.13f, col) }
                 WClass.MACE -> { along(0.1f, 0.03f, 0.22f, 0.03f, wood); along(0.36f, 0.08f, 0.09f, 0.08f, col, if (held == I.STARFALL_MAUL) 0.4f else 0f) }
                 WClass.SPEAR -> { along(0.2f, 0.025f, 0.55f, 0.025f, wood); along(0.8f, 0.02f, 0.1f, 0.04f, col) }
+                WClass.GUN -> { val gy = hy + 0.12f; when (held) {
+                    I.SPARK_PISTOL -> { box(hx + 0.24f, gy + 0.06f, 0.33f, 0.2f, 0.05f, 0.045f, 0f, 0xE0B84AL); box(hx + 0.1f, gy - 0.05f, 0.33f, 0.045f, 0.09f, 0.04f, 0.2f, wood); box(hx + 0.45f, gy + 0.06f, 0.33f, 0.02f, 0.025f, 0.025f, 0f, 0x9AF0FFL, 1f) }
+                    I.THUNDER_TUBE -> { box(hx + 0.12f, gy + 0.24f, 0.33f, 0.62f, 0.11f, 0.11f, 0f, 0x7A6850L); for (q in floatArrayOf(-0.35f, 0.1f, 0.5f)) box(hx + 0.12f + q, gy + 0.24f, 0.33f, 0.03f, 0.125f, 0.125f, 0f, 0xFF8A4AL, 0.3f); box(hx + 0.75f, gy + 0.24f, 0.33f, 0.03f, 0.08f, 0.08f, 0f, 0x201814L); box(hx + 0.12f, gy + 0.06f, 0.33f, 0.04f, 0.1f, 0.035f, 0f, 0x2A2A30L) }
+                    else -> { box(hx + 0.22f, gy + 0.08f, 0.33f, 0.46f, 0.055f, 0.05f, 0f, 0x4A5468L); box(hx + 0.34f, gy + 0.09f, 0.33f, 0.26f, 0.025f, 0.055f, 0f, 0x9AE0FFL, 1f); box(hx - 0.22f, gy + 0.03f, 0.33f, 0.14f, 0.075f, 0.04f, 0.15f, 0x2E3440L); box(hx + 0.12f, gy - 0.06f, 0.33f, 0.035f, 0.1f, 0.035f, 0.15f, 0x2E3440L); box(hx + 0.16f, gy + 0.17f, 0.33f, 0.12f, 0.025f, 0.025f, 0f, 0x2E3440L) } } }
                 WClass.BOW -> { box(hx + 0.1f, hy + 0.1f, 0.33f, 0.03f, 0.42f, 0.03f, 0f, col); box(hx + 0.06f, hy + 0.1f, 0.33f, 0.005f, 0.4f, 0.005f, 0f, 0xE8E0D0L) }
                 else -> { along(0.14f, 0.025f, 0.3f, 0.025f, if (held == I.EMBER_ROD) wood else col); along(0.47f, 0.05f, 0.05f, 0.05f, if (held == I.ASH_WAND) 0xFFF0A0L else if (held == I.EMBER_ROD) 0xFFB060L else 0x7AE0FFL, 1f) }
             }
