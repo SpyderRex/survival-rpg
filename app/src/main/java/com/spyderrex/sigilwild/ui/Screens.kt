@@ -1654,18 +1654,23 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· You can always leave a menu. The way out is fixed at the bottom of every list of choices, there's an ✕ in the corner, and your phone's Back button works too. (The space station's market had no visible way out. Sorry about that.)
-· Reaching Aether City: the camp task now names what's really missing, with numbers. It used to ask for one more streetlamp however many you had. Most likely your city needs people, and people need beds.
-· Every task and counter has been gone over. Flint and fiber count wherever you pick them up, fish count however you catch them, a task you've finished stays finished, and you're never asked for something you can't do on the world you're on.
-· Your ship has a landing pad of its own, clear of the houses. If your town has none, your people lay one out, and the ship always comes down there. Nothing can be built on it.
-· Found more towns. Carry a Hearthstone well away from home, set it down, and send for settlers. Each town has its own people, stockpile and streets, is built in the style of the land it stands on, and is known for something of its own. The others keep growing while you're away.
-· Free towns. There are towns out there that were here before you, each with a trouble. Help one and it may ask to join you.
-· Caravan Yards. Build one in two of your towns and they share what they have, trade brings silver, and you can ride between them.
-· The Journal has a Cities page: every town, what it needs next, how to reach it, a name of your choosing, and goals for the whole realm.
-· Find anything you've stored. Open your Pack and tap In your chests, or type a name in the search box. It shows where each thing is, and Take brings it to you from anywhere in camp.
-· Stash just what you choose: tap one thing and stash it, or tap Choose… and pick several. Things are put beside others of their kind, and a chest's sign says what's in it.
-· Tall Houses sleep eight, for a city running out of room.
-· The sigil you choose in the Spellbook lights up as soon as you tap it, with READY beside it. Prices and counts in the shop, Craft and Build keep up with what you have, too.
+· The Caravan Yard goal wants one yard in each of two towns. It kept asking for another in a town that already had one. It now says which town still needs one, and Show me takes you there. Every goal about towns has been gone over in the same way, and Build tells you when one of something is all a town needs.
+· Your main town. Home always takes you there now, even when another town of yours is closer. It's marked with a ★. To choose a different one: Journal, then Cities.
+· Waygates. Once a town is a village, its people raise a ring of light. Step into it and out of any other town's gate, however far.
+· The skimmer. A small, fast flyer for getting about the world. Your people build you one once a town is big enough. Tap Skimmer beside the map, anywhere outdoors, and it comes to you. The bigger your towns are, the more of their own you'll see overhead.
+· Trains. Cities can build Maglev Stations, whose lines run high over the hills, and Undertrain Stations, whose lines run beneath everything. Two towns joined by train share their stockpiles, and the ride is worth taking.
+· Trees fall. Cut through a trunk and the whole tree comes down, away from you, and the logs are yours to pick up. Nothing is left hanging in the air, and old floating leftovers come down when you pass. Walls and roofs built of logs stay put.
+· The Armory. Weapons and armor each take a space of their own, so they used to fill your chests until nothing more would fit. An Armory has racks for 150. Stash all sends your spare gear there. Train soldiers, and they'll wear the best of it.
+· The map marks places, not furniture: your towns, ships, pins, Sanctums, catacombs and caches. The buildings inside a town no longer crowd it.
+· Standing under an arch or inside a tall building no longer counts as being underground.
+
+GETTING ABOUT
+The skimmer: the stick steers. It follows the ground by itself and rises over trees and roofs. Hold Rise or Sink to fly higher or lower, and tap Land to step off. With a pin on your map, or after tapping Fly beside a town in the Journal, it flies there by itself. It goes with you to other worlds, folded into your ship's hold.
+Waygates: walk into the light, or tap it, and choose a town. In any town with a gate, you can also tap Warp in the Journal, under Cities.
+Trains: tap the board at a station, or Train in the Journal, under Cities. A line opens by itself once two of your towns have the same kind of station. Undertrains need one of your towns to be a town, and maglevs need a city; after that, any village of yours can have a station too. While you ride, drag to look around, or tap Arrive now.
+
+THE ARMORY AND YOUR SOLDIERS
+Tap the counter in the Armory. You can put your spare gear on the racks, look through them, melt down the plainest pieces, train people as soldiers, and ask a squad of four to march with you. Soldiers take the best of what's on the racks by themselves, and get better every day and with every fight. About one in three of your people can be spared for it. What you're wearing, and what's in Quick, is never put away.
 
 YOUR TOWNS
 The town you're nearest to is the one your Hearth, your people, your stockpile and your Build menu belong to. Walk, fly or ride to another and it takes over by itself. A friend traveling with you belongs to the town they came from, until you ask them to settle somewhere else. A town grows when it has enough people and the right buildings: Build, then Settlement, lists what's missing. People come at dawn to any town with an empty bed. A Hearth token asks which town you mean, and so does your ship.
@@ -1696,7 +1701,7 @@ HANDS AND QUICK ACCESS
 Your hands are empty unless you choose something. Open Quick at the bottom left and tap: food and drink are used at once, gear is put on, and anything else goes in your hand. The gold button then says what it will do (Place, Fish, Till, Plant, Launch) and lights up when it can. Tap ✕ to put it away. If you like it always on screen, turn on Keep quick access open in Settings.
 
 THE AIRSHIP
-Climb the Skydock and tap Board, or tap Call ship by the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
+Climb the Skydock and tap Board, or tap Airship (or Call ship) beside the map and it comes to you. The stick steers, Rise and Sink change height, and it always stays above the ground, so you can't crash. Land brings it down on the nearest open ground. With a pin on your map, Fly to takes you there by itself.
 
 THE DEEP
 Step into a Deepgate. On every floor something keeps the way down shut: a Warden to beat, three runes to wake in the right order, three shards to find, or a guardian. The thread of light shows the way. Nothing follows you into the first room of a floor, so rest there if you need to. Between floors you choose one of three gifts, which last until you leave. Go up through the gate behind you, or tap Surface, whenever you like: you keep everything you found, and lose nothing if you fall. Every fifth floor you pass becomes a place you can start from.
@@ -1831,7 +1836,7 @@ CRAFTING STATIONS
 Tap a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP AND FINDING YOUR WAY
-Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Everything you build (your Hearth, beds, workbenches, furnaces, chests, campfires, settlement buildings), your boats, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Your towns, your ships and boats, the places you mark, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
 
 THE CAMERA
 Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Pulled back, you can still drag up and down to tilt between looking straight down and a low angle. Underground or in a Catacomb, pulling back cuts away the rock above your head so you can see the rooms and passages around you. Settings still chooses first or third person for the close view.

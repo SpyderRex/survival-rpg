@@ -128,8 +128,8 @@ object Guide {
     private fun build(g: Game, p: Plan): Step {
         if (p.needsHearth && !g.hasHome) return step(g, Goal.Hearth)
         if (g.buildings.any { it.plan == p && !it.done }) return Step("Your ${p.title} is going up. Stay close; it builds itself from your stockpile.", null, NONE)
-        for ((id, n) in p.cost) { val st = have(g, id, n, 0, useStock = true); if (st != null) return Step("For a ${p.title}: " + st.text.replaceFirstChar { it.lowercase() }, st.button, st.kind, st.x, st.z, st.item, st.station, st.plan, st.name) }
-        return Step("You have everything for a ${p.title}. Open Build, choose it, aim at flat ground and tap Build.", "Open Build", BUILD, plan = p)
+        for ((id, n) in p.cost) { val st = have(g, id, n, 0, useStock = true); if (st != null) return Step("For ${g.towns.article(p.title)}: " + st.text.replaceFirstChar { it.lowercase() }, st.button, st.kind, st.x, st.z, st.item, st.station, st.plan, st.name) }
+        return Step("You have everything for ${g.towns.article(p.title)}. Open Build, choose it, aim at flat ground and tap Build.", "Open Build", BUILD, plan = p)
     }
 
     /** null when you already have n; otherwise the next step toward having them. */
