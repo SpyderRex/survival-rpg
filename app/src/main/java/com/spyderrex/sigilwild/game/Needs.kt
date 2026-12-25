@@ -102,6 +102,7 @@ class Needs(private val g: Game) {
         val out = ArrayList<Stored>(); val r = max(48f, g.townRadius()).let { it * it }
         fun camp(x: Float, z: Float) = g.hasHome && !x.isNaN() && g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) < r
         if (g.hasHome) { val n = g.stockpile.count(id); if (n > 0) out += Stored("your stockpile", n, g.homeX + 0.5f, g.homeZ + 0.5f, true) }
+        if (g.works.here) { val n = g.works.yard.count(id); val m = g.towns.main(); if (n > 0 && m != null) out += Stored("the Yard", n, m.cx, m.cz, true) }
         val near = g.towns.linked(); for (t in g.towns.others) { val n = t.stock.count(id); if (n > 0) out += Stored("${t.name}'s stockpile", n, t.cx, t.cz, t in near) }
         if (g.voyage.tier > 0) { val n = g.voyage.hold.count(id); val sx = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; if (n > 0) out += Stored("your ship's hold", n, sx, g.voyage.z, camp(sx, g.voyage.z)) }
         for ((k, c) in g.chests) {
@@ -243,6 +244,7 @@ class Needs(private val g: Game) {
         if (withPack) pack.putAll(tally(g.inv))
         if (g.hasHome) lies(g.stockpile, "your stockpile", g.homeX + 0.5f, g.homeZ + 0.5f, true)
         if (g.army.built()) lies(g.army.racks, "the Armory", g.homeX + 0.5f, g.homeZ + 0.5f, true)
+        g.towns.main()?.let { m -> if (g.works.here) lies(g.works.yard, "the Yard", m.cx, m.cz, g.hasHome && g.atCamp()) }
         val near = g.towns.linked(); for (t in g.towns.others) lies(t.stock, "${t.name}'s stockpile", t.cx, t.cz, t in near)
         if (g.voyage.tier > 0) { val x = if (g.voyage.parkedHere) g.voyage.x else Float.NaN; lies(g.voyage.hold, "your ship's hold", x, g.voyage.z, camp(x, g.voyage.z)) }
         for ((k, c) in g.chests) { if (k == Game.HOME_KEY || k == Game.HOLD_KEY || k == Game.ARMORY_KEY || !g.marks.containsKey(k)) continue; val x = Game.upX(k) + 0.5f; val z = Game.upZ(k) + 0.5f; val h = camp(x, z); lies(c, "a chest" + (if (h) " in camp" else ""), x, z, h) }

@@ -237,8 +237,9 @@ class Wild(private val g: Game) {
     private fun purr(m: Mob, d2p: Float, dt: Float) {
         val p = g.player
         if (d2p < 36f && g.mobs.none { it.type.hostile && it.aggro && !it.dead && g.dist2(it.x, it.z, p.x, p.z) < 400f }) g.hp = min(g.maxHp.toFloat(), g.hp + (0.3f + bond(m) * 0.08f) * dt)
-        if (hissT <= 0f) g.mobs.firstOrNull { it.type.hostile && !it.dead && g.dist2(it.x, it.z, p.x, p.z).let { d -> d < 484f && d > 64f } }?.let {
-            hissT = 40f; g.pop(m.x, m.y + 0.8f, m.z, "hiss!", 0xFFFFB060.toInt())
+        // only a cat who's here with you has anything to tell you, and only about something that means it
+        if (hissT <= 0f && d2p < 14f * 14f && abs(m.y - p.y) < 8f && !g.aloft) g.mobs.firstOrNull { it.type.hostile && !it.dead && (it.aggro || g.dist2(it.x, it.z, m.x, m.z) < 15f * 15f) && abs(it.y - m.y) < 9f && g.dist2(it.x, it.z, p.x, p.z).let { d -> d < 484f && d > 64f } }?.let {
+            hissT = 75f; g.pop(m.x, m.y + 0.8f, m.z, "hiss!", 0xFFFFB060.toInt())
             g.say("${m.petName} hisses toward the ${g.dirName(it.x - p.x, it.z - p.z)}. Something is coming.")
         }
     }

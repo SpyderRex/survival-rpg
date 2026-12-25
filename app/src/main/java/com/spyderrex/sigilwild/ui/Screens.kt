@@ -269,6 +269,7 @@ private fun PlayLayer(vm: GameVM) {
             QuestTracker(vm, hud)
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
+        vm.unfolded?.let { Unfolded(vm, hud, it, Modifier.align(Alignment.TopStart).statusBarsPadding()) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End) {
             TopButtons(vm, hud, Modifier)
             Spacer(Modifier.height(6.dp))
@@ -298,7 +299,7 @@ private fun PlayLayer(vm: GameVM) {
                 Text(bn, color = Color(0xFFE05AFF), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Box(Modifier.width(260.dp).height(9.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).border(1.dp, Color(0x88E05AFF), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(hud.bossFrac.coerceIn(0f, 1f)).background(Color(0xFFB03A6A), RoundedCornerShape(4.dp))) }
             }
-            hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
+            hud.areaText?.takeIf { !hud.below }?.let { Text(it, color = if (it.startsWith("RAID")) Color(0xFFE06A6A) else if (it.endsWith("at dusk")) Color(0xFFFFB0A0) else Color(0xFFB8A8E8), fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp).background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) }
             hud.tip?.let { tp ->
                 Row(Modifier.padding(top = 30.dp).widthIn(max = 310.dp).background(Color(0xE8141820), RoundedCornerShape(10.dp)).border(1.dp, Color(0x88E8C46A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("✦ ", color = Gold, fontSize = 16.sp)
@@ -377,7 +378,7 @@ private fun Bars(h: Hud, modifier: Modifier) {
 /** What to do down here, step by step. */
 @Composable
 private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective) {
-    Column(Modifier.padding(top = 6.dp).width(250.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 6.dp)) {
+    Column(Modifier.padding(top = 6.dp).width(250.dp).background(Color(0xBB0E0B16), RoundedCornerShape(8.dp)).border(1.dp, Color(0x88C89BFF), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.unfolded = if (vm.unfolded == "goal") null else "goal" }.padding(horizontal = 9.dp, vertical = 6.dp)) {
         // the buttons sit at the top, clear of the thumb stick
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(o.title, color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -385,7 +386,7 @@ private fun ObjectiveCard(vm: GameVM, o: com.spyderrex.sigilwild.game.Objective)
             if (o.canLeave) CardButton("⇧ Surface", Color(0xFF9AE08A)) { vm.audio.click(); vm.post { it.delve.toSurface() } }
         }
         o.now?.let { Text("➜ ${it.text}", color = Bone, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 2.dp)) }
-        o.steps.filter { !it.done && it !== o.now }.firstOrNull()?.let { Text("Next: ${it.text.substringBefore(". ").substringBefore(" (")}", color = Dim, fontSize = 10.sp, maxLines = 1) }
+        o.steps.filter { !it.done && it !== o.now }.firstOrNull()?.let { Text("Next: ${it.text.substringBefore(". ").substringBefore(" (")}", color = Dim, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
 }
 
@@ -411,9 +412,9 @@ internal fun CardButton(label: String, col: Color, onClick: () -> Unit) =
 private fun QuestChip(vm: GameVM, h: Hud) {
     if (h.objective != null) return
     val q = h.quest ?: return
-    Column(Modifier.widthIn(max = 150.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.journalTab = 0; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 7.dp, vertical = 4.dp)) {
+    Column(Modifier.widthIn(max = 150.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.unfolded = if (vm.unfolded == "quest") null else "quest" }.padding(horizontal = 7.dp, vertical = 4.dp)) {
         Text("◆ $q" + (h.questPointer?.let { "  ·  $it" } ?: ""), color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        h.questGoal?.let { Text(it, color = Bone, fontSize = 10.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+        h.questGoal?.let { Clipped(it, 10, 2) }
     }
 }
 
@@ -427,14 +428,14 @@ private fun QuestTracker(vm: GameVM, h: Hud) {
     h.skyQuest?.let { Text("✺ $it", color = Color(0xFF9EC8E8), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp).widthIn(max = 262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.openMenu(if (vm.game?.voyage?.stage ?: 0 >= 3) Menu.STARS else Menu.MAP) }.padding(horizontal = 8.dp, vertical = 4.dp)) }
     h.need?.let { NeedCard(vm, it) }
     h.camp?.let { c ->
-        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.journalTab = if (vm.game?.campCurrent() == null) 9 else 2; vm.openMenu(Menu.JOURNAL) }.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FF9A40), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.unfolded = if (vm.unfolded == "camp") null else "camp" }.padding(horizontal = 8.dp, vertical = 5.dp)) {
             val st = if (vm.guideOn) h.guide else null
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("⌂ " + c, color = Color(0xFFFFB070), fontSize = 11.sp, modifier = Modifier.weight(1f))
                 // up here, clear of the thumb stick
                 st?.button?.let { b -> Spacer(Modifier.width(6.dp)); CardButton(b, Color(0xFF5AE0F0)) { vm.audio.click(); vm.post { it.doGuide(st) } } }
             }
-            st?.let { Text("➜ " + it.text, color = Bone, fontSize = 11.sp, maxLines = if ((h.need?.items?.size ?: 0) > 3) 1 else if (h.need != null) 2 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
+            st?.let { Clipped("➜ " + it.text, 11, if ((h.need?.items?.size ?: 0) > 3) 1 else if (h.need != null) 2 else 3, Modifier.padding(top = 3.dp)) }
         }
     }
 }
@@ -1191,7 +1192,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1243,6 +1244,7 @@ private fun JournalMenu(vm: GameVM) {
                 11 -> BusinessTab(vm, g)
                 12 -> RealmsTab(vm, g)
                 13 -> StarsTab(vm, g)
+                14 -> WorksTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1662,14 +1664,28 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· The Shear comes to your own sun. It holds the moons and worlds around yours, one after another. Free each one twice: beat the fleet above it, then the spire on the ground. The Stars page in the Journal keeps track.
-· Battles in space. Fighters fly beside you, carriers have shield lamps to put out, and you have torpedoes.
-· Star Gates. Build one at home, and step from world to world without your ship. The worlds you free fight on your side, and send things every morning.
-· They come to you, too. Lamp Cannons shoot by themselves, a Shield Spire stops whatever's fired at your town, and you can meet a landing fleet in the sky before it lands.
-· Modern weapons: the Spark Pistol, the Storm Rifle, the Thunder Tube, the Pulse Blade, and Aegis armor. Jump Boots, too.
-· Other worlds fall out with each other, and ask you what to do about it. And at other stars, there's always another black fleet.
-· Bows, wands and guns hit what you're pointing at, even close up.
-· Since 0.23: other realms, wars, Great Beasts and tougher creatures.
+· Your people mine. Once your home is a village they go looking for what's in the ground, and dig it up by themselves: stone, coal, iron, copper, timber, river gold, aether, oil and natural gas. You needn't swing a pick again unless you like to.
+· Big machines. Steam shovels, bucket-wheel diggers, dredges on the rivers, derricks and pumps. They get bigger as your town does. They're on the map, and worth going to see.
+· Dams, with lakes behind them, and power to run it all.
+· The Yard. Everything your people dig goes there, and it counts as yours in every town. See the Works page in the Journal.
+· Wind Towers, Power Houses, Refineries, Factories, Museums, Stadiums, Signal Towers and a Sky Elevator. Ley Wells, Golem Works, Alchemists, a Weather Spire and a Floating Garden.
+· Other realms want what's in the ground, too. They'll buy it, ask to share it, or come and take it.
+· A Seeker's Rod finds what's under the ground. Blasting Charges, a Power Drill and a Chainsaw, for when you'd rather do it yourself.
+· Every town with a Workshop has its own workbench and furnace, and the guide points to the nearest one.
+· Tap any of the small cards beside your stats to read all of it.
+· Since 0.24: the war for the sky, Star Gates and modern weapons.
+
+MINES, WELLS AND THE YARD
+What your people find shows on your map, and on the Works page. They start on the nearest by themselves, or tap Start. A Seeker's Rod (a workbench, sticks, iron and glimmer) leans toward the nearest thing nobody's found.
+Every place has four sizes. The first comes with a Village, machines come with a Town, the giant ones with an Aether City, and golems with a Metropolis and a Golem Works. Silver gets it done today: talk to the foreman there, or use the Works page.
+You can craft and build with what's in the Yard from any of your towns on this world, just as if it were in your stockpile. To put some in your pack, tap it on the Works page. The Yard holds 3,000 of each thing, and sells the rest.
+
+POWER
+Big machines, factories and trains need power. Wind Towers make 8, Ley Wells 22, Power Houses 30, Star Engines 60, and a dam 50 or more. Power Houses burn gas, coal or oil from the Yard. With enough for everything, your people build a quarter faster. Without it, the big machines run slow, and nothing worse than that.
+Refineries turn oil into fuel and plastic, and gas into starfuel. Factories make steel, glass, brass and Thinking Plates. All of it goes back to the Yard.
+
+WHEN SOMEBODY ELSE WANTS IT
+A realm that isn't fond of you may ask for one of your works. Share it, pay them, or say no. If they come for it, you'll have until dusk. Be there and you'll fight beside the watch; if you aren't, they'll hold it or they won't. Hire a watch on the Works page to make it likelier. Nobody who works there is ever hurt, and anything lost can be taken back: go there, and talk to whoever's in charge. Turning Wars off on the Realms page stops the raids, but not the orders for coal.
 
 THE WAR FOR THE SKY
 It begins when your home is a town and you've flown. There's no hurry: held worlds wait for you, and any towns you have there are safe.

@@ -49,7 +49,7 @@ private val Short = Color(0xFFFFB070)
 @Composable
 internal fun NeedCard(vm: GameVM, t: Track) {
     Column(Modifier.padding(top = 5.dp).width(262.dp).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, if (t.ready) Color(0x889AE08A) else Color(0x449EC8E8), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); vm.openNeeds() }.padding(horizontal = 8.dp, vertical = 5.dp)) {
-        Text((if (t.ready) "✓ " else "☰ ") + t.title, color = if (t.ready) Green else Color(0xFF9EC8E8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text((if (t.ready) "✓ " else "☰ ") + t.title, color = if (t.ready) Green else Color(0xFF9EC8E8), fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         for (row in t.items.chunked(3)) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             for (i in row) Row(Modifier.width(82.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(vm.icon(i[0]), null, Modifier.size(16.dp), filterQuality = FilterQuality.None)
@@ -114,7 +114,7 @@ private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int, near: Pair<Set<I
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(I.name(n.id), color = Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text("   ${min(got, n.n)} of ${n.n}", color = Short, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("   " + whereText(g, p, n), color = Aether, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("   " + whereText(g, p, n), color = Aether, fontSize = 11.sp, lineHeight = 14.sp)
                 }
                 Text(st.text, color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
             }

@@ -34,6 +34,7 @@ object Fleet {
             box(0f, 0.2f, 0f, 0.42f, 0.05f, 0.24f, 0f, wood); for (q in intArrayOf(-1, 1)) { box(0f, 0.36f, 0.24f * q, 0.42f, 0.13f, 0.03f, 0f, wood); box(0.42f * q, 0.4f, 0f, 0.03f, 0.2f, 0.24f, 0f, 0x6E4826L); box(0.3f * q, 0.07f, 0f, 0.05f, 0.05f, 0.32f, 0f, 0x6E4826L) }
             box(-0.05f, 0.33f, 0f, 0.33f, 0.07f, 0.19f, 0f, 0xE8DCC0L); if (c[3] > 0f) { box(-0.08f, 0.42f, 0f, 0.24f, 0.06f, 0.15f, 0f, 0xF2B4CCL); box(0.24f, 0.46f, 0f, 0.09f, 0.08f, 0.09f, 0f, 0xD8A880L); box(0.2f, 0.52f, 0f, 0.08f, 0.04f, 0.08f, 0f, 0x4A3020L) } else lit { for (k in 0 until 6) box(-0.25f + k * 0.1f, 0.43f, sin(k * 1.9f) * 0.05f, 0.05f, 0.02f, 0.02f, k * 0.7f, if (k % 2 == 0) 0xFFE8B0L else 0xFF9AB8L, 0.9f) } } }
         gates(g, camX, camZ, far); if (g.worlds.away) return
+        Rigs.draw(g, camX, camZ, far)
         carts(g, camX, camZ, far); traffic(g, camX, camZ, far); for (t in g.rail.lines) track(g, t, camX, camZ, far)
         if (g.rail.riding) for (c in 0..2) { val p = g.rail.car(c); fly(p[0], p[1], p[2], p[3], p[4], 0f, day(g), 1f); car(g, c, 0x2F6E9CL) }
     }

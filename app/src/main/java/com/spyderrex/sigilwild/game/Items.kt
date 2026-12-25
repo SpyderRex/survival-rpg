@@ -52,8 +52,11 @@ object I {
     const val PROMISE_RING = 243; const val BOUQUET = 244; const val HONEYCAKE = 245; const val VERSES = 246; const val TOY = 247
     // what comes of taking the Shear's things apart
     const val SHEAR_CORE = 248; const val SPARK_PISTOL = 249; const val STORM_RIFLE = 250; const val THUNDER_TUBE = 251; const val PULSE_BLADE = 252; const val AEGIS_SUIT = 253; const val AEGIS_HELM = 254; const val JUMP_BOOTS = 255
+    // out of the ground, and what's made of it
+    const val CRUDE = 256; const val GAS = 257; const val FUEL = 258; const val PLASTIC = 259; const val GOLD = 260; const val CIRCUIT = 261
+    const val CHARGE = 262; const val SEEKER = 263; const val DRILL = 264; const val CHAINSAW = 265
 
-    val defs = arrayOfNulls<ItemDef>(256)
+    val defs = arrayOfNulls<ItemDef>(512)
     private fun d(i: ItemDef) { defs[i.id] = i }
 
     init {
@@ -187,10 +190,20 @@ object I {
         d(ItemDef(AEGIS_SUIT, "Aegis Suit", Kind.ARMOR, "Star metal over leather, with a small engine in the back. It's warm, and it does some of the walking for you.", stack = 1, color = 0xFFB8C8DC, armor = 13, warmth = 6, move = 0.05f, hpBonus = 25, slot = Slot.BODY, gtier = 2))
         d(ItemDef(AEGIS_HELM, "Aegis Helm", Kind.ARMOR, "It tells you things in a small calm voice. Mostly how much danger you're in.", stack = 1, color = 0xFFB8C8DC, armor = 8, manaBonus = 15, slot = Slot.HEAD, gtier = 2))
         d(ItemDef(JUMP_BOOTS, "Jump Boots", Kind.ARMOR, "Hold Jump in the air, and they hold you up for a while.", stack = 1, color = 0xFF9AD8E8, armor = 5, move = 0.08f, slot = Slot.FEET, gtier = 2))
+        d(ItemDef(CRUDE, "Crude Oil", Kind.MATERIAL, "A barrel of it: black, slow, and older than anything with a name. A Refinery turns it into fuel and plastic, and a Power House burns it as it is.", glyph = "▮", color = 0xFF2A2430))
+        d(ItemDef(GAS, "Natural Gas", Kind.MATERIAL, "Pressed into a steel bottle. You can't see it, and you oughtn't to try with a candle.", glyph = "▯", color = 0xFF8AC8E8))
+        d(ItemDef(FUEL, "Refined Fuel", Kind.MATERIAL, "Clear, sharp-smelling, and in a hurry. For engines, blasting charges and drills.", glyph = "▮", color = 0xFFF0A040))
+        d(ItemDef(PLASTIC, "Plastic", Kind.MATERIAL, "Warm, light, and any shape you like. Nobody's thought of what to do with most of it yet.", glyph = "▤", color = 0xFFF0E0D0))
+        d(ItemDef(GOLD, "Gold Bar", Kind.MATERIAL, "Out of the riverbed, a spoonful at a time. Every market wants it.", glyph = "▬", color = 0xFFFFD050))
+        d(ItemDef(CIRCUIT, "Thinking Plate", Kind.MATERIAL, "Brass lines on a green plate, with a grain of glimmer in the middle. It remembers what you tell it.", glyph = "▦", color = 0xFF4AC87A))
+        d(ItemDef(CHARGE, "Blasting Charge", Kind.MATERIAL, "Aim at rock or earth and tap Set. Then walk away, quite quickly. Whatever it breaks lands in your pack, and it never harms anything built.", glyph = "✸", color = 0xFFD84A3A, stack = 16))
+        d(ItemDef(SEEKER, "Seeker's Rod", Kind.TOOL, "A forked brass rod that leans toward whatever's under the ground. Hold it and tap Seek: it finds the nearest coal, ore, oil or gas that nobody's found yet.", stack = 1, glyph = "Y", color = 0xFFE0B040))
+        d(ItemDef(DRILL, "Power Drill", Kind.TOOL, "Goes through anything, and you with it, if you don't lean back.", stack = 1, glyph = "⛏", color = 0xFFF0B030, tool = Tool.PICK, tier = 4, speed = 16f, damage = 9, durability = 3000))
+        d(ItemDef(CHAINSAW, "Chainsaw", Kind.TOOL, "One pull, two pulls, and then everybody in the forest knows you're here.", stack = 1, glyph = "⚒", color = 0xFFE8603A, tool = Tool.AXE, tier = 3, speed = 14f, damage = 14, durability = 3000))
         d(ItemDef(CHART, "Wayfinder's Chart", Kind.MATERIAL, "Points toward the nearest unsolved Sanctum while carried.", stack = 1, glyph = "✧", color = 0xFFE8C46A))
     }
 
-    fun def(id: Int): ItemDef = defs[id and 255] ?: defs[B.DIRT]!!
+    fun def(id: Int): ItemDef = (if (id in 0..511) defs[id] else defs[id and 255]) ?: defs[B.DIRT]!!
     private val ONES = setOf("Ring", "Bouquet", "Honeycake", "Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Core", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic", "Token", "Draft")
     /** "4 Aether Shards", "1 Log", "20 Planks". */
     fun many(n: Int, id: Int): String { val s = name(id); val last = s.substringAfterLast(' '); return "$n " + if (n == 1) s else if (last in ONES) s + "s" else if (last == "Torch" || last == "Lens") s + "es" else if (last == "Bookshelf") "Bookshelves" else s }
@@ -355,6 +368,12 @@ object Recipes {
         Recipe(I.COOKED_MEAT, 1, listOf(I.STRANGE_MEAT to 1), FIRE),
         Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), SMELTER),
         Recipe(B.TELESCOPE, 1, listOf(I.BRASS_INGOT to 2, B.GLASS to 2, B.PLANKS to 4), BENCH),
+        Recipe(I.SEEKER, 1, listOf(I.STICK to 2, I.IRON to 2, I.GLIMMER to 1), BENCH),
+        Recipe(I.CHARGE, 4, listOf(I.COAL to 4, I.FLINT to 2, I.FIBER to 2), BENCH),
+        Recipe(I.CHARGE, 8, listOf(I.FUEL to 1, I.COAL to 2, I.FIBER to 2), BENCH),
+        Recipe(I.STARFUEL, 3, listOf(I.FUEL to 1, I.GLIMMER to 1), BENCH),
+        Recipe(I.DRILL, 1, listOf(I.STEEL to 5, I.CIRCUIT to 2, I.FUEL to 4), FORGE),
+        Recipe(I.CHAINSAW, 1, listOf(I.STEEL to 4, I.CIRCUIT to 1, I.FUEL to 4), FORGE),
         Recipe(I.SPARK_PISTOL, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.GLIMMER to 4), BENCH),
         Recipe(I.STORM_RIFLE, 1, listOf(I.STEEL to 4, I.STAR_METAL to 3, I.SHEAR_CORE to 2, I.AETHER_LENS to 1), FORGE),
         Recipe(I.THUNDER_TUBE, 1, listOf(I.STEEL to 6, I.BRASS_INGOT to 4, I.STAR_METAL to 4, I.SHEAR_CORE to 4), FORGE),

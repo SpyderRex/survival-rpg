@@ -47,8 +47,8 @@ class Roads(private val g: Game) {
     /** Near enough to a road that its lamps keep the dark off. */
     fun lit(x: Float, z: Float): Boolean { if (g.worlds.away || cells.isEmpty()) return false; val cx = floor(x).toInt(); val cz = floor(z).toInt(); for (dz in -8..8 step 2) for (dx in -8..8 step 2) if (cells.contains(cell(cx + dx, cz + dz))) return true; return false }
     /** No tree grows in the middle of a road, or close enough to lean over it. */
-    fun bare(x: Int, z: Int): Boolean { if (cells.isEmpty()) return false; for (l in cities.values) for (q in l) { val dx = q.x - x; val dz = q.z - z; if (dx * dx + dz * dz < 17 * 17) return true }; for (dz in -3..3) for (dx in -3..3) if (cells.contains(cell(x + dx, z + dz))) return true; return false }
-    fun mind(w: World) { val h = w.planet == null; w.gen.bare = if (h) ::bare else null; w.gen.paved = if (h) { x, z -> cells.contains(cell(x, z)) } else null }
+    fun bare(x: Int, z: Int): Boolean { if (g.works.bare(x, z)) return true; if (cells.isEmpty()) return false; for (l in cities.values) for (q in l) { val dx = q.x - x; val dz = q.z - z; if (dx * dx + dz * dz < 17 * 17) return true }; for (dz in -3..3) for (dx in -3..3) if (cells.contains(cell(x + dx, z + dz))) return true; return false }
+    fun mind(w: World) { val h = w.planet == null; w.gen.bare = if (h) ::bare else null; w.gen.paved = if (h) { x, z -> cells.contains(cell(x, z)) || g.works.clearOf(x, z) } else null }
 
     companion object {
         /** What each kind of quarter is for. */
@@ -136,6 +136,12 @@ class Roads(private val g: Game) {
         val a = fix(r.a, 0); val b = fix(r.b, r.n - 1); if (a == r.a && b == r.b || a == b) return; val q = Road(a, b, r.wide, r.pts, r.name); q.laid = r.laid; all.remove(r); all.add(q)
     }
 
+    /** A narrow road from a town to somewhere outside it. False if the road-finders are busy with something else. */
+    fun spur(town: Long, to: Long, x0: Int, z0: Int, x1: Int, z1: Int, stop: Int, name: String, then: (Boolean) -> Unit): Boolean {
+        if (busy || all.any { it.b == to }) return false
+        // it stops at the gate
+        val d = hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()); val k = (d - stop) / d; plan(town, to, x0, z0, x0 + ((x1 - x0) * k).roundToInt(), z0 + ((z1 - z0) * k).roundToInt(), 1, name, then); return true
+    }
     /** Finds the way in the background, then hands it to the people who'll lay it. */
     private fun plan(a: Long, b: Long, x0: Int, z0: Int, x1: Int, z1: Int, wide: Int, name: String, then: (Boolean) -> Unit = {}) {
         if (all.any { it.a == a && it.b == b }) return
@@ -157,7 +163,7 @@ class Roads(private val g: Game) {
         return false
     }
     private fun find(w: World, x0: Int, z0: Int, x1: Int, z1: Int, wide: Int, walls: Set<Long>): IntArray? {
-        val s = if (wide >= 2) 6 else 3; val pad = if (wide >= 2) 90 else 36; val ax = min(x0, x1) - pad; val az = min(z0, z1) - pad; val nx = (abs(x1 - x0) + pad * 2) / s + 1; val nz = (abs(z1 - z0) + pad * 2) / s + 1
+        val long = hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()) > 150f; val s = if (wide >= 2 || long) 6 else 3; val pad = if (wide >= 2) 90 else if (long) 70 else 36; val ax = min(x0, x1) - pad; val az = min(z0, z1) - pad; val nx = (abs(x1 - x0) + pad * 2) / s + 1; val nz = (abs(z1 - z0) + pad * 2) / s + 1
         val gen = w.gen; val hh = ShortArray(nx * nz) { Short.MIN_VALUE }; val toll = FloatArray(nx * nz); val cost = FloatArray(nx * nz) { 1e9f }; val from = IntArray(nx * nz) { -1 }; val shut = BooleanArray(nx * nz)
         fun look(i: Int) { if (hh[i] != Short.MIN_VALUE) return; val x = ax + i % nx * s; val z = az + i / nx * s; val h = gen.height(x, z); val wl = gen.waterLevel(x, z); hh[i] = max(h, wl).toShort()
             var t = 0f; if (wl > 0) t += 5f; if (g.dist2(x.toFloat(), z.toFloat(), x0.toFloat(), z0.toFloat()) > 36f && g.dist2(x.toFloat(), z.toFloat(), x1.toFloat(), z1.toFloat()) > 36f) {
@@ -167,7 +173,7 @@ class Roads(private val g: Game) {
                 loop@ for (dz in -wide..wide) for (dx in -wide..wide) if (solid(w, x + dx, z + dz, walls)) { t = BLOCKED; break@loop } }
             toll[i] = t }
         // it can set out from anywhere near the one place, and arrive anywhere near the other: the middle of an old town is full of houses
-        val N = nx * nz; val bx = (x1 - ax) / s; val bz = (z1 - az) / s; val near = if (wide >= 2) 72f else 44f; val nearB = if (wide >= 2) 72f else 14f; var arrive = 1e9f; var b = -1
+        val N = nx * nz; val bx = (x1 - ax) / s; val bz = (z1 - az) / s; val near = if (wide >= 2 || long) 72f else 44f; val nearB = if (wide >= 2) 72f else 14f; var arrive = 1e9f; var b = -1
         val q = java.util.PriorityQueue<LongArray>(1024) { p, o -> p[0].compareTo(o[0]) }
         fun hope(j: Int) = hypot((j % nx - bx).toFloat(), (j / nx - bz).toFloat()) * 0.7f
         for (j in 0 until N) { val d = hypot((ax + j % nx * s - x0).toFloat(), (az + j / nx * s - z0).toFloat()); if (d > near) continue; look(j); if (toll[j] >= BLOCKED) continue; cost[j] = d / s * 2.1f; q.add(longArrayOf(((cost[j] + hope(j)) * 1000).toLong(), j.toLong())) }
@@ -239,7 +245,7 @@ class Roads(private val g: Game) {
         for (y in h..min(Chunk.H - 1, h + 5)) { val b = m[Chunk.idx(x and 15, y, z and 15)]?.toInt() ?: continue; if (b == B.AIR) continue; any = true; if (b == B.LANTERN || b == B.AETHER_LAMP) lamp = true else if (b == B.FENCE) post = true else if (b != B.STONE_BRICK && b != B.COBBLE && b != B.BRASS) return true }
         return any && !(lamp && post)      // a street lamp can be moved
     }
-    private fun clear(x: Int, y: Int, z: Int) {
+    internal fun clear(x: Int, y: Int, z: Int) {
         if (!g.world.ready(x, z)) { if (y <= g.world.gen.height(x, z) || g.world.edits[Chunk.key(x shr 4, z shr 4)]?.containsKey(Chunk.idx(x and 15, y, z and 15)) == true) g.folk.lay(x, y, z, B.AIR); return }
         val b = g.world.get(x, y, z); if (b <= 0) return; val grew = (Timber.trunk[b] || Timber.crown[b]) && !g.isEdit(x, y, z); g.folk.lay(x, y, z, B.AIR); if (grew && Timber.trunk[b]) g.timber.cut(x, y, z, x + 0.5f - g.rnd.nextInt(-1, 2), z + 0.2f, true)
     }

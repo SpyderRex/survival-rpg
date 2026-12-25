@@ -34,7 +34,7 @@ class Folk(private val g: Game) {
         timer -= dt; if (timer > 0f) return
         timer = 5f
         val w = workers(); if (w < 1) return
-        acc += w * PER_DAY * 5f / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
+        acc += w * PER_DAY * g.works.pace * 5f / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
         if (g.buildings.any { !it.done }) return
         val p = next() ?: return
         if (effort < price(p)) return
@@ -51,7 +51,7 @@ class Folk(private val g: Game) {
     private val skip = HashMap<Long, Int>()
     private fun key(p: Plan) = Game.pack(g.homeX, g.homeY, g.homeZ) * 64 + p.ordinal
     /** Things that dress a town rather than crowd it. */
-    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT, Plan.TURRET, Plan.STARGATE, Plan.SHIELDSPIRE)
+    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT, Plan.TURRET, Plan.STARGATE, Plan.SHIELDSPIRE, Plan.WINDTOWER)
 
     /** What the town wants most right now. */
     fun next(): Plan? {
@@ -79,6 +79,14 @@ class Folk(private val g: Game) {
         if (n(Plan.SKYLAMP) < 6) want += Plan.SKYLAMP
         if (g.towns.count >= 2 && !g.towns.stranger && !g.worlds.away) { if (n(Plan.MAGLEV) < 1) want += Plan.MAGLEV; if (n(Plan.UNDERTRAIN) < 1) want += Plan.UNDERTRAIN }
         if (n(Plan.LAMP) < 4 + min(20, pop / 3)) want += Plan.LAMP
+        // light and power, and what a modern town does with them
+        if (!g.towns.stranger && !g.worlds.away) { val w = g.works
+            if (lvl >= 2 && (n(Plan.WINDTOWER) < 1 || w.short && n(Plan.WINDTOWER) < lvl)) want += Plan.WINDTOWER
+            if (lvl >= 3 && w.short) { if (n(Plan.LEYWELL) < lvl - 1) want += Plan.LEYWELL; if (n(Plan.POWERHOUSE) < lvl - 1 && (w.makes(I.COAL) > 0 || w.makes(I.GAS) > 0 || w.makes(I.CRUDE) > 0)) want += Plan.POWERHOUSE }
+            if (lvl >= 3 && n(Plan.ALCHEMY) < 1) want += Plan.ALCHEMY
+            if (lvl >= 4) { if (n(Plan.GOLEMWORKS) < 1 + (if (lvl >= 6) pop / 90 else 0)) want += Plan.GOLEMWORKS; if (n(Plan.FACTORY) < 1 + (if (lvl >= 6) pop / 100 else 0) && w.makes(I.IRON) > 0) want += Plan.FACTORY; if (n(Plan.REFINERY) < 1 && (w.makes(I.CRUDE) > 0 || w.makes(I.GAS) > 0)) want += Plan.REFINERY; if (n(Plan.SIGNAL) < 1) want += Plan.SIGNAL; if (n(Plan.MUSEUM) < 1 && !g.towns.elsewhere) want += Plan.MUSEUM }
+            if (lvl >= 5) for (p in listOf(Plan.WEATHERSPIRE, Plan.STADIUM, Plan.SKYISLE)) if (n(p) < 1) want += p
+            if (lvl >= 6 && n(Plan.ELEVATOR) < 1 && !g.towns.elsewhere) want += Plan.ELEVATOR }
         // what the next size of city asks for, and then more of everything a city is made of
         if (lvl >= 3) { if (n(Plan.HOSPITAL) < 1) want += Plan.HOSPITAL; if (n(Plan.RIDDLEHALL) < 1) want += Plan.RIDDLEHALL }
         if (lvl >= 4) { if (n(Plan.GLASSHOUSE) < pop / 22) want += Plan.GLASSHOUSE; if (n(Plan.SKYTOWER) < min(8, pop / 14)) want += Plan.SKYTOWER; if (n(Plan.PARK) < 1 + pop / 40) want += Plan.PARK }

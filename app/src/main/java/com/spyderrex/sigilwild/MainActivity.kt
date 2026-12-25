@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
                         vm.chestOpen -> vm.closeChest()
                         vm.menu == Menu.HELP && vm.game == null -> vm.closeMenu()
                         vm.menu != Menu.NONE -> vm.closeMenu()
+                        vm.unfolded != null -> vm.unfolded = null
                         vm.screen == Screen.PLAY -> vm.openMenu(Menu.SETTINGS)
                         else -> {}
                     }

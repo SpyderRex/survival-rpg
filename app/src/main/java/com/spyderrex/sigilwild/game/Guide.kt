@@ -150,9 +150,8 @@ object Guide {
             if (r.station !in near) {
                 val sb = stationBlock(r.station)
                 if (sb != 0) {
-                    g.marks.entries.filter { it.value == sb }.map { Game.unpack(it.key) }.minByOrNull { (x, _, z) -> g.dist2(x.toFloat(), z.toFloat(), g.player.x, g.player.z) }?.let { (x, _, z) ->
-                        return Step("${I.name(id)} is made at a ${Recipes.stationNames[r.station]}. Go to yours.", "Show me", GO, x + 0.5f, z + 0.5f, name = Recipes.stationNames[r.station])
-                    }
+                    // one that's near enough to walk to; otherwise it's quicker to have one here
+                    g.nearestStation(r.station, sb)?.let { (who, at) -> if (at[2] < 160f || r.station == Recipes.FORGE || depth >= 3) return Step("${I.name(id)} is made at ${g.towns.article(Recipes.stationNames[r.station])}. The nearest is $who, ${at[2].toInt()} paces away.", "Show me", GO, at[0], at[1], name = who) }
                     return Step("${I.name(id)} is made at a ${Recipes.stationNames[r.station]}, and you need one nearby. ", null, NONE).let { place(g, sb).let { p -> Step("First, a ${Recipes.stationNames[r.station]}: " + p.text.replaceFirstChar { c -> c.lowercase() }, p.button, p.kind, p.x, p.z, p.item, p.station, p.plan, p.name) } }
                 }
             }
@@ -202,6 +201,11 @@ object Guide {
         B.STAR_ORE -> Source(intArrayOf(B.STAR_ORE), emptyList(), "Star ore glitters in the rock of other worlds, and in asteroids. Mine it with an iron pick or better")
         I.STARGLASS -> Source(intArrayOf(B.CRYSTAL), emptyList(), "Crystal Shards are chipped from Living Crystal on moons and strange worlds. The Selenai sell them")
         I.WORLD_HEART -> Source(intArrayOf(), emptyList(), "A world gives you its heart when you wake it: find its three obelisks, then the World's Heart")
+        I.CRUDE -> Source(intArrayOf(), emptyList(), "Oil lies under the ground in a few places, and shows as a black pool. Your people drill for it once your home is a town. See the Works page in your Journal")
+        I.GAS -> Source(intArrayOf(), emptyList(), "Natural gas burns with a small blue flame where it leaks out of the ground. Your people drill for it once your home is a city. See the Works page in your Journal")
+        I.FUEL, I.PLASTIC -> Source(intArrayOf(), emptyList(), "A Refinery makes it out of crude oil. Build one in a city, and your people will see to the rest")
+        I.CIRCUIT -> Source(intArrayOf(), emptyList(), "A Factory makes Thinking Plates out of plastic, brass and glimmer. Build one in a city")
+        I.GOLD -> Source(intArrayOf(), emptyList(), "Gold comes out of riverbeds. Your people dredge for it once your home is a town")
         I.ECHO -> Source(intArrayOf(), emptyList(), "Echoes come from champions, guardians of Catacombs, and Sanctums. The Lumen sell them")
         I.SILVER -> Source(intArrayOf(), emptyList(), "Sell goods at a market for silver; markets also pay a little every day into your stockpile")
         else -> Source(intArrayOf(), emptyList(), "Find ${I.name(id)}: ${I.def(id).desc}")
@@ -209,6 +213,10 @@ object Guide {
 
     private fun gather(g: Game, id: Int, need: Int): Step {
         val src = sourceOf(g, id)
+        // no sense in swinging a pick at what somebody's already digging up by the wagonload
+        val day = g.works.makes(id); if (day > 0) { val had = g.works.yard.count(id); val t = g.towns.main()
+            if (had > 0 && !g.atCamp() && t != null) return Step("There are ${I.many(had, id)} in the Yard already: your people dig up $day a day. Go to any of your towns to use them.", "Show me", GO, t.cx, t.cz, name = t.name)
+            return Step("You need ${I.many(need, id)} more. Your people bring in $day a day, so you can leave it to them" + (if (day * 3 >= need) ", and it won't be long." else ". Or: ${src.text.replaceFirstChar { it.lowercase() }.trimEnd('.')}."), null, NONE) }
         val label = "Gather ${I.many(need, id)}. ${src.text.trimEnd('.')}" + (if (src.text.endsWith(")")) "" else ".")
         if (src.blocks.isNotEmpty()) find(g, src.blocks, 40)?.let { return Step(label, "Show me", GO, it.first, it.second, name = I.name(id)) }
         if (src.mobs.isNotEmpty()) g.mobs.filter { !it.dead && !it.tame && it.type in src.mobs }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) }?.let { return Step(label, "Show me", GO, it.x, it.z, name = it.type.title) }
