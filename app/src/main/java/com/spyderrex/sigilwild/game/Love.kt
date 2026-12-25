@@ -103,7 +103,8 @@ class Love(private val g: Game) {
     /** Might something come of it? Grown, not family, not of another people, and the sort of person you said you'd like to meet. */
     fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.town == 0L && n.recruited && grown(n) && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
     /** Words with the right he and she in them. */
-    fun say(s: String, n: String, she: Boolean) = s.replace("{n}", n).replace("{he}", if (she) "she" else "he").replace("{him}", if (she) "her" else "him").replace("{his}", if (she) "her" else "his")
+    fun many(n: Int, s: String) = if (n == 1) "1 $s" else "$n ${s}s"
+    fun say(s: String, n: String, she: Boolean) = s.replace("{n}", n).replace("{he}", if (she) "she" else "he").replace("{He}", if (she) "She" else "He").replace("{him}", if (she) "her" else "him").replace("{his}", if (she) "her" else "his")
     private fun say(s: String, b: Bond) = say(s, b.first, sheIs(b))
     fun sheIs(b: Bond) = b.name.substringBefore(' ') in women
     fun word(b: Bond) = if (b.stage == WED) "your " + (if (sheIs(b)) "wife" else "husband") else stages[b.stage]
@@ -115,10 +116,10 @@ class Love(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ meeting somebody
-    private var due = false
+    private var due = false; private var asked = -1
     /** Asked once, by the fire, when there's a fire and some people round it. */
     fun news(): Dialog? {
-        if (taste == 0 && Settlement.level(g) >= 1 && g.pop() >= 3) return ask(false)
+        if (taste == 0 && asked != g.day && Settlement.level(g) >= 1 && g.pop() >= 3) { asked = g.day; return ask(false) }
         naming?.let { return name(it) }
         val m = letter; if (m != null) { letter = null; return m }
         if (due && taste in 1..3) { due = false; return arrive() }
@@ -233,7 +234,7 @@ class Love(private val g: Game) {
     }
     private fun propose(n: Npc, b: Bond) {
         g.inv.remove(I.PROMISE_RING, 1); b.stage = PROMISED; g.sound(Sfx.LEVEL); g.gainXp(40); g.saveRequested = true; g.mobs.firstOrNull { it.npc === n }?.let { hearts(it, 30) }
-        g.dialog = Dialog("The question", say("You'd meant to do it somewhere better. You'd meant to do it with cleaner hands. You hold out the ring, and the words go off somewhere without you.\n\n\"Is that,\" says {n}. \"Are you.\"\n\nYou nod. It seems to cover it.\n\n\"Yes,\" says {n}. \"Yes. Obviously yes. Give it here before you drop it.\"\n\n(You're going to be married. ${if (shrine() != null) "When you're both ready, tell {him} it's time for the wedding: it'll be at the Shrine." else "The wedding will be at the Shrine. ${g.townName()} doesn't have one yet: you'll find it in Build."})", b), listOf("Yes?" to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
+        g.dialog = Dialog("The question", say("You'd meant to do it somewhere better. You'd meant to do it with cleaner hands. You hold out the ring, and the words go off somewhere without you.\n\n\"Is that,\" says {n}. \"Are you.\"\n\nYou nod. It seems to cover it.\n\n\"Yes,\" says {n}. \"Yes. Obviously yes. Give it here before you drop it.\"\n\n(You're going to be married. ${if (shrine() != null) "When you're both ready, tell {him} it's time for the wedding: it'll be at the Shrine." else "The wedding will be at the Shrine. ${g.townName()} doesn't have one yet: you'll find it in Build."})", b), listOf(say("{He} said yes!", b) to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     private fun shrine() = g.buildings.firstOrNull { it.plan == Plan.SHRINE && it.done }
     private var petals = 0f
@@ -330,7 +331,7 @@ class Love(private val g: Game) {
         val treat = listOf(I.TOY, I.HONEYCAKE, I.BREAD, I.DUSKBERRY).firstOrNull { g.inv.count(it) > 0 }
         if (treat != null) opts += (if (k.fed == g.day) "(${if (she) "She" else "He"}'s had a treat today)" else "Give ${if (she) "her" else "him"} ${g.towns.article(I.name(treat).lowercase())}") to { q: Game -> if (k.fed != q.day && q.inv.remove(treat, 1)) { k.fed = q.day; k.fond = min(100, k.fond + (if (treat == I.TOY) 14 else 5)); hearts(m, 10); q.sound(Sfx.CHIME, m.x, m.z); q.dialog = Dialog(k.first, say(if (treat == I.TOY) "{n} doesn't say thank you. {He} holds it against {his} chest with both arms, and walks away very carefully, as if it might be asked for back.".replace("{He}", if (she) "She" else "He") else "It's gone before you've finished handing it over.\n\n\"What?\" says {n}, with {his} mouth full.", k.first, she), listOf("Off you go" to { z: Game -> z.dialog = null }), 0xFFFFC8A0) } }
         opts += "Be good" to { q: Game -> q.dialog = null }
-        g.dialog = Dialog("${k.first}, ${stageName[s]}", lines[Math.floorMod(g.day + k.npc.look, lines.size)] + "\n\n(${age(k)} days old. " + (if (s == 1) "In ${CHILD - age(k)} days ${if (she) "she" else "he"}'ll be nearly grown." else "In ${max(1, YOUTH - age(k))} days ${if (she) "she" else "he"}'ll be grown.") + (if (k.lessons > 0) " ${k.lessons} mornings at school." else if (g.buildings.none { it.plan == Plan.SCHOOL }) " There's no school here yet." else "") + ")", opts, 0xFFFFC8A0)
+        g.dialog = Dialog("${k.first}, ${stageName[s]}", lines[Math.floorMod(g.day + k.npc.look, lines.size)] + "\n\n(${many(age(k), "day")} old. " + (if (s == 1) "In ${many(max(1, CHILD - age(k)), "day")} ${if (she) "she" else "he"}'ll be nearly grown." else "In ${many(max(1, YOUTH - age(k)), "day")} ${if (she) "she" else "he"}'ll be grown.") + (if (k.lessons > 0) " ${many(k.lessons, "morning")} at school." else if (g.buildings.none { it.plan == Plan.SCHOOL }) " There's no school here yet." else "") + ")", opts, 0xFFFFC8A0)
     }
     private fun keepsake(k: Kid) { if (g.rnd.nextFloat() > 0.45f) return; val (id, n, s) = listOf(Triple(I.GLIMMER, 1, "a glowing stone"), Triple(B.FLOWER_RED, 2, "some flowers, mostly stalks"), Triple(I.FEATHER, 2, "two very good feathers"), Triple(I.SEEDS, 3, "a fistful of seeds"), Triple(I.SILVER, 3, "three coins, and won't say from where")).random(g.rnd); g.say("${k.first} gives you $s."); g.give(id, n) }
 
