@@ -131,7 +131,13 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             if (exits == 1 && !(cx == 0 && cz == 0)) deadEnds.add(intArrayOf(cx, cz))
             else if (exits >= 3 && rand.nextFloat() < 0.12f + tier * 0.04f) plates.add(intArrayOf(ox + cx * 3 + 1 + rand.nextInt(2), oz + cz * 3 + 1 + rand.nextInt(2)))
         }
-        deadEnds.sortByDescending { abs(it[0] - n / 2) + abs(it[1] - n / 2) + rand.nextFloat() * 3 }
+        // the roll of the dice inside the sort can, once in a long while, confuse it so badly that it gives up. Sanctums it
+        // manages are kept just as they always were; the few it can't are put in order plainly, with each roll made only once
+        val ends = deadEnds.toList()
+        try { deadEnds.sortByDescending { abs(it[0] - n / 2) + abs(it[1] - n / 2) + rand.nextFloat() * 3 } } catch (_: IllegalArgumentException) {
+            val rolls = ends.map { it to abs(it[0] - n / 2) + abs(it[1] - n / 2) + Noise.hash(it[0], it[1], 131, seed + rx * 31 + rz * 17) * 3 }
+            deadEnds.clear(); rolls.sortedByDescending { it.second }.forEach { deadEnds.add(it.first) }
+        }
         if (puzzle == P_ECHOES) for (d in deadEnds.take(3)) pedestals.add(intArrayOf(ox + d[0] * 3 + 1, oz + d[1] * 3 + 1))
         val r2 = Random(Noise.hashInt(rx, rz, 123, seed))
         val songLen = minOf(7, 3 + tier)
