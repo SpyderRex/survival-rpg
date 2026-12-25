@@ -46,11 +46,13 @@ class Kin(private val g: Game) {
                 val b = free.filter { it !== a && it.first != a.first && it.race == a.race && (g.love.she(it) == she) == same && !(it.homegrown && a.homegrown && last(it) == last(a)) }.randomOrNull(r)
                 if (b != null) { a.mate = b; b.mate = a; a.wed = day; b.wed = day; a.little = CopyOnWriteArrayList(); g.bump("weddings"); say(town, "${a.first} and ${b.first} were married" + (if (g.buildings.any { it.plan == Plan.SHRINE && it.done }) " at the Shrine" else "") + ".", quiet) } }
             // somebody new
-            val all = children(people); if (all < 3 + min(24, people.size / 8) && people.size < 260) for (a in people) { val l = a.little ?: continue; val b = a.mate ?: continue; if (day - a.wed < 2 || l.size >= 3 || l.any { day - it.born < 6 } || r.nextFloat() > 0.09f) continue
+            val all = children(people); if (all < 3 + min(24, people.size / 8)) for (a in people) { val l = a.little ?: continue; val b = a.mate ?: continue; if (day - a.wed < 2 || l.size >= 3 || l.any { day - it.born < 6 } || r.nextFloat() > 0.09f) continue
                 val girl = r.nextBoolean(); val taken = l.map { it.first }; val nm = (if (girl) girls else boys).filter { it !in taken }.random(r); val c = Little("$nm ${last(a).ifEmpty { last(b) }}".trim(), girl, r.nextInt(1 shl 20) or (a.look and 0xFF000000.toInt()), day); l.add(c); g.bump("births")
                 say(town, "${a.first} and ${b.first} have ${if (girl) "a daughter" else "a son"}: $nm.", quiet); break }
             // and somebody not so new any more
             for (a in people.toList()) { val l = a.little ?: continue; val c = l.firstOrNull { day - it.born >= GROWN } ?: continue; l.remove(c)
+                // a full city sends its young out into the world, and has room for more of them
+                if (people.size + up.size >= 250) { g.mobs.firstOrNull { it.npc === c.npc }?.let { it.dead = true; it.deathT = 0.79f }; g.bump("grown"); say(town, "${c.first}, ${a.first}'s ${if (c.girl) "girl" else "boy"}, is grown, and has set off to see the world.", quiet); continue }
                 val t = if (r.nextFloat() < 0.5f) (if (r.nextBoolean()) a else a.mate ?: a).trade else Trade.entries.random(r); val n = Npc(c.name, t, c.look, 0, 0, true); n.hutBuilt = true; n.homegrown = true; n.lastWorkDay = g.day; up += n; g.mobs.firstOrNull { it.npc === c.npc }?.let { it.dead = true; it.deathT = 0.79f }
                 g.bump("grown"); say(town, "${c.first}, ${a.first}'s ${if (c.girl) "girl" else "boy"}, is grown, and ${g.towns.article(t.title.lowercase())} now.", quiet) }
             if (up.isNotEmpty()) { g.npcs.addAll(up); up.clear() }
