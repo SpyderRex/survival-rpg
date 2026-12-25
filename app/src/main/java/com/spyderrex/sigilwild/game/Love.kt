@@ -99,9 +99,12 @@ class Love(private val g: Game) {
     /** Some people already have somebody. */
     private fun taken(n: Npc) = n.mate != null
     /** Somebody who matters to you, or came here to meet you: nobody else in town goes courting them. */
-    fun spoken(n: Npc) = n.look and MET != 0 || (bond(n)?.stage ?: 0) >= FRIEND
-    private val Bond.met get() = since > 0 && stage >= SWEET || look and MET != 0
-    private val MET = 1 shl 19
+    fun spoken(n: Npc) = bond(n)?.let { it.stage >= FRIEND || it.hearts >= 8 } == true
+    /** The few people you're closest to, or who came here to meet you: always out and about where you can find them, however crowded the town is. */
+    @Volatile private var closest: Set<Long> = emptySet()
+    private fun id(name: String, look: Int) = name.hashCode().toLong() * 1000003L xor look.toLong()
+    fun close(n: Npc?) = n != null && closest.isNotEmpty() && id(n.name, n.look) in closest
+    private fun gather() { closest = bonds.filter { it.hearts >= 4 || it.stage > 0 }.sortedByDescending { it.stage * 1000 + it.hearts }.take(5).map { id(it.name, it.look) }.toSet() }
     /** Might something come of it? Grown, not family, not of another people, and the sort of person you said you'd like to meet. */
     fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.town == 0L && n.recruited && grown(n) && !n.small && !n.homegrown && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
     /** Words with the right he and she in them. */
@@ -127,6 +130,48 @@ class Love(private val g: Game) {
         if (due && taste in 1..3) { due = false; return arrive() }
         return null
     }
+    /** Somebody you've met, or are getting to know, who's still here and still free. */
+    private fun someone() = bonds.any { b -> b.hearts >= 8 && npc(b)?.let { may(it) && it.mate == null } == true }
+    /** Nobody in sight, and you'd said you'd like there to be: somebody turns up. */
+    private fun look() { if (taste in 1..3 && !due && dear == null && naming == null && g.hasHome && !g.worlds.away && g.pop() >= 2 && !someone()) due = true }
+    /** People in your towns you might get on with, and haven't sat down with yet. */
+    fun prospects(): List<Npc> = if (taste !in 1..3 || dear != null) emptyList() else (g.npcs.filter { it.home == 0L } + g.towns.others.flatMap { it.npcs }).filter { may(it) && it.mate == null && (bond(it)?.hearts ?: 0) < 8 }.take(6)
+
+    // ---- finding them
+    private var seek: Npc? = null; private var seekT = 0f
+    /** Takes you to somebody, wherever they've got to, and keeps up with them. */
+    fun find(n: Npc) {
+        val f = n.name.substringBefore(' '); if (g.worlds.away && n !in g.npcs) { g.say("$f is at home, on your own world."); return }
+        if (n.following) { g.say("$f is right behind you."); return }
+        seek = n; seekT = 0f; val t = g.towns.others.firstOrNull { n in it.npcs }; val m = body(n)
+        if (m != null) g.guideTo(f, m.x, m.z) else if (t != null) g.guideTo("$f, in ${t.name}", t.cx, t.cz) else g.guideTo("$f, in ${g.townName()}", g.homeX + 0.5f, g.homeZ + 0.5f)
+    }
+    fun find(b: Bond) { val n = npc(b); if (n == null) g.say("${b.first} isn't on this world.") else find(n) }
+    private fun body(n: Npc) = g.mobs.firstOrNull { it.npc === n && !it.dead }
+    private fun seeking() {
+        val n = seek ?: return; val f = n.name.substringBefore(' '); if (!g.hasPin || !g.pinName.startsWith(f)) { seek = null; return }
+        val t = g.towns.others.firstOrNull { n in it.npcs }; if (t != null) { g.pinX = t.cx; g.pinZ = t.cz; return }; if (n !in g.npcs) { seek = null; g.hasPin = false; return }
+        var m = body(n); val home = g.atCamp() && !g.underground && !g.aloft
+        // not out of doors? then they come to the door
+        if (m == null && home) { seekT += 0.6f; if (seekT > 1f) { val a = g.camYaw + 0.5f; for (k in 0 until 12) { val q = a + k * 0.52f; val x = g.player.x + cos(q) * 9f; val z = g.player.z + sin(q) * 9f; if (!g.world.ready(floor(x).toInt(), floor(z).toInt()) || !Sense.ground(g.world, x, z)) continue; m = Mob(MobType.SURVIVOR, x, g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = n; it.homeX = x; it.homeZ = z }; g.mobs.add(m); n.absent = false; break } } }
+        if (m == null) { g.pinX = g.homeX + 0.5f; g.pinZ = g.homeZ + 0.5f; return }
+        g.pinName = f; g.pinX = m.x; g.pinZ = m.z; val d = m.distTo(g.player); if (d < 12f) m.attend = max(m.attend, 1.5f); if (d < 4.5f) { seek = null; g.hasPin = false; g.say("There's $f.") }
+    }
+    /** Once a day, whoever you're getting to know comes looking for you. */
+    private var visitDay = -1; private var visitT = 0f; private var visitor: Bond? = null
+    private fun visit() {
+        if (!g.atCamp() || g.isNight || g.aloft || g.underground || g.raiding || g.realms.field != null || with != null) { visitor = null; return }
+        val v = visitor
+        if (v == null) { if (visitDay == g.day) return; val b = dear ?: bonds.filter { b -> b.hearts >= 4 && npc(b)?.let { may(it) && it.mate == null } == true }.maxByOrNull { it.hearts + (if (it.talked < 0) 60 else 0) } ?: return
+            if (b.talked == g.day) { visitDay = g.day; return }; val n = npc(b) ?: return; if (n.following || n !in g.npcs) return; if (body(n) == null) return; visitor = b; visitT = 0f; return }
+        val n = npc(v); val m = n?.let { body(it) }; visitT += 0.6f; if (m == null || visitT > 50f || v.talked == g.day) { visitor = null; visitDay = g.day; return }
+        val d = m.distTo(g.player); if (d > 3f && !(d < 6f && m.attend > 0f)) { m.goalX = g.player.x; m.goalZ = g.player.z; m.goalR = 2.2f; m.hasGoal = true; if (m.noWay > 4f) { m.noWay = 0f; if (visitT > 20f) { visitor = null; visitDay = g.day } } }
+        else { visitor = null; visitDay = g.day; m.hasGoal = false; m.attend = 8f; m.yaw = atan2(g.player.z - m.z, g.player.x - m.x); hearts(m, 4); g.sound(Sfx.CHIME, m.x, m.z)
+            val f = v.first; g.say(if (v.stage >= SWEET) "$f has come to find you, and takes your hand." else if (v.talked < 0) "$f, who came to town a while ago, has come over to say hello. Tap to talk." else "$f waves, and comes over. Tap to talk.")
+            if (v.stage < SWEET) g.tip("visit", "$f would like to get to know you. Tap to talk, and choose Sit with $f a while. Talk each day, give small presents, and go out together. The Family page in the Journal shows how it's going.") }
+    }
+    private var glow = 0f
+
     fun ask(again: Boolean): Dialog {
         fun pick(t: Int, s: String) = s to { q: Game -> q.dialog = null; taste = t; if (t in 1..3 && dear == null) { due = true; q.say("\"Hm,\" they say, and put another log on.") } else if (t == 4) q.say("\"Fair enough,\" they say, and pass you the bread. Nobody will bring it up again."); q.saveRequested = true }
         val l = arrayListOf(pick(1, "I'd like to meet a woman"), pick(2, "I'd like to meet a man"), pick(3, "Anyone, if we got on"), pick(4, "It isn't for me"))
@@ -136,17 +181,18 @@ class Love(private val g: Game) {
     private fun arrive(): Dialog {
         val r = g.rnd; val woman = if (taste == 3) r.nextBoolean() else taste == 1; val names = if (woman) women else setOf("Bram", "Cael", "Dov", "Garrow", "Jory", "Orrin", "Tobin", "Corwin", "Lio", "Quill", "Zeph")
         val used = g.npcs.map { it.name.substringBefore(' ') }; val f = (names - used.toSet()).ifEmpty { names }.random(r); val last = Npcs.name(r).substringAfter(' ')
-        val n = Npc("$f $last", Trade.entries.random(r), r.nextInt(1 shl 19) or MET, 0, 0, true); n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); val b = Bond(n.name, n.look); b.since = g.day; bonds += b; b.hearts = 8
+        val n = Npc("$f $last", Trade.entries.random(r), r.nextInt(1 shl 20), 0, 0, true); n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); val b = Bond(n.name, n.look); b.since = g.day; bonds += b; b.hearts = 8
         val a = g.camYaw + 0.4f; g.mobs.add(Mob(MobType.SURVIVOR, g.player.x + cos(a) * 5f, g.player.y + 0.3f, g.player.z + sin(a) * 5f).also { it.npc = n; val s = Sense.dry(g.world, it, it.x, it.y, it.z); it.x = s[0]; it.y = s[1]; it.z = s[2]; it.attend = 6f })
         g.sound(Sfx.CHIME)
         val h = heart(b)
         return Dialog("Somebody new", say("There's a stranger at the well, filling a flask, and getting most of it on {his} boots.\n\n\"Sorry. Is this yours? The well. The town. All of it?\" {He} looks round, and then at you, a moment longer than people usually do. \"I'm ${n.name}. I was only going to stop for water.\"\n\n{He} hasn't left by evening.\n\n(${b.first} is ${h.title}. Talk to {him} each day, find out what {he} likes, and see what happens. The Journal's Family page keeps track.)".replace("{He}", if (woman) "She" else "He"), b.first, woman),
-            listOf("Hello" to { q: Game -> q.dialog = null; q.mobs.firstOrNull { it.npc === n }?.let { q.guideTo(b.first, it.x, it.z) } }), 0xFFFFA8B8)
+            listOf("Hello" to { q: Game -> q.dialog = null; q.mobs.firstOrNull { it.npc === n }?.let { _ -> q.love.find(n) } }), 0xFFFFA8B8)
     }
 
     // ------------------------------------------------------------------ talking
     /** What can be said to this person, over and above what anyone might say to them. */
     fun options(m: Mob, n: Npc): List<Pair<String, (Game) -> Unit>> {
+        if (taste == 0 && n.recruited && !n.small && n.race == null && g.pop() >= 2 && !g.worlds.away) return listOf("Is there anyone here I might get to know?" to { q: Game -> q.dialog = q.love.ask(true) })
         if (!may(n) && !isDear(n)) return emptyList()
         val b = bond(n); val out = ArrayList<Pair<String, (Game) -> Unit>>(); val d = dear
         if (d != null && !isDear(n)) return emptyList()      // you're with someone
@@ -170,7 +216,7 @@ class Love(private val g: Game) {
         var learn = ""
         if (know != 7) { val k = (0..2).first { know and (1 shl it) == 0 }; b.known = b.known or (1 shl k); learn = when (k) { 0 -> "\n\n(You've learned that ${b.first} loves ${I.name(h.loves[0]).lowercase()}.)"; 1 -> "\n\n(You've learned where ${b.first} would like to be: ${spots[h.spot]}.)"; else -> "\n\n(You've learned what ${b.first} dreams of: ${say(h.dream, b)}.)" } }
         else if (b.hearts > 60 && g.rnd.nextInt(4) == 0) line = "\"I told you what I wanted, once. ${say(h.dream, b).replaceFirstChar { it.uppercase() }}. I still do. I'd just want you in it, now.\""
-        m.attend = 4f; add(b, if (b.stage >= SWEET) 3 else 4); hearts(m, 5); g.sound(Sfx.TALK, m.x, m.z)
+        m.attend = 4f; add(b, if (b.stage >= SWEET) 4 else 6); hearts(m, 5); g.sound(Sfx.TALK, m.x, m.z)
         g.dialog = Dialog(b.name, line + learn, listOf("Back" to { q: Game -> q.dialog = null; q.talkTo(m) }, "See you soon" to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     /** 2 loved, 1 liked, 0 politely received, -1 not that. */
@@ -303,12 +349,14 @@ class Love(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ children, underfoot
-    private var tick = 1f
+    private var tick = 1f; private var morn = -1
     fun step(dt: Float) {
-        dating(dt)
+        dating(dt); if (g.day != morn) { if (morn >= 0 || taste in 1..3) look(); morn = g.day }
+        glow -= dt; if (glow <= 0f && closest.isNotEmpty()) { glow = 1.1f; for (m in g.mobs) if (m.type == MobType.SURVIVOR && !m.dead && close(m.npc) && m.distTo(g.player) < 26f) g.particles.add(Particle(m.x, m.y + 2.25f, m.z, 0f, 0.35f, 0f, 1.1f, 0xFFFF7A9A.toInt(), 0.085f, 0f, true)) }
         if (petals > 0f) { petals -= dt; if (g.rnd.nextFloat() < dt * 30f) g.particles.add(Particle(g.player.x + g.rnd.nextFloat() * 10 - 5, g.player.y + 5f, g.player.z + g.rnd.nextFloat() * 10 - 5, g.rnd.nextFloat() - 0.5f, -0.6f, g.rnd.nextFloat() - 0.5f, 4f, if (g.rnd.nextBoolean()) 0xFFF2B4CC.toInt() else 0xFFFFF0F4.toInt(), 0.08f, 0.5f)) }
-        tick -= dt; if (tick > 0f) return; tick = 0.6f
+        tick -= dt; if (tick > 0f) return; tick = 0.6f; gather(); seeking()
         if (!g.hasHome || g.deep.active || g.underground) return
+        visit()
         morning(); val h = home(); if (kids.isEmpty()) return
         val hx = h?.cx ?: (g.homeX + 0.5f); val hz = h?.cz ?: (g.homeZ + 0.5f); val near = g.atCamp() && g.dist2(hx, hz, g.player.x, g.player.z) < 80f * 80f && kidsLiveHere()
         for (k in kids) { if (k.grown) continue; val s = stage(k); var m = g.mobs.firstOrNull { it.npc === k.npc && !it.dead }
@@ -343,8 +391,8 @@ class Love(private val g: Game) {
     /** Where the cradle stands, and whether there's anyone in it yet. */
     fun cradle(): FloatArray? { val h = home() ?: return null; val baby = kids.any { !it.grown && stage(it) == 0 }; if (!baby && !(coming > 0 && !knock) || g.worlds.away && !baby) return null; val q = h.plan.rotate(2, 2, h.rot); return floatArrayOf(h.x + q.first + 0.5f, h.y + 4f, h.z + q.second + 0.5f, if (baby) 1f else 0f) }
     /** What to do next, said plainly. */
-    fun next(): String { val b = dear ?: friends().firstOrNull(); if (taste == 4) return "You've said it isn't for you. That's your business, and nobody will bring it up."; if (taste == 0) return "Once a few people live at your Hearth, somebody will ask you about it by the fire."
-        if (b == null) return "Talk to people in your towns. Sit with someone a while, and see how you get on."; val him = if (sheIs(b)) "her" else "him"
+    fun next(): String { val b = dear ?: friends().firstOrNull(); if (taste == 4) return "You've said it isn't for you. That's your business, and nobody will bring it up."; if (taste == 0) return "Say who you'd like to meet, below. Then somebody will come to town."
+        if (b == null) return if (due) "Somebody's on the way. Go home, and be there when they arrive." else "Talk to people in your towns. Sit with someone a while, and see how you get on."; val him = if (sheIs(b)) "her" else "him"
         return when { b.stage < FRIEND -> "Sit with ${b.first} each day, and bring $him something ${if (b.known and 1 != 0) "($him loves ${I.name(heart(b).loves[0]).lowercase()})".replace("(her loves", "(she loves").replace("(him loves", "(he loves") else "small and lovely"}."; b.stage == FRIEND && b.hearts < 45 -> "Ask ${b.first} to come out with you: ${if (b.known and 2 != 0) spots[heart(b).spot] else "stars, water, blossom, a high place"}."; b.stage == FRIEND -> "You could tell ${b.first} how you feel."
             b.stage == SWEET && b.hearts < 80 -> "Keep going out together, and talking, and bringing $him things."; b.stage == SWEET -> if (g.inv.count(I.PROMISE_RING) > 0) "You have the ring. You could ask." else "A Promise Ring: craft one at a workbench, or buy one from a jeweler."; b.stage == PROMISED -> if (shrine() == null) "The wedding needs a Shrine." else "Tell ${b.first} it's time for the wedding."
             home() == null && g.towns.others.none { t -> t.buildings.any { it.plan == Plan.HOMESTEAD } } -> "Build a Family House. It's where you'll live."; coming > 0 -> "Someone is on the way. $coming day${if (coming > 1) "s" else ""}."; kids.isEmpty() -> "If you'd both like children, talk to ${b.first}."; else -> "They're all here. Go home for supper." } }

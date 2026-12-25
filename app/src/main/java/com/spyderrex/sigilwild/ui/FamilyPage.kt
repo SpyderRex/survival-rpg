@@ -55,12 +55,25 @@ internal fun FamilyTab(vm: GameVM, g: Game) {
     }
     val fr = l.friends().filter { it !== d }
     if (fr.isNotEmpty()) { Title("PEOPLE YOU'RE GETTING TO KNOW"); for (b in fr.take(8)) BondCard(vm, g, b, false) }
+    val pr = l.prospects()
+    if (pr.isNotEmpty()) { Title("PEOPLE YOU MIGHT GET ON WITH")
+        for (n in pr) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(n.name, color = Bone, fontSize = 14.sp); Text("  ${n.trade.title.lowercase()}, in ${g.towns.others.firstOrNull { n in it.npcs }?.name ?: g.townName()}", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            CardButton("Find ${if (l.she(n)) "her" else "him"}", Sky) { vm.audio.click(); vm.closeMenu(); vm.post { it.love.find(n) } } } }
     Title("WHO YOU'D LIKE TO MEET")
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(when (l.taste) { 1 -> "A woman."; 2 -> "A man."; 3 -> "Anyone, if you got on."; 4 -> "It isn't for you."; else -> "Nobody has asked you yet. Somebody will, once a few people live at your Hearth." }, color = Bone, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(when (l.taste) { 1 -> "A woman."; 2 -> "A man."; 3 -> "Anyone, if you got on."; 4 -> "It isn't for you."; else -> "You haven't said yet." }, color = Bone, fontSize = 13.sp, modifier = Modifier.weight(1f))
         if (d == null) CardButton(if (l.taste == 0) "Say so now" else "Change", Rose) { vm.audio.click(); vm.closeMenu(); vm.post { it.dialog = it.love.ask(true) } }
     }
-    Text("Talk to someone each day, give them things they like, and go somewhere lovely together. When you both feel it, say so. After that come a ring, a wedding at the Shrine, and a house of your own.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+    Title("HOW IT GOES")
+    val b = d ?: l.friends().firstOrNull(); val s = b?.stage ?: 0; val k = b?.hearts ?: 0
+    fun step(done: Boolean, t: String) = (if (done) "✓ " else "○ ") + t
+    Text(listOf(step(l.taste in 1..3, "Say who you'd like to meet, just above."), step(b != null, "Somebody comes to town, and says hello. (Or find somebody yourself: anyone single in your towns will do.)"),
+        step(s >= 1, "Tap them and choose Sit together, once a day. Give a present once a day: flowers, food, anything they've said they love. At 20 hearts you're friends."),
+        step(k >= 45 || s >= 2, "Now you can choose Come out with me. Go somewhere lovely, and stand still a moment."), step(s >= 2, "At 45 hearts, choose Say how you feel."),
+        step(s >= 3, "At 80 hearts, give a Promise Ring: make one at a workbench, or buy one at a jeweler's."), step(s >= 4, "Have the wedding at a Shrine in your town."),
+        step(g.buildings.any { it.plan == Plan.HOMESTEAD && it.done } || g.towns.others.any { t -> t.buildings.any { it.plan == Plan.HOMESTEAD } }, "Build a Family House. If you'd both like children, talk about it.")).joinToString("\n"), color = Bone, fontSize = 12.sp, lineHeight = 18.sp)
+    Text("People close to you have a pink heart over their heads, and a pink dot on the little map. Once a day they'll come looking for you.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
     if (d != null) { Spacer(Modifier.height(10.dp)); CardButton("Part ways with ${d.first}…", Dim) { vm.audio.click(); vm.closeMenu(); vm.post { q -> q.dialog = com.spyderrex.sigilwild.game.Dialog("You and ${d.first}", "Are you sure? There's no way of saying it that won't hurt.", listOf("Yes. It's over between us" to { z: Game -> z.love.part() }, "No. Of course not" to { z: Game -> z.dialog = null }), 0xFFB8A8B0) } } }
     Spacer(Modifier.height(16.dp))
 }
@@ -75,7 +88,7 @@ private fun BondCard(vm: GameVM, g: Game, b: Bond, big: Boolean) {
                 Text((if (b.stage >= Love.SWEET) "♥ " else "") + b.name, color = Rose, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = if (big) 18.sp else 15.sp)
                 Text("${l.word(b).replaceFirstChar { it.uppercase() }}, ${h.title}", color = Bone, fontSize = 13.sp)
             }
-            CardButton("Find ${if (she) "her" else "him"}", Sky) { vm.audio.click(); vm.closeMenu(); vm.post { q -> val n = q.love.npc(b); val m = q.mobs.firstOrNull { it.npc === n && !it.dead }; val t = q.towns.others.firstOrNull { n in it.npcs }; if (m != null) q.guideTo(b.first, m.x, m.z) else if (t != null) q.guideTo("${b.first}, in ${t.name}", t.cx, t.cz) else q.say("${b.first} is at home, in ${q.townName()}.") } }
+            CardButton("Find ${if (she) "her" else "him"}", Sky) { vm.audio.click(); vm.closeMenu(); vm.post { q -> q.love.find(b) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Box(Modifier.width(240.dp).height(9.dp).background(Color(0x66000000), RoundedCornerShape(5.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((b.hearts / 100f).coerceIn(0.02f, 1f)).background(Color(0xFFF07A9A), RoundedCornerShape(5.dp))) }

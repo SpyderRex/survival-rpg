@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * or puts the right thing in your hand.
  */
 object Guide {
-    const val NONE = 0; const val GO = 1; const val CRAFT = 2; const val HOLD = 3; const val BUILD = 4; const val MENU_HERO = 5
+    const val NONE = 0; const val GO = 1; const val CRAFT = 2; const val HOLD = 3; const val BUILD = 4; const val MENU_HERO = 5; const val ASK = 6
     class Step(val text: String, val button: String?, val kind: Int, val x: Float = 0f, val z: Float = 0f, val item: Int = 0, val station: Int = -1, val plan: Plan? = null, val name: String = "")
 
     sealed class Goal {
@@ -83,6 +83,8 @@ object Guide {
             val p = if (lvl >= 4 && g.canAfford(Plan.SKYTOWER.cost)) Plan.SKYTOWER else if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
             return Step("$say There are beds for $beds, so build more homes. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
         }
+        if (!g.worlds.away) g.camps.known().firstOrNull()?.let { c -> return Step("$say There are people camped ${g.camps.far(c)}. Talk to any of them, and ask them to come and live here.", "Show me", GO, c.cx, c.cz, name = if (c.state == 1) "Smoke" else c.title) }
+        if (!g.worlds.away) return Step("$say Other people are camped out in the wild. Ask where they've been seen, find their fire, and bring them home.", "Ask around", ASK)
         if (lvl < 1) return Step("$say Talk to survivors you meet in the wild, and ask them to live at your Hearth.", null, NONE)
         val away = g.towns.others.isEmpty() && g.buildings.none { it.plan == Plan.TAVERN && it.done }
         return Step("$say There's room for ${beds - w.have} more, and nothing left to build for this. New people come at dawn" + (if (away) "; a tavern brings them faster" else "") + ". Sleep in a bed to pass the night, or invite survivors you meet.", null, NONE)

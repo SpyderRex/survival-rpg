@@ -568,7 +568,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.player.x, h.cz - g.player.z, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
                 if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
-                for (m in g.mobs) if (!m.dead && m.type.person) mark(m.x, m.z, Color(0xFF9AE08A), 2.5f)
+                for (m in g.mobs) if (!m.dead && m.type.person) { val dear = g.love.close(m.npc); mark(m.x, m.z, if (dear) Color(0xFFFF7A9A) else if (m.type == com.spyderrex.sigilwild.game.MobType.SURVIVOR && m.npc?.recruited == false && m.npc?.town == 0L && m.side == 0) Color(0xFFFFC850) else Color(0xFF9AE08A), if (dear) 4f else 3f) }
                 for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x, m.z, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
                 val c = Offset(size.width / 2, size.height / 2); val a = g.camYaw
                 drawCircle(Color.Black, 6f, c); drawCircle(Color.White, 4f, c)
@@ -1574,7 +1574,8 @@ private fun BuildMenu(vm: GameVM) {
             }
             Spacer(Modifier.height(8.dp))
             Text("PEOPLE", color = Gold, fontSize = 12.sp)
-            if (g.npcs.isEmpty()) Text("No one yet. Find survivors in the wild.", color = Dim, fontSize = 12.sp)
+            if (g.npcs.isEmpty()) Text("No one yet. Other people are camped out in the wild: ask where they've been seen.", color = Dim, fontSize = 12.sp)
+            if (!g.worlds.away) Row(Modifier.padding(vertical = 3.dp)) { CardButton("Ask where people have been seen", Color(0xFFFFC890)) { vm.audio.click(); vm.closeMenu(); vm.post { it.camps.ask() } } }
             if (g.npcs.isNotEmpty()) Text("Tap a job to change it. People work at the building that suits their job.", color = Dim, fontSize = 11.sp)
             for (n in g.npcs.filter { it.home == 0L }) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 1.dp)) {
                 Text("· ${n.name}" + (if (n.following) " (with you)" else ""), color = Bone, fontSize = 13.sp, modifier = Modifier.width(200.dp))

@@ -122,6 +122,7 @@ class Game(val homeSeed: Int) {
     val stars = StarWar(this)
     /** What your people dig up, dam, burn and build with; and who else wants it. */
     val works = Works(this)
+    val camps = Camps(this)
     val raiding get() = raidT >= 0f || raidActive || realms.field != null
     @Volatile var wantStars = false
     @Volatile var hurtFlashAsk = false
@@ -739,7 +740,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); camps.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1742,7 +1743,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("camps", camps::write, camps::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -2082,6 +2083,7 @@ class Game(val homeSeed: Int) {
             if (id == B.HEARTH && (hasHome && x == homeX && z == homeZ || towns.others.any { it.x == x && it.z == z })) continue
             out.add(Place(markName(id), markIcon(id), x + 0.5f, z + 0.5f, 0xFFE8D2A0, PlaceKind.STATION, k))
         }
+        camps.markers(out)
         if (events.known() && events.kind != Events.BOUNTY) out.add(Place(events.title(), "✉", events.x + 0.5f, events.z + 0.5f, 0xFFFFD070, PlaceKind.MARK, -1L))
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
         out.addAll(worlds.markers()); out.addAll(stars.markers())
@@ -2335,6 +2337,7 @@ class Game(val homeSeed: Int) {
         guideT = 0
         when (st.kind) {
             Guide.GO -> guideTo(st.name.ifEmpty { "there" }, st.x, st.z)
+            Guide.ASK -> camps.ask()
             Guide.HOLD -> holdItem(st.item)
             Guide.CRAFT -> { craftStation = st.station.coerceAtLeast(0); craftFocus = st.item; openCraft = true }
             Guide.BUILD -> { buildFocus = st.plan; openBuild = true }
@@ -2666,7 +2669,7 @@ class Game(val homeSeed: Int) {
         val near = Caches.near(world.gen, player.x, player.z, 1) { it.kind != Caches.VAULT && it.key !in cachesKnown } ?: return
         val dx = near.x - player.x; val dz = near.z - player.z
         if (dx * dx + dz * dz < 22f * 22f) {
-            if (near.kind == Caches.CAMP && Noise.hash(near.x, near.z, 3, seed) < 0.5f && mobs.none { it.type.person && it.distTo(player) < 30f }) {
+            if (near.kind == Caches.CAMP && Noise.hash(near.x, near.z, 3, seed) < 0.8f && mobs.none { it.type.person && it.distTo(player) < 30f }) {
                 mobs.add(Mob(MobType.SURVIVOR, near.x + 2.5f, near.y.toFloat(), near.z + 1.5f).also { it.npc = Npcs.make(Random(near.x * 31 + near.z + seed)) })
                 say("Someone is sitting by the cold hearth. A survivor.")
             }
@@ -2843,13 +2846,14 @@ class Game(val homeSeed: Int) {
         // other people: survivors, peddlers, pilgrims; the Lamplighter by night; Thread-Cutters far from home
         val far = sqrt(player.x * player.x + player.z * player.z)
         if (!nearHome && hostiles < cap && foes.wander(x, y, z, bio, levelHere())) return
-        if (people < 2 && !nearHome && rnd.nextFloat() < 0.1f) {
+        if (people < 3 && !nearHome && rnd.nextFloat() < 0.14f) {
             if (isNight) {
                 if (lampNight != day && mobs.none { it.type == MobType.LAMPLIGHTER } && rnd.nextFloat() < 0.5f) { mobs.add(Mob(MobType.LAMPLIGHTER, x + 0.5f, y + 1f, z + 0.5f).also { it.npc = Npc("The Lamplighter", Trade.MYSTIC, 0, 0, 0) }); return }
             } else {
-                val t = when (rnd.nextInt(10)) { in 0..4 -> MobType.SURVIVOR; in 5..7 -> MobType.PEDDLER; else -> MobType.PILGRIM }
+                val t = when (rnd.nextInt(10)) { in 0..5 -> MobType.SURVIVOR; in 6..7 -> MobType.PEDDLER; else -> MobType.PILGRIM }
                 val npc = if (t == MobType.SURVIVOR) Npcs.make(rnd) else Npc(Npcs.name(rnd), Trade.FORAGER, rnd.nextInt(1 shl 20), 0, 0)
                 mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f).also { it.npc = npc })
+                if (t == MobType.SURVIVOR) { say("Someone's out there on their own, to the ${dirName(x - player.x, z - player.z)}: a survivor."); tip("lone", "A survivor, walking alone. They show as a gold dot on the little map. Go over and talk to them, and ask them to come and live at your Hearth.") }
                 return
             }
         }
@@ -3444,7 +3448,7 @@ class Game(val homeSeed: Int) {
             return
         }
         val more = pop() - 10
-        val folk = if (npcs.isEmpty()) "No one lives here yet but you. Survivors wander the wild; if you find one, ask them to come home with you."
+        val folk = if (npcs.isEmpty()) "No one lives here yet but you. Others are camped out in the wild. Ask here where they've been seen, find their fire, and bring them home."
             else "Living here: " + npcs.filter { it.home == 0L }.take(10).joinToString(", ") { "${it.name} (${it.trade.title})" } + (if (more > 0) ", and $more more." else ".")
         val stock = (0 until stockpile.size).count { stockpile.counts[it] > 0 }
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
@@ -3452,6 +3456,7 @@ class Game(val homeSeed: Int) {
         opts += "Rest here: wake at the Hearth" to { g -> g.spawnX = x + 1.5f; g.spawnY = y.toFloat(); g.spawnZ = z + 0.5f; g.say("You will wake by the Hearth."); g.dialog = null }
         if (npcs.any { it.following }) opts += "Send your party home" to { g -> for (n in g.party) g.towns.sendBack(n); g.say("Your party heads home."); g.dialog = null }
         if (npcs.isNotEmpty()) opts += (if (this.folk.on) "Ask your people to stop building on their own" else "Let your people build on their own again") to { g -> g.folk.on = !g.folk.on; g.say(if (g.folk.on) "\"Leave it to us,\" they say." else "They put down their hammers. You'll do the planning."); g.dialog = null }
+        if (!worlds.away) opts += "Has anyone seen people out there?" to { g -> g.camps.ask() }
         opts += "How do I found another town?" to { g -> g.dialog = Dialog("Another town", "Craft another Hearthstone (cobblestone, logs and fiber) and carry it well away from here: ${g.towns.apart(g.townRadius()).toInt()} paces or more. Set it down where you'd like a town to be.\n\nYou can send settlers and a wagon of supplies from ${g.townName()}. The new town gets its own people, stockpile and streets, built in the style of the land it stands on, and this one carries on without you.\n\nThere are free towns out in the world, too. Help one, and it may ask to join you.\n\n(All your towns are in the Journal, under Cities.)", listOf("Good to know" to { gg: Game -> gg.dialog = null }), 0xFFFF9A40) }
         if (towns.others.isEmpty()) opts += "Pack up the Hearth (to move your home)" to { g -> g.dialog = Dialog("Pack up the Hearth?", "The fire will go out and you'll carry the Hearthstone. Your buildings, chests and stockpile stay. Your people wait for you to place it again.", listOf(
             "Yes, pack it up" to { gg: Game -> gg.dialog = null; if (gg.inv.free() == 0 && gg.inv.count(B.HEARTH) == 0) gg.say("Make room in your pack first.") else { gg.world.set(x, y, z, B.AIR); gg.lights.remove(pack(x, y, z)); gg.marks.remove(pack(x, y, z)); gg.hasHome = false; gg.give(B.HEARTH, 1); gg.say("Your Hearth goes cold. Place it where you want your home to be.") } },
@@ -3465,11 +3470,13 @@ class Game(val homeSeed: Int) {
         val n = m.npc ?: return
         if (m.little != null) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z, 1.4f); kin.talk(m); return }
         love.kid(n)?.let { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z); love.kidTalk(m, it); return }
+        if (camps.going(m)) { sound(Sfx.TALK, m.x, m.z); say("\"We'll see you there!\""); return }
+        if (camps.child(n)) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z, 1.4f); camps.childTalk(n); return }
         n.talks++
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
         when (m.type) {
-            MobType.SURVIVOR -> if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
+            MobType.SURVIVOR -> if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (camps.of(n) != null) camps.talk(m, n) else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
             MobType.PEDDLER -> peddlerDialog(m, n)
             MobType.RAVEN -> events.letter(m)
             MobType.PILGRIM -> {
@@ -3615,13 +3622,13 @@ class Game(val homeSeed: Int) {
             if (!tick && n.absent) continue
             val m = mobs.firstOrNull { it.npc === n && !it.dead }
             n.absent = m == null
-            if (m != null && tick && crowd > CROWD - 3 && npcs.size > CROWD && !n.following && !love.isDear(n) && (m.distTo(player) > 46f || m.distTo(player) > 24f && rnd.nextFloat() < 0.01f)) { mobs.remove(m); n.absent = true; crowd--; continue }
+            if (m != null && tick && crowd > CROWD - 3 && npcs.size > CROWD && !n.following && !love.close(n) && (m.distTo(player) > 46f || m.distTo(player) > 24f && rnd.nextFloat() < 0.01f)) { mobs.remove(m); n.absent = true; crowd--; continue }
             if (m == null) {
                 if (!tick) continue
-                val duty = raiding && army.of(n) != null && !n.following
-                if (!n.following && nearHome && crowd >= CROWD + (if (duty) 6 else 0) && !love.isDear(n)) continue
+                val duty = raiding && army.of(n) != null && !n.following; val close = love.close(n)
+                if (!n.following && nearHome && crowd >= CROWD + (if (duty) 6 else 0) && !close) continue
                 if (!n.following && nearHome && npcs.size > CROWD) {
-                    if (rnd.nextFloat() > (if (duty) 1f else if (raiding) 0f else 0.25f) && !love.isDear(n)) continue
+                    if (rnd.nextFloat() > (if (duty) 1f else if (raiding) 0f else 0.25f) && !close) continue
                     // out of a doorway somewhere near you
                     val b = buildings.filter { it.done && it.plan.w > 2 && dist2(it.cx, it.cz, player.x, player.z).let { d -> d > 14f * 14f && d < 42f * 42f } }.randomOrNull(rnd) ?: continue
                     val a = rnd.nextFloat() * 6.283f; val x = b.cx + cos(a) * (b.plan.w / 2f + 2f); val z = b.cz + sin(a) * (b.plan.d / 2f + 2f)

@@ -46,6 +46,7 @@ class Towns(private val g: Game) {
     /** The town you're in: the name you gave it, how it's built, and when it began. */
     @Volatile var name = ""; @Volatile var style = Style.TIMBER; var since = 0
     val count get() = others.size + (if (g.hasHome) 1 else 0)
+    fun freeNear(x: Float, z: Float, r: Float) = free.values.any { g.dist2(it.town.cx, it.town.cz, x, z) < r * r }
     fun yard() = g.buildings.any { it.plan == Plan.CARAVAN && it.done }
     /** Stockpiles your wagons can reach from here. */
     fun linked(): List<Town> = if (others.isEmpty() || !g.hasHome) emptyList() else { val y = yard(); val r = g.rail.has(null); others.filter { y && it.yard || r && g.rail.joined(it) || g.roads.joined(it) } }
@@ -158,7 +159,7 @@ class Towns(private val g: Game) {
         tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() ?: g.love.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() }
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */

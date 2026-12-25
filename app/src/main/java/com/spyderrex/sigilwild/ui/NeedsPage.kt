@@ -121,7 +121,7 @@ private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int, near: Pair<Set<I
             // enough here to make some of it on the spot
             val make = if (n.fresh || whole != null) null else remember(beat, p.key, n.id) { val lack = n.left - g.inv.count(n.id) - g.needs.stored(n.id).sumOf { it.n }; if (lack > 0) g.making.most(n.id, lack, near.first, near.second) else null }
             if (make != null) { Spacer(Modifier.width(8.dp)); CardButton("Make ${make.made}", Green) { vm.audio.click(); vm.post { it.making.make(make); it.needs.look() } } }
-            st.button?.let { b -> Spacer(Modifier.width(8.dp)); CardButton(b, Cyan) { vm.audio.click(); vm.post { it.doGuide(st) }; if (st.kind == Guide.GO || st.kind == Guide.HOLD) vm.closeMenu() } }
+            st.button?.let { b -> Spacer(Modifier.width(8.dp)); CardButton(b, Cyan) { vm.audio.click(); vm.post { it.doGuide(st) }; if (st.kind == Guide.GO || st.kind == Guide.HOLD || st.kind == Guide.ASK) vm.closeMenu() } }
         }
         val have = rows.filter { it.third == null }
         if (have.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
