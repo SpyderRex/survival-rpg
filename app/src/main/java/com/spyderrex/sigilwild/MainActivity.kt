@@ -77,6 +77,22 @@ class MainActivity : ComponentActivity() {
             "gate" -> g.post { val b = it.travel.gateOf(null)!!; val f = it.travel.front(b, 7f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = -0.12f; it.time = 0.25f; it.dialog = null; it.reading = null }
             "gate2" -> g.post { it.travel.gateDialog() }
             "warp" -> g.post { val b = it.travel.gateOf(null)!!; it.player.x = b.cx; it.player.z = b.cz + 3f; it.dialog = null; it.travel.warp(it.towns.others[0]) }
+            "newtown" -> g.post { for (nm in "SHOP SHOP SHOP SCHOOL PARK HOMESTEAD SKYTOWER SHRINE".split(' ')) { val pl = com.spyderrex.sigilwild.game.Plan.valueOf(nm); it.folk.site(pl)?.let { s -> it.folk.raise(pl, s) } }; repeat(4) { q -> it.biz.open() }; it.stockpile.add(I.SILVER, 900); it.tipNow = null; it.love.taste = 1
+                val n = it.npcs.first { q -> it.love.may(q) }; val b = com.spyderrex.sigilwild.game.Bond(n.name, n.look); b.hearts = 88; b.stage = 2; b.known = 7; b.since = 1; com.spyderrex.sigilwild.game.Love::class.java.getDeclaredField("bonds").let { f -> f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(it.love) as MutableList<com.spyderrex.sigilwild.game.Bond>).add(b) }
+                val o = it.npcs.filter { q -> it.love.may(q) }[1]; val b2 = com.spyderrex.sigilwild.game.Bond(o.name, o.look); b2.hearts = 24; b2.stage = 1; b2.known = 1; b2.since = 1; com.spyderrex.sigilwild.game.Love::class.java.getDeclaredField("bonds").let { f -> f.isAccessible = true; @Suppress("UNCHECKED_CAST") (f.get(it.love) as MutableList<com.spyderrex.sigilwild.game.Bond>).add(b2) }
+                it.inv.add(I.PROMISE_RING, 1); it.inv.add(I.BOUQUET, 2); it.inv.add(I.HONEYCAKE, 3); it.inv.add(I.VERSES, 1); it.inv.add(I.TOY, 1)
+                val k = com.spyderrex.sigilwild.game.Npc("Tansy", com.spyderrex.sigilwild.game.Trade.FORAGER, 4242, 0, 0, true); it.love.kids.add(com.spyderrex.sigilwild.game.Kid(k, true, it.day - 6, false)) }
+            "family" -> { vm.journalTab = 10; vm.openMenu(Menu.JOURNAL) }
+            "business" -> { vm.journalTab = 11; vm.openMenu(Menu.JOURNAL) }
+            "ask" -> g.post { it.dialog = it.love.ask(false) }
+            "her" -> g.post { val b = it.love.dear!!; val n = it.love.npc(b)!!; it.dialog = null; it.reading = null; val m = it.mobs.first { q -> q.npc === n }; it.player.x = m.x + 2f; it.player.z = m.z; it.player.y = m.y + 0.2f; it.camYaw = 3.14f; it.camPitch = -0.1f; it.talkTo(m) }
+            "marry" -> g.post { it.dialog!!.options.first { o -> o.first.contains("marry") }.second(it) }
+            "wed" -> g.post { val b = it.love.dear!!; val n = it.love.npc(b)!!; it.dialog = null; it.talkTo(it.mobs.first { q -> q.npc === n }); it.dialog!!.options.first { o -> o.first.contains("wedding") }.second(it) }
+            "shopfront" -> g.post { it.reading = null; it.dialog = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SHOP }; val f = it.travel.front(b, 6f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = 0f }
+            "counter" -> g.post { it.biz.counter(it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.SHOP }) }
+            "square" -> g.post { it.dialog = null; val b = it.buildings.first { q -> q.plan == com.spyderrex.sigilwild.game.Plan.PARK }; val f = it.travel.front(b, 5f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(b.cz - f[2], b.cx - f[0]); it.camPitch = -0.1f }
+            "kid" -> g.post { val h = it.love.home()!!; val f = it.travel.front(h, 6f); it.player.x = f[0]; it.player.z = f[2]; it.player.y = it.world.surfaceY(f[0].toInt(), f[2].toInt()) + 1.2f; it.camYaw = kotlin.math.atan2(h.cz - f[2], h.cx - f[0]); it.camPitch = -0.1f; it.dialog = null }
+            "kid2" -> g.post { it.mobs.firstOrNull { q -> it.love.kid(q.npc) != null }?.let { m -> it.talkTo(m) } }
             "map" -> vm.openMenu(Menu.MAP)
             "skipride" -> g.post { it.dialog = null; it.reading = null; it.rail.skip() }
             "wild" -> g.post { it.dialog = null; it.reading = null; it.player.x += 260f; it.player.z -= 200f; it.player.y = 90f; it.started = false }
