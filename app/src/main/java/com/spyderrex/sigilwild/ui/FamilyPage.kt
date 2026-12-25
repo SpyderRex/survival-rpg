@@ -97,7 +97,7 @@ private fun KidRow(vm: GameVM, g: Game, k: Kid) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFC8A0), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(k.first, color = Color(0xFFFFC8A0), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(if (k.grown) "Grown, and ${g.towns.article(k.npc.trade.title.lowercase())}." else "${l.stageName[s].replaceFirstChar { it.uppercase() }}, ${l.age(k)} days old." + (if (k.lessons > 0) " ${k.lessons} mornings at school." else ""), color = Bone, fontSize = 12.sp)
+            Text(if (k.grown) "Grown, and ${g.towns.article(k.npc.trade.title.lowercase())}." else "${l.stageName[s].replaceFirstChar { it.uppercase() }}, ${l.many(l.age(k), "day")} old." + (if (k.lessons > 0) " ${l.many(k.lessons, "morning")} at school." else ""), color = Bone, fontSize = 12.sp)
         }
         if (!k.grown && s > 0) Text(if (k.played == g.day) "✓ played today" else "○ play today", color = Dim, fontSize = 12.sp)
         if (!k.grown && s == 0) Text("asleep, for now", color = Dim, fontSize = 12.sp)
@@ -118,7 +118,7 @@ internal fun BusinessTab(vm: GameVM, g: Game) {
         val pop = t?.pop ?: g.pop(); val lvl = t?.level ?: max(0, Settlement.level(g)); val l = b.of(t); val key = t?.key ?: Game.pack(g.homeX, g.homeY, g.homeZ)
         val school = (t?.buildings ?: g.buildings).any { it.plan == Plan.SCHOOL && it.done }
         Title("${(t?.name ?: g.townName()).uppercase()}  ·  ${Settlement.levels[lvl]} of $pop")
-        Text((if (l.isEmpty()) "No shops yet." else "Takes about ${l.sumOf { b.daily(it, pop, lvl) }} silver a day.") + "  " + (if (school) "The school has taught ${b.learned[key] ?: 0} mornings: shops earn ${min(40, b.learned[key] ?: 0)}% more." else "No school yet."), color = Dim, fontSize = 12.sp)
+        Text((if (l.isEmpty()) "No shops yet." else "Takes about ${l.sumOf { b.daily(it, pop, lvl) }} silver a day.") + "  " + (if (school) (b.learned[key] ?: 0).let { m -> if (m == 0) "The school opens in the morning. The more it teaches, the more the shops earn." else "The school has taught for ${g.love.many(m, "morning")}: shops earn ${min(40, m)}% more." } else "No school yet."), color = Dim, fontSize = 12.sp)
         for (s in l) ShopRow(vm, g, s, pop, lvl, t == null)
     }
     Spacer(Modifier.height(16.dp))
