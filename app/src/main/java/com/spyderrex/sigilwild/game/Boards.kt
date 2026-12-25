@@ -35,7 +35,7 @@ abstract class Board(val title: String, val how: String, val tier: Int) {
         fun make(kind: Int, tier: Int, r: Random): Board = when (kind) { 0 -> Lamps(tier, r); 1 -> Slide(tier, r); 2 -> Code(tier, r); 3 -> Weave(tier, r); 4 -> Square(tier, r); 5 -> Echoes(tier, r); 6 -> Four(tier, r); 7 -> Letters(tier, r); 8 -> Ember(tier, r); else -> Pairs(tier, r) }
         const val DARK = 0xFF2A3040L; const val GOLD = 0xFFE8C46AL; const val AETHER = 0xFF6AE8FFL; const val GREEN = 0xFF8AD86AL; const val ROSE = 0xFFFF9AB0L
         val hues = longArrayOf(0xFFE86A5A, 0xFF6AB0F0, 0xFF8AD86A, 0xFFE8C46A, 0xFFC08AF0, 0xFFF0A050, 0xFF6AE0D0, 0xFFF0A0C8, 0xFFB0B8C8)
-        val runes = listOf("☀", "☾", "✦", "♣", "♆", "▲", "◆", "♥")
+        val runes = listOf("✺", "☾", "✦", "✚", "♆", "▲", "◆", "●")
     }
 }
 
@@ -190,7 +190,7 @@ class Ember(tier: Int, r: Random) : Board("The Last Ember", "You and the spirit 
 class Pairs(tier: Int, r: Random) : Board("Pairs", "Turn over two at a time. Find every pair.", tier) {
     override val w = if (tier <= 1) 4 else if (tier <= 3) 5 else 6; override val h = if (tier <= 1) 3 else 4
     private val c = ((0 until w * h / 2) + (0 until w * h / 2)).shuffled(r).toIntArray(); private val found = BooleanArray(w * h); private var a = -1; private var b = -1; private var t = 0f; private var n = 0
-    private val faces = listOf("☀", "☾", "✦", "♣", "♆", "▲", "◆", "♥", "♪", "⚓", "☂", "✿")
+    private val faces = listOf("✺", "☾", "✦", "✚", "♆", "▲", "◆", "●", "♪", "■", "✿", "◐")
     private val most = w * h / 2 * 3 + 2
     override fun tile(i: Int) = if (found[i] || i == a || i == b) Tile(faces[c[i] % faces.size], if (found[i]) 0xFF33503A else 0xFF3E4A66, hues[c[i] % hues.size]) else Tile("", 0xFF5A4A38)
     override fun tap(i: Int) { if (solved || lost || found[i] || i == a) return; if (b >= 0) { a = -1; b = -1; t = 0f }; if (a < 0) a = i else { b = i; n++; if (c[a] == c[b]) { found[a] = true; found[b] = true; a = -1; b = -1; if (found.all { it }) solved = true } else { t = 0.9f; if (n >= most) lost = true } }; moved() }

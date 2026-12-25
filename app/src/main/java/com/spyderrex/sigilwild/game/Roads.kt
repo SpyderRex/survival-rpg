@@ -90,7 +90,7 @@ class Roads(private val g: Game) {
         plan(key, q.x.toLong() * 100003L + q.z, from?.x ?: g.homeX, from?.z ?: g.homeZ, q.x, q.z, 1, "the street to $nm")
         g.kin.tell("${g.townName()} has a new quarter: $nm."); if (!g.towns.elsewhere) { g.say("${g.townName()} is spreading: a new quarter, $nm."); g.sound(Sfx.CHIME); g.tip("quarter", "Your city has outgrown its middle. It will spread quarter by quarter, each with a square, a street out to it, and something it's best at. Your people lay all of it out themselves.") }
     }
-    private fun spot(have: List<Quarter>): IntArray? {
+    fun spot(have: List<Quarter>): IntArray? {
         val gen = g.world.gen; val turn = g.homeSeed % 8 * 0.3f
         for (ring in listOf(60f, 72f, 108f, 124f)) { var best: IntArray? = null; var bs = 1e9f
             for (k in 0 until 12) { val a = turn + k * 0.5236f; val x = g.homeX + (cos(a) * ring).roundToInt(); val z = g.homeZ + (sin(a) * ring).roundToInt()

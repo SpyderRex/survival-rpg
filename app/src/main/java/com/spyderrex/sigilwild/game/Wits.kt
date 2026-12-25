@@ -85,6 +85,8 @@ class Wits(private val g: Game) {
     // ------------------------------------------------------------------ being asked
     private var run = 0; private var candles = 0; private var won = 0
     private fun prize(tier: Int, streak: Int) = 3 + tier * 2 + min(12, streak)
+    /** An answer in the middle of a sentence. */
+    private fun soft(s: String) = if (listOf("A ", "An ", "The ", "Your ").any { s.startsWith(it) }) s.replaceFirstChar { it.lowercase() } else s
     /** The Hall of Riddles. */
     fun hall() {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>(); g.bump("hall")
@@ -110,7 +112,7 @@ class Wits(private val g: Game) {
     private fun judge(t: Int, lv: Int, q: Question, i: Int) {
         asked[t]++; val ok = i == q.right
         if (ok) { right[t]++; run++; best = max(best, run); val p = prize(lv, run) * (if (daily) 3 else 1); won += p; g.give(I.SILVER, p); earn(2 + lv); g.sound(Sfx.CHIME, pitch = 1f + min(12, run) * 0.05f) } else { run = 0; if (!daily) candles--; g.sound(Sfx.HURT, pitch = 1.4f) }
-        val say = if (ok) listOf("\"Yes.\"", "\"Just so.\"", "\"Quick. I like quick.\"", "\"Hm! Yes.\"", "\"That's the one.\"").random(g.rnd) else "\"No. ${listOf("Good, though.", "I'd have liked it to be.", "Everybody says that.", "Not even on a holiday.").random(g.rnd)}\"\n\nIt's ${q.answers[q.right]}."
+        val say = if (ok) listOf("\"Yes.\"", "\"Just so.\"", "\"Quick. I like quick.\"", "\"Hm! Yes.\"", "\"That's the one.\"").random(g.rnd) else "\"No. ${listOf("Good, though.", "I'd have liked it to be.", "Everybody says that.", "Not even on a holiday.").random(g.rnd)}\"\n\nIt's ${soft(q.answers[q.right])}."
         val more = if (daily) left > 0 else candles > 0
         g.dialog = Dialog(if (ok) "Right" else "Not that", say + (if (q.why.isNotEmpty()) "\n\n${q.why}" else ""), if (more) listOf("Next question" to { _: Game -> next() }, "Enough for now" to { _: Game -> finish() }) else listOf("And that's that" to { _: Game -> finish() }), if (ok) 0xFF9AE08A else 0xFFFF9A8A)
     }
@@ -123,7 +125,7 @@ class Wits(private val g: Game) {
     private fun one(name: String, color: Long, t: Int, lead: String, lv: Int = tier(), prize: () -> Unit) {
         val q = make(t, lv)
         g.dialog = Dialog(name, "\"$lead\"\n\n${q.ask}", q.answers.mapIndexed { i, s -> s to { _: Game -> asked[t]++; val ok = i == q.right; if (ok) { right[t]++; earn(2); g.sound(Sfx.CHIME); prize() } else g.sound(Sfx.HURT, pitch = 1.4f)
-            g.dialog = Dialog(name, (if (ok) "\"${listOf("How did you KNOW that?", "Oh, you've heard it.", "Yes! I'll have to find a better one.").random(g.rnd)}\"" else "\"Ha! No. It's ${q.answers[q.right]}.\"") + (if (q.why.isNotEmpty()) "\n\n${q.why}" else ""), listOf("Good one" to { z: Game -> z.dialog = null }), color) } } + ("I give up" to { z: Game -> z.dialog = Dialog(name, "\"It's ${q.answers[q.right]}!\"", listOf("Of course it is" to { y: Game -> y.dialog = null }), color) }), color)
+            g.dialog = Dialog(name, (if (ok) "\"${listOf("How did you KNOW that?", "Oh, you've heard it.", "Yes! I'll have to find a better one.").random(g.rnd)}\"" else "\"Ha! No. It's ${soft(q.answers[q.right])}.\"") + (if (q.why.isNotEmpty()) "\n\n${q.why}" else ""), listOf("Good one" to { z: Game -> z.dialog = null }), color) } } + ("I give up" to { z: Game -> z.dialog = Dialog(name, "\"It's ${soft(q.answers[q.right])}!\"", listOf("Of course it is" to { y: Game -> y.dialog = null }), color) }), color)
     }
 
     // ------------------------------------------------------------------ puzzles

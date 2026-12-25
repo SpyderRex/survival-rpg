@@ -109,7 +109,7 @@ object Sense {
         var best = Float.NaN; var bs = 0.3f
         for (i in TURNS.indices) for (s in 0..1) {
             if (i == 0 && s == 1) continue
-            val side = if (s == 0) m.side else -m.side
+            val side = if (s == 0) m.veer else -m.veer
             val a = want + TURNS[i] * side
             val r = run(w, m, a, reach, fy, purpose)
             if (r < 0.5f) continue
@@ -117,7 +117,7 @@ object Sense {
             if (!shy.isNaN()) sc -= max(0f, cos(a - shy) - 0.2f) * 1.1f
             if (sc > bs) { bs = sc; best = a }
         }
-        if (!best.isNaN()) { val d = turn(want, best); if (abs(d) > 0.1f) m.side = if (d > 0f) 1f else -1f }
+        if (!best.isNaN()) { val d = turn(want, best); if (abs(d) > 0.1f) m.veer = if (d > 0f) 1f else -1f }
         return best
     }
     /** Signed turn from [a] to [b]. */

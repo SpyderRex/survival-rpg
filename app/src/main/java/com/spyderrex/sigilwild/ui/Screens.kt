@@ -1191,7 +1191,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1241,6 +1241,7 @@ private fun JournalMenu(vm: GameVM) {
                 9 -> CitiesTab(vm, g)
                 10 -> FamilyTab(vm, g)
                 11 -> BusinessTab(vm, g)
+                12 -> RealmsTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1660,14 +1661,21 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Climb. Walk into any wall and hold Jump, and up you go, by hand. If you drop into a cavern or dig yourself into a pit, tap Climb out: you find your own way up to daylight, by ledge and wall and rope.
-· The far view underground holds still now, however tight the corners.
-· Cities that keep going. Past Aether City come Metropolis, Grand Metropolis and World City. A city spreads quarter by quarter, each with a name, a plaza and a street of its own, and your people lay it all out themselves.
-· Roads. Once your towns are big enough, their people build a road between them, over rivers and through hills, with lamps all along it. Carriages run on it, you walk faster on it, and the towns it joins share what they have.
-· Families. Your townspeople fall in love, marry and have children, who grow up and take a trade. The Cities page in the Journal keeps the news.
-· Riddles, sums, trivia and puzzles, without end: at the Hall of Riddles, from people in the street, and at Thinking Stones out in the wild.
-· New buildings: Plaza, Hall of Riddles, House of Healing, Sky Garden, Star Engine, Arcology and Monument.
-· Since 0.21: love and family, shops, schools and skytowers.
+· Other powers in the land. Four realms, each with a capital, a ruler, and soldiers in its colors. Send gifts, trade, become allies, or go to war. It's all on the Realms page in the Journal.
+· Battles. When a realm marches on one of your towns you're warned at dawn, and it comes at dusk. Your soldiers fight beside you, and so do your allies. You can march on a capital, too, and decide what happens after.
+· Great Beasts. Four of them, asleep in four far places: Thunderhorn, the Broodmother, the Ashwyrm and the Walking Hill. You'll want help. Call the banners, and everyone who's on your side comes.
+· Tougher creatures, in the wild and at night, each with a trick to beating it.
+· Since 0.22: climbing, cities that keep growing, roads between towns, families, riddles and puzzles.
+
+REALMS, WAR AND PEACE
+When your home is a town, envoys start to arrive. How each realm feels about you runs from -100 to 100. At 10 they'll trade, which is worth silver every day. At 55 they'll be your allies, and come when you call the banners. Gifts help, and so does beating a Great Beast. Every ruler is fond of something in particular.
+If a realm comes to hate you, it may declare war. You always get a day's warning before an attack, and nobody in your towns is ever killed: a town that can't hold loses a quarter of its stockpile. If you'd rather nobody started a war with you, turn Wars off on the Realms page.
+To win a war, hold your towns, send your army, or go to their capital and sound the attack. Then you choose: friendship, silver, or the city itself.
+Train soldiers at an Armory, and leave your spare gear on its racks for them.
+
+FIGHTING BIG THINGS
+A ! above something means it's about to do its worst: roll. Hurt a Great Beast enough and it goes down for a few seconds, and everything you do then counts for much more. Thunderhorn runs into rock if there's rock behind you. The Ashwyrm has to land sometimes.
+Rust Knights keep their shield toward you: get behind them, or use an axe, a mace or magic. A Gravemaw charges in a straight line, and walls hurt it. Hexers step away when you get close, so be quick. Shades drink your will.
 
 RIDDLES AND PUZZLES
 Build a Hall of Riddles (or wait: a town of any size builds its own) and step up to the Riddlemaster's counter. Ask to be asked, about anything or about one subject: you have three candles, and one goes out for each wrong answer. Every right one pays silver, and more the longer your run. Three questions a day are worth three times as much.

@@ -190,6 +190,7 @@ class Deep(private val g: Game) {
     // ------------------------------------------------------------------ what lives here
     private fun pick(f: DeepFloor): MobType {
         val r = g.rnd.nextFloat()
+        if (f.depth >= 5 && g.rnd.nextFloat() < min(0.28f, 0.08f + f.depth * 0.012f)) return when (g.rnd.nextInt(3)) { 0 -> MobType.RUST_KNIGHT; 1 -> MobType.HEXER; else -> MobType.SHADE }
         return when (f.band) {
             0 -> if (r < 0.5f) MobType.HOLLOW else if (r < 0.75f) MobType.CRAWLER else MobType.BONEGUARD
             1 -> if (r < 0.45f) MobType.CINDER_HOUND else if (r < 0.75f) MobType.BONEGUARD else MobType.HOLLOW

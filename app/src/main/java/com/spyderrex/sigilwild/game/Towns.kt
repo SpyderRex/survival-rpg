@@ -54,7 +54,7 @@ class Towns(private val g: Game) {
     fun allPeople() = people() + g.worlds.notes.values.filter { it.id != g.worlds.id }.sumOf { max(0, it.pop) }
     fun allTowns() = count + g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }.sumOf { max(1, g.stat("towns_${it.id}")) }
     fun atLeast(level: Int) = others.count { it.level >= level } + (if (Settlement.level(g) >= level) 1 else 0) + g.worlds.notes.values.count { it.id != g.worlds.id && it.level >= level }
-    fun buildings(): List<Building> = if (others.isEmpty() && free.isEmpty()) g.buildings else g.buildings + others.flatMap { it.buildings } + free.values.flatMap { it.town.buildings }
+    fun buildings(): List<Building> = if (others.isEmpty() && free.isEmpty()) g.buildings + g.realms.buildings() else g.buildings + others.flatMap { it.buildings } + free.values.flatMap { it.town.buildings } + g.realms.buildings()
 
     // ------------------------------------------------------------------ the one that's home
     /** A town of yours as a place to go: null town means the one you're in. */
@@ -158,7 +158,7 @@ class Towns(private val g: Game) {
         tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() ?: g.love.news() }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.travel.news() ?: g.rail.news() ?: g.love.news() ?: g.realms.news() }
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */
@@ -280,6 +280,12 @@ class Towns(private val g: Game) {
     }
     /** One roof at a time, so your step never falters. */
     private fun raiseMore(f: FreeTown) { stranger = true; try { val p = f.todo.poll(); if (p == null) f.state = 2 else within(f.town) { g.folk.site(p)?.let { g.folk.raise(p, it) } } } finally { stranger = false } }
+    /** The same, for a capital that isn't yours. */
+    fun raiseFor(t: Town, p: Plan) { stranger = true; try { within(t) { g.folk.site(p)?.let { g.folk.raise(p, it) } } } finally { stranger = false } }
+    /** A town that has become one of yours, with everyone in it. */
+    fun annex(t: Town) { t.pop = t.npcs.size; t.since = g.day; t.camp = g.campLevels.size; t.best = max(t.best, 4); g.marks[t.key] = B.HEARTH; others.add(t); tidy() }
+    fun pack(o: DataOutputStream, t: Town) = one(o, t)
+    fun unpack(i: DataInputStream) = one(i)
     private var first = 40
     /** Somebody has heard of a town out there. The nearest one you don't know of. */
     fun rumor() {
@@ -395,7 +401,7 @@ class Towns(private val g: Game) {
     /** A town has grown: the furthest any of them has come is what opens doors elsewhere. */
     fun checkIn(l: Int) { best = max(best, l); g.stats["town_level"] = max(g.stat("town_level"), l) }
     /** Lamps are lit and somebody's always up: nothing unraveled steps out of the dark in a free town. */
-    fun safe(x: Float, z: Float) = free.values.any { it.state >= 2 && g.dist2(it.town.cx, it.town.cz, x, z) < 34f * 34f } || others.any { g.dist2(it.cx, it.cz, x, z) < 34f * 34f }
+    fun safe(x: Float, z: Float) = free.values.any { it.state >= 2 && g.dist2(it.town.cx, it.town.cz, x, z) < 34f * 34f } || g.realms.safe(x, z) || others.any { g.dist2(it.cx, it.cz, x, z) < 34f * 34f }
 
     // ------------------------------------------------------------------ the realm: something to work toward once one town is a town
     class Aim(val title: String, val text: String, val target: Int, val reward: List<Pair<Int, Int>>, val xp: Int, val goal: Guide.Goal, val progress: (Game) -> Int) { /** Never changes, so that a goal once reached stays reached. */ var no = 0 }
@@ -417,7 +423,11 @@ class Towns(private val g: Game) {
         Aim("A Metropolis", "One of your towns grown into a Metropolis, with quarters, streets and towers.", 1, listOf(I.SILVER to 1000, I.ECHO to 5), 200, Guide.Goal.Raise(6)) { it.towns.atLeast(6) },
         Aim("Generations", "Ten children of your towns, grown up and living in them.", 10, listOf(I.SILVER to 600, I.AETHER to 8), 150, Guide.Goal.Text("Your people marry and have children by themselves. A child is grown after ${Kin.GROWN} days, and takes a trade.")) { it.stat("grown") },
         Aim("The Capital of Everything", "A World City: a hundred and thirty people, three arcologies, and lamps as far as you can see.", 1, listOf(I.SILVER to 3000, I.ECHO to 12, I.STAR_METAL to 20), 400, Guide.Goal.Raise(8)) { it.towns.atLeast(8) },
-    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "All Roads" -> 23; "A Metropolis" -> 24; "Generations" -> 25; "The Capital of Everything" -> 26; "Doors of Light" -> 20; "Lines of Light" -> 21; "A Going Concern" -> 22; else -> k++ } }
+        Aim("A Chair at the Table", "A trade pact with two of the other realms.", 2, listOf(I.SILVER to 300, I.HONEYCAKE to 4), 80, Guide.Goal.Text("Envoys come once your home is a town. Gifts bring a realm round: at 10 they'll trade. It's all on the Realms page in the Journal.")) { q -> q.realms.all.count { it.trade || it.joined } },
+        Aim("Bigger Than It Looked", "A Great Beast beaten.", 1, listOf(I.AETHER to 8, I.ECHO to 4), 150, Guide.Goal.Text("The Realms page in the Journal shows any Great Beast you've heard of. Call the banners there first, and then go to it.")) { it.stat("beasts") },
+        Aim("The Four", "All four of the Great Beasts, each beaten at least once.", 4, listOf(I.SILVER to 1500, I.ECHO to 10, I.STAR_METAL to 10), 300, Guide.Goal.Text("Thunderhorn, the Broodmother, the Ashwyrm, the Walking Hill. The bigger they are, the more fighters you'll want.")) { q -> q.realms.beasts.count { it.fallen > 0 } },
+        Aim("Peace in Our Time", "Every other realm is your ally, or part of your own.", 4, listOf(I.SILVER to 2500, I.ECHO to 12), 350, Guide.Goal.Text("Friends or family: either will do. At 55 a realm will be your ally. A capital that has lost a war may join you.")) { q -> q.realms.all.count { it.ally || it.joined } },
+    ).also { l -> var k = 0; for (a in l) a.no = when (a.title) { "A Chair at the Table" -> 27; "Bigger Than It Looked" -> 28; "The Four" -> 29; "Peace in Our Time" -> 30; "All Roads" -> 23; "A Metropolis" -> 24; "Generations" -> 25; "The Capital of Everything" -> 26; "Doors of Light" -> 20; "Lines of Light" -> 21; "A Going Concern" -> 22; else -> k++ } }
     fun yards() = others.count { it.yard } + (if (yard()) 1 else 0)
     fun lands() = (others.map { it.style } + (if (g.hasHome) listOf(style) else emptyList())).toSet().size + (if (!g.worlds.away && g.worlds.notes.values.any { it.id != 0L && it.level >= 0 }) 1 else 0)
     fun met(i: Int) = g.stat("realm_${aims[i].no}") > 0
