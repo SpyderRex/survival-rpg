@@ -30,6 +30,7 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
     /** Flying itself to your pin, or home. */
     @Volatile var auto = false
     private var coming = false
+    val onWay get() = coming
     private var alt = 0f; private var vx = 0f; private var vz = 0f; private var groundT = 0f; private var ground = 0f; private var hum = 0f
     var sink = false
     private var hover = 3f

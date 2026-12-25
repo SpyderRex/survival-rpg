@@ -162,7 +162,7 @@ class Towns(private val g: Game) {
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */
-    private fun calm(f: () -> Dialog?) { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
+    private fun calm(f: () -> Dialog?) { if (g.dialog == null && !g.skim.onWay && g.love.date == null && g.planMode == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
     fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && g.rnd.nextFloat() < 0.5f) rumor() }
     private fun live(t: Town, days: Int) {
         val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }
