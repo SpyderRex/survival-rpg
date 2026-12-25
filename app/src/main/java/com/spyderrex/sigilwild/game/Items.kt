@@ -48,6 +48,8 @@ object I {
     // from other worlds
     const val STARFUEL = 235; const val STAR_METAL = 236; const val STARGLASS = 237; const val STAR_HEART = 238; const val WORLD_HEART = 239; const val POD_FRUIT = 240; const val STRANGE_MEAT = 241
     const val STAR_JAM = 242;
+    // small lovely things
+    const val PROMISE_RING = 243; const val BOUQUET = 244; const val HONEYCAKE = 245; const val VERSES = 246; const val TOY = 247
 
     val defs = arrayOfNulls<ItemDef>(256)
     private fun d(i: ItemDef) { defs[i.id] = i }
@@ -158,6 +160,11 @@ object I {
         d(ItemDef(WORLD_HEART, "World Heart", Kind.MATERIAL, "A thread from the heart of a world, freely given. It is warm, and it knows the way home.", stack = 32, glyph = "❤", color = 0xFFFF7AB0))
         d(ItemDef(POD_FRUIT, "Starfruit", Kind.FOOD, "Sweet, fizzy, faintly glowing. Grows on nearly every world, and nobody knows why.", glyph = "∴", color = 0xFFFF8AB0, hunger = 16, thirst = 14))
         d(ItemDef(STRANGE_MEAT, "Strange Meat", Kind.FOOD, "It's a color meat shouldn't be. Better cooked. Probably.", glyph = "◖", color = 0xFF7A9AE0, hunger = 12, heal = -2))
+        d(ItemDef(PROMISE_RING, "Promise Ring", Kind.MATERIAL, "A plain band with a glimmer set in it. There's only one thing it's for.", stack = 4, glyph = "o", color = 0xFFF0D890))
+        d(ItemDef(BOUQUET, "Bouquet", Kind.MATERIAL, "Tied with string by somebody who took it seriously. A present for someone.", stack = 8, glyph = "*", color = 0xFFF08AA8))
+        d(ItemDef(HONEYCAKE, "Honeycake", Kind.FOOD, "Gold at the edges, and gone by the time you've sat down. Makes a good present, if it lasts that long.", stack = 16, glyph = "◒", color = 0xFFE8B048, hunger = 38, heal = 10))
+        d(ItemDef(VERSES, "Book of Verses", Kind.MATERIAL, "Small enough for a pocket. Someone has underlined one word on every page. A present for someone.", stack = 8, glyph = "=", color = 0xFF7A4A8A))
+        d(ItemDef(TOY, "Wooden Goose", Kind.MATERIAL, "It rolls. It wobbles. It looks at you. Children can't be parted from it.", stack = 8, glyph = "^", color = 0xFFE8E0CC))
         d(ItemDef(STAR_JAM, "Traveler's Jam", Kind.FOOD, "Starfruit boiled down thick. Keeps forever; tastes like leaving.", stack = 16, glyph = "◒", color = 0xFFE04A8A, hunger = 42, thirst = 20, heal = 15))
         d(ItemDef(STEEL, "Steel Ingot", Kind.MATERIAL, "Iron and charcoal, made at a Smelter. The best metal there is.", glyph = "▬", color = 0xFFB8C8D8))
         d(ItemDef(LEATHER_VEST, "Leather Jerkin", Kind.ARMOR, "Supple leather, tougher and warmer than raw hide.", stack = 1, color = 0xFF8A5A30, armor = 5, warmth = 4, slot = Slot.BODY))
@@ -174,7 +181,7 @@ object I {
     }
 
     fun def(id: Int): ItemDef = defs[id and 255] ?: defs[B.DIRT]!!
-    private val ONES = setOf("Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic", "Token", "Draft")
+    private val ONES = setOf("Ring", "Bouquet", "Honeycake", "Shard", "Log", "Stick", "Ingot", "Frame", "Plate", "Lamp", "Heart", "Egg", "Vial", "Feather", "Hide", "Bone", "Tusk", "Gland", "Ladder", "Lantern", "Moonbloom", "Glowcap", "Brick", "Arrow", "Bandage", "Draught", "Tonic", "Token", "Draft")
     /** "4 Aether Shards", "1 Log", "20 Planks". */
     fun many(n: Int, id: Int): String { val s = name(id); val last = s.substringAfterLast(' '); return "$n " + if (n == 1) s else if (last in ONES) s + "s" else if (last == "Torch" || last == "Lens") s + "es" else if (last == "Bookshelf") "Bookshelves" else s }
     fun name(id: Int) = def(id).name
@@ -329,6 +336,11 @@ object Recipes {
         Recipe(B.CLOCK, 1, listOf(I.BRASS_INGOT to 3, I.AETHER_LENS to 1), FORGE),
         Recipe(I.STARFUEL, 2, listOf(I.AETHER to 1, I.COAL to 2, I.GLIMMER to 1), BENCH),
         Recipe(I.STAR_METAL, 1, listOf(B.STAR_ORE to 1, I.COAL to 1), FURNACE),
+        Recipe(I.PROMISE_RING, 1, listOf(I.IRON to 2, I.GLIMMER to 5, I.AETHER to 1), BENCH),
+        Recipe(I.BOUQUET, 1, listOf(B.FLOWER_RED to 3, I.FIBER to 2), HAND),
+        Recipe(I.HONEYCAKE, 2, listOf(I.WHEAT to 3, I.DUSKBERRY to 3), FIRE),
+        Recipe(I.VERSES, 1, listOf(I.LEATHER to 1, I.FEATHER to 1, I.FIBER to 6), BENCH),
+        Recipe(I.TOY, 1, listOf(B.PLANKS to 2, I.STICK to 2), BENCH),
         Recipe(I.STAR_JAM, 2, listOf(I.POD_FRUIT to 4), FIRE),
         Recipe(I.COOKED_MEAT, 1, listOf(I.STRANGE_MEAT to 1), FIRE),
         Recipe(B.HULL, 4, listOf(I.STEEL to 1, I.IRON to 1), SMELTER),

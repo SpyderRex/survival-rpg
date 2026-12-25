@@ -103,6 +103,11 @@ object ItemArt {
             I.BOAT -> { for (x in 1..14) { val d = (kotlin.math.abs(x - 7.5f) / 7f); for (y in 8..(12 - (d * 3).toInt())) p(x, y, shade(main, 0.85f + (12 - y) * 0.04f)) }; line(2, 8, 13, 8, shade(main, 1.3f)); line(7, 2, 7, 8, c(0x6B4A2B)); for (y in 3..7) for (x in 8..(8 + (y - 2))) p(x, y, c(0xE8E0D0)) }
             I.EMBER_GLAND -> { disc(8f, 8.5f, 4.5f, c(0xC04A20), c(0xFFB060)); disc(8f, 8f, 1.8f, c(0xFFE0A0)) }
             I.HEARTH_TOKEN -> { disc(8f, 8.5f, 5.5f, c(0x8A7A6A), c(0xA89888)); disc(8f, 8.5f, 2.5f, c(0xFF7A20), c(0xFFD060)) }
+            I.PROMISE_RING -> { for (y in 0 until 16) for (x in 0 until 16) { val q = (x - 7.5f) * (x - 7.5f) + (y - 9.5f) * (y - 9.5f); if (q in 12f..23f) p(x, y, shade(c(0xE8C860), 0.8f + (14 - y) * 0.03f)) }; disc(8f, 4f, 2.4f, c(0x9AF0FF), c(0xFFFFFF)) }
+            I.BOUQUET -> { for (k in 0 until 4) line(6 + k, 14, 4 + k * 3, 6, c(0x4E8A3A)); for (y in 9..13) for (x in 5..10) if (kotlin.math.abs(x - 7.5f) < (14 - y) * 0.7f + 0.6f) p(x, y, c(0xE8DCC0)); for ((k, q) in listOf(0xE85A6A, 0xF2B4CC, 0xF0D060, 0xC89BFF, 0xFFFFFF).withIndex()) disc(3.5f + k * 2.3f, 5f + (k % 2) * 2f, 2f, c(q.toLong()), c(0xFFF4E0)) }
+            I.HONEYCAKE -> { for (y in 6..12) for (x in 2..13) if (y > 6 || x in 4..11) p(x, y, if (y < 8) c(0xF4CE70) else if (y == 9) c(0xFFF0C0) else c(0xC88A34)); for (x in listOf(4, 8, 11)) { p(x, 8, c(0xF4CE70)); p(x, 5, c(0xC84A5A)) } }
+            I.VERSES -> { for (y in 3..13) for (x in 3..12) p(x, y, if (x == 3) shade(main, 0.6f) else if (y == 13 || x == 12) c(0xE8DCC0) else shade(main, 0.9f + Noise.hash(x, y, 9) * 0.15f)); line(6, 6, 9, 6, c(0xE8C860)); line(6, 8, 9, 8, c(0xE8C860)) }
+            I.TOY -> { disc(7f, 9f, 3.8f, main, c(0xFFFFFF)); for (y in 3..8) { p(10, y, main); p(11, y, shade(main, 0.9f)) }; disc(11f, 3.8f, 1.7f, main); p(13, 4, c(0xF0A030)); p(14, 4, c(0xF0A030)); p(11, 3, DARK); disc(5f, 13.2f, 1.5f, c(0xC8483A)); disc(9.5f, 13.2f, 1.5f, c(0xC8483A)) }
             else -> disc(8f, 8f, 5f, main)
         }
         // dark outline for readability

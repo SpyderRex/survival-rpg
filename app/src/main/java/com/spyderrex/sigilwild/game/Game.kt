@@ -442,7 +442,7 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
-    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val rail = Rail(this)
+    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val biz = Business(this); val rail = Rail(this)
     /** In the air, on whichever of them. */
     val aloft get() = sky.flying || skim.flying
     val craft get() = if (skim.flying) skim else sky
@@ -708,7 +708,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -911,7 +911,7 @@ class Game(val homeSeed: Int) {
     // ================================================================= your party
     val party: List<Npc> get() = npcs.filter { it.following }
     /** Friends on the road with you; a squad marches as one, and doesn't count. */
-    fun friends() = party.count { !army.marching(it) }
+    fun friends() = party.count { !army.marching(it) && !love.isDear(it) }
     fun partyMax() = (if (stat("town_level") >= 3) 3 else 2) + (if (towns.met(3)) 1 else 0)
     private fun inParty(t: Trade) = npcs.any { it.following && it.trade == t }
 
@@ -1677,13 +1677,13 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
     private fun desk(x: Int, z: Int) {
         val b = buildingAt(x, z)
-        when (b?.plan) { Plan.ARMORY -> if (b.done) army.dialog() else say("They haven't finished building it."); else -> say("Nobody's behind the counter.") }
+        when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); else -> say("Nobody's behind the counter.") }
     }
     private fun interact(x: Int, y: Int, z: Int, id: Int) {
         if (deep.interact(x, y, z, id) || worlds.interact(x, y, z, id)) return
@@ -3352,8 +3352,10 @@ class Game(val homeSeed: Int) {
         dialog = Dialog(if (buildings.isEmpty()) "Your Hearth" else "The Hearth of ${townName()}", "The fire is warm and the stones hold the heat. $folk\n\nEach dawn, those who live here leave their work in the stockpile.", opts, 0xFFFF9A40)
     }
 
+    fun talkTo(m: Mob) { talk(m) }
     fun talk(m: Mob) {
         val n = m.npc ?: return
+        love.kid(n)?.let { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z); love.kidTalk(m, it); return }
         n.talks++
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
@@ -3417,6 +3419,7 @@ class Game(val homeSeed: Int) {
             opts += "Settle here, in ${townName()}" to { g -> n.home = 0L; n.following = false; g.say("${n.name} looks around ${g.townName()}, and puts down their pack."); g.dialog = null }
             opts += "Go home to ${towns.homeOf(n) ?: "your people"}" to { g -> g.towns.sendBack(n); g.dialog = null }
         } else opts += "Go home and rest" to { g -> n.following = false; g.say("${n.name} heads back to the Hearth."); g.dialog = null }
+        opts.addAll(love.options(m, n))
         val served = n.lastServiceDay == day
         when (n.trade) {
             Trade.SMITH -> opts += (if (served) "(Repairs done for today)" else "Repair my gear") to { g -> if (!served) { n.lastServiceDay = g.day; for (k in 0 until Slot.COUNT) g.equipWear[k] = 0; for (i in 0 until g.inv.size) if (Gear.isGear(g.inv.ids[i])) g.inv.wear[i] = 0; g.say("${n.name} hammers your gear true. Everything is repaired.") }; g.dialog = null }
@@ -3608,7 +3611,7 @@ class Game(val homeSeed: Int) {
 
     /** Each dawn, your people leave their work in the stockpile. */
     private fun dailyWork() {
-        towns.dawn(); army.dawn()
+        towns.dawn(); army.dawn(); love.dawn(); biz.dawn()
         if (!hasHome) return
         townDaily()
         wild.dawn()
@@ -3770,6 +3773,7 @@ class Game(val homeSeed: Int) {
         // markets bring in silver every day, and a clocktower keeps the traders coming; so do wagons from your other towns
         val clock = if (n(Plan.CLOCKTOWER) > 0) 2 else 1; val markets = n(Plan.MARKET); var s = if (markets > 0) (pop() * 2 + markets * 8) * clock else 0
         val roads = if (towns.elsewhere) (if (towns.yard()) towns.others.count { it.yard } else 0) else towns.linked().size; if (roads > 0) s += roads * (8 + 4 * max(0, lvl))
+        s += biz.day { id, n -> st.add(id, n) }
         if (s > 0) st.add(I.SILVER, s)
         return s
     }
@@ -3980,7 +3984,7 @@ class Game(val homeSeed: Int) {
             if (picture.wall != null) null else tipNow,      // nothing in front of the picture
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
-            delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, rain.line() ?: events.line(),
+            delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, love.line() ?: rain.line() ?: events.line(),
             strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing, burst.shield.toInt(), party.filter { !army.marching(it) }.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,
             aloft, sky.callable, if (!aloft) null else if (craft.auto) "Flying itself" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,

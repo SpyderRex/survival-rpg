@@ -81,7 +81,17 @@ enum class Plan(
     MAGLEV("Maglev Station", "A platform in the air, for trains that never touch the ground. A line of light strings itself across the hills to the nearest of your towns that has one too. They share their stockpiles, and the view is worth the trip. Once one of your towns is a city, any village of yours can have a station.", 7, 7, 12,
         listOf(B.STONE_BRICK to 60, I.STEEL to 8, I.AETHER to 4, B.LANTERN to 4), 4),
     ARMORY("Armory", "A strong house with racks for a hundred and fifty weapons and pieces of armor, and a yard to practice in. Stash all sends your spare gear here. Train your people as soldiers: they arm themselves from the racks, drill every day, keep the town, and a squad of them can march with you.", 9, 7, 6,
-        listOf(B.STONE_BRICK to 30, B.PLANKS to 16, I.IRON to 4), 1);
+        listOf(B.STONE_BRICK to 30, B.PLANKS to 16, I.IRON to 4), 1),
+    SHOP("Shop", "A shopfront with a counter and a room above. Somebody in town opens a business in it: a bakery, a tailor, a toyshop, a jeweler, whatever isn't there yet. It earns silver every day, and the town keeps a share. Build as many as you like. Sleeps one.", 5, 6, 7,
+        listOf(B.PLANKS to 24, B.STONE_BRICK to 10, B.GLASS to 4, B.ROOF_TILES to 12), 1, 1),
+    SCHOOL("School", "A long room with a bell on top. The more mornings a town has had of it, the more its shops earn. Children of yours come here, and you can teach a lesson yourself.", 9, 7, 8,
+        listOf(B.PLANKS to 40, B.STONE_BRICK to 20, B.BOOKSHELF to 4, B.GLASS to 6, B.ROOF_TILES to 24), 2),
+    PARK("Garden Square", "Paths, blossom trees, benches and a pool in the middle. It doesn't do anything, and everyone goes there. A good place to take somebody.", 11, 11, 7,
+        listOf(B.COBBLE to 24, B.PLANKS to 8, B.FLOWER_RED to 6, B.LANTERN to 4), 2),
+    HOMESTEAD("Family House", "Your own house: two floors, a big kitchen, beds under the eaves, and a small garden with a fence. It's where you'll live with the one you marry, and where children grow up. Sleeps two.", 9, 9, 9,
+        listOf(B.PLANKS to 50, B.TIMBER to 20, B.ROOF_TILES to 30, B.GLASS to 8, B.STONE_BRICK to 16), 1, 2),
+    SKYTOWER("Skytower", "Six floors of glass and brass with a light on top, for a city with its eye on the clouds. Houses sixteen.", 7, 7, 27,
+        listOf(B.STONE_BRICK to 80, B.BRASS to 12, B.SKYGLASS to 40, I.STEEL to 8, B.AETHER_LAMP to 2), 4, 16);
 
     /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
     fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
@@ -175,6 +185,43 @@ enum class Plan(
                 put(4, 0, 1, B.COUNTER); put(1, 0, 1, B.CHEST); put(W - 1, 0, 1, B.CHEST); put(1, 0, 2, B.BENCH); put(2, 2, 1, B.LANTERN); put(W - 2, 2, 1, B.LANTERN)
                 // three straw men, waiting for somebody to be angry at them
                 for (x in listOf(1, 4, 7)) { put(x, 0, D, B.FENCE); put(x, 1, D, B.THATCH) }; for (x in listOf(0, W)) { put(x, 0, 4, B.FENCE); put(x, 0, 5, B.FENCE); put(x, 0, D, B.FENCE) }; put(0, 1, D, B.LANTERN); put(W, 1, D, B.LANTERN)
+            }
+            SHOP -> {
+                box(0, W, -1, -1, 0, D, B.STONE_BRICK); walls(0, 2, B.STONE_BRICK, B.LOG, door = false)
+                // a wide window to the street, a door beside it, and an awning over both
+                for (y in 0..1) put(1, y, D, B.AIR); put(1, 0, D, B.DOOR); put(1, 1, D, B.DOOR); put(3, 1, D, B.GLASS); put(2, 1, D, B.GLASS); put(3, 0, D, B.PLANKS); put(2, 0, D, B.PLANKS)
+                box(0, W, 3, 3, 0, D, B.PLANKS); for (y in 4..5) for (z in 0..D) for (x in 0..W) { val e = x == 0 || x == W || z == 0 || z == D; put(x, y, z, if (!e) B.AIR else if ((x == 0 || x == W) && (z == 0 || z == D)) B.LOG else if (y == 4 && (z == D && x == 2 || x == 0 && z == 2 || x == W && z == 3)) B.GLASS else B.TIMBER) }
+                for (k in 0..2) box(k, W - k, 6 + k, 6 + k, 0, D, B.ROOF_TILES)
+                put(3, 0, 2, B.COUNTER); put(2, 0, 2, B.PLANKS); put(1, 0, 1, B.CHEST); put(3, 0, 1, B.BOOKSHELF); put(3, 1, 1, B.LANTERN); for (y in 0..3) put(1, y, 1, if (y == 0) B.LADDER else B.LADDER); put(3, 4, 1, B.BED); put(3, 4, 3, B.LANTERN)
+            }
+            SCHOOL -> {
+                box(0, W, -1, -1, 0, D, B.PLANKS); walls(0, 3, B.TIMBER, B.STONE_BRICK); hipRoof(4, B.ROOF_TILES)
+                box(4, 4, 7, 8, 3, 3, B.STONE_BRICK); put(4, 9, 3, B.BRASS); put(4, 0, 1, B.COUNTER); put(1, 0, 1, B.BOOKSHELF); put(2, 0, 1, B.BOOKSHELF); put(W - 1, 0, 1, B.BOOKSHELF); put(1, 1, 1, B.LANTERN); put(W - 1, 1, 1, B.LANTERN)
+                for (x in listOf(2, 6)) for (z in listOf(3, 4)) put(x, 0, z, B.PLANKS)
+            }
+            PARK -> {
+                box(0, W, 0, 6, 0, D, B.AIR)
+                for (z in 0..D) for (x in 0..W) { val q = (x - 5) * (x - 5) + (z - 5) * (z - 5); put(x, -1, z, if (q <= 2) B.WATER else if (q <= 8) B.POLISHED_STONE else if (x == 5 || z == 5) B.GRAVEL else B.GRASS); if (q <= 2) put(x, -2, z, B.COBBLE) }
+                for ((x, z) in listOf(2 to 2, 8 to 2, 2 to 8, 8 to 8)) { for (dy in 3..5) for (dz in -2..2) for (dx in -2..2) if (dx * dx + dz * dz + (dy - 4) * (dy - 4) * 2 <= 5) put(x + dx, dy, z + dz, B.BLOSSOM_LEAVES); for (y in 0..4) put(x, y, z, B.LOG) }
+                for ((x, z) in listOf(3 to 5, 7 to 5)) put(x, 0, z, B.PLANKS); for ((x, z) in listOf(0 to 4, W to 6, 4 to 0, 6 to D)) { put(x, 0, z, B.FENCE); put(x, 1, z, B.LANTERN) }
+                for ((x, z) in listOf(1 to 4, 9 to 6, 4 to 9, 6 to 1, 0 to 1, W to 9, 3 to 1, 7 to 9)) put(x, 0, z, B.FLOWER_RED); for ((x, z) in listOf(4 to 1, 6 to 9, 1 to 6, 9 to 4)) put(x, 0, z, B.MOONBLOOM)
+            }
+            HOMESTEAD -> {
+                box(0, W, 0, 8, 0, D, B.AIR); box(0, W, -1, -1, 0, D, B.GRASS); box(0, W, -1, -1, 0, 5, B.PLANKS)
+                fun floor(y0: Int, wall: Int) { for (y in y0..y0 + 2) for (z in 0..5) for (x in 0..W) { val e = x == 0 || x == W || z == 0 || z == 5; if (!e) continue; val c = (x == 0 || x == W) && (z == 0 || z == 5); put(x, y, z, if (c) B.LOG else if (y == y0 + 1 && (z == 0 || z == 5) && (x == 2 || x == 6) || y == y0 + 1 && z == 2 && !c) B.GLASS else wall) } }
+                floor(0, B.STONE_BRICK); put(4, 0, 5, B.DOOR); put(4, 1, 5, B.DOOR); box(0, W, 3, 3, 0, 5, B.PLANKS); floor(4, B.TIMBER)
+                for (k in 0..2) box(0, W, 7 + k, 7 + k, k, 5 - k, B.ROOF_TILES); put(7, 7, 1, B.BRICK); put(7, 8, 1, B.BRICK); put(7, 9, 1, B.BRICK)
+                put(7, 0, 1, B.FURNACE); put(6, 0, 1, B.BENCH); put(5, 0, 1, B.CHEST); put(3, 0, 3, B.PLANKS); put(1, 0, 4, B.LANTERN); put(7, 0, 4, B.BOOKSHELF); for (y in 0..3) put(1, y, 1, B.LADDER); put(4, 4, 1, B.BED); put(5, 4, 1, B.BED); put(7, 4, 3, B.BED); put(7, 4, 4, B.BED); put(2, 4, 4, B.LANTERN); put(4, 4, 4, B.BOOKSHELF)
+                // the garden
+                for (z in 6..D) { put(0, 0, z, B.FENCE); put(W, 0, z, B.FENCE) }; for (x in 0..W) put(x, 0, D, if (x == 4) B.GATE else B.FENCE); for (z in 6..D) put(4, -1, z, B.GRAVEL); for ((x, z) in listOf(1 to 6, 2 to 7, 6 to 6, 7 to 7)) put(x, 0, z, B.FLOWER_RED); put(1, 0, 7, B.BERRY_BUSH); put(6, 0, 7, B.MOONBLOOM); put(W, 1, D, B.LANTERN)
+            }
+            SKYTOWER -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE)
+                for (f in 0..5) { val y0 = f * 4; for (y in y0..y0 + 2) for (z in 0..D) for (x in 0..W) { val e = x == 0 || x == W || z == 0 || z == D; val c = (x == 0 || x == W) && (z == 0 || z == D)
+                        if (!e) { put(x, y, z, B.AIR); continue }; if (f == 0 && z == D && x == 3 && y <= 1) { put(x, y, z, B.DOOR); continue }
+                        put(x, y, z, if (c) B.BRASS else if (f == 0) (if (y == 1) B.SKYGLASS else B.STONE_BRICK) else if (y == y0 && (x + z) % 3 == 0) B.STONE_BRICK else B.SKYGLASS) }
+                    box(0, W, y0 + 3, y0 + 3, 0, D, if (f % 2 == 0) B.STONE_BRICK else B.POLISHED_STONE); for (y in y0..y0 + 3) if (f < 5) put(1, y, 1, B.LADDER); put(5, y0, 1, B.BED); put(5, y0, 5, B.BED); put(1, y0, 5, if (f == 0) B.CHEST else B.BED); put(3, y0, 1, B.LANTERN) }
+                box(2, 4, 24, 24, 2, 4, B.BRASS); put(3, 25, 3, B.BRASS); put(3, 26, 3, B.AETHER_LAMP); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 24, z, B.LANTERN)
             }
             LAMP -> { put(0, 0, 0, B.FENCE); put(0, 1, 0, B.FENCE); put(0, 2, 0, B.FENCE); put(0, 3, 0, B.LANTERN) }
             WALL -> { for (x in 0..W) { put(x, -1, 0, B.COBBLE); for (y in 0..2) put(x, y, 0, B.STONE_BRICK); if (x % 2 == 0) put(x, 3, 0, B.STONE_BRICK) } }
@@ -356,7 +403,7 @@ enum class Plan(
     }
     fun footW(rot: Int) = if (rot and 1 == 0) w else d
     fun footD(rot: Int) = if (rot and 1 == 0) d else w
-    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE) - STOREHOUSE - WELL } }
+    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE) - STOREHOUSE - WELL } }
 }
 
 class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {
@@ -384,7 +431,7 @@ object Settlement {
         val pop = g.pop()
         fun n(p: Plan) = g.buildings.count { it.plan == p && it.done }
         fun one(t: String, p: Plan) = Want(t, n(p), 1, p)
-        val homes = n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE)
+        val homes = n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE) + n(Plan.HOMESTEAD) + n(Plan.SKYTOWER)
         return when (level) {
             1 -> listOf(Want("People living here", pop, 2, null), Want("A cabin or house", homes, 1, Plan.CABIN))
             2 -> listOf(Want("People living here", pop, 5, null), Want("Cabins or houses", homes, 3, Plan.CABIN), one("A farm plot", Plan.FARM), one("A well", Plan.WELL))

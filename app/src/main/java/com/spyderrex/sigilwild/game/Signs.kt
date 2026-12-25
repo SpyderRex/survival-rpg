@@ -27,7 +27,7 @@ class Signs(private val g: Game) {
     private fun height(id: Int) = when (id) { B.BED, B.CAMPFIRE -> 0.95f; B.CHEST, B.BENCH, B.HEARTH, B.ALTAR, B.ALTAR_USED -> 1.3f; B.TANNING_RACK, B.DRYING_RACK, B.LOOM -> 1.55f; B.WELL, B.FURNACE, B.AETHER_FORGE -> 2.0f; B.SMELTER, B.WAYSTONE -> 2.4f; B.DEEP_GATE -> 3.2f; else -> 1.35f }
 
     fun step(dt: Float) {
-        if (!on) { if (list.isNotEmpty()) list = emptyList(); return }
+        if (!on || g.rail.tunnel) { if (list.isNotEmpty()) list = emptyList(); return }
         for (s in list) s.a += (s.want - s.a) * minOf(1f, dt * 7f)
         timer -= dt; if (timer > 0f) return
         timer = 0.3f
@@ -55,15 +55,16 @@ class Signs(private val g: Game) {
             if (!b.done || b.plan in quiet) continue
             val d = sqrt(g.dist2(b.cx, b.cz, p.x, p.z)); if (d > 34f) continue
             val k = -1000L - n
-            val s = old[k]?.takeIf { it.text == b.plan.title && it.x == b.cx && it.z == b.cz } ?: Sign(k, b.plan.title, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
+            val nm = if (b.plan == Plan.SHOP) g.biz.at(b)?.title ?: "A shop, to let" else if (b.plan == Plan.HOMESTEAD) "Home" else b.plan.title
+            val s = old[k]?.takeIf { it.text == nm && it.x == b.cx && it.z == b.cz } ?: Sign(k, nm, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
             s.want = 0.75f * (1f - ((d - 20f) / 14f).coerceIn(0f, 1f)) * ((d - 2.5f) / 3f).coerceIn(0f, 1f); out.add(s)
         }
         list = out
     }
 
     /** People carry their names over their heads, updated as they walk. */
-    fun people(): List<Mob> = if (!on) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
-    fun personName(m: Mob): String { val n = m.npc; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${g.army.of(n)?.title ?: n.trade.title}" else m.title }
+    fun people(): List<Mob> = if (!on || g.rail.tunnel) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
+    fun personName(m: Mob): String { val n = m.npc; g.love.kid(n)?.let { return it.first }; if (g.love.isDear(n)) return "♥ ${n!!.name.substringBefore(' ')}"; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${g.army.of(n)?.title ?: n.trade.title}" else m.title }
 
     /** A chest says what's in it: the two things it has most of. */
     private fun holds(c: Inventory): String {
