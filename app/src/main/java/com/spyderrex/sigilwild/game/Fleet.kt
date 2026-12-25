@@ -86,7 +86,7 @@ object Fleet {
             while (i * 4f < s1) { val s = min(t.len, i * 4f + 2f); val y = t.y(s); val sl = t.slope(s); fly(t.x(s), y - 0.42f, t.z(s), t.yaw, sl, 0f, dl, 1f); val hl = 2.08f / cos(sl)
                 box(0f, -0.14f, 0f, hl, 0.13f, 0.34f, 0f, hull); lit { for (q in intArrayOf(-1, 1)) box(0f, 0.03f, 0.3f * q, hl, 0.035f, 0.05f, 0f, AETHER, 0.9f) }
                 if (i % 5 == 2) { val h = y - 0.6f - t.ground(s); if (h > 1f) { begin(t.x(s), y - 0.6f, t.z(s), t.yaw, dl, 0f, 0f, 1f); box(0f, -h / 2f - 0.5f, 0f, 0.26f, h / 2f + 0.5f, 0.2f, 0f, 0x8A96A2L); box(0f, -0.2f, 0f, 0.4f, 0.2f, 0.55f, 0f, 0xC89A38L) } }
-                if (i % 9 == 4) { fly(t.x(s), y + 0.7f, t.z(s), t.yaw, 0f, 0f, 1f, 1f); for (q in 0 until 10) { val a = q * 0.6283f; box(0f, cos(a) * 1.9f, sin(a) * 1.9f, 0.09f, 0.12f + kotlin.math.abs(sin(a)) * 0.34f, 0.12f + kotlin.math.abs(cos(a)) * 0.34f, 0f, if (q % 2 == 0) 0xB8C2CCL else AETHER, if (q % 2 == 0) 0.25f else 1f) } }
+                if (i % 9 == 4 && g.dist2(t.x(s), t.z(s), g.camPos[0], g.camPos[2]) > 64f) { fly(t.x(s), y + 0.7f, t.z(s), t.yaw, 0f, 0f, 1f, 1f); for (q in 0 until 10) { val a = q * 0.6283f; box(0f, cos(a) * 2.7f, sin(a) * 2.7f, 0.08f, 0.09f + kotlin.math.abs(sin(a)) * 0.46f, 0.09f + kotlin.math.abs(cos(a)) * 0.46f, 0f, if (q % 2 == 0) 0xB8C2CCL else AETHER, if (q % 2 == 0) 0.25f else 1f) } }
                 i++ } }
         // the regular service
         val run = t.len / Guideway.CRUISE + 3f; val per = 2f * (run + Guideway.WAIT); val u = (now() + (t.a.key and 63L)) % per; val back = u > run + Guideway.WAIT; val w = if (back) u - run - Guideway.WAIT else u
