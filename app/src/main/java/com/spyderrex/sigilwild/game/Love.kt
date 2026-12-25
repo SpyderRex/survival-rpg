@@ -115,10 +115,10 @@ class Love(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ meeting somebody
-    private var due = false
+    private var due = false; private var asked = -1
     /** Asked once, by the fire, when there's a fire and some people round it. */
     fun news(): Dialog? {
-        if (taste == 0 && Settlement.level(g) >= 1 && g.pop() >= 3) return ask(false)
+        if (taste == 0 && asked != g.day && Settlement.level(g) >= 1 && g.pop() >= 3) { asked = g.day; return ask(false) }
         naming?.let { return name(it) }
         val m = letter; if (m != null) { letter = null; return m }
         if (due && taste in 1..3) { due = false; return arrive() }
