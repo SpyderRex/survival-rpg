@@ -25,7 +25,7 @@ class Foes(private val g: Game) {
     fun moves(m: Mob) = m.type in own
     private val r get() = g.rnd
     /** The ground under the trees. */
-    private fun ground(x: Float, z: Float): Float { val bx = floor(x).toInt(); val bz = floor(z).toInt(); if (!g.world.ready(bx, bz)) return g.world.gen.height(bx, bz) + 1f; var y = g.world.surfaceY(bx, bz); while (y > 1) { val b = g.world.get(bx, y, bz); if (b > 0 && B.solid[b] && !Timber.trunk[b] && !Timber.crown[b]) break; y-- }; return max(y, g.world.waterY(bx, bz) - 2) + 1f }
+    internal fun ground(x: Float, z: Float): Float { val bx = floor(x).toInt(); val bz = floor(z).toInt(); if (!g.world.ready(bx, bz)) return g.world.gen.height(bx, bz) + 1f; var y = g.world.surfaceY(bx, bz); while (y > 1) { val b = g.world.get(bx, y, bz); if (b > 0 && B.solid[b] && !Timber.trunk[b] && !Timber.crown[b]) break; y-- }; return max(y, g.world.waterY(bx, bz) - 2) + 1f }
     private fun face(m: Mob, a: Float, k: Float) { var d = a - m.yaw; while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat(); m.yaw += d * k.coerceAtMost(1f) }
     private fun puff(x: Float, y: Float, z: Float, n: Int, col: Int, v: Float, size: Float = 0.12f, glow: Boolean = false) { if (g.particles.size < 700) repeat(n) { val a = r.nextFloat() * 6.283f; g.particles.add(Particle(x, y, z, cos(a) * v * r.nextFloat(), v * 0.4f * r.nextFloat(), sin(a) * v * r.nextFloat(), 0.7f + r.nextFloat() * 0.4f, col, size, if (glow) -0.5f else 5f, glow)) } }
     /** Everything within reach of a blow that isn't aimed at anyone in particular. */
@@ -104,7 +104,7 @@ class Foes(private val g: Game) {
                 fly(m, tx, ty, tz, (if (great) 13f else 9f) * hot, dt)
                 if (m.skillA <= 0f && d < R * 1.8f) { m.skillA = (if (great) 1.5f else 2.4f) / hot; val dmg = if (great) m.damage / 2 else (m.damage * 0.6f).toInt(); for (k in 0 until (if (great) 3 else 1)) bolt(m, t, 17f, dmg, 0xFFFF8030, if (great) "the Ashwyrm's breath" else "drakefire", if (great) 0.09f else 0.04f); m.attackAnim = 1f }
                 if (m.skillB <= 0f) { m.act = 1; m.tele = 0.9f; g.sound(Sfx.ROAR, m.x, m.z, if (great) 0.55f else 1.3f); warn(m) } }
-            1 -> { m.tele -= dt; fly(m, m.x, m.y + 2f, m.z, 4f, dt); face(m, atan2(t.z - m.z, t.x - m.x), dt * 6f); if (m.tele <= 0f) { m.act = 2; m.dashA = atan2(t.z - m.z, t.x - m.x); m.leap = t.x; m.orbit = t.z; m.dashT = 1.6f } }
+            1 -> { m.tele -= dt; fly(m, m.x, m.y + 2f, m.z, 4f, dt); face(m, atan2(t.z - m.z, t.x - m.x), dt * 6f); if (m.tele <= 0f) { m.act = 2; m.dashA = atan2(t.z - m.z, t.x - m.x); val back = min(d * 0.5f, if (great) 3.8f else 1.4f); m.leap = t.x - cos(m.dashA) * back; m.orbit = t.z - sin(m.dashA) * back; m.dashT = 1.6f } }
             2 -> { m.dashT -= dt; val tx = m.leap; val tz = m.orbit; val ty = ground(tx, tz) + 0.4f; fly(m, tx, ty, tz, (if (great) 24f else 17f), dt); var hit = 0
                 if (m.attackCd <= 0f && m.distTo(g.player) < m.halfW + 1.6f && g.dodgeT <= 0f) { m.attackCd = 1.2f; hit = (m.damage * 1.2f).toInt(); g.player.vy = 6f }
                 for (o in g.mobs) if (o.side == 1 && !o.dead && o.allyCd <= 0f && g.dist2(o.x, o.z, m.x, m.z) < 6f) { g.realms.wound(o, m.damage); o.allyCd = 0.7f }

@@ -182,7 +182,7 @@ object Models {
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView) continue
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
             val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * m.build * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
-            begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), m.hurt, dieRoll, sc)
+            begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) m.hurt * 0.25f else m.hurt, dieRoll, sc)
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
             if (FoeModels.draw(m)) { } else when (m.type) {
