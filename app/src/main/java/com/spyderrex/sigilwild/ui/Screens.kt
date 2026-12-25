@@ -1306,7 +1306,7 @@ private fun MapMenu(vm: GameVM) {
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
     if (g.underground) { UndergroundMapMenu(vm, g); return }
-    val places = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - g.player.x) * (it.x - g.player.x) + (it.z - g.player.z) * (it.z - g.player.z) } }
+    val places = remember(vm.tick / 20) { val px = g.player.x; val pz = g.player.z; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
     FullPanel(g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }) {
