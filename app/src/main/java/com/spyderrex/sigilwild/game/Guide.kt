@@ -83,8 +83,8 @@ object Guide {
             val p = if (lvl >= 4 && g.canAfford(Plan.SKYTOWER.cost)) Plan.SKYTOWER else if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN; val s = build(g, p)
             return Step("$say There are beds for $beds, so build more homes. " + s.text, s.button, s.kind, s.x, s.z, s.item, s.station, s.plan, s.name)
         }
-        if (!g.worlds.away) g.camps.known().firstOrNull()?.let { c -> return Step("$say There are people camped ${g.camps.far(c)}. Talk to any of them, and ask them to come and live here.", "Show me", GO, c.cx, c.cz, name = if (c.state == 1) "Smoke" else c.title) }
-        if (!g.worlds.away) return Step("$say Other people are camped out in the wild. Ask where they've been seen, find their fire, and bring them home.", "Ask around", ASK)
+        if (!g.worlds.away) g.camps.known().firstOrNull()?.let { c -> return Step("$say There are people camped ${g.camps.far(c)}. Talk to any of them, and ask them to come and live here.${if (lvl >= 1) " Or wait: a few come by themselves, at dawn." else ""}", "Show me", GO, c.cx, c.cz, name = if (c.state == 1) "Smoke" else c.title) }
+        if (!g.worlds.away) return Step("$say Other people are camped out in the wild. Ask where they've been seen, find their fire, and bring them home.${if (lvl >= 1) " Or wait: a few come by themselves, at dawn." else ""}", "Ask around", ASK)
         if (lvl < 1) return Step("$say Talk to survivors you meet in the wild, and ask them to live at your Hearth.", null, NONE)
         val away = g.towns.others.isEmpty() && g.buildings.none { it.plan == Plan.TAVERN && it.done }
         return Step("$say There's room for ${beds - w.have} more, and nothing left to build for this. New people come at dawn" + (if (away) "; a tavern brings them faster" else "") + ". Sleep in a bed to pass the night, or invite survivors you meet.", null, NONE)

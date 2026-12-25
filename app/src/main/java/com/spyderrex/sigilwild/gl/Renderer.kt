@@ -488,6 +488,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             if (cw <= 2f || s.hidden(b.x, b.y, b.z) && b.kind > 1) continue
             val fx = 0.5f + cx / cw * 0.5f; val fy = 0.5f - cy / cw * 0.5f; if (fx < 0.02f || fx > 0.98f || fy < 0.03f || fy > 0.97f) continue
             val d = max(0f, sqrt((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y) + (b.z - s.z) * (b.z - s.z)) - b.r)
+            if (b.kind == com.spyderrex.sigilwild.game.Orb.ROCKS && b !== s.target && s.bodies.any { it.post?.kind == com.spyderrex.sigilwild.game.Berth.ROCKS }) continue
             out.add(com.spyderrex.sigilwild.game.SpaceLabel(fx, fy, b.tag, if (d >= 1000f) "${(d / 100f).toInt() / 10f}k" else "${d.toInt()}", s.colorOf(b), b, b === s.target))
         }
         s.labels = out

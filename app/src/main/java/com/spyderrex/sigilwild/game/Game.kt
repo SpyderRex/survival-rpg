@@ -846,7 +846,7 @@ class Game(val homeSeed: Int) {
         if (feet == B.PLATE) triggerPlate(floor(player.x).toInt(), floor(player.y + 0.05f).toInt(), floor(player.z).toInt())
         // ---- discovery + map
         val bio = landHere()
-        if (!deep.active && biomesSeen.add(bio)) { if (biomesSeen.size > 1) say("You enter the ${Biome.nameOf(bio)}."); gainXp(2) }
+        if (!deep.active && biomesSeen.add(bio)) { if (biomesSeen.size > 1) say(Biome.nameOf(bio).let { if (it.startsWith("The ")) "You enter t${it.drop(1)}." else "You enter the $it." }); gainXp(2) }
         mapTimer -= dt
         if (mapTimer <= 0) { mapTimer = 1.5f; updateMap() }
         autosave += dt
