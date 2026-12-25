@@ -297,6 +297,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
             if (above != B.AIR) continue
             val wx = x0 + x; val wz = z0 + z
             val r = Noise.hash(wx, 3, wz, seed + 81)
+            if (r < 0.24f && paved?.invoke(wx, wz) == true) continue
             val bio = biomes[z * 16 + x]
             // loose stones, fallen branches and the odd boulder: something to build with from the first minute
             if (top == B.GRASS || top == B.SNOW_GRASS || top == B.DIRT || top == B.SAND || top == B.GRAVEL || top == B.ASH || top == B.MYCEL) {
@@ -337,6 +338,8 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
 
     /** Places kept clear of trees: roads, and the ground beside them. */
     @Volatile var bare: ((Int, Int) -> Boolean)? = null
+    /** Road surface: nothing grows through it. */
+    @Volatile var paved: ((Int, Int) -> Boolean)? = null
     /** Trees are decided per 5x5 cell, so trees near chunk edges come out the same from both sides. */
     private fun placeTrees(c: Chunk) {
         val x0 = c.cx * 16; val z0 = c.cz * 16

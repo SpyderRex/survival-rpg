@@ -261,7 +261,7 @@ enum class Plan(
             }
             REACTOR -> {
                 box(0, W, 0, 9, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) { val q = (x - 4) * (x - 4) + (z - 4) * (z - 4); put(x, -1, z, if (q <= 1) B.AETHER_LAMP else if (q in 6..10) B.BRASS else if (q <= 20) B.BASALT else B.POLISHED_STONE) }
-                for ((x, z) in listOf(1 to 1, W - 1 to 1, 1 to D - 1, W - 1 to D - 1)) { for (y in 0..5) put(x, y, z, if (y % 3 == 2) B.BRASS else B.BASALT); put(x, 6, z, B.AETHER_LAMP) }; for ((x, z) in listOf(4 to 0, 0 to 4, W to 4)) { put(x, 0, z, B.BASALT); put(x, 1, z, B.LANTERN) }; put(3, 0, D, B.CHEST); put(5, 0, D, B.BENCH)
+                for ((x, z) in listOf(1 to 1, W - 1 to 1, 1 to D - 1, W - 1 to D - 1)) { for (y in 0..5) put(x, y, z, if (y % 3 == 2) B.BRASS else B.POLISHED_STONE); put(x, 6, z, B.AETHER_LAMP) }; for ((x, z) in listOf(4 to 0, 0 to 4, W to 4)) { put(x, 0, z, B.BASALT); put(x, 1, z, B.LANTERN) }; put(3, 0, D, B.CHEST); put(5, 0, D, B.BENCH)
             }
             ARCOLOGY -> {
                 box(0, W, -1, -1, 0, D, B.POLISHED_STONE)

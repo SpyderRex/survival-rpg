@@ -116,6 +116,7 @@ class Folk(private val g: Game) {
             val back = atan2((cz - oz).toFloat(), (cx - ox).toFloat()); val rot = if (abs(cos(back)) > abs(sin(back))) (if (cos(back) > 0) 1 else 3) else (if (sin(back) > 0) 2 else 0)
             val fw = p.footW(rot); val fd = p.footD(rot); val x0 = cx - fw / 2; val z0 = cz - fd / 2
             if (all.any { b -> x0 < b.x + b.plan.footW(b.rot) + 1 && x0 + fw + 1 > b.x && z0 < b.z + b.plan.footD(b.rot) + 1 && z0 + fd + 1 > b.z }) continue
+            if (p.w == 1 && all.any { it.plan.w == 1 && g.dist2(it.cx, it.cz, cx.toFloat(), cz.toFloat()) < 90f }) continue
             val h0 = groundAt(cx, cz); if (h0 + p.h > Chunk.H - 3) continue
             var ok = true; var z = z0 - 1
             while (ok && z <= z0 + fd) { var x = x0 - 1; while (ok && x <= x0 + fw) {

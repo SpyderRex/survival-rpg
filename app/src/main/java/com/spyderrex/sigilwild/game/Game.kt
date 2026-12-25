@@ -2042,7 +2042,6 @@ class Game(val homeSeed: Int) {
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
         out.addAll(worlds.markers())
         for (k in wits.knownStones()) { val (x, _, z) = unpack(k); out.add(Place("Thinking Stone" + (if (wits.rested(k)) "" else " (asleep)"), "?", x + 0.5f, z + 0.5f, if (wits.rested(k)) 0xFFC8A8FF else 0xFF7A7488, PlaceKind.CACHE)) }
-        if (!worlds.away) for ((_, l) in roads.cities) for (q in l) out.add(Place(q.name, "▪", q.x + 0.5f, q.z + 0.5f, 0xFFD8C8A8, PlaceKind.BUILDING))
         if (!worlds.away) { if (voyage.stage in 1..2) out.add(Place(if (voyage.stage == 1) "Something fell here" else "The fallen ship", "✺", stat("star_x") + 0.5f, stat("star_z") + 0.5f, 0xFF9EC8E8, PlaceKind.CACHE)); if (voyage.parkedHere) out.add(Place("Your ship", "▲", voyage.x, voyage.z, 0xFFFFE8A0, PlaceKind.BOAT)) }
         if (sky.built && !aloft) out.add(Place("Your airship", "✈", sky.x, sky.z, 0xFFE8D8A0, PlaceKind.BOAT))
         if (skim.built && !skim.flying) out.add(Place("Your skimmer", "➤", skim.x, skim.z, 0xFF9AE8F0, PlaceKind.BOAT))
@@ -4036,7 +4035,7 @@ class Game(val homeSeed: Int) {
             else if (hasPin) "◆ $pinName ${sqrt(dist2(player.x, player.z, pinX, pinZ)).toInt()}m ${dirName(pinX - player.x, pinZ - player.z)}" else if (blessT > 0f) "Blessed by lamplight" else null,
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
             worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
-            if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> "\nbuilding: ${b.plan.title.lowercase()}" } ?: "") else if (dungeon == null && !underground && !worlds.away) towns.hereFree()?.let { "${it.town.name} · a free town" } else null,
+            if (dungeon == null && hasHome && sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${(if (worlds.away) null else roads.quarterAt(player.x, player.z))?.name ?: Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> "\nbuilding: ${b.plan.title.lowercase()}" } ?: "") else if (dungeon == null && !underground && !worlds.away) towns.hereFree()?.let { "${it.town.name} · a free town" } else null,
             mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
             if (picture.wall != null) null else tipNow,      // nothing in front of the picture
             deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else null),

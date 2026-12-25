@@ -47,8 +47,8 @@ class Roads(private val g: Game) {
     /** Near enough to a road that its lamps keep the dark off. */
     fun lit(x: Float, z: Float): Boolean { if (g.worlds.away || cells.isEmpty()) return false; val cx = floor(x).toInt(); val cz = floor(z).toInt(); for (dz in -8..8 step 2) for (dx in -8..8 step 2) if (cells.contains(cell(cx + dx, cz + dz))) return true; return false }
     /** No tree grows in the middle of a road, or close enough to lean over it. */
-    fun bare(x: Int, z: Int): Boolean { if (cells.isEmpty()) return false; for (dz in -3..3) for (dx in -3..3) if (cells.contains(cell(x + dx, z + dz))) return true; return false }
-    fun mind(w: World) { w.gen.bare = if (w.planet == null) ::bare else null }
+    fun bare(x: Int, z: Int): Boolean { if (cells.isEmpty()) return false; for (l in cities.values) for (q in l) { val dx = q.x - x; val dz = q.z - z; if (dx * dx + dz * dz < 17 * 17) return true }; for (dz in -3..3) for (dx in -3..3) if (cells.contains(cell(x + dx, z + dz))) return true; return false }
+    fun mind(w: World) { val h = w.planet == null; w.gen.bare = if (h) ::bare else null; w.gen.paved = if (h) { x, z -> cells.contains(cell(x, z)) } else null }
 
     companion object {
         /** What each kind of quarter is for. */

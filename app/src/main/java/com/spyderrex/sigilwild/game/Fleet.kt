@@ -79,7 +79,7 @@ object Fleet {
                 val q = s - i; fun at(o: Float): FloatArray { val v = (s + o).coerceIn(0f, r.n - 1.01f); val j = v.toInt(); val w = v - j; return floatArrayOf(r.x(j) + (r.x(j + 1) - r.x(j)) * w, r.z(j) + (r.z(j + 1) - r.z(j)) * w, r.h(j) + (r.h(j + 1) - r.h(j)) * w) }
                 val a = at(-3f); val b = at(3f); val p = at(0f); val dir = if (back) -1f else 1f; val yaw = atan2((b[1] - a[1]) * dir, (b[0] - a[0]) * dir); val y = (a[2] + b[2] + p[2]) / 3f + 1f
                 // each keeps to its own side
-                val x = p[0] + 0.5f - sin(yaw) * 1.05f; val z = p[1] + 0.5f + cos(yaw) * 1.05f; val near = g.dist2(x, z, g.player.x, g.player.z) < 5f && kotlin.math.abs(g.player.y - y) < 2f; if (near) continue
+                val x = p[0] + 0.5f - sin(yaw) * 1.05f; val z = p[1] + 0.5f + cos(yaw) * 1.05f; val near = g.dist2(x, z, g.player.x, g.player.z) < 5f && kotlin.math.abs(g.player.y - y) < 2f || g.dist2(x, z, g.camPos[0], g.camPos[2]) < 6f && kotlin.math.abs(g.camPos[1] - y) < 3f; if (near) continue
                 fly(x, y + 0.12f + sin(t * 3f + k) * 0.03f, z, yaw, atan2((b[2] - a[2]) * dir, 6f), 0f, max(0.35f, Models.lightAt(g, x, y + 1f, z)), 1f); cart(paints[(k * 5 + r.n) % paints.size], k % 3, g.daylight < 0.45f) } }
         fun engine(b: Building) { if (b.plan != Plan.REACTOR || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > (far + 6f) * (far + 6f)) return
             for (k in 0..2) { val tilt = 0.5f + k * 1.05f + t * (0.5f + k * 0.17f); begin(b.cx, b.y + 3.9f, b.cz, k * 1.05f + t * 0.3f, 1f, 0f, tilt, 1f); val rad = 2.1f + k * 0.55f; for (q in 0 until 18) { val a = q * 0.349f; box(cos(a) * rad, 0f, sin(a) * rad, 0.09f, 0.07f, rad * 0.19f, 0f, 0xD8A840L, 0.45f) } }
