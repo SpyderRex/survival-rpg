@@ -444,6 +444,8 @@ class Game(val homeSeed: Int) {
     val fpView get() = firstPerson && camZoom < 0.02f
     /** Underground and pulled back, everything above your head is cut away so you can see the rooms around you. */
     val cutY: Float get() = if (underground && camZoom > 0.1f && sea.layer == 0) player.y + 2.7f else 1e6f
+    /** The view's been lifted over the roof of what you're diving in, so there's no need to leave her out of it. */
+    @Volatile var overRoof = false
     val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (sea.diving) Craft3.cam[sea.sub.k] else if (sea.sailing) Ship3.cam[sea.ship.mark] else if (aloft) craft.kind.cam else if (rail.riding) rail.cam else 0f)
     @Volatile var lookSpeed = 1f
     val camPos = FloatArray(3); val camDir = FloatArray(3)
@@ -939,7 +941,11 @@ class Game(val homeSeed: Int) {
         if (camD < 0f || abs(camD - d) > 70f) camD = d else { if (camD > camMax - 0.3f) camD += maxD - camMax; camD = if (d < camD) max(d, camD - (camD - d) * min(1f, frameDt * 13f) - frameDt * 2f) else min(d, camD + (d - camD) * min(1f, frameDt * 4.5f) + frameDt * 1.5f) }
         camMax = maxD; d = camD.coerceIn(0.3f, maxD)
         camPos[0] = tx - camDir[0] * d; camPos[1] = ty - camDir[1] * d; camPos[2] = tz - camDir[2] * d
-        camBack = d
+        camBack = d; overRoof = false
+        // in a submersible with a wall close behind: up and over her roof, rather than inside her
+        if (sea.diving) { val near = Craft3.hides[sea.sub.k]; if (d < near) { val up = (near - d).coerceAtMost(1.6f) / 1.6f * (Craft3.roof[sea.sub.k] - (camPos[1] - sea.sub.y)).coerceAtLeast(0f)
+            fun clear(y: Float): Boolean { for (dx in intArrayOf(-1, 1)) for (dz in intArrayOf(-1, 1)) { val id = world.get(floor(camPos[0] + camDir[0] * 0.4f + dx * 0.2f).toInt(), floor(y).toInt(), floor(camPos[2] + camDir[2] * 0.4f + dz * 0.2f).toInt()); if (id < 0 || B.solid[id] && !com.spyderrex.sigilwild.engine.Fade.passes[id]) return false }; return true }
+            var y = 0f; var ok = true; while (y < up && ok) { y = min(up, y + 0.5f); ok = clear(camPos[1] + y + 0.2f) }; if (ok) { camPos[0] += camDir[0] * 0.4f; camPos[2] += camDir[2] * 0.4f; camPos[1] += up; overRoof = up < 0.05f || camPos[1] - sea.sub.y > Craft3.roof[sea.sub.k] - 0.4f || d > near * 0.68f } } }
         if (shake > 0f) camPos[1] += sin(shake * 70f) * shake * 0.22f
     }
 

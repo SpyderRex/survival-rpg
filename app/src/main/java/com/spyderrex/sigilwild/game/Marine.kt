@@ -40,7 +40,7 @@ class Craft3 {
         val speeds = floatArrayOf(0f, 5.8f, 8.6f, 11.5f, 13.5f); val lifts = floatArrayOf(0f, 3.4f, 5.4f, 7.6f, 8.5f); val hours = floatArrayOf(1f, 7f, 12f, 22f, 1e6f)
         val wide = floatArrayOf(0.9f, 0.95f, 1.0f, 1.25f, 1.7f); val tall = floatArrayOf(1.9f, 1.9f, 2.4f, 2.9f, 3.4f); val draft = floatArrayOf(1f, 1.25f, 1.7f, 2.2f, 2.6f); val seat = floatArrayOf(0.2f, 0.15f, 0.3f, 0.5f, 3.3f); val cam = floatArrayOf(0f, 3.2f, 5f, 7.5f, 9f)
         /** With a wall behind you the view comes in close; nearer than this, all you'd see is her own stern, so she isn't drawn. */
-        val hides = floatArrayOf(0f, 2.8f, 4f, 5.8f, 6.8f)
+        val hides = floatArrayOf(0f, 2.8f, 4f, 5.8f, 6.8f); val roof = floatArrayOf(0f, 3.3f, 4.2f, 5.4f, 5f)
         val costs = listOf(emptyList(), listOf(I.IRON to 10, I.PGLASS to 3, I.LEATHER to 4, I.BRASS_INGOT to 4), listOf(I.STEEL to 14, I.PGLASS to 8, I.BRASS_INGOT to 10, I.GLIMMER to 10, I.PEARL to 2), listOf(I.STEEL to 30, I.PGLASS to 16, I.CIRCUIT to 4, I.AETHER to 12, I.PEARL to 8, I.GEL to 12))
     }
 }
