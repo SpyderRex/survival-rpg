@@ -3,6 +3,7 @@ package com.spyderrex.sigilwild.engine
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -158,7 +159,10 @@ class CityPlan(val soc: Society, val plot: Plot, val seed: Int, val reach: Int =
     fun lift(x: Int, z: Int, era: Int): Int {
         if (plot != Plot.TERRACES) return 0
         val m = max(abs(x), abs(z)); val lane = abs(x) <= 1 || abs(z) <= 1; val top = if (m <= 9) 6 else if (m <= 19) 4 else if (m <= 30) 2 else 0
-        return if (lane && (m == 10 || m == 20 || m == 31)) top + 1 else top
+        if (!lane) return top
+        // steps between the levels, and a stair cut down to the open ground wherever the city ends today
+        val edge = ((rad(era) + 2.5f) / (if (sq) 1.28f else 1f)).toInt(); val way = if (m == 10 || m == 20 || m == 31) top + 1 else top
+        return min(way, max(0, edge + 1 - m))
     }
     /** The wall around it, if they've one: 0 none, 1 wall, 2 a gate, 3 a tower. */
     fun wall(x: Int, z: Int, era: Int): Int {
