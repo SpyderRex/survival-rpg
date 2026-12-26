@@ -202,7 +202,7 @@ object Guide {
         I.STRANGE_MEAT -> Source(intArrayOf(), listOf(MobType.GRAZER, MobType.GLIDER), "The grazing creatures of other worlds")
         B.STAR_ORE -> Source(intArrayOf(B.STAR_ORE), emptyList(), "Star ore glitters in the rock of other worlds, and in asteroids. Mine it with an iron pick or better")
         I.STARGLASS -> Source(intArrayOf(B.CRYSTAL), emptyList(), "Crystal Shards are chipped from Living Crystal on moons and strange worlds. The Selenai sell them")
-        I.WORLD_HEART -> Source(intArrayOf(), emptyList(), "A world gives you its heart when you wake it: find its three obelisks, then the World's Heart")
+        I.WORLD_HEART -> Source(intArrayOf(), emptyList(), "A world gives you a thread of its heart when you've done what it needs. Land on one, and follow what the top of the screen says")
         I.CRUDE -> Source(intArrayOf(), emptyList(), "Oil lies under the ground in a few places, and shows as a black pool. Your people drill for it once your home is a town. See the Works page in your Journal")
         I.GAS -> Source(intArrayOf(), emptyList(), "Natural gas burns with a small blue flame where it leaks out of the ground. Your people drill for it once your home is a city. See the Works page in your Journal")
         I.FUEL, I.PLASTIC -> Source(intArrayOf(), emptyList(), "A Refinery makes it out of crude oil. Build one in a city, and your people will see to the rest")

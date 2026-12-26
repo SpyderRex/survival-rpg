@@ -52,6 +52,7 @@ object FoeModels {
 
     /** People in somebody else's colors: helm, tabard, and a spear, a bow, or a rifle. */
     private fun soldier(m: Mob, modern: Boolean) {
+        m.kin?.let { Strange.people(m, it); Strange.arms(m, it, modern); return }
         val s = swing(m); val coat = if (m.coat >= 0) m.coat else 0x5A5A60L; val steel = if (modern) 0x2A2E38L else 0x9AA0A8L; val skin = longArrayOf(0xD8B090L, 0xB08060L, 0x8A5A3AL, 0xE8C8A8L, 0x6A4A30L)[m.id % 5]; val r = m.attackAnim * 1.3f
         for (q in intArrayOf(-1, 1)) limb(0f, 0.78f, 0.12f * q, 0.78f, 0.1f, 0.1f, s * q, 0x2E2A28L); box(0f, 1.1f, 0f, 0.15f, 0.32f, 0.25f, 0f, coat); box(0.03f, 1.26f, 0f, 0.15f, 0.14f, 0.22f, 0f, steel); box(0f, 0.72f, 0f, 0.16f, 0.12f, 0.24f, 0f, coat)
         box(0.02f, 1.62f, 0f, 0.18f, 0.18f, 0.18f, 0f, skin); helm(1.62f, steel, coat); for (q in intArrayOf(-1, 1)) box(0f, 1.42f, 0.31f * q, 0.13f, 0.08f, 0.1f, 0f, steel)

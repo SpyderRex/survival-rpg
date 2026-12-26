@@ -146,7 +146,7 @@ object Strange {
     // ------------------------------------------------------------------ peoples
     fun people(m: Mob, race: Race) {
         val t = now(); val look = m.npc?.look ?: m.id; val sp = sqrt(m.vx * m.vx + m.vz * m.vz); val sw = sin(m.walkPhase * 2.2f) * min(0.7f, sp * 0.2f); val idle = sin(t * 1.4f + look % 17) * 0.02f
-        val tint = 0.86f + (look % 7) * 0.045f; val skin = shade(race.skin, tint); val trim = race.trim; val alt = longArrayOf(0x4A4A86L, 0x7A3A5AL, 0x2E6A6AL, 0x8A6A2EL, 0x4A6A3AL)[(look shr 3) % 5]
+        val tint = 0.86f + (look % 7) * 0.045f; val skin = shade(race.skin, tint); val trim = race.trim; val alt = if (m.coat >= 0 && look % 4 != 0) shade(m.coat, 0.8f + (look % 5) * 0.08f) else longArrayOf(0x4A4A86L, 0x7A3A5AL, 0x2E6A6AL, 0x8A6A2EL, 0x4A6A3AL)[(look shr 3) % 5]
         when (race) {
             Race.SELENAI -> {
                 box(0f, 0.62f, 0f, 0.13f, 0.62f, 0.2f, sw * 0.12f, alt); box(0f, 0.12f, 0f, 0.18f, 0.12f, 0.26f, 0f, shade(alt, 0.8f)); box(0f, 1.42f, 0f, 0.1f, 0.3f, 0.19f, 0f, shade(alt, 1.2f))
@@ -188,8 +188,52 @@ object Strange {
                 for (k in 0 until 6) { val a = t * 0.9f + k * 1.047f; val r = 0.36f + 0.05f * sin(t * 2f + k); box(cos(a) * r, y - 0.1f + sin(t * 1.1f + k * 2f) * 0.22f, sin(a) * r, 0.03f, 0.11f, 0.03f, 0.2f, c, 0.95f) }
                 for (k in 0 until 3) box(sin(t * 1.5f + k) * 0.05f, y - 0.5f - k * 0.17f, 0f, 0.05f - k * 0.012f, 0.06f, 0.05f - k * 0.012f, 0f, c, 0.8f - k * 0.2f)
             }
+            Race.SKARN -> {      // tall and heavy, white fur, tusks, and a coat with the collar up
+                for (s in intArrayOf(-1, 1)) { limb(0f, 0.8f, 0.17f * s, 0.8f, 0.14f, 0.13f, sw * s, 0x5A4A3CL); box(0.05f, 0.06f, 0.17f * s, 0.17f, 0.06f, 0.11f, 0f, 0x3A2E26L); limb(0f, 1.6f, 0.42f * s, 0.86f, 0.12f, 0.12f, -sw * 0.7f * s, skin); box(0f, 1.62f, 0.4f * s, 0.18f, 0.14f, 0.15f, 0.1f, shade(alt, 1.1f)) }
+                box(0f, 1.22f, 0f, 0.24f, 0.46f, 0.34f, 0f, alt); box(0.05f, 1.05f, 0f, 0.21f, 0.07f, 0.345f, 0f, 0x3A2E26L); box(-0.05f, 1.72f, 0f, 0.25f, 0.11f, 0.32f, 0f, 0xF2F4F8L)
+                box(0.04f, 1.95f + idle, 0f, 0.18f, 0.18f, 0.19f, 0f, skin); box(0.2f, 1.88f + idle, 0f, 0.09f, 0.08f, 0.13f, 0f, shade(skin, 0.86f)); for (s in intArrayOf(-1, 1)) { box(0.3f, 1.86f + idle, 0.1f * s, 0.035f, 0.1f, 0.03f, 0.35f, 0xF8F0DCL); box(0.225f, 2.02f + idle, 0.08f * s, 0.012f, 0.03f, 0.03f, 0f, 0x2A5A8AL); box(-0.02f, 2.12f + idle, 0.17f * s, 0.05f, 0.07f, 0.04f, 0f, shade(skin, 0.9f)) }
+                if (look % 3 == 0) for (k in 0 until 3) box(0.12f + k * 0.01f, 1.72f - k * 0.1f + idle, 0f, 0.05f, 0.06f, 0.1f - k * 0.025f, 0.2f, 0xE8ECF2L)
+            }
+            Race.KESH -> {      // small, wrapped against the dust, and mostly ears
+                for (s in intArrayOf(-1, 1)) { limb(0f, 0.42f, 0.09f * s, 0.42f, 0.06f, 0.06f, sw * s, shade(skin, 0.75f)); limb(0f, 0.95f, 0.2f * s, 0.44f, 0.045f, 0.045f, -sw * s, skin) }
+                box(0f, 0.68f, 0f, 0.16f, 0.32f, 0.19f, 0f, alt); box(-0.03f, 0.45f, 0f, 0.2f, 0.1f, 0.23f, 0f, shade(alt, 0.85f)); box(0.02f, 0.98f, 0f, 0.17f, 0.06f, 0.18f, 0f, trim); box(-0.17f, 0.85f, 0.1f, 0.03f, 0.22f, 0.05f, -0.15f + sin(t * 2f) * 0.1f, trim)
+                box(0.02f, 1.18f + idle, 0f, 0.14f, 0.13f, 0.14f, 0f, skin); box(0.16f, 1.13f + idle, 0f, 0.06f, 0.05f, 0.06f, 0f, shade(skin, 1.1f)); box(0.22f, 1.14f + idle, 0f, 0.015f, 0.02f, 0.025f, 0f, 0x2A1A14L)
+                for (s in intArrayOf(-1, 1)) { val tw = if (sin(t * 0.9f + look + s) > 0.93f) 0.25f else 0f; for (k in 0 until 3) box(-0.02f - k * 0.05f - tw * k * 0.2f, 1.34f + k * 0.13f + idle, (0.1f + k * 0.06f) * s, 0.025f, 0.09f, 0.075f - k * 0.018f, 0.25f, if (k == 1) 0xE8B8A0L else skin); box(0.155f, 1.22f + idle, 0.075f * s, 0.012f, 0.045f, 0.035f, 0f, 0x1A1210L); box(0.165f, 1.235f + idle, 0.07f * s, 0.008f, 0.014f, 0.012f, 0f, 0xFFFFFFL) }
+            }
+            Race.AUREL -> {      // gold, faceted, and never quite touching the floor
+                val y = 0.08f + sin(t * 1.1f + look % 9) * 0.04f; val gold = shade(skin, 1.05f); val dark = shade(skin, 0.62f)
+                box(0f, 0.5f + y, 0f, 0.12f, 0.3f, 0.12f, 0.785f, dark); box(0f, 0.2f + y, 0f, 0.06f, 0.14f, 0.06f, 0.785f, gold); box(0f, 1.02f + y, 0f, 0.2f, 0.3f, 0.2f, 0f, gold); box(0f, 1.02f + y, 0f, 0.15f, 0.36f, 0.24f, 0f, shade(alt, 1.05f)); box(0f, 1.38f + y, 0f, 0.24f, 0.05f, 0.3f, 0f, dark)
+                for (s in intArrayOf(-1, 1)) { val a = -sw * 0.6f * s; limb(0f, 1.34f + y, 0.36f * s, 0.34f, 0.05f, 0.05f, a, gold); box(sin(a) * 0.2f + 0.05f, 0.82f + y, 0.38f * s, 0.05f, 0.14f, 0.05f, 0.3f, dark); box(0.08f, 0.62f + y, 0.38f * s, 0.05f, 0.05f, 0.05f, t * 0.6f, gold) }
+                box(0f, 1.7f + y, 0f, 0.15f, 0.19f, 0.15f, 0f, gold); box(0f, 1.7f + y, 0f, 0.19f, 0.11f, 0.11f, 0f, shade(gold, 1.12f)); lit { box(0.195f, 1.72f + y, 0f, 0.01f, 0.025f, 0.09f, 0f, trim, 1f); for (k in 0 until 3) { val a = t * 0.7f + k * 2.094f; box(cos(a) * 0.3f, 2.02f + y + sin(t + k) * 0.03f, sin(a) * 0.3f, 0.035f, 0.035f, 0.035f, a, trim, 0.9f) } }
+            }
+            Race.THRENN -> {      // bark, moss and antlers
+                val moss = 0x6A9A48L; for (s in intArrayOf(-1, 1)) { limb(0f, 0.95f, 0.13f * s, 0.95f, 0.07f, 0.07f, sw * s, shade(skin, 0.8f)); box(0.05f, 0.04f, 0.13f * s, 0.14f, 0.035f, 0.1f, 0f, shade(skin, 0.7f)); limb(0f, 1.62f, 0.3f * s, 1.0f, 0.05f, 0.05f, -sw * 0.8f * s, skin); box(0f, 1.62f, 0.27f * s, 0.12f, 0.08f, 0.1f, 0f, moss) }
+                box(0f, 1.28f, 0f, 0.15f, 0.38f, 0.2f, 0f, skin); box(0.03f, 1.08f, 0f, 0.15f, 0.2f, 0.215f, 0f, alt); box(0.15f, 1.36f, 0.05f, 0.01f, 0.18f, 0.02f, 0.2f, shade(skin, 0.6f)); box(-0.1f, 1.42f, 0f, 0.09f, 0.2f, 0.19f, 0f, moss)
+                box(0.02f, 1.86f + idle, 0f, 0.13f, 0.19f, 0.13f, 0f, skin); box(0.12f, 1.75f + idle, 0f, 0.03f, 0.13f, 0.07f, 0.1f, moss); lit { for (s in intArrayOf(-1, 1)) box(0.155f, 1.92f + idle, 0.055f * s, 0.01f, 0.025f, 0.03f, 0f, 0xD8F08AL, 0.9f) }
+                for (s in intArrayOf(-1, 1)) { box(-0.02f, 2.14f + idle, 0.13f * s, 0.025f, 0.13f, 0.025f, -0.1f, 0xA08A60L); box(-0.05f, 2.3f + idle, 0.21f * s, 0.022f, 0.12f, 0.022f, -0.3f, 0xA08A60L); box(0.07f, 2.26f + idle, 0.17f * s, 0.09f, 0.02f, 0.02f, 0.5f, 0xA08A60L); if (look % 2 == 0) box(-0.08f, 2.43f + idle, 0.23f * s, 0.05f, 0.04f, 0.05f, 0f, if (look % 3 == 0) 0xE89AB8L else trim) }
+            }
+            Race.VASK -> {      // four arms and a helmet that's never been seen off
+                val plate = shade(alt, 0.75f); for (s in intArrayOf(-1, 1)) { limb(0f, 0.86f, 0.14f * s, 0.86f, 0.1f, 0.1f, sw * s, 0x3A2420L); box(0.05f, 0.05f, 0.14f * s, 0.16f, 0.05f, 0.09f, 0f, 0x2A1C1AL); limb(0f, 1.5f, 0.32f * s, 0.7f, 0.075f, 0.075f, -sw * 0.8f * s, skin); limb(0.03f, 1.18f, 0.27f * s, 0.56f, 0.06f, 0.06f, sw * 0.6f * s - 0.35f, shade(skin, 0.88f)); box(0f, 1.56f, 0.32f * s, 0.14f, 0.09f, 0.12f, 0f, trim) }
+                box(0f, 1.2f, 0f, 0.18f, 0.36f, 0.24f, 0f, plate); box(0.17f, 1.28f, 0f, 0.03f, 0.2f, 0.15f, 0f, trim); box(0f, 0.88f, 0f, 0.19f, 0.06f, 0.25f, 0f, 0x2A1C1AL)
+                box(0f, 1.78f + idle, 0f, 0.17f, 0.17f, 0.16f, 0f, 0x4A4648L); box(0.15f, 1.7f + idle, 0f, 0.06f, 0.09f, 0.1f, 0f, 0x35323AL); box(-0.02f, 1.98f + idle, 0f, 0.15f, 0.07f, 0.035f, 0f, trim); lit { box(0.175f, 1.81f + idle, 0f, 0.01f, 0.022f, 0.11f, 0f, 0xFF7A3AL, 0.95f) }
+            }
+            Race.ORRIN -> {      // people, near enough: sea-boots, a long coat, and a knitted cap
+                val face = shade(longArrayOf(0xE0B898L, 0xB88860L, 0x8A5E40L, 0xF0D0B4L, 0x6A4630L)[(look shr 4) % 5], 1f); val hair = longArrayOf(0x3A2A1EL, 0x8A5A2AL, 0xC8B8A0L, 0x1E1A1CL, 0x9A3A22L)[(look shr 6) % 5]
+                for (s in intArrayOf(-1, 1)) { limb(0f, 0.8f, 0.11f * s, 0.8f, 0.08f, 0.08f, sw * s, 0x3A4048L); box(0.03f, 0.16f, 0.11f * s, 0.11f, 0.16f, 0.09f, sw * 0.3f * s, 0x2A2622L); limb(0f, 1.42f, 0.27f * s, 0.62f, 0.065f, 0.065f, -sw * 0.9f * s, alt) }
+                box(0f, 1.1f, 0f, 0.15f, 0.34f, 0.21f, 0f, alt); box(-0.03f, 0.74f, 0f, 0.16f, 0.12f, 0.22f, 0f, shade(alt, 0.85f)); box(0.15f, 1.12f, 0f, 0.01f, 0.28f, 0.03f, 0f, 0xE8D8A8L); box(0f, 1.42f, 0f, 0.13f, 0.05f, 0.14f, 0f, trim)
+                box(0.01f, 1.62f + idle, 0f, 0.14f, 0.15f, 0.13f, 0f, face); box(-0.05f, 1.64f + idle, 0f, 0.11f, 0.15f, 0.145f, 0f, hair); box(0f, 1.78f + idle, 0f, 0.15f, 0.06f, 0.145f, 0f, if (look % 3 == 0) trim else shade(alt, 1.2f)); if (look % 5 == 1) box(0.1f, 1.52f + idle, 0f, 0.06f, 0.08f, 0.11f, 0f, hair)
+                for (s in intArrayOf(-1, 1)) box(0.152f, 1.65f + idle, 0.055f * s, 0.008f, 0.022f, 0.018f, 0f, 0x1A1A20L)
+            }
         }
         if (m.attend > 0f || m.npc?.following == true) return
+    }
+
+    /** What they carry when they've come to fight, whoever they are: something long, something flat, and the colors. */
+    fun arms(m: Mob, race: Race, modern: Boolean) {
+        val coat = if (m.coat >= 0) m.coat else race.trim; val r = m.attackAnim; val top = when (race) { Race.KESH, Race.MYCELLE -> 0.78f; Race.SKARN, Race.SELENAI, Race.THRENN -> 1.18f; else -> 1f }; val wide = if (race == Race.GRUMM || race == Race.SKARN) 0.62f else 0.4f
+        if (modern || m.archer && race != Race.KESH) { box(0.42f, 1.18f * top, wide * 0.5f, 0.38f, 0.045f, 0.05f, 0f, 0x2A2E38L); lit { box(0.8f, 1.18f * top, wide * 0.5f, 0.03f, 0.03f, 0.03f, 0f, coat, 1f) } }
+        else { val a = -0.15f - r * 0.9f; box(0.3f + r * 0.5f, 1.15f * top, wide, 0.03f, 1.0f * top, 0.03f, a, 0x6A4A2AL); box(0.3f + r * 1.2f + sin(-a) * 1.05f, (1.15f + cos(a) * 1.05f) * top, wide, 0.04f, 0.14f, 0.05f, a, 0xD8DCE0L); box(0.3f, 0.98f * top, -wide, 0.035f, 0.28f * top, 0.22f, 0f, coat); box(0.34f, 0.98f * top, -wide, 0.02f, 0.08f, 0.07f, 0f, race.trim) }
+        if (m.champion) { box(-0.22f, 1.75f, 0f, 0.025f, 1.0f, 0.025f, 0f, 0x6A4A2AL); val t = now(); for (k in 0 until 4) box(-0.44f - k * 0.2f, 2.5f + sin(t * 4f - k * 0.8f) * 0.05f, 0f, 0.11f, 0.24f, 0.02f, 0f, if (k % 2 == 0) coat else race.trim) }
     }
 
     // ------------------------------------------------------------------ animals nobody has named yet (the game does it for you)

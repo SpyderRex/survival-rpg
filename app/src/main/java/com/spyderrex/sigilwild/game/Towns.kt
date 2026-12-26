@@ -159,7 +159,7 @@ class Towns(private val g: Game) {
         tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() ?: g.frontier.news() }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() ?: g.frontier.news() ?: g.peoples.news() }
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */

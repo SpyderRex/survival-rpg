@@ -148,6 +148,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var little: Little? = null
     /** In a battle: 1 on your side, 2 against you, 3 on their way home. Whose colors, a helmet or not, and how hard they hit. */
     var side = 0; var coat = -1L; var helm = false; var power = 0f
+    /** Which of the peoples of the sky it's one of, when it's in arms. */
+    var kin: com.spyderrex.sigilwild.engine.Race? = null
     /** Somebody other than you that it's fighting. */
     var target: Mob? = null; var pickT = 0f
     /** The big ones' tricks: what it's about to do, and for how long it's doing it. */

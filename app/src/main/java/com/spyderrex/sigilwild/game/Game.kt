@@ -139,7 +139,7 @@ class Game(val homeSeed: Int) {
     val wits = Wits(this)
     /** The worse things out there, and the other powers of the land. */
     val foes = Foes(this)
-    val realms = Realms(this)
+    val realms = Realms(this); val peoples = Peoples(this)
     /** The war for the sky, and the gates between worlds. */
     val stars = StarWar(this)
     /** What your people dig up, dam, burn and build with; and who else wants it. */
@@ -533,6 +533,7 @@ class Game(val homeSeed: Int) {
         val sp = world.gen.spawnPoint()
         player.x = sp[0] + 0.5f; player.y = sp[1].toFloat() + 0.5f; player.z = sp[2] + 0.5f
         spawnX = player.x; spawnY = player.y; spawnZ = player.z
+        stats["peoples"] = 1; com.spyderrex.sigilwild.engine.Cosmos.remember(emptySet())
         // face the home sanctum's stair
         val s = Sanctum.of(seed, 0, 0)!!
         camYaw = atan2((s.shaftZ0 + 2.5f) - player.z, (s.shaftX0 + 2.5f) - player.x)
@@ -614,6 +615,7 @@ class Game(val homeSeed: Int) {
         // what the woken worlds have given you
         s.maxHp += 8f * worlds.healedCount
         s.damage *= 1f + 0.06f * gift(com.spyderrex.sigilwild.engine.WorldKind.EMBER); s.mana += 20f * gift(com.spyderrex.sigilwild.engine.WorldKind.CRYSTAL); s.crit += 0.04f * gift(com.spyderrex.sigilwild.engine.WorldKind.AXIOM)
+        if (peoples.arts.isNotEmpty()) { if (peoples.knows(com.spyderrex.sigilwild.engine.Art.STONEBLOOD)) s.maxHp += 20f; if (peoples.knows(com.spyderrex.sigilwild.engine.Art.WIDEMIND)) s.mana += 25f; if (peoples.knows(com.spyderrex.sigilwild.engine.Art.LANCE) && (s.wclass == WClass.GUN || s.wclass == WClass.BOW || s.wclass == WClass.WAND)) s.damage *= 1.25f }
         if (deep.active) {
             // the Deep's gifts
             s.damage *= 1f + 0.15f * deep.boon(Boon.EMBER); s.armor += 3f * deep.boon(Boon.STONE); s.maxHp += 25f * deep.boon(Boon.THREAD); s.move += 0.07f * deep.boon(Boon.SWIFT)
@@ -711,7 +713,7 @@ class Game(val homeSeed: Int) {
             player.vy -= 28f * dt * worlds.gravity()
             // boots that hold you up for a while
             if (player.onGround) jetT = min(0.85f, jetT + dt * 2f) else if (input.jump && player.vy < 3f && jetT > 0f && equip[Slot.FEET] == I.JUMP_BOOTS && mount == null) { jetT -= dt; player.vy = min(5.2f, player.vy + 62f * dt); player.fallSpeed = 0f; if (rnd.nextFloat() < dt * 40f) particles.add(Particle(player.x + rnd.nextFloat() * 0.4f - 0.2f, player.y, player.z + rnd.nextFloat() * 0.4f - 0.2f, 0f, -4f, 0f, 0.35f, 0xFFFFC060.toInt(), 0.09f, 0f, true)) } else if (input.jump && player.vy < -4.5f && equip[Slot.FEET] == I.JUMP_BOOTS && mount == null) { player.vy = -4.5f; player.fallSpeed = 0f }
-            if ((input.jump || autoJump) && player.onGround) player.vy = (if (mount != null) 10.6f else 9.2f) * (1f + 0.07f * gift(com.spyderrex.sigilwild.engine.WorldKind.ISLES))
+            if ((input.jump || autoJump) && player.onGround) player.vy = (if (mount != null) 10.6f else 9.2f) * (1f + 0.07f * gift(com.spyderrex.sigilwild.engine.WorldKind.ISLES)) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.FEATHERSTEP)) 1.09f else 1f)
         }
         player.vy = player.vy.coerceAtLeast(-40f)
         val wasAir = !player.onGround
@@ -730,7 +732,7 @@ class Game(val homeSeed: Int) {
             }
         }
         if (wasAir && player.onGround && player.fallSpeed > 15f && !player.inWater) {
-            val dmg = ((player.fallSpeed - 15f) * 4.5f).toInt()
+            val dmg = ((player.fallSpeed - 15f) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.FEATHERSTEP)) 2.2f else 4.5f)).toInt()
             if (dmg > 0) { hurt(dmg.toFloat(), "the fall") }
         }
         } else rideBoat(dt, wantX, wantZ, mag)
@@ -763,7 +765,7 @@ class Game(val homeSeed: Int) {
         burst.step(dt)
         sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); camps.step(dt); frontier.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
-        worlds.step(dt)
+        worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
         if (space.active) { publishHud(dt); return }
         folk.step(dt)
@@ -1024,7 +1026,7 @@ class Game(val homeSeed: Int) {
         if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.35f
         // on Peaceful and Gentle, hunger, thirst and cold wear you down but never kill you
         if (starve > 0f) { if (difficulty <= 1 && hp - starve * dt < maxHp * 0.15f) { if (hp > maxHp * 0.15f) hp = maxHp * 0.15f; tip("lowhp", "You are weak from hunger, thirst or cold. Eat, drink, and get warm by a fire or torch.") } else hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold") }
-        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)))
+        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.QUICKMEND)) 2f else 1f))
         if (hasHome && thirst < 100f) for (b in buildings) if (b.plan == Plan.WELL && b.done && dist2(player.x, player.z, b.cx, b.cz) < 30f * 30f) { thirst = min(100f, thirst + dt * 2f); break }
         val mend = gift(com.spyderrex.sigilwild.engine.WorldKind.FUNGAL); if (mend > 0 && hunger > 25f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.35f * mend)
         if (blessT > 0f) { blessT -= dt; hp = min(maxHp.toFloat(), hp + dt * 1.2f) }
@@ -1048,6 +1050,7 @@ class Game(val homeSeed: Int) {
         var dmg = d * (1f - (gs.armor * 0.045f).coerceAtMost(0.7f)) * (1f - (guard * 0.008f).coerceAtMost(0.3f))
         if (perk(Skill.HEAVY, 30)) dmg *= 0.9f
         if (perk(Skill.GUARD, 30)) dmg *= 0.9f
+        if (peoples.knows(com.spyderrex.sigilwild.engine.Art.WARPLATE)) dmg *= 0.9f
         if (melee && equip[Slot.SHIELD] != 0) {
             val chance = gs.block + guard * 0.005f + (if (perk(Skill.GUARD, 10)) 0.1f else 0f)
             if (rnd.nextFloat() < chance) {
@@ -1090,6 +1093,8 @@ class Game(val homeSeed: Int) {
         // never wake somewhere you just died, or underground, or in a pit
         if (dist2(x, z, lastDeathX, lastDeathZ) < 12f * 12f && deathsHere >= 2) { x += 14f; z += 6f }
         var y = if (hasHome) homeY.toFloat() else spawnY
+        // on another world, a base of yours nearer than home (or the ship) is where you'll wake
+        if (worlds.away) peoples.refuge(lastDeathX, lastDeathZ)?.let { b -> if (dist2(b[0], b[2], lastDeathX, lastDeathZ) < dist2(x, z, lastDeathX, lastDeathZ)) { x = b[0]; y = b[1]; z = b[2] } }
         val ix = floor(x).toInt(); val iz = floor(z).toInt()
         if (world.ready(ix, iz) && (y < world.surfaceY(ix, iz) - 1 || Sanctum.near(seed, ix, iz)?.inShaft(ix, iz) == true)) {
             loop@ for (r in 0..12 step 2) for (a in 0 until 8) {
@@ -1209,6 +1214,7 @@ class Game(val homeSeed: Int) {
         if (d.tool != Tool.NONE && held.tool == d.tool) time /= held.speed
         val tierOk = d.tier == 0 || (held.tool == Tool.PICK && held.tier >= d.tier)
         if (!tierOk) time *= 3.5f
+        if (peoples.knows(com.spyderrex.sigilwild.engine.Art.QUICKHANDS)) time *= 0.8f
         mineT += dt / max(0.05f, time)
         if (rnd.nextFloat() < dt * 10) chips(ray.x + 0.5f, ray.y + 0.5f, ray.z + 0.5f, ray.block, 1)
         strikeT -= dt; if (strikeT <= 0f && time > 0.3f) { strikeT = 0.32f; sound(Foley.strike(d.id), ray.x + 0.5f, ray.z + 0.5f, 0.95f) }
@@ -1593,7 +1599,7 @@ class Game(val homeSeed: Int) {
         if (riding != null) return WorldAct("Ashore") { dismount() }
         if (person != null) return WorldAct(if (person.type == MobType.RAVEN) "Letter" else "Talk") { lastTalkT = 0f; talk(person) }
         targetMob?.let { m -> wild.act(m)?.let { return it } }
-        if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
+        if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(peoples.errands.label(x, z, id) ?: gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
         if (skim.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Fly") { skim.board() }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
@@ -1606,7 +1612,7 @@ class Game(val homeSeed: Int) {
             mobs.filter { !it.dead && it.type.person && it.distTo(player) < 3.5f }.minByOrNull { it.distTo(player) }?.let { m -> return WorldAct(if (m.type == MobType.RAVEN) "Letter" else "Talk") { talk(m) } }
             rain.act()?.let { return it }
             wild.near()?.let { return it }
-            nearBlock()?.let { q -> return WorldAct(gateLabel(q[0], q[2], q[3]) ?: blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
+            nearBlock()?.let { q -> return WorldAct(peoples.errands.label(q[0], q[2], q[3]) ?: gateLabel(q[0], q[2], q[3]) ?: blockLabel(q[3]) ?: "Touch") { interact(q[0], q[1], q[2], q[3]) } }
             strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { ride(m) } }
             if (climb.offer()) return WorldAct("Climb\nout") { climb.start() }
         }
@@ -1765,14 +1771,14 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
     private fun desk(x: Int, z: Int) {
         if (frontier.aboard != null && buildingAt(x, z) == null) { frontier.touch(x, z, B.COUNTER); return }
         val b = buildingAt(x, z)
-        when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL, Plan.RIDDLEHALL, Plan.HOSPITAL -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.RIDDLEHALL) wits.hall() else if (b.plan == Plan.HOSPITAL) healers() else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.ALCHEMY, Plan.REFINERY, Plan.FACTORY, Plan.GOLEMWORKS, Plan.SIGNAL, Plan.MUSEUM, Plan.STADIUM, Plan.WEATHERSPIRE, Plan.SKYISLE, Plan.ELEVATOR -> if (!b.done) say("They haven't finished building it.") else works.desk(b); else -> say("Nobody's behind the counter.") }
+        when (b?.plan) { null -> say("Nobody's behind the counter."); Plan.ARMORY, Plan.SHOP, Plan.SCHOOL, Plan.RIDDLEHALL, Plan.HOSPITAL, Plan.EMBASSY -> if (!b.done) say("They haven't finished building it.") else if (b.plan == Plan.RIDDLEHALL) wits.hall() else if (b.plan == Plan.EMBASSY) peoples.embassy() else if (b.plan == Plan.HOSPITAL) healers() else if (b.plan == Plan.ARMORY) army.dialog() else if (b.plan == Plan.SHOP) biz.counter(b) else biz.school(); Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.ALCHEMY, Plan.REFINERY, Plan.FACTORY, Plan.GOLEMWORKS, Plan.SIGNAL, Plan.MUSEUM, Plan.STADIUM, Plan.WEATHERSPIRE, Plan.SKYISLE, Plan.ELEVATOR -> if (!b.done) say("They haven't finished building it.") else works.desk(b); else -> say("Nobody's behind the counter.") }
     }
     /** The House of Healing: no charge, no questions, one biscuit. */
     private fun healers() {
@@ -3499,7 +3505,7 @@ class Game(val homeSeed: Int) {
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
         when (m.type) {
-            MobType.SURVIVOR -> if (n.town == Frontier.TOWN) frontier.talk(m, n) else if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (camps.of(n) != null) camps.talk(m, n) else if (n.recruited) homeDialog(m, n) else if (n.race != null) worlds.nativeDialog(m, n) else survivorDialog(m, n)
+            MobType.SURVIVOR -> if (n.town == Frontier.TOWN) frontier.talk(m, n) else if (n.town != 0L) (if (realms.of(n.town) != null) realms.talk(m, n) else if (works.at(n.town) != null) works.talk(n) else towns.freeTalk(m, n)) else if (m.side == 1 || m.side == 3) say("\"${listOf("Right behind you.", "Where do you want us?", "I've got a good feeling about this. I always have a good feeling. It's a problem.", "After you.")[n.talks % 4]}\"") else if (camps.of(n) != null) camps.talk(m, n) else if (n.recruited) homeDialog(m, n) else if (n.race != null) peoples.talk(m, n) else survivorDialog(m, n)
             MobType.PEDDLER -> peddlerDialog(m, n)
             MobType.RAVEN -> events.letter(m)
             MobType.PILGRIM -> {
@@ -3861,7 +3867,7 @@ class Game(val homeSeed: Int) {
         bump("plan_${p.name}"); needs.finished("plan|${p.ordinal}")
         say("Work begins on the ${p.title.lowercase()}.")
         sound(Sfx.PLACE)
-        if (p == Plan.TENT && !hasHome) { spawnX = planX + 1.5f; spawnY = planY.toFloat(); spawnZ = planZ + 1.5f }
+        if ((p == Plan.TENT || p == Plan.OUTPOST) && !hasHome) { spawnX = planX + 1.5f; spawnY = planY.toFloat(); spawnZ = planZ + 1.5f }
         planMode = null
     }
 
@@ -3924,7 +3930,7 @@ class Game(val homeSeed: Int) {
         val lvl = Settlement.level(this); val st = Shelf(stockpile); val hands = npcs.count { it.trade == Trade.FORAGER || it.trade == Trade.COOK }
         fun n(p: Plan) = buildings.count { it.plan == p && it.done }
         repeat(n(Plan.FARM)) {
-            val mul = when (season) { 0 -> 1.2f; 1 -> 1f; 2 -> 1.4f; else -> 0.4f } * (if (weather == Weather.RAIN) 1.25f else 1f)
+            val mul = when (season) { 0 -> 1.2f; 1 -> 1f; 2 -> 1.4f; else -> 0.4f } * (if (weather == Weather.RAIN) 1.25f else 1f) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.GREENHAND)) 1.5f else 1f)
             st.add(I.WHEAT, ((5 + min(hands, 3) * 2) * mul).toInt().coerceAtLeast(1)); if (season != 3 && rnd.nextBoolean()) st.add(I.DUSKBERRY, 3)
         }
         if (n(Plan.SHRINE) > 0) st.add(I.GLIMMER, 1)
@@ -4130,7 +4136,7 @@ class Game(val homeSeed: Int) {
             if (spell >= 0) (1f - spellCd / Sigil.entries[spell].cooldown).coerceIn(0f, 1f) else 0f, dead, !started,
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text }, "${floor(player.x).toInt()}, ${floor(player.y).toInt()}, ${floor(player.z).toInt()}",
-            if (worlds.away) worlds.tale?.title else currentQuest()?.title, if (worlds.away) worlds.objective()?.let { o -> o.first + (o.second?.let { questTarget = it; "  ·  ${sqrt(dist2(player.x, player.z, it[0], it[1])).toInt()}m ${dirName(it[0] - player.x, it[1] - player.z)}" } ?: "") } ?: "Its Heart is awake. Stay, build, or fly on." else currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
+            if (worlds.away) worlds.tale?.title ?: worlds.planet?.takeIf { peoples.errands.on(it) }?.goal?.title else currentQuest()?.title, if (worlds.away) worlds.objective()?.let { o -> o.first + (o.second?.let { questTarget = it; "  ·  ${sqrt(dist2(player.x, player.z, it[0], it[1])).toInt()}m ${dirName(it[0] - player.x, it[1] - player.z)}" } ?: "") } ?: worlds.planet?.takeIf { peoples.errands.on(it) }?.let { "Done. " + peoples.errands.after(it) } ?: (if (worlds.planet?.kind == com.spyderrex.sigilwild.engine.WorldKind.ORBIT) "" else "Its Heart is awake. Stay, build, or fly on.") else currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
             if (worlds.away) null.also { if (worlds.objective()?.second == null) questTarget = null } else currentQuest()?.pointer?.invoke(this)?.let { pt -> questTarget = pt; "${sqrt(dist2(player.x, player.z, pt[0], pt[1])).toInt()}m ${dirName(pt[0] - player.x, pt[1] - player.z)}" } ?: run { questTarget = null; null },
             tasks.filter { !it.done }.map { t -> "${t.title} (${(stat(t.key) - t.start).coerceIn(0, t.target)}/${t.target})" },
             when (gs.wclass) { WClass.BOW -> "Shoot\nMine"; WClass.WAND -> "Bolt\nMine"; WClass.GUN -> if (hotT > 0f) "Cooling" else "Fire\nMine"; else -> "Strike\nMine" }, tm?.champion == true, skillUps,
@@ -4148,7 +4154,7 @@ class Game(val homeSeed: Int) {
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, love.line() ?: rain.line() ?: events.line(),
             strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing || climb.on, burst.shield.toInt(), party.filter { !army.marching(it) }.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,
-            aloft, sky.callable, if (!aloft) null else if (craft.auto) "Flying itself" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,
+            aloft, sky.callable, if (!aloft) null else if (craft.auto) "Flying to ${craft.toName} ✕" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,
             if (deep.active) Boon.entries.filter { deep.boon(it) > 0 && it != Boon.BLESSING }.joinToString("  ") { it.title + (if (deep.boon(it) > 1) " ×${deep.boon(it)}" else "") }.ifEmpty { null } else null,
             if (space.active) space.hud() else null, if (space.active || deep.active) null else needs.track, if (space.active || needs.trackKey == "wren") null else skyLine(), if (worlds.airless && !space.active) worlds.breath else -1f, voyage.lifting || voyage.landing || rail.riding, skim.callable, rail.line(),
         )

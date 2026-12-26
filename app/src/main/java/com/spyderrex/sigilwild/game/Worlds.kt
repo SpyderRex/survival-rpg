@@ -33,6 +33,8 @@ class WorldNote(val id: Long, val name: String) {
     var colony = ""; var level = -1; var pop = 0; var works = 0
     /** People who have set out for it while you were elsewhere. */
     var newcomers = 0
+    /** How it stands between you and its people, and what's been done here (see Peoples); whether it's been laid out yet; and ground of yours that nothing's to be put on. */
+    val v = IntArray(Peoples.LEN); var laid = false; var keep: List<IntArray> = emptyList()
     val step: Int get() = if (healed) 4 else if (Integer.bitCount(obelisks) < 3) 0 else if (brought == 0) 1 else if (!titan) 2 else 3
 }
 
@@ -62,7 +64,7 @@ class Worlds(private val g: Game) {
     val standing = ConcurrentHashMap<String, Int>()
     val away get() = planet != null
     val here: WorldNote get() = notes.getOrPut(id) { WorldNote(id, planet?.name ?: "Sigilwild").also { it.firstDay = g.day } }
-    val tale: Tale? get() = planet?.let { Tales.of(it.kind) }
+    val tale: Tale? get() = planet?.takeIf { it.stones }?.let { Tales.of(it.kind) }
     val fauna: List<Genome> by object { var k = Long.MIN_VALUE; var v = emptyList<Genome>(); operator fun getValue(t: Any?, p: Any?): List<Genome> { if (k != id) { val s = planet?.seed ?: 1; v = listOf(Genome(s, 0), Genome(s, 1), Genome(s, 2), Genome(s + 5, 0), Genome(s + 5, 2)); k = id }; return v } }
     val healedCount get() = notes.values.count { it.healed }
     private val r get() = g.rnd
@@ -87,6 +89,7 @@ class Worlds(private val g: Game) {
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))
         val f = file(to); val back = f != null && f.exists()
         if (back) try { restore(f!!) } catch (e: Exception) { clear() }
+        g.peoples.arrive()
         g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
         g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
@@ -95,19 +98,20 @@ class Worlds(private val g: Game) {
         n.lastDay = g.day; g.saveRequested = true
         if (!Cosmos.isDeck(to)) { g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new") }
     } }
-    fun noteDown() { val n = here; n.lastDay = g.day; if (g.hasHome) { n.colony = g.townName(); n.level = Settlement.level(g); n.pop = g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }; g.stats["towns_$id"] = g.towns.count; n.works = g.buildings.count { it.done } } else { n.level = -1; n.pop = 0 } }
+    fun noteDown() { val n = here; n.lastDay = g.day; if (g.hasHome) { n.colony = g.townName(); n.level = Settlement.level(g); n.pop = g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }; g.stats["towns_$id"] = g.towns.count; n.works = g.buildings.count { it.done } } else { n.level = -1; n.pop = 0 }; if (id == 0L) g.stats["men_home"] = g.realms.soldiers() }
 
     /** Makes a world the one under your feet (its own land, weather and weight). */
     fun become(p: Planet?) {
         val old = g.world
         planet = p; id = p?.id ?: 0L
         g.seed = p?.seed ?: g.homeSeed
+        if (p != null && p.soc != null || p?.goal != com.spyderrex.sigilwild.engine.Goal.STONES) p?.let { q -> notes[q.id]?.let { g.peoples.dress(q, it) } }
         g.world = World(g.seed, p).also { it.radius = old.radius }
         g.roads.mind(g.world); old.shutdown()
         safe = null; breath = 1f; spawnT = 0f
     }
     /** A save that was made on another world: hand the edits read from it to the right land. */
-    fun adopt(w: Long) { if (w == 0L) return; val p = Cosmos.planet(g.homeSeed, w) ?: return; val e = g.world.edits; val dry = g.world.gen.dryZones.toList(); become(p); g.world.edits.putAll(e); g.world.gen.dryZones.addAll(dry) }
+    fun adopt(w: Long) { if (w == 0L) return; val p = Cosmos.planet(g.homeSeed, w) ?: return; val e = g.world.edits; val dry = g.world.gen.dryZones.toList(); become(p); g.world.edits.putAll(e); g.world.gen.dryZones.addAll(dry); g.peoples.arrive() }
 
     private fun clear() {
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
@@ -185,6 +189,9 @@ class Worlds(private val g: Game) {
         val cur = i.readLong()
         repeat(i.readInt()) { val n = WorldNote(i.readLong(), i.readUTF()); n.lastDay = i.readInt(); n.firstDay = i.readInt(); n.obelisks = i.readInt(); n.brought = i.readInt(); n.titan = i.readBoolean(); n.healed = i.readBoolean(); n.colony = i.readUTF(); n.level = i.readInt(); n.pop = i.readInt(); n.works = i.readInt(); n.newcomers = i.readInt(); notes[n.id] = n }
         repeat(i.readInt()) { val k = i.readUTF(); standing[k] = i.readInt() }
+        // worlds you knew before their people had cities keep who they had, and the lie of their land
+        if (g.stat("peoples") == 0) { g.stats["peoples"] = 1; for (n in notes.values) if (n.id != 0L) g.stats["old_${n.id}"] = 1 } else for (n in notes.values) if (g.stat("old_${n.id}") == 0) n.laid = true
+        Cosmos.remember(notes.keys.filter { g.stat("old_$it") > 0 }.toSet())
         return cur
     }
 
@@ -192,7 +199,7 @@ class Worlds(private val g: Game) {
     /** Breath left in your suit, 0..1, on worlds without air. */
     @Volatile var breath = 1f
     private var safe: FloatArray? = null; private var safeT = 0f; private var burnT = 0f; private var spawnT = 0f; private var chokeT = 0f
-    val airless get() = planet?.air == false && planet?.kind != WorldKind.ORBIT && !g.deep.active
+    val airless get() = planet?.breathable == false && planet?.kind != WorldKind.ORBIT && !g.deep.active
     private fun sheltered(): Boolean {
         val v = g.voyage; if (v.parkedHere && g.dist2(v.x, v.z, g.player.x, g.player.z) < 15f * 15f) return true
         if (g.hasHome && g.dist2(g.homeX + 0.5f, g.homeZ + 0.5f, g.player.x, g.player.z) < g.safeRadius().let { it * it }) return true
@@ -231,28 +238,19 @@ class Worlds(private val g: Game) {
         if (p.kind == WorldKind.ORBIT) return
         if (g.underground && p.kind != WorldKind.ISLES) { cave(); return }
         val pl = g.player
-        // the villagers of the place
-        p.sites.firstOrNull { it.type == Planet.VILLAGE }?.let { v ->
-            val race = p.race!!
-            if (g.dist2(v.x.toFloat(), v.z.toFloat(), pl.x, pl.z) < 46f * 46f && g.world.ready(v.x, v.z)) {
-                val have = g.mobs.count { it.npc?.race == race && it.npc?.recruited == false }
-                if (have < 5) { val rr = Random(p.seed + have * 71 + here.firstDay); val a = r.nextFloat() * 6.283f; val x = v.x + cos(a) * 5f + 0.5f; val z = v.z + sin(a) * 5f + 0.5f; val y = g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f
-                    val n = native(race, rr); g.mobs.add(Mob(MobType.SURVIVOR, x, y, z).also { it.npc = n; it.homeX = v.x + 0.5f; it.homeZ = v.z + 0.5f }) }
-            }
-        }
         val calm = g.mobs.count { it.type == MobType.GRAZER || it.type == MobType.GLIDER }; val foes = g.mobs.count { it.type.hostile }
         val a = r.nextFloat() * 6.283f; val d = 20f + r.nextFloat() * 18f; val x = floor(pl.x + cos(a) * d).toInt(); val z = floor(pl.z + sin(a) * d).toInt()
         if (!g.world.ready(x, z)) return
         val y = top(x, z); if (y < 8) return
         val ground = g.world.get(x, y - 1, z); if (ground == B.LAVA || ground == B.CLOUD) return
         val wet = ground == B.WATER; val f = fauna
-        if (p.sites.any { it.type == Planet.VILLAGE && g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 26f * 26f }) return
+        if (p.sites.any { (it.type == Planet.CITY || it.type == Planet.HAMLET) && g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < (it.r + 6f) * (it.r + 6f) } || g.peoples.base(x.toFloat(), z.toFloat())) return
         if (g.hasHome && g.dist2(x.toFloat(), z.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < g.safeRadius().let { it * it }) return
         val q = r.nextFloat()
         if (q < 0.16f && calm < 12) { val ge = f[1]; repeat(1 + r.nextInt(3)) { g.mobs.add(Mob(MobType.GLIDER, x + r.nextFloat() * 3, y + 2.5f + r.nextFloat() * 3, z + r.nextFloat() * 3).also { it.epithet = ge.name; it.genome = ge }) }; return }
         if (wet || p.kind == WorldKind.DUST && q > 0.6f) return
         if (q < 0.55f) { if (calm < 9) { val ge = if (r.nextFloat() < 0.65f) f[0] else f[3]; repeat(1 + r.nextInt(3)) { g.mobs.add(Mob(MobType.GRAZER, x + 0.5f + it, y.toFloat(), z + 0.5f).also { m -> m.epithet = ge.name; m.genome = ge }) } } }
-        else { val cap = Difficulty.hostileCap[g.difficulty] / (if (here.healed) 2 else 1); val night = g.daylight < 0.3f; if (foes < cap && (night || r.nextFloat() < 0.35f) && d > 24f) { val ge = if (r.nextFloat() < 0.7f) f[2] else f[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger(), champion = g.difficulty > 0 && r.nextFloat() < 0.05f).also { it.epithet = ge.name; it.genome = ge }) } }
+        else { val cap = Difficulty.hostileCap[g.difficulty] / (if (here.healed) (if (p.goal == com.spyderrex.sigilwild.engine.Goal.HUNT && !p.stones) 4 else 2) else 1); val night = g.daylight < 0.3f; if (foes < cap && (night || r.nextFloat() < 0.35f) && d > 24f) { val ge = if (r.nextFloat() < 0.7f) f[2] else f[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger(), champion = g.difficulty > 0 && r.nextFloat() < 0.05f).also { it.epithet = ge.name; it.genome = ge }) } }
     }
     private fun cave() {
         if (g.mobs.count { it.type.hostile } >= min(5, Difficulty.hostileCap[g.difficulty])) return
@@ -263,8 +261,10 @@ class Worlds(private val g: Game) {
     private fun top(x: Int, z: Int): Int { for (y in 90 downTo 4) { val b = g.world.get(x, y, z); if (b < 0) return -1; if (b != B.AIR && (B.solid[b] || b == B.WATER)) return y + 1 }; return -1 }
 
     fun native(race: Race, rr: Random): Npc {
-        val syl = when (race) { Race.SELENAI -> listOf("Ixa", "Sel", "Oru", "Nae", "Vii", "Lio"); Race.GRUMM -> listOf("Bod", "Krug", "Omm", "Dra", "Hod", "Gar"); Race.MYCELLE -> listOf("Pim", "Tup", "Mush", "Oolo", "Bim", "Nup"); Race.COGNI -> listOf("Tock", "Escap", "Fuse", "Verd", "Pend", "Cam"); Race.VESHI -> listOf("Kir", "Sii", "Tchi", "Ruu", "Wen", "Aki"); Race.LUMEN -> listOf("Glow", "Ah", "Hmm", "Lull", "Bright", "Soft") }
-        val e = when (race) { Race.SELENAI -> listOf("ra", "wen", "iel"); Race.GRUMM -> listOf("dun", "ack", "ro"); Race.MYCELLE -> listOf("pin", "kins", "o"); Race.COGNI -> listOf("-Nine", "-Forty", "-Two"); Race.VESHI -> listOf("rik", "aya", "ss"); Race.LUMEN -> listOf("", "er", "ling") }
+        val syl = when (race) { Race.SELENAI -> listOf("Ixa", "Sel", "Oru", "Nae", "Vii", "Lio"); Race.GRUMM -> listOf("Bod", "Krug", "Omm", "Dra", "Hod", "Gar"); Race.MYCELLE -> listOf("Pim", "Tup", "Mush", "Oolo", "Bim", "Nup"); Race.COGNI -> listOf("Tock", "Escap", "Fuse", "Verd", "Pend", "Cam"); Race.VESHI -> listOf("Kir", "Sii", "Tchi", "Ruu", "Wen", "Aki"); Race.LUMEN -> listOf("Glow", "Ah", "Hmm", "Lull", "Bright", "Soft")
+            Race.SKARN -> listOf("Hrolf", "Ygg", "Bersi", "Skadi", "Thok", "Una"); Race.KESH -> listOf("Tiz", "Sef", "Nim", "Rahi", "Zu", "Pasha"); Race.AUREL -> listOf("Prime", "Theta", "Corol", "Axi", "Euclid", "Sum"); Race.THRENN -> listOf("Alder", "Moss", "Rowan", "Fen", "Birk", "Haw"); Race.VASK -> listOf("Drax", "Korr", "Vhen", "Zhul", "Tarn", "Ursk"); Race.ORRIN -> listOf("Maren", "Tolly", "Bess", "Corin", "Isla", "Wick") }
+        val e = when (race) { Race.SELENAI -> listOf("ra", "wen", "iel"); Race.GRUMM -> listOf("dun", "ack", "ro"); Race.MYCELLE -> listOf("pin", "kins", "o"); Race.COGNI -> listOf("-Nine", "-Forty", "-Two"); Race.VESHI -> listOf("rik", "aya", "ss"); Race.LUMEN -> listOf("", "er", "ling")
+            Race.SKARN -> listOf("ssen", "vald", "dottir"); Race.KESH -> listOf("ri", "", "mek"); Race.AUREL -> listOf("-Exact", "-and-a-Half", "us"); Race.THRENN -> listOf("root", "wise", "down"); Race.VASK -> listOf(" the Second", "a", "ok"); Race.ORRIN -> listOf("", " Hale", " Wray") }
         val n = Npc(syl[rr.nextInt(syl.size)] + e[rr.nextInt(e.size)], Trade.entries[rr.nextInt(Trade.entries.size)], ((race.ordinal + 1) shl 24) or rr.nextInt(1 shl 20), 0, 0)
         val w = Tales.asks[race]!!; val (i, k) = w[rr.nextInt(w.size)]; n.wantId = i; n.wantN = k; return n
     }
@@ -277,10 +277,13 @@ class Worlds(private val g: Game) {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         val done = g.stat("gift_${n.name}_$id") > 0
         if (n.wantN > 0 && !done) opts += "Is there anything you need?" to { _ -> g.dialog = Dialog(n.name, "\"${n.wantN} ${I.name(n.wantId)}, if you can spare it. We'd remember it.\"\n\nYou have ${g.inv.count(n.wantId)}.", if (g.inv.count(n.wantId) >= n.wantN) listOf("Here you are" to { _: Game ->
-                g.inv.remove(n.wantId, n.wantN); g.needs.answered(n.name); g.bump("gift_${n.name}_$id"); g.bump("alien_gift"); befriend(race, 2); g.give(I.SILVER, 10 + n.wantN * 3 + f); g.give(if (r.nextBoolean()) I.STARFUEL else I.GLIMMER, 2); g.gainXp(12); g.sound(Sfx.QUEST)
+                g.inv.remove(n.wantId, n.wantN); g.needs.answered(n.name); g.bump("gift_${n.name}_$id"); g.bump("alien_gift"); befriend(race, 2); planet?.let { if (it.race == race) g.peoples.feel(it, 5) }; g.give(I.SILVER, 10 + n.wantN * 3 + f); g.give(if (r.nextBoolean()) I.STARFUEL else I.GLIMMER, 2); g.gainXp(12); g.sound(Sfx.QUEST)
                 g.dialog = Dialog(n.name, "\"You kept your word. That's rarer than star metal out here.\"\n\nThe ${race.folk} think well of you.", listOf("Good" to { _: Game -> g.dialog = null }), col) }, "Not now" to { _: Game -> g.dialog = null }) else listOf("I'll look for some" to { _: Game -> g.dialog = null; g.needs.asked(n, m) }), col) }
         opts += "Trade" to { _ -> trade(n, race) }
-        opts += "Tell me about this world" to { _ -> val t = tale; g.dialog = Dialog(n.name, "\"${planet?.kind?.blurb ?: "It's the one with the good bread."}\"\n\n" + (if (t == null) "" else "\"The old stones remember more than we do. There are three, and then there's the Heart. " + (if (here.healed) "You woke it! We all felt it.\"" else "Nobody's been able to wake it.\"")) + "\n\nThey mark the nearest one on your map.", listOf("Thank you" to { _: Game -> g.dialog = null }), col) }
+ 
+        val pl = planet; if (pl?.soc != null && pl.race == race && !g.peoples.shut(pl)) opts += "Take me to ${pl.soc!!.leader}" to { _ -> g.dialog = null; g.peoples.audience(pl) }
+        if (pl != null && g.peoples.errands.on(pl)) opts += "Tell me about this world" to { _ -> val q = g.peoples.errands.objective(pl); g.dialog = Dialog(n.name, "\"${pl.kind.blurb}\"\n\n" + (if (g.peoples.errands.over(pl)) "\"And you've put it right. We talk about it all the time. It's getting a bit much, honestly.\"" else g.peoples.errands.intro(pl)), listOf("Thank you" to { _: Game -> g.dialog = null; q?.second?.let { g.guideTo(q.first.substringBefore(" ("), it[0], it[1]) } }), col) }
+        else opts += "Tell me about this world" to { _ -> val t = tale; g.dialog = Dialog(n.name, "\"${planet?.kind?.blurb ?: "It's the one with the good bread."}\"\n\n" + (if (t == null) "" else "\"The old stones remember more than we do. There are three, and then there's the Heart. " + (if (here.healed) "You woke it! We all felt it.\"" else "Nobody's been able to wake it.\"")) + "\n\nThey mark the nearest one on your map.", listOf("Thank you" to { _: Game -> g.dialog = null }), col) }
         opts += (if (f >= 3 || done) "Would you come and live with us?" else "(They don't know you well enough to join you yet)") to { _ -> if (f >= 3 || done) {
             if (g.friends() >= g.partyMax()) g.dialog = Dialog(n.name, "\"I would. But look at all of you already! Let someone settle down first, and ask me again.\"\n\n(Your party is full.)", listOf("Fair enough" to { _: Game -> g.dialog = null }), col)
             else { g.needs.answered(n.name); n.recruited = true; n.wantN = 0; n.following = true; n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); g.bump("alien_recruit"); m.dead = true; m.deathT = 0.79f; g.sound(Sfx.QUEST); g.dialog = Dialog(n.name, "\"Yes. Show me everything.\"\n\n${n.name} joins your party. Take them to any world where you've kindled a Hearth, and tell them to go home: they'll settle there. ${n.trade.desc}", listOf("Welcome aboard" to { _: Game -> g.dialog = null }), col) } } else g.dialog = null }
@@ -290,8 +293,10 @@ class Worlds(private val g: Game) {
 
     /** What each people sells, for silver or in kind. The better they know you, the kinder the price. */
     fun trade(n: Npc?, race: Race) {
-        val f = friends(race); fun p(k: Int) = max(1, k - f / 3)
-        val goods = listOf(I.STARFUEL to 6, I.POD_FRUIT to 2, I.HEAL_DRAUGHT to 7) + when (race) { Race.SELENAI -> listOf(B.TELESCOPE to 30, I.STARGLASS to 5, B.CRYSTAL to 4, I.MANA_TONIC to 6); Race.GRUMM -> listOf(I.STEEL to 8, I.STAR_METAL to 12, I.IRON to 4, B.OBSIDIAN to 3); Race.MYCELLE -> listOf(I.STEW to 6, I.BREAD to 3, I.SEEDS to 2, B.CAP_BLUE to 3); Race.COGNI -> listOf(I.BRASS_INGOT to 7, B.GEAR to 5, B.AETHER_LAMP to 12, I.AETHER_LENS to 9); Race.VESHI -> listOf(I.CLOTH to 5, I.FEATHER to 1, I.LEATHER to 4, B.CLOUD to 3); Race.LUMEN -> listOf(I.AETHER to 10, I.GLIMMER to 4, B.SKYGLASS to 6, I.ECHO to 25) }
+        val f = friends(race); val soft = if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.STARTONGUE)) 0.75f else 1f; val e = planet?.takeIf { it.race == race }?.let { g.peoples.era(it) } ?: 3
+        fun p(k: Int) = max(1, ((k - f / 3) * soft).toInt())
+        val goods = listOf(I.STARFUEL to 6, I.POD_FRUIT to 2, I.HEAL_DRAUGHT to 7) + when (race) { Race.SELENAI -> listOf(B.TELESCOPE to 30, I.STARGLASS to 5, B.CRYSTAL to 4, I.MANA_TONIC to 6); Race.GRUMM -> listOf(I.STEEL to 8, I.STAR_METAL to 12, I.IRON to 4, B.OBSIDIAN to 3); Race.MYCELLE -> listOf(I.STEW to 6, I.BREAD to 3, I.SEEDS to 2, B.CAP_BLUE to 3); Race.COGNI -> listOf(I.BRASS_INGOT to 7, B.GEAR to 5, B.AETHER_LAMP to 12, I.AETHER_LENS to 9); Race.VESHI -> listOf(I.CLOTH to 5, I.FEATHER to 1, I.LEATHER to 4, B.CLOUD to 3); Race.LUMEN -> listOf(I.AETHER to 10, I.GLIMMER to 4, B.SKYGLASS to 6, I.ECHO to 25)
+            Race.SKARN -> listOf(I.FUR to 4, I.COOKED_FISH to 2, I.STEEL to 9, B.ICE to 1); Race.KESH -> listOf(I.CLOTH to 4, B.SANDSTONE to 1, I.GLIMMER to 5, B.LANTERN to 4); Race.AUREL -> listOf(B.MARBLE to 1, B.SKYGLASS to 6, I.STARGLASS to 6, B.CLOCK to 20); Race.THRENN -> listOf(I.SEEDS to 1, B.MOONBLOOM to 3, I.HEAL_DRAUGHT to 5, B.PALE_LOG to 1); Race.VASK -> listOf(I.STEEL to 7, B.OBSIDIAN to 2, I.IRON to 3, I.STAR_METAL to 13); Race.ORRIN -> listOf(I.BREAD to 2, B.TIMBER to 2, I.CLOTH to 5, I.COOKED_FISH to 2) } + (if (e >= 5) listOf(I.CIRCUIT to 22, I.STAR_METAL to 11) else if (e <= 1) listOf(I.FIBER to 1, I.HIDE to 2) else emptyList())
         val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val have = g.inv.count(I.SILVER) + (if (g.atCamp()) g.stockpile.count(I.SILVER) else 0)
         for ((id2, c) in goods) { val cost = p(c); opts += ((if (have < cost) "✗ " else "") + "${I.name(id2)}: $cost silver") to { _ -> if (g.inv.count(I.SILVER) >= cost) { g.inv.remove(I.SILVER, cost); g.give(id2, 1); g.sound(Sfx.PICKUP); befriendSlowly(race) } else g.say("Not enough silver in your pack."); trade(n, race) } }
         // they buy what they like
@@ -305,6 +310,8 @@ class Worlds(private val g: Game) {
     // ------------------------------------------------------------------ the story of a world
     /** Handles obelisks, Hearts and old tablets. True if it was one of them. */
     fun interact(x: Int, y: Int, z: Int, bid: Int): Boolean {
+        if (planet == null || g.deep.active) return false; if (g.peoples.errands.interact(x, y, z)) return true
+        if (bid == B.TABLET) { val k = abs(x * 31 + z * 17 + planet!!.seed) % Tales.ruins.size; if (g.stats.put("ruin_$k", 1) == null) { g.gainXp(6); g.bump("ruin_read") }; g.reading = "A tablet, older than the wall around it:\n\n\"${Tales.ruins[k]}\""; return true }
         val p = planet ?: return false; val t = tale ?: return false; val n = here
         when (bid) {
             B.OBELISK, B.OBELISK_LIT -> {
@@ -324,7 +331,6 @@ class Worlds(private val g: Game) {
                     else -> wake(p, t, n, x, y, z)
                 }
             }
-            B.TABLET -> { val k = abs(x * 31 + z * 17 + p.seed) % Tales.ruins.size; if (g.stats.put("ruin_$k", 1) == null) { g.gainXp(6); g.bump("ruin_read") }; g.reading = "A tablet, older than the wall around it:\n\n\"${Tales.ruins[k]}\"" }
             else -> return false
         }
         return true
@@ -346,13 +352,13 @@ class Worlds(private val g: Game) {
             MobType.GRAZER -> { g.give(I.STRANGE_MEAT, 1 + r.nextInt(2)); g.give(I.HIDE, 1); if (r.nextFloat() < 0.4f) g.give(I.FUR, 1); g.gainXp(2) }
             MobType.GLIDER -> { g.give(I.FEATHER, 1 + r.nextInt(2)); if (m.genome?.glow == true) g.give(I.GLIMMER, 1); g.gainXp(1) }
             MobType.STALKER -> { g.give(I.BONE, 1); if (r.nextFloat() < 0.4f) g.give(I.GLIMMER, 1); if (r.nextFloat() < 0.2f) g.give(I.STARFUEL, 1); if (r.nextFloat() < 0.35f) g.give(I.STRANGE_MEAT, 1); g.gainXp(5 + m.level) }
-            MobType.TITAN -> { here.titan = true; g.gainXp(60 + m.level * 6); g.give(I.STAR_METAL, 3); repeat(2) { val (a, b) = Gear.loot(r, 3, 1, 2); g.dropAt(m.x + it, m.y + 0.6f, m.z, a, 1, b) }; g.say("${m.title} kneels, and is still. The Heart is waiting for you."); g.sound(Sfx.VICTORY) }
+            MobType.TITAN -> if (tale == null || m.side == 2) { g.gainXp(60 + m.level * 6); g.give(I.STAR_METAL, 3); repeat(2) { val (a, b) = Gear.loot(r, 3, 1, 2); g.dropAt(m.x + it, m.y + 0.6f, m.z, a, 1, b) } } else { here.titan = true; g.gainXp(60 + m.level * 6); g.give(I.STAR_METAL, 3); repeat(2) { val (a, b) = Gear.loot(r, 3, 1, 2); g.dropAt(m.x + it, m.y + 0.6f, m.z, a, 1, b) }; g.say("${m.title} kneels, and is still. The Heart is waiting for you."); g.sound(Sfx.VICTORY) }
             else -> {}
         }
     }
     fun loot(x: Int, y: Int, z: Int): Inventory? {
         val p = planet ?: return null; val c = Inventory(18); val q = Random(p.seed * 31 + x * 7 + z)
-        val village = p.sites.any { it.type == Planet.VILLAGE && abs(it.x - x) < 18 && abs(it.z - z) < 18 }
+        val st = p.sites.firstOrNull { abs(it.x - x) <= it.r && abs(it.z - z) <= it.r }; val village = st != null && (st.type == Planet.CITY || st.type == Planet.HAMLET); val best = st?.type == Planet.VAULTS || st?.type == Planet.LAIR; if (best) { val (a, b) = Gear.loot(q, min(6, 3 + p.danger / 2), 2, min(4, 2 + p.danger / 4)); c.add(a, 1, b); c.add(I.STAR_METAL, 3 + q.nextInt(4)); c.add(I.AETHER, 3); c.add(I.SILVER, 60 + q.nextInt(80)) }
         c.add(I.SILVER, 6 + q.nextInt(14)); c.add(I.STARFUEL, 1 + q.nextInt(3)); c.add(listOf(I.POD_FRUIT, I.STAR_JAM, I.BREAD).random(q), 2 + q.nextInt(3)); c.add(listOf(I.STARGLASS, I.STAR_METAL, I.AETHER, I.GLIMMER, I.BRASS_INGOT).random(q), 1 + q.nextInt(4))
         if (!village) { val (a, b) = Gear.loot(q, min(3, 1 + p.danger / 2), 1, min(3, p.danger / 3)); c.add(a, 1, b); if (q.nextFloat() < 0.3f) c.add(I.HEAL_DRAUGHT, 2) }
         return c
@@ -361,7 +367,7 @@ class Worlds(private val g: Game) {
     fun heartSpot(): FloatArray? = planet?.sites?.firstOrNull { it.type == Planet.HEART }?.let { floatArrayOf(it.x + 0.5f, it.z + 0.5f) }
     /** What to do on this world, and where. */
     fun objective(): Pair<String, FloatArray?>? {
-        val p = planet ?: return null; val t = tale ?: return null; val n = here
+        val p = planet ?: return null; if (g.peoples.errands.on(p)) return g.peoples.errands.objective(p); val t = tale ?: return null; val n = here
         fun site(ty: Int) = p.sites.filter { it.type == ty }
         val h = site(Planet.HEART).firstOrNull()?.let { floatArrayOf(it.x + 0.5f, it.z + 0.5f) }
         return when (n.step) {
@@ -374,9 +380,9 @@ class Worlds(private val g: Game) {
     }
     fun markers(): List<Game.Place> {
         val p = planet ?: return emptyList(); val n = here; val out = ArrayList<Game.Place>()
-        p.sites.filter { it.type == Planet.OBELISK }.forEachIndexed { i, s -> out.add(Game.Place(if (n.obelisks and (1 shl i) != 0) "Obelisk (awake)" else "Silent obelisk", "▮", s.x + 0.5f, s.z + 0.5f, 0xFF9AD0FF, Game.PlaceKind.SANCTUM)) }
-        p.sites.firstOrNull { it.type == Planet.HEART }?.let { if (Integer.bitCount(n.obelisks) >= 1) out.add(Game.Place("The World's Heart", "❤", it.x + 0.5f, it.z + 0.5f, 0xFFFF7AB0, Game.PlaceKind.CATACOMB)) }
-        p.sites.firstOrNull { it.type == Planet.VILLAGE }?.let { out.add(Game.Place("${p.race!!.folk} village", "⌂", it.x + 0.5f, it.z + 0.5f, 0xFF000000 or p.race.skin, Game.PlaceKind.CACHE)) }
+        g.peoples.places(p, out)
+        if (p.stones) p.sites.filter { it.type == Planet.OBELISK }.forEachIndexed { i, s -> out.add(Game.Place(if (n.obelisks and (1 shl i) != 0) "Obelisk (awake)" else "Silent obelisk", "▮", s.x + 0.5f, s.z + 0.5f, 0xFF9AD0FF, Game.PlaceKind.SANCTUM)) }
+        if (p.stones) p.sites.firstOrNull { it.type == Planet.HEART }?.let { if (Integer.bitCount(n.obelisks) >= 1) out.add(Game.Place("The World's Heart", "❤", it.x + 0.5f, it.z + 0.5f, 0xFFFF7AB0, Game.PlaceKind.CATACOMB)) }
         if (g.voyage.parkedHere) out.add(Game.Place("Your ship", "▲", g.voyage.x, g.voyage.z, 0xFFFFE8A0, Game.PlaceKind.BOAT))
         return out
     }

@@ -44,20 +44,20 @@ import kotlinx.coroutines.delay
 internal fun NowPlaying(vm: GameVM) {
     var id by remember { mutableStateOf(vm.audio.playing) }
     LaunchedEffect(Unit) { while (true) { id = vm.audio.playing; delay(300) } }
-    val t = Tunes.of(id)
+    val t = Tunes.of(id); @Suppress("UNUSED_VARIABLE") val fresh = vm.tick; val where = vm.game?.takeIf { it.score.theme != null && it.score.theme == id }?.score?.spotName
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (t == null) (if (vm.musicVol <= 0.01f) "The music is off." else "A quiet moment between tunes.") else "♪ ${t.title}", color = if (t == null) Dim else Gold, fontSize = 13.sp, maxLines = 1)
-            if (t != null) Text(t.by, color = Dim, fontSize = 11.sp, maxLines = 1)
+            if (t != null) Text(where ?: t.by, color = Dim, fontSize = 11.sp, maxLines = 1)
         }
-        OutlinedButton(onClick = { vm.audio.click(); vm.audio.skipNow() }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(if (t == null) "Play one" else "Another", color = Bone, fontSize = 12.sp) }
+        OutlinedButton(onClick = { vm.audio.click(); vm.audio.skipNow() }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(if (t == null) "Play one" else if (where != null) "Change it" else "Another", color = Bone, fontSize = 12.sp) }
     }
 }
 
 /** Every tune in the game: listen, leave out, and see who made it. */
 @Composable
 internal fun MusicMenu(vm: GameVM) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }; var pick by remember { mutableStateOf<Pair<String, String>?>(null) }
     FullPanel("Music and sounds", onClose = { if (vm.game != null && vm.screen == Screen.PLAY) vm.openMenu(Menu.SETTINGS) else vm.closeMenu() }, head = {
         for ((i, n) in listOf("The music", "Who made it all").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp, modifier = Modifier.clickable { vm.audio.click(); tab = i }.padding(horizontal = 10.dp, vertical = 8.dp))
         Spacer(Modifier.weight(1f))
@@ -65,23 +65,28 @@ internal fun MusicMenu(vm: GameVM) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.width(210.dp).verticalScroll(rememberScrollState())) {
                 NowPlaying(vm)
+                vm.game?.let { g ->
+                    Text("YOUR WORLD'S THEMES", color = Gold, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    for ((k, n) in listOf("w:d" to "Day", "w:n" to "Night")) { val on = pick?.first == k; Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x33E8C46A) else Color(0x14FFFFFF), RoundedCornerShape(6.dp)).clickable { vm.audio.click(); tab = 0; pick = if (on) null else k to "Your world's theme by ${n.lowercase()}" }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Text("$n  ", color = Dim, fontSize = 12.sp); Text(Tunes.of(g.score.chosen(k))?.title ?: (if (k == "w:d") "Medieval: Exploration" else "Midnight Whispers"), color = Bone, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f)); Text(if (on) "Choosing" else "Change", color = Aether, fontSize = 11.sp) } }
+                    Spacer(Modifier.height(6.dp))
+                }
                 Text("Music", color = Bone, fontSize = 13.sp); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
                 Text("Sound effects", color = Bone, fontSize = 13.sp); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
                 Text("Surroundings", color = Bone, fontSize = 13.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
             }
-            if (tab == 0) TuneList(vm) else Thanks()
+            if (tab == 0) TuneList(vm, pick) { pick = null } else Thanks()
         }
     }
 }
 
 @Composable
-private fun TuneList(vm: GameVM) {
+private fun TuneList(vm: GameVM, pick: Pair<String, String>?, done: () -> Unit) {
     var on by remember { mutableStateOf(vm.audio.listening) }; var now by remember { mutableStateOf(vm.audio.playing) }
     LaunchedEffect(Unit) { while (true) { on = vm.audio.listening; now = vm.audio.playing; delay(200) } }
     // each under the first place it plays
     val rows = remember { val seen = HashSet<String>(); val l = ArrayList<Any>(); for (m in Mood.entries) { val t = m.tunes.filter { seen.add(it) }.mapNotNull { Tunes.of(it) }; if (t.isNotEmpty()) { l += m; l.addAll(t) } }; l }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { Text("Tap ▶ to hear one all through. Tap \"In the game\" to leave it out, or put it back.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+        item { Text(if (pick != null) "${pick.second}: tap ▶ to listen, and \"Use this\" to choose." else "Your world has a theme by day and another by night. Every city, planet and star has its own, too. Tap ▶ to hear one all through. Tap \"In the game\" to leave it out, or put it back.", color = if (pick != null) Gold else Dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp)) }
         items(rows) { r ->
             if (r is Mood) Text(r.place.uppercase(), color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
             else if (r is Tune) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (now == r.id) Color(0x22E8C46A) else Color.Transparent, RoundedCornerShape(6.dp)), verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +97,8 @@ private fun TuneList(vm: GameVM) {
                     Text(r.by + (if (also.isEmpty()) "" else "  ·  also: $also"), color = Dim, fontSize = 11.sp, maxLines = 1)
                 }
                 val off = r.id in vm.skipTunes
-                Text(if (off) "Left out" else "In the game", color = if (off) Dim else Color(0xFF9AE8B0), fontSize = 12.sp, modifier = Modifier.clickable { vm.audio.click(); vm.toggleTune(r.id) }.padding(horizontal = 12.dp, vertical = 10.dp))
+                if (pick != null) Text("Use this", color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { vm.audio.click(); if (off) vm.toggleTune(r.id); val k = pick.first; vm.post { it.score.choose(k, r.id) }; done() }.padding(horizontal = 12.dp, vertical = 10.dp))
+                else Text(if (off) "Left out" else "In the game", color = if (off) Dim else Color(0xFF9AE8B0), fontSize = 12.sp, modifier = Modifier.clickable { vm.audio.click(); vm.toggleTune(r.id) }.padding(horizontal = 12.dp, vertical = 10.dp))
             }
         }
     }

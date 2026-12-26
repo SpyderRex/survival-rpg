@@ -27,8 +27,12 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
     var speed = 0f; var bank = 0f; var bob = 0f
     @Volatile var flying = false
     @Volatile var landing = false
-    /** Flying itself to your pin, or home. */
+    /** Flying itself, to your pin, or home. Where it's going is settled when it sets out: a pin that's gone because you've arrived doesn't turn it round. */
     @Volatile var auto = false
+        set(v) { if (v && !field) aim(); field = v && to != null }
+    private var to: FloatArray? = null
+    @Volatile var toName = ""; private set
+    private fun aim() { if (g.hasPin) { to = floatArrayOf(g.pinX, g.pinZ); toName = g.pinName } else { val h = g.towns.main(); to = h?.let { floatArrayOf(it.cx, it.cz) }; toName = h?.name ?: "home" } }
     private var coming = false
     val onWay get() = coming
     private var alt = 0f; private var vx = 0f; private var vz = 0f; private var groundT = 0f; private var ground = 0f; private var hum = 0f
@@ -116,9 +120,9 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
         var dx = 0f; var dz = 0f; var m = mag
         if (mag > 0.1f) { auto = false; if (landing && mag > 0.3f) landing = false; val l = sqrt(wantX * wantX + wantZ * wantZ).coerceAtLeast(0.01f); dx = wantX / l; dz = wantZ / l }
         else if (auto) {
-            val home = g.towns.main(); val tx = if (g.hasPin) g.pinX else home?.cx ?: x; val tz = if (g.hasPin) g.pinZ else home?.cz ?: z
-            val ex = tx - x; val ez = tz - z; val d = sqrt(ex * ex + ez * ez)
-            if (d < 5f) { auto = false; g.say("You're above ${if (g.hasPin) g.pinName else home?.name ?: "home"}. Tap Land to come down.") } else { dx = ex / d; dz = ez / d; m = min(1f, d / (if (ship) 14f else 26f) + (if (ship) 0f else 0.06f)) }
+            if (g.hasPin && to.let { it == null || it[0] != g.pinX || it[1] != g.pinZ }) aim()
+            val t = to ?: floatArrayOf(x, z); val ex = t[0] - x; val ez = t[1] - z; val d = sqrt(ex * ex + ez * ez)
+            if (d < 5f) { auto = false; val n = toName; land(); g.say(if (landing) "Here's $n. Setting you down." else "You're above $n.") } else { dx = ex / d; dz = ez / d; m = min(1f, d / (if (ship) 14f else 26f) + (if (ship) 0f else 0.06f)) }
         } else if (landing && spot != null) { val s = spot!!; val ex = s[0] - x; val ez = s[1] - z; val d = sqrt(ex * ex + ez * ez); if (d < 1.2f) m = 0f else { dx = ex / d; dz = ez / d; m = min(0.8f, d / 12f + 0.08f) } }
         else m = 0f
         val sp = kind.speed * m

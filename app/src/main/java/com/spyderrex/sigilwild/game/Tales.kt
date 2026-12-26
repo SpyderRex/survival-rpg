@@ -85,9 +85,17 @@ object Tales {
         Race.COGNI to listOf("Visitor. Tick. We have kept the kettle at temperature for four hundred and six years. Tock. Tea?", "You are nine minutes early for something. We do not know what. It's very exciting."),
         Race.VESHI to listOf("You came from a place with a floor? The whole way across? Do you get dizzy?", "Look at your feet! Look at them just standing there!"),
         Race.LUMEN to listOf("(It brightens, and you understand it, the way you understand a warm room.) Stay as long as you like.", "(The light leans closer.) You remember the ones who left. You have the same outline."),
+        Race.SKARN to listOf("HA! Look at the size of you! Sit, sit, before the wind has you.", "You fight? You look as if you've lost a few. Good! That's where all the learning is."),
+        Race.KESH to listOf("We heard you yesterday. You hum when you think you're alone. It's a nice tune.", "Not so loud! Oh, you're whispering. That's you whispering. Goodness."),
+        Race.AUREL to listOf("You have arrived. This is within tolerance.", "We estimated a person. Here is a person. How pleasing."),
+        Race.THRENN to listOf("Mm. You walked here. Most do. We came up in the spring.", "Mind the small one by your foot. That's my nephew. He's only just decided to be a tree."),
+        Race.VASK to listOf("State your business. All of it. In order.", "You're out of step. There is no step? There is always a step."),
+        Race.ORRIN to listOf("Morning! Or whatever it is where you've come from. Mind the ropes.", "You've got a look of my cousin about you. She went up to see what the stars were. She said she'd be back for supper."),
     )
     val asks = mapOf(
         Race.SELENAI to listOf(I.STARGLASS to 4, I.GLIMMER to 5, B.MOONBLOOM to 3), Race.GRUMM to listOf(I.COAL to 10, I.IRON to 5, I.STEEL to 2), Race.MYCELLE to listOf(B.MUSHROOM to 8, I.POD_FRUIT to 4, I.BREAD to 3),
         Race.COGNI to listOf(I.BRASS_INGOT to 3, I.IRON to 6, I.GLIMMER to 4), Race.VESHI to listOf(I.FEATHER to 6, I.CLOTH to 3, I.POD_FRUIT to 4), Race.LUMEN to listOf(I.GLIMMER to 6, B.TORCH to 10, I.AETHER to 2),
+        Race.SKARN to listOf(I.FUR to 4, I.COOKED_FISH to 5, I.HIDE to 6), Race.KESH to listOf(I.CLOTH to 3, I.SKIN_FULL to 1, I.SEEDS to 6), Race.AUREL to listOf(I.GLIMMER to 6, B.GLASS to 8, I.STARGLASS to 3),
+        Race.THRENN to listOf(I.SEEDS to 8, B.DIRT to 20, B.FLOWER_RED to 4), Race.VASK to listOf(I.IRON to 6, I.LEATHER to 4, I.STEEL to 2), Race.ORRIN to listOf(I.RAW_FISH to 5, B.PLANKS to 16, I.BREAD to 3),
     )
 }

@@ -28,17 +28,19 @@ class World(val seed: Int, val planet: Planet? = null) {
     private val pending = ConcurrentHashMap.newKeySet<Long>()
     private val seq = AtomicLong()
 
-    private inner class Job(val key: Long, val mesh: Boolean, val urgent: Boolean, val look: Boolean = false) : Comparable<Job>, Runnable {
+    private inner class Job(val key: Long, val mesh: Boolean, val urgent: Boolean, val look: Boolean = false, val again: Boolean = false) : Comparable<Job>, Runnable {
         val order = seq.incrementAndGet()
         fun dist(): Int { val dx = Chunk.keyX(key) - focusCx; val dz = Chunk.keyZ(key) - focusCz; return dx * dx + dz * dz }
         override fun compareTo(other: Job): Int {
             if (look != other.look) return if (look) -1 else 1
             if (urgent != other.urgent) return if (urgent) -1 else 1
+            if (again != other.again) return if (again) -1 else 1
             val d = dist().compareTo(other.dist())
             return if (d != 0) d else order.compareTo(other.order)
         }
         override fun run() {
             if (look) { try { lookAround(focusCx, focusCz, radius) } catch (e: Throwable) { lastError = e } finally { looking.set(false) }; return }
+            if (again) { try { doAgain(key) } catch (e: Throwable) { lastError = e } finally { redoing.remove(key) }; return }
             try {
                 if (mesh) doMesh(key) else doGenerate(key)
             } catch (e: Throwable) {
@@ -116,6 +118,26 @@ class World(val seed: Int, val planet: Planet? = null) {
         chunks[key] = c; near.set(slot(c.cx, c.cz), c)
         // neighbors that were waiting on this one can now mesh
         for (dz in -1..1) for (dx in -1..1) chunk(c.cx + dx, c.cz + dz)?.let { if (it.generated) it.lightDirty++ }
+    }
+
+    private val redoing = ConcurrentHashMap.newKeySet<Long>()
+    /** Something in the plan of this land has changed (a city has grown, a sea's come in): lays it out afresh, wherever it's loaded, and puts back everything you've done to it. */
+    fun regen(x: Int, z: Int, r: Int) {
+        for ((key, c) in chunks) { val ox = c.cx * 16 + 8 - x; val oz = c.cz * 16 + 8 - z; if (kotlin.math.abs(ox) > r + 8 || kotlin.math.abs(oz) > r + 8) continue
+            if (redoing.add(key)) try { pool.execute(Job(key, false, false, false, true)) } catch (_: Exception) { redoing.remove(key) } }
+    }
+    val settling get() = redoing.isNotEmpty()
+    private fun doAgain(key: Long) {
+        val old = chunks[key] ?: return; if (!old.generated) return
+        val c = Chunk(old.cx, old.cz); gen.generate(c)
+        edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
+        c.version = old.version + 1; c.lightDirty = old.lightDirty; c.generated = true
+        if (chunks[key] !== old) return
+        chunks[key] = c; near.compareAndSet(slot(c.cx, c.cz), old, c)
+        // anything done to the old one in the meantime
+        edits[key]?.let { m -> var any = false; for ((i, b) in m) if (c.blocks[i] != b) { c.blocks[i] = b; any = true }; if (any) { c.recomputeHeights(); c.version++ } }
+        for (dz in -1..1) for (dx in -1..1) chunk(c.cx + dx, c.cz + dz)?.let { if (it.generated) it.lightDirty++ }
+        requestMesh(c, false)
     }
 
     private fun doMesh(key: Long) {
