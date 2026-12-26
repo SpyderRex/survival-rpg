@@ -287,6 +287,8 @@ private fun PlayLayer(vm: GameVM) {
                         hud.callName?.let { nm -> Pill("Call $nm", Color(0xFF9AC8E8)) { vm.audio.click(); vm.post { it.callStrider() } } }
                         if (hud.shipCall) Pill(if (hud.skimCall) "Airship" else "Call ship", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sky.call() } }
                         if (hud.skimCall) Pill("Skimmer", Color(0xFF9AE8F0)) { vm.audio.click(); vm.post { it.skim.call() } }
+                        if (hud.subCall) Pill(if (g.sea.sub.skin == 1) "Whale" else "Call sub", Color(0xFF7AE0F0)) { vm.audio.click(); vm.post { it.sea.call() } }
+                        if (hud.sailCall) Pill("Sail", Color(0xFFE8D8A0)) { vm.audio.click(); vm.post { it.sea.port.call() } }
                         val z = vm.camZoom
                         Pill(if (z < 0.12f) "◎ Near" else if (z < 0.6f) "◎ High" else "◎ Far", Gold) { vm.audio.click(); vm.setZoom(if (z < 0.12f) 0.4f else if (z < 0.6f) 0.85f else 0f) }
                     }
@@ -296,8 +298,9 @@ private fun PlayLayer(vm: GameVM) {
             }
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = if (vm.quickOpen) 92.dp else 62.dp))
+        hud.sea?.let { SeaGauge(it, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (hud.areaText != null || hud.bossName != null) 84.dp else 34.dp)) }
         if (!hud.riding) Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
-        if (hud.planTitle == null && !hud.riding) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
+        if (hud.planTitle == null && !hud.riding && (hud.sea == null || hud.sea.kind == 0)) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
         hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (hud.bossName != null) 58.dp else 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             hud.bossName?.let { bn ->
@@ -537,7 +540,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
     val r = 3   // chunks each way
     val bmp = remember(vm.tick / 5) {
         val w = (2 * r + 1) * 16
-        val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
+        val pcx = floor(g.mapX / 16f).toInt(); val pcz = floor(g.mapZ / 16f).toInt()
         val px = IntArray(w * w) { 0xFF0A0C10.toInt() }
         for (dz in -r..r) for (dx in -r..r) {
             val cols = g.mapColors[Chunk.key(pcx + dx, pcz + dz)] ?: continue
@@ -546,7 +549,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
         }
         Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    val under = g.underground
+    val under = g.underground && g.sea.layer == 0; val mdx = g.mapX - g.player.x; val mdz = g.mapZ - g.player.z
     val near = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).filter { it.kind == Game.PlaceKind.STATION || it.kind == Game.PlaceKind.BUILDING || it.kind == Game.PlaceKind.BOAT || it.kind == Game.PlaceKind.MARK || it.kind == Game.PlaceKind.CATACOMB } }
     val ubmp = if (under) remember(vm.tick / 3) { undergroundBitmap(g, 20) } else null
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -555,25 +558,25 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
             else Canvas(Modifier.fillMaxSize().clipToBounds()) {
                 val w = (2 * r + 1) * 16f
                 val s = size.width / 72f          // show 72 blocks across, centered on you
-                val pcx = floor(g.player.x / 16f).toInt(); val pcz = floor(g.player.z / 16f).toInt()
+                val pcx = floor(g.mapX / 16f).toInt(); val pcz = floor(g.mapZ / 16f).toInt()
                 val ox = (pcx - r) * 16f; val oz = (pcz - r) * 16f
-                val cx = (g.player.x - ox) * s; val cz = (g.player.z - oz) * s
+                val cx = (g.mapX - ox) * s; val cz = (g.mapZ - oz) * s
                 val shift = Offset(size.width / 2 - cx, size.height / 2 - cz)
                 drawImage(bmp, dstOffset = IntOffset(shift.x.toInt(), shift.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((w * s).toInt(), (w * s).toInt()), filterQuality = FilterQuality.None)
                 fun mark(wx: Float, wz: Float, col: Color, rad: Float) {
                     val o = Offset((wx - ox) * s + shift.x, (wz - oz) * s + shift.y)
                     if (o.x in 0f..size.width && o.y in 0f..size.height) { drawCircle(Color.Black, rad + 2f, o); drawCircle(col, rad, o) }
                 }
-                val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
+                val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
                 for (dz in -1..1) for (dx in -1..1) { val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue; mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
-                val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
+                val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
                 for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
                 for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
-                g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.player.x, h.cz - g.player.z, Color(0xFFFF9A40)) }
-                g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.player.x, qt[1] - g.player.z, Gold) }
-                if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.player.x, g.pinZ - g.player.z, Color(0xFF5AE0F0)) }
-                for (m in g.mobs) if (!m.dead && m.type.person) { val dear = g.love.close(m.npc); mark(m.x, m.z, if (dear) Color(0xFFFF7A9A) else if (m.type == com.spyderrex.sigilwild.game.MobType.SURVIVOR && m.npc?.recruited == false && m.npc?.town == 0L && m.side == 0) Color(0xFFFFC850) else Color(0xFF9AE08A), if (dear) 4f else 3f) }
-                for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x, m.z, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
+                g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.mapX, h.cz - g.mapZ, Color(0xFFFF9A40)) }
+                g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.mapX, qt[1] - g.mapZ, Gold) }
+                if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.mapX, g.pinZ - g.mapZ, Color(0xFF5AE0F0)) }
+                for (m in g.mobs) if (!m.dead && m.type.person) { val dear = g.love.close(m.npc); mark(m.x + mdx, m.z + mdz, if (dear) Color(0xFFFF7A9A) else if (m.type == com.spyderrex.sigilwild.game.MobType.SURVIVOR && m.npc?.recruited == false && m.npc?.town == 0L && m.side == 0) Color(0xFFFFC850) else Color(0xFF9AE08A), if (dear) 4f else 3f) }
+                for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x + mdx, m.z + mdz, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
                 val c = Offset(size.width / 2, size.height / 2); val a = g.camYaw
                 drawCircle(Color.Black, 6f, c); drawCircle(Color.White, 4f, c)
                 drawLine(Color.White, c, c + Offset(cos(a) * 12f, sin(a) * 12f), 2.5f)
@@ -647,6 +650,19 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             if (use != null) HoldButton(use, 64, Color(0xFF4A8A3A), onDown = { g.input.taps.add("use") })
             else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape).pointerInput(Unit) { detectTapGestures { } })      // a late tap lands here, not on the world behind it
         }
+        val sea = h.sea
+        if (sea != null && sea.kind != 0) {
+            if (sea.kind == 1) {
+                at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF2A7A9A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
+                at(198, 80, 64) { HoldButton("Sink", 64, Color(0xFF1E4A7A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
+                at(44, 122, 50) { HoldButton(if (sea.lamps) "Lamps\noff" else "Lamps", 50, if (sea.lamps) Color(0xFF9A8A3A) else Color(0xFF3A3A44), small = true, onDown = { vm.audio.click(); vm.post { it.sea.sub.lamps = !it.sea.sub.lamps } }) }
+                at(44, 176, 50) { HoldButton("Sonar", 50, Color(0xFF2A6A6A), small = true, onDown = { vm.post { it.sea.sonar() } }) }
+            } else {
+                if (sea.dive) at(138, 34, 64) { HoldButton("Dive", 64, Color(0xFF1E4A7A), onDown = { vm.post { it.sea.port.dive() } }) }
+                sea.auto?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Sailing")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.sea.port.goto(it.hasPin) } } } }
+            }
+            return@Box
+        }
         if (h.flying) {
             at(138, 34, 64) { HoldButton("Rise", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
             at(192, 84, 58) { HoldButton("Sink", 58, Color(0xFF4A4A6A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
@@ -654,7 +670,8 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             return@Box
         }
         at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
-        at(188, 92, 54) { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
+        if (sea != null) at(188, 92, 58) { HoldButton("Dive", 58, Color(0xFF1E4A7A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
+        else at(188, 92, 54) { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
         // what's in your hand has a button of its own, only while you hold something
         h.item?.let { hand -> at(206, 32, 60) { HandButton(vm, g, hand) } }
         h.spell?.let { sp ->
@@ -1197,7 +1214,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1252,6 +1269,7 @@ private fun JournalMenu(vm: GameVM) {
                 14 -> WorksTab(vm, g)
                 15 -> SpaceTab(vm, g)
                 16 -> PeoplesTab(vm, g)
+                17 -> SeaTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1311,7 +1329,7 @@ private fun MapMenu(vm: GameVM) {
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
     if (g.underground) { UndergroundMapMenu(vm, g); return }
-    val places = remember(vm.tick / 20) { val px = g.player.x; val pz = g.player.z; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
+    val places = remember(vm.tick / 20) { val px = g.mapX; val pz = g.mapZ; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
     FullPanel(g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }) {
@@ -1323,12 +1341,12 @@ private fun MapMenu(vm: GameVM) {
                     onTap = { o ->
                         // tap an icon to pick that place
                         var best: Game.Place? = null; var bd = (28.dp.toPx()) * (28.dp.toPx())
-                        for (pl in places) { val sx = (pl.x - g.player.x - pan.x) * zoom + size.width / 2 - o.x; val sz = (pl.z - g.player.z - pan.y) * zoom + size.height / 2 - o.y; val d = sx * sx + sz * sz; if (d < bd) { bd = d; best = pl } }
+                        for (pl in places) { val sx = (pl.x - g.mapX - pan.x) * zoom + size.width / 2 - o.x; val sz = (pl.z - g.mapZ - pan.y) * zoom + size.height / 2 - o.y; val d = sx * sx + sz * sz; if (d < bd) { bd = d; best = pl } }
                         selected = best
                     },
-                    onLongPress = { o -> val wx = g.player.x + pan.x + (o.x - size.width / 2) / zoom; val wz = g.player.z + pan.y + (o.y - size.height / 2) / zoom; vm.post { it.guideTo("your pin", wx, wz) } }) }) {
+                    onLongPress = { o -> val wx = g.mapX + pan.x + (o.x - size.width / 2) / zoom; val wz = g.mapZ + pan.y + (o.y - size.height / 2) / zoom; vm.post { it.guideTo("your pin", wx, wz) } }) }) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val cxw = g.player.x + pan.x; val czw = g.player.z + pan.y
+                    val cxw = g.mapX + pan.x; val czw = g.mapZ + pan.y
                     fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
                     if (img != null) {
                         val o = scr(img.minX.toFloat(), img.minZ.toFloat())
@@ -1339,13 +1357,13 @@ private fun MapMenu(vm: GameVM) {
                     if (!g.worlds.away) for (r in g.roads.all) { val st = if (r.street) 5 else 7; var i = st; val n = r.laid; val col = if (r.street) Color(0xFFB8AC94) else Color(0xFFE8D8B0); val wd = maxOf(if (r.street) 1.5f else 3f, (r.wide * 2 + 1) * zoom * 0.8f)
                         while (i < n) { val a = scr(r.x(i - st) + 0.5f, r.z(i - st) + 0.5f); val e = scr(r.x(i) + 0.5f, r.z(i) + 0.5f); if (a.x > -200f && a.x < size.width + 200f && a.y > -200f && a.y < size.height + 200f) drawLine(col, a, e, wd); i += st } }
                     // sanctums seen
-                    val rx = Sanctum.regionOf(g.player.x.toInt()); val rz = Sanctum.regionOf(g.player.z.toInt())
+                    val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
                     for (dz in -8..8) for (dx in -8..8) {
                         val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
                         if (!g.mapColors.containsKey(Chunk.key(Math.floorDiv(sn.shaftX0, 16), Math.floorDiv(sn.shaftZ0, 16)))) continue
                         mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 7f)
                     }
-                    val ccx = Math.floorDiv(g.player.x.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.player.z.toInt(), Caches.CELL)
+                    val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
                     for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
                     for (b in g.towns.buildings()) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     // everything you built or found, with its name when there's room
@@ -1365,8 +1383,8 @@ private fun MapMenu(vm: GameVM) {
                         }
                     }
                     selected?.let { val o = scr(it.x, it.z); drawCircle(Color.White, 17f, o, style = Stroke(3f)) }
-                    if (g.hasPin) { val o = scr(g.pinX, g.pinZ); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFF5AE0F0), 6.5f, o); drawLine(Color(0x885AE0F0), scr(g.player.x, g.player.z), o, 3f) }
-                    val p = scr(g.player.x, g.player.z); val a = g.camYaw
+                    if (g.hasPin) { val o = scr(g.pinX, g.pinZ); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFF5AE0F0), 6.5f, o); drawLine(Color(0x885AE0F0), scr(g.mapX, g.mapZ), o, 3f) }
+                    val p = scr(g.mapX, g.mapZ); val a = g.camYaw
                     drawCircle(Color.Black, 9f, p); drawCircle(Color.White, 6f, p)
                     drawLine(Color.White, p, p + Offset(cos(a) * 20f, sin(a) * 20f), 3f)
                 }
@@ -1383,7 +1401,7 @@ private fun MapMenu(vm: GameVM) {
                     Spacer(Modifier.height(4.dp))
                     Column(Modifier.fillMaxWidth().background(Color(0x33FFFFFF), RoundedCornerShape(6.dp)).padding(6.dp)) {
                         Text("${pl.icon} ${pl.name}", color = Color(pl.color), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("${kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()}m ${g.dirName(pl.x - g.player.x, pl.z - g.player.z)} of you", color = Bone, fontSize = 12.sp)
+                        Text("${kotlin.math.sqrt((pl.x - g.mapX) * (pl.x - g.mapX) + (pl.z - g.mapZ) * (pl.z - g.mapZ)).toInt()}m ${g.dirName(pl.x - g.mapX, pl.z - g.mapZ)} of you", color = Bone, fontSize = 12.sp)
                         Row {
                             Button(onClick = { vm.post { it.guideTo(pl.name, pl.x, pl.z) }; vm.closeMenu() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Guide me", fontSize = 12.sp) }
                             if (pl.kind == Game.PlaceKind.MARK) { Spacer(Modifier.width(4.dp)); OutlinedButton(onClick = { val i = pl.ref.toInt(); vm.post { it.waypoints.getOrNull(i)?.let { w -> it.waypoints.remove(w) } }; selected = null }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Remove", color = Bone, fontSize = 12.sp) } }
@@ -1396,12 +1414,12 @@ private fun MapMenu(vm: GameVM) {
                 Text("PLACES (nearest first)", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (places.isEmpty()) Text("Nothing yet. Your towns, your ships and boats, places you mark, and the Sanctums, Catacombs and caches you find all appear here.", color = Dim, fontSize = 11.sp)
                 for (pl in places.take(40)) {
-                    val d = kotlin.math.sqrt((pl.x - g.player.x) * (pl.x - g.player.x) + (pl.z - g.player.z) * (pl.z - g.player.z)).toInt()
-                    Row(Modifier.fillMaxWidth().clickable { selected = pl; pan = Offset(pl.x - g.player.x, pl.z - g.player.z) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val d = kotlin.math.sqrt((pl.x - g.mapX) * (pl.x - g.mapX) + (pl.z - g.mapZ) * (pl.z - g.mapZ)).toInt()
+                    Row(Modifier.fillMaxWidth().clickable { selected = pl; pan = Offset(pl.x - g.mapX, pl.z - g.mapZ) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(pl.icon, color = Color(pl.color), fontSize = 14.sp, modifier = Modifier.width(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(pl.name, color = Bone, fontSize = 12.sp, maxLines = 1)
-                            Text("${d}m ${g.dirName(pl.x - g.player.x, pl.z - g.player.z)}", color = Dim, fontSize = 10.sp)
+                            Text("${d}m ${g.dirName(pl.x - g.mapX, pl.z - g.mapZ)}", color = Dim, fontSize = 10.sp)
                         }
                         Text("Go", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.clickable { vm.post { it.guideTo(pl.name, pl.x, pl.z) }; vm.closeMenu() }.padding(6.dp))
                     }
@@ -1676,14 +1694,22 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Every other world is different now. There are twelve peoples out there, and their cities are laid out in eleven ways, from rings and grids to canals, terraces and long avenues, built in what each people builds with.
-· Every world has something of its own to do. One wants a sky, one a garden, one wants its lost crew found, one its five lighthouses lit, one wants two old friends to speak to each other. Only a few still have the three obelisks.
-· Some peoples are far behind you. Teach them, and watch their city change around you. Some are far ahead, and can teach you things nobody at home knows. Most will trade, and stand beside you, if you give them reason to.
-· Some aren't friendly at all. Pay them, win them round, or go to war: take their forts, beat their fleet, and then the city.
-· Towns you found on other worlds are built from what that world is made of, and send home what it's rich in every day. A Field Base can be put up anywhere. An Embassy lets you speak with everyone from home.
-· One main theme for your world by day, and another by night. Every city, planet and star has its own, and small fights don't interrupt. The Music page lets you choose your own themes.
-· The skimmer and the airship stay where you sent them, and set you down.
-· Worlds you'd already visited have new cities and new stories. Anything you built there is just as you left it.
+· There are deep lakes and seas now, on your world and on others, and some worlds are nearly all ocean. The deepest water goes down more than two hundred paces, and it's darker, stranger and livelier all the way.
+· You'll need something to go down in. The Thimble is a brass submersible for one, made at a workbench. A harbor can rebuild it twice, to go as deep as there is.
+· Your people build harbors: a jetty first, then a light, a shipyard and a great harbor. Harbors build ships: a cutter, a steamer and a liner. Take the wheel, or let her sail herself.
+· Fishing grounds, oil platforms, gas platforms and works on the sea floor all send what they bring up to the Yard.
+· Fishing boats, traders, tankers, black sails and one ship that isn't quite there are out on the water. Hail them, or run.
+· Every sea has its own creatures, wrecks and ruins, and somewhere three bells. The biggest whale down there might come to know you.
+· None of the new water comes near anything you've built, dug or marked. If there was a town, a road or a hut in the way, the sea is somewhere else.
+· The Sea page in the Journal shows your nearest sea, and guides you to it.
+
+THE SEA
+Open the Journal and choose Sea, then Show me. Swim with the stick, hold Dive to go down and Jump to come up. Your breath shows under your health. A Diving Helmet lets you stay down much longer, and a Deep Suit lets you go deeper.
+Make the Thimble at a workbench: iron, brass, leather and pressure glass (from the smelter). Hold it, aim at the water and tap Launch. Stand next to it and tap Board. The stick steers, Sink goes down, Rise comes up. The window at the top shows how deep you are, how deep it can go, and its charge.
+It charges up at the surface, and beside smoking vents. If it runs flat or gets holed, it floats up by itself. It's never lost. Tap Call sub on any shore, or while swimming, and it comes to you.
+The Lamps make it easier to see and harder to hide. Sonar points a blue light at the nearest place worth seeing. Use the button that lights up to gather, open, ring or dock.
+Your people start a harbor by themselves once your main town is a real town. You can also send them from the Sea page, and pay silver to finish each step today. Talk to the harbormaster to have your submersible rebuilt or a ship built.
+Aboard a ship, the stick points where you want to go. Set a pin on the map and tap the Sail to button, and she'll find her own way. Dive takes you down from the ship, wherever it is. Ashore puts you on the nearest land.
 
 OTHER PEOPLES
 Land on a world with a city, walk in, and talk to anyone: they'll take you to whoever's in charge. The Peoples page in your Journal keeps track of everybody.

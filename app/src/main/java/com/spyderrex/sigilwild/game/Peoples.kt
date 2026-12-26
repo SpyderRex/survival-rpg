@@ -86,7 +86,7 @@ class Peoples(private val g: Game) {
             n.keep = keep.take(60); dress(p, n)
             // the old stones are gone from places that have a new story, and so are the holes somebody once dug where a city stands now
             for ((k, m) in g.world.edits) { val cx = Chunk.keyX(k) * 16; val cz = Chunk.keyZ(k) * 16; val near = p.sites.filter { it.type >= Planet.CITY && it.x + it.r > cx - 2 && it.x - it.r < cx + 18 && it.z + it.r > cz - 2 && it.z - it.r < cz + 18 }
-                val it = m.entries.iterator(); while (it.hasNext()) { val e = it.next(); val b = e.value.toInt() and 127; val x = cx + (e.key and 15); val z = cz + (e.key shr 4 and 15)
+                val it = m.entries.iterator(); while (it.hasNext()) { val e = it.next(); val b = e.value.toInt() and 255; val x = cx + (e.key and 15); val z = cz + (e.key shr 4 and 15)
                     if (!p.stones && (b == B.OBELISK || b == B.OBELISK_LIT || b == B.HEART) || near.any { s -> (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z) <= (s.r + 1) * (s.r + 1) }) it.remove() } }
         } else dress(p, n)
     }
@@ -280,6 +280,9 @@ class Peoples(private val g: Game) {
     fun card(p: Planet): List<String> { val n = note(p) ?: return emptyList(); val out = ArrayList<String>(); val old = p.goal == Goal.STONES || n.v[STONES] == 1 || n.laid && !errands.on(p) && p.id == g.worlds.id
         out += if (old) (if (n.healed) "✓ Its Heart is awake, and knows you." else "Obelisks awake: ${Integer.bitCount(n.obelisks)} of 3.") else if (errands.over(p)) "✓ ${p.goal.title}: done." else "${p.goal.title}. ${errands.gist(p)}"
         p.soc?.let { s -> if (n.v[MET] > 0) out += "${cap(s.name)}: ${Society.ERAS[era(p)].lowercase()}, ${word(p)}." }; return out }
+    /** What you can make out from up there. */
+    fun below(p: Planet): String { val s = p.soc ?: return "No lights below"; val met = (note(p)?.v?.get(MET) ?: 0) > 0; return (when (era(p)) { 0 -> "A few fires below"; 1, 2 -> "Smoke below"; 3, 4 -> "Lights below"; else -> "Bright cities below" }) + ": " + (if (met) "${s.name}, ${word(p)}" else "the ${s.race.folk} live here" + (if (s.stance == Stance.HOSTILE) ", behind high walls" else "")) }
+    fun brief(p: Planet): String { val n = note(p) ?: return ""; return if (p.goal == Goal.STONES || n.v[STONES] == 1) (if (n.healed) "✓ Its Heart is awake." else "Obelisks ${Integer.bitCount(n.obelisks)}/3.") else (if (errands.over(p)) "✓ " else "") + p.goal.title + "." }
     /** Where the people are, for the map. */
     fun places(p: Planet, out: ArrayList<Game.Place>) { val s = p.soc; val far = knows(Art.LONGEYE); val n = g.worlds.here
         if (s != null) for (st in p.sites) if (st.type == Planet.CITY) out += Game.Place(if (st.k == 0) "${s.city}, city of ${s.name}" + (if (n.v[WAR] > 0) " (at war with you)" else "") else "${s.city2}, the other city", "♜", st.x + 0.5f, st.z + 0.5f, if (n.v[WAR] > 0) 0xFFFF7A6A else 0xFF000000 or s.race.skin, Game.PlaceKind.CACHE)

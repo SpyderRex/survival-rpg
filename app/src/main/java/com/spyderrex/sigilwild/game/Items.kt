@@ -55,13 +55,20 @@ object I {
     // out of the ground, and what's made of it
     const val CRUDE = 256; const val GAS = 257; const val FUEL = 258; const val PLASTIC = 259; const val GOLD = 260; const val CIRCUIT = 261
     const val CHARGE = 262; const val SEEKER = 263; const val DRILL = 264; const val CHAINSAW = 265
+    // out of the sea, and what you need to go and get it
+    const val PEARL = 266; const val KELP = 267; const val DRIED_KELP = 268; const val SHELL = 269; const val GEL = 270; const val CORAL = 271; const val SPONGE = 272; const val CHOWDER = 273
+    const val DIVE_HELM = 274; const val DEEP_SUIT = 275; const val SUB = 276; const val SCALE = 277; const val TRIDENT = 278
+    const val PGLASS = 280; const val GLOWCORAL = 281; const val SUNKEN = 282
+    /** Things of the sea you can build with, and the block each one is. */
+    val sets = mapOf(PGLASS to B.PGLASS, GLOWCORAL to B.GLOW_CORAL, SUNKEN to B.SUNKEN, CORAL to B.BRAIN_CORAL)
+    fun block(id: Int): Int = if (id < 128) id else sets[id] ?: 0
 
     val defs = arrayOfNulls<ItemDef>(512)
     private fun d(i: ItemDef) { defs[i.id] = i }
 
     init {
         // every block becomes an item with its own texture as the icon
-        for (b in B.defs) if (b != null && b.id != B.AIR) d(ItemDef(b.id, b.name, Kind.BLOCK, icon = if (b.side != b.top && b.id != B.GRASS) b.side else b.top))
+        for (b in B.defs) if (b != null && b.id != B.AIR && b.id < 128) d(ItemDef(b.id, b.name, Kind.BLOCK, icon = if (b.side != b.top && b.id != B.GRASS) b.side else b.top))
         d(ItemDef(STICK, "Stick", Kind.MATERIAL, "A straight length of wood.", glyph = "/", color = 0xFFB08A5A))
         d(ItemDef(COAL, "Coal", Kind.MATERIAL, "Burns long and hot. Fuel for torches and furnaces.", glyph = "●", color = 0xFF3A3A40))
         d(ItemDef(IRON, "Iron Ingot", Kind.MATERIAL, "Smelted from iron ore.", glyph = "▬", color = 0xFFD8D0C8))
@@ -160,6 +167,22 @@ object I {
         d(ItemDef(ROAST_ROOT, "Roast Emberroot", Kind.FOOD, "Sweet and warming.", glyph = "♠", color = 0xFFC0501A, hunger = 16, heal = 3))
         d(ItemDef(STARFUEL, "Star Fuel", Kind.MATERIAL, "Bottled daylight. One cell lifts a ship off a world; more carry it between the stars.", stack = 32, glyph = "✹", color = 0xFFFFC04A))
         d(ItemDef(STAR_METAL, "Star Metal", Kind.MATERIAL, "Smelted from the ore of other worlds. Lighter than it should be, and always a little cold.", glyph = "▬", color = 0xFFBFD8FF))
+        d(ItemDef(PEARL, "Pearl", Kind.MATERIAL, "A bit of grit that somebody was very patient with.", glyph = "●", color = 0xFFF4ECF4))
+        d(ItemDef(KELP, "Kelp", Kind.FOOD, "Chewy, salty, and longer than it looks.", glyph = "≀", color = 0xFF5A8A3A, hunger = 6))
+        d(ItemDef(DRIED_KELP, "Dried Kelp", Kind.FOOD, "Crisp. It keeps for ever, or until you find it.", glyph = "≀", color = 0xFF3A5A2A, hunger = 16, heal = 2))
+        d(ItemDef(SHELL, "Shell", Kind.MATERIAL, "Hold it to your ear. It's still talking about the sea.", glyph = "◓", color = 0xFFE8C8A8))
+        d(ItemDef(GEL, "Glow Jelly", Kind.MATERIAL, "It shines by itself, and wobbles when you're not looking.", glyph = "◍", color = 0xFF8AF0E8))
+        d(ItemDef(CORAL, "Coral", Kind.MATERIAL, "A town, built by very small people, one room at a time. You can build with it, too.", glyph = "♣", color = 0xFFF08A8A))
+        d(ItemDef(SPONGE, "Sponge", Kind.MATERIAL, "It was alive a minute ago, and hadn't mentioned it.", glyph = "▩", color = 0xFFE8C850))
+        d(ItemDef(CHOWDER, "Chowder", Kind.FOOD, "Hot, thick, and the answer to most kinds of weather.", stack = 16, glyph = "◒", color = 0xFFF0DCB0, hunger = 60, thirst = 25, heal = 20))
+        d(ItemDef(SCALE, "Leviathan Scale", Kind.MATERIAL, "As big as a dinner plate, and it won't hold a scratch.", glyph = "◈", color = 0xFF4AC8B0))
+        d(ItemDef(PGLASS, "Pressure Glass", Kind.BLOCK, "Glass that's been told what to expect. The sea can lean on it as hard as it likes.", glyph = "▣", color = 0xFFA8E0F0))
+        d(ItemDef(GLOWCORAL, "Glow Coral", Kind.BLOCK, "It lights up a room, and hums if you leave it in the bath.", glyph = "✺", color = 0xFF8AFFE0))
+        d(ItemDef(SUNKEN, "Drowned Stone", Kind.BLOCK, "Green, cold, and carved by somebody who had all the time in the world.", glyph = "▦", color = 0xFF5A9A8A))
+        d(ItemDef(SUB, "The Thimble", Kind.MATERIAL, "A brass diving bell for one, with a window, a lamp and an arm. Hold it, aim at the sea, and tap Launch. It goes down 32.", stack = 1, glyph = "◉", color = 0xFFD8A850))
+        d(ItemDef(DIVE_HELM, "Diving Helmet", Kind.ARMOR, "Brass and glass. One breath lasts ten times as long, you can go down to 42, and you stay where you are instead of bobbing up.", stack = 1, glyph = "◉", color = 0xFFD8A850, armor = 3, durability = 400, slot = Slot.HEAD, warmth = 4, gtier = 2))
+        d(ItemDef(DEEP_SUIT, "Deep Suit", Kind.ARMOR, "Gray as a seal, warm as toast, and made for going down in. With a Diving Helmet you can swim to 160.", stack = 1, glyph = "♜", color = 0xFF7A8A9A, armor = 8, durability = 700, slot = Slot.BODY, warmth = 30, gtier = 3))
+        d(ItemDef(TRIDENT, "Tidecaller's Trident", Kind.WEAPON, "It points at the sea, wherever you're standing.", stack = 1, glyph = "Ψ", color = 0xFF5AE0D0, damage = 34, durability = 900, slot = Slot.WEAPON, wclass = WClass.SPEAR, vsAnimal = 0.2f, gtier = 3))
         d(ItemDef(STARGLASS, "Crystal Shard", Kind.MATERIAL, "A splinter of living crystal. It hums if you hum first.", glyph = "◆", color = 0xFFC8E8FF))
         d(ItemDef(STAR_HEART, "Star Heart", Kind.MATERIAL, "The engine-soul of a ship that fell. It wants to go back up.", stack = 1, glyph = "✺", color = 0xFFFF9A5A))
         d(ItemDef(WORLD_HEART, "World Heart", Kind.MATERIAL, "A thread from the heart of a world, freely given. It is warm, and it knows the way home.", stack = 32, glyph = "❤", color = 0xFFFF7AB0))
@@ -211,7 +234,7 @@ object I {
     /** What goes beside what on a shelf: 1 food and drink, 2 things to wear and fight with, 3 tools, 4 blocks and furniture, 5 everything you make things from. */
     fun shelf(id: Int): Int { val d = def(id); return if (d.kind == Kind.FOOD || d.kind == Kind.POTION || d.kind == Kind.VESSEL || id == RAW_MEAT || id == RAW_FISH || id == WHEAT || id == EGG) 1 else if (d.slot != Slot.NONE || id == ARROW) 2 else if (d.kind == Kind.TOOL) 3 else if (d.kind == Kind.BLOCK) 4 else 5 }
     val shelves = listOf("All", "Food", "Gear", "Tools", "Blocks", "Materials")
-    fun isPlaceable(id: Int) = id in 1 until 128 && def(id).kind == Kind.BLOCK
+    fun isPlaceable(id: Int) = id in 1 until 128 && def(id).kind == Kind.BLOCK || id in PGLASS..SUNKEN || id == CORAL
 }
 
 class Recipe(val out: Int, val count: Int, val inputs: List<Pair<Int, Int>>, val station: Int = 0, val needSigil: Int = -1)
@@ -381,6 +404,15 @@ object Recipes {
         Recipe(I.AEGIS_SUIT, 1, listOf(I.STAR_METAL to 6, I.STEEL to 4, I.LEATHER to 4, I.SHEAR_CORE to 3), FORGE),
         Recipe(I.AEGIS_HELM, 1, listOf(I.STAR_METAL to 3, I.STARGLASS to 2, I.SHEAR_CORE to 1), FORGE),
         Recipe(I.JUMP_BOOTS, 1, listOf(I.STAR_METAL to 3, I.LEATHER to 4, I.AETHER to 2, I.SHEAR_CORE to 2), FORGE),
+        Recipe(I.DRIED_KELP, 2, listOf(I.KELP to 2), DRYING),
+        Recipe(I.CHOWDER, 2, listOf(I.RAW_FISH to 3, I.KELP to 2, I.EMBERROOT to 1), FIRE),
+        Recipe(I.PGLASS, 4, listOf(B.GLASS to 4, I.IRON to 1), SMELTER),
+        Recipe(I.SUB, 1, listOf(I.IRON to 10, I.PGLASS to 3, I.LEATHER to 4, I.BRASS_INGOT to 4), BENCH),
+        Recipe(I.DIVE_HELM, 1, listOf(I.IRON to 6, I.PGLASS to 1, I.LEATHER to 2), BENCH),
+        Recipe(I.DEEP_SUIT, 1, listOf(I.LEATHER to 8, I.SPONGE to 4, I.GEL to 6, I.PEARL to 2), BENCH),
+        Recipe(I.TRIDENT, 1, listOf(I.STEEL to 4, I.SCALE to 2, I.PEARL to 3, I.CORAL to 4), FORGE),
+        Recipe(B.LANTERN, 3, listOf(I.GEL to 2, B.GLASS to 1), BENCH),
+        Recipe(I.BANDAGE, 4, listOf(I.KELP to 4, I.FIBER to 2), HAND),
         Recipe(I.STORMBRAND, 1, listOf(I.STEEL to 3, I.BRASS_INGOT to 2, I.AETHER to 2), FORGE),
         Recipe(B.AETHER_FORGE, 1, listOf(I.STEEL to 4, I.AETHER to 2, I.GLIMMER to 4, B.STONE_BRICK to 8), BENCH),
     ).filter { it.inputs.isNotEmpty() }

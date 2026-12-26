@@ -16,6 +16,8 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import com.spyderrex.sigilwild.engine.Under
+import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -311,14 +313,14 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         if (hv != null) { zen = hv.zen; hor = hv.hor }
         val tun = g.rail.tunnel; val underground = tun || g.buried(g.player.x.toInt(), g.player.z.toInt(), 6f) && g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
-        val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (g.player.headInWater) floatArrayOf(0.08f, 0.2f, 0.35f) else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
+        val eyeWet = g.sea.eyeWet; val murk = g.sea.murk(dl); val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (eyeWet) murk else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
         var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
         val weatherFog = when (g.weather) { com.spyderrex.sigilwild.game.Weather.FOG -> 0.75f; com.spyderrex.sigilwild.game.Weather.STORM -> 0.5f; com.spyderrex.sigilwild.game.Weather.SNOW -> 0.45f; com.spyderrex.sigilwild.game.Weather.RAIN -> 0.3f; else -> 0f } * wa
-        val fogEnd = if (tun) 62f else if (g.player.headInWater) 14f else (settings.radius * 16f - 4f) * (1f - weatherFog) + g.camBack * 0.85f
-        val fogStart = if (g.player.headInWater) 2f else fogEnd * 0.55f + g.camBack * 0.3f
+        val fogEnd = if (tun) 62f else if (eyeWet) g.sea.sight + g.camBack * 0.6f else (settings.radius * 16f - 4f) * (1f - weatherFog) + g.camBack * 0.85f
+        val fogStart = if (eyeWet) 1.5f + g.camBack * 0.6f else fogEnd * 0.55f + g.camBack * 0.3f
 
         // ---- dynamic lights (nearest four)
         var dn = 0
@@ -336,6 +338,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         else if (g.underground && g.wispT <= 0f) light(p.x, p.y + 1.4f, p.z, 9f, 0.62f, 0.55f, 0.46f)
         for (pr in g.projectiles) if (!pr.arrow) { if (pr.src == com.spyderrex.sigilwild.game.WClass.WAND) light(pr.x, pr.y, pr.z, 5f, 0.75f, 0.55f, 1f) else light(pr.x, pr.y, pr.z, 6f, 1f, 0.55f, 0.2f) }
         for (d in g.drops) if (com.spyderrex.sigilwild.game.Gear.isGear(d.id) && com.spyderrex.sigilwild.game.Gear.rarity(d.meta) >= 3) { val c = com.spyderrex.sigilwild.game.Rarity.colors[com.spyderrex.sigilwild.game.Gear.rarity(d.meta)]; light(d.x, d.y + 0.6f, d.z, 4f, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f) }
+        g.sea.lamps { x, y, z, r, cr, cg, cb -> light(x, y, z, r, cr, cg, cb) }
         for (gl in g.glows) light(gl.x, gl.y, gl.z, gl.radius * min(1f, gl.life), gl.r, gl.g, gl.b)
 
         // ---- render scene into the scaled buffer
@@ -346,19 +349,20 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND)
         glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW)
         // sky first (no depth write)
-        if (!underground && !g.player.headInWater) {
+        if (!underground && !eyeWet) {
             glDepthMask(false)
-            if (hv != null) alienSky(hv, zen, hor, now) else {
+            val bl = g.sea.below(dl)
+            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienSky(hv, zen, hor, now) } else {
             skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
             skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
-            val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
+            skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
             glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
             glDepthMask(true)
         }
         fun lightUniforms(pr: Prog) {
             pr.f("uDaylight", dl); pr.v3("uSunLight", sunLight[0], sunLight[1], sunLight[2]); pr.v3("uFogCol", fogCol[0], fogCol[1], fogCol[2])
             pr.v2("uFog", fogStart, fogEnd); pr.v3("uCam", cp[0], cp[1], cp[2]); pr.i("uDynCount", dn); pr.v4a("uDyn", dyn, 4); pr.v4a("uDynCol", dynCol, 4)
-            pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY)
+            pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY); val sq = g.sea.water; pr.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]); pr.v3("uSeaK", sq[4], sq[5], sq[6])
         }
         // chunks
         chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
@@ -368,13 +372,17 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
         val pw = hv?.p
         fun tint(n: String, c: FloatArray?) { if (c == null) chunkP.v3(n, 1f, 1f, 1f) else chunkP.v3(n, c[0], c[1], c[2]) }
-        tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf)
+        tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf); tint("uSeaTint", g.sea.flora)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
         val visible = ArrayList<GpuChunk>()
-        if (!tun) for (c in chunks.values) if (inFrustum(c)) visible.add(c)
+        if (!tun) for (c in chunks.values) if (inFrustum(c) && (!eyeWet || abs(c.cx * 16 + 8 - cp[0]) < fogEnd + 12f && abs(c.cz * 16 + 8 - cp[2]) < fogEnd + 12f)) visible.add(c)
         for (c in visible) drawChunk(c, c.vbo, c.quads)
+        // near the join between one stretch of the deep and the next, the other one is drawn where it belongs, so the walls never stop
+        beside.clear(); g.sea.beside?.let { b -> if (eyeWet && (if (b[2] > 0) cp[1] < fogEnd + 3f else cp[1] + fogEnd > Under.STEP - 1f)) { val ax = b[0] * 16f; val az = b[1] * 16f
+            for (c in chunks.values) if (c.quads > 0 && abs(c.cx * 16 + 8 - ax - cp[0]) < fogEnd + 10f && abs(c.cz * 16 + 8 - az - cp[2]) < fogEnd + 10f) beside.add(c)
+            if (beside.isNotEmpty()) { val sq = g.sea.water; chunkP.v4("uSea", sq[0], 1f, sq[2] * (0.3f + dl), sq[3]); for (c in beside) drawChunk(c, c.vbo, c.quads, -ax, -b[2].toFloat(), -az); chunkP.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]) } } }
         // creatures and player
         Models.build(g, inst, cp[0], cp[2], settings.radius * 16f)
         if (inst.n > 0) {
@@ -416,9 +424,10 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         chunkP.use(); chunkP.f("uTrans", 1f)
         visible.sortByDescending { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
         for (c in visible) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads)
+        g.sea.beside?.let { b -> for (c in beside) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads, -b[0] * 16f, -b[2].toFloat(), -b[1] * 16f) }
         // rain and snow: the columns are only sent again when you've moved on, the falling happens on the chip
         val rn = g.rain.count
-        if (rn > 0 && !g.player.headInWater) {
+        if (rn > 0 && !eyeWet) {
             if (rainStamp != g.rain.stamp) { rainStamp = g.rain.stamp; upload(rainVbo, g.rain.columns, rn * 4, GL_DYNAMIC_DRAW) }
             val snow = g.rain.snow; val lit = 0.3f + 0.7f * dl + g.flash.coerceIn(0f, 1f) * 0.5f
             rainP.use(); rainP.m4("uViewProj", vp); rainP.v3("uEye", cp[0], cp[1], cp[2]); rainP.v3("uRight", -sin(g.camYaw), 0f, cos(g.camYaw))
@@ -463,7 +472,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(0, 0, vw, vh)
         blitP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
-        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.player.headInWater && !g.space.active) 0.5f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
+        blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.sea.eyeWet && !g.space.active) 0.22f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
         drawQuad()
     }
 
@@ -540,8 +549,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         finish(g, dt)
     }
 
-    private fun drawChunk(c: GpuChunk, vbo: Int, quads: Int) {
-        chunkP.v3("uChunk", c.cx * 16f, 0f, c.cz * 16f)
+    private val beside = ArrayList<GpuChunk>()
+    private fun drawChunk(c: GpuChunk, vbo: Int, quads: Int, ox: Float = 0f, oy: Float = 0f, oz: Float = 0f) {
+        chunkP.v3("uChunk", c.cx * 16f + ox, oy, c.cz * 16f + oz)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
         var done = 0

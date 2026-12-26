@@ -251,6 +251,8 @@ object Save {
             g.deep.load(); g.sky.load(); g.skim.load(); g.saveBase = file; g.towns.tidy()
             g.refreshGear(); g.applyDifficulty()
             readMap(g, File(file.path + ".map"))
+            // and the sea is told where not to go, before a stone of the land is laid
+            g.sea.wake()
             g.say("You remember where you were.")
             // your people keep busy while the game is closed
             val hours = if (left > 0L) (System.currentTimeMillis() - left) / 3_600_000L else 0L

@@ -58,7 +58,7 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
     Text("$n ${if (n == 1) "town" else "towns"}  ·  $ppl people", color = Dim, fontSize = 12.sp)
     if (w.others.isNotEmpty()) Text("★ marks your main town. Home always takes you there, wherever you are.", color = Dim, fontSize = 11.sp)
     if (g.hasHome) TownCard(vm, g, null)
-    for (t in w.others.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }) TownCard(vm, g, t)
+    for (t in w.others.sortedBy { g.dist2(it.cx, it.cz, g.mapX, g.mapZ) }) TownCard(vm, g, t)
     val far = g.worlds.notes.values.filter { it.id != g.worlds.id && it.level >= 0 }
     if (far.isNotEmpty()) { Head("ON OTHER WORLDS"); for (f in far) Text("⌂ ${f.colony}, on ${f.name}: ${w.article(Settlement.levels[f.level])}, ${f.pop} ${if (f.pop == 1) "person" else "people"}", color = Bone, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
 
@@ -73,7 +73,7 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
         Text(if (l.isEmpty()) "People are camped in the wild, in twos and threes and fives. Ask, and somebody will know where there's been smoke." else "Go and talk to anyone at the fire. Most will come and live with you if you ask.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
         for (c in l.take(6)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFC890), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text((if (c.state == 1) "Smoke" else c.title) + "  ·  ${sqrt(g.dist2(c.cx, c.cz, g.player.x, g.player.z)).toInt()}m ${g.dirName(c.cx - g.player.x, c.cz - g.player.z)}", color = Color(0xFFFFC890), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text((if (c.state == 1) "Smoke" else c.title) + "  ·  ${sqrt(g.dist2(c.cx, c.cz, g.mapX, g.mapZ)).toInt()}m ${g.dirName(c.cx - g.mapX, c.cz - g.mapZ)}", color = Color(0xFFFFC890), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(g.camps.many(c) + (if (c.state == 2 && c.trouble > 0) ". ${com.spyderrex.sigilwild.game.Camps.TROUBLES[c.trouble]}" + (if (c.item > 0) ": bring ${I.many(c.n, c.item)}." else ".") else if (c.state == 2) ". They'd come, if you asked." else ", as far as anyone can tell."), color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
             }
             Ways(vm, g, if (c.state == 1) "Smoke" else c.title, c.cx, c.cz, null)
@@ -95,10 +95,10 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
         val l = w.heard()
         if (l.isEmpty()) Text("There are towns out there that were here before you. Explore, or fly over the land. Once your home is a village, travelers bring word of them too.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
         else Text("Help a free town with its trouble, and it may ask to join you.", color = Dim, fontSize = 12.sp)
-        for (f in l.take(8)) { val t = f.town; val d = sqrt(g.dist2(t.cx, t.cz, g.player.x, g.player.z)).toInt()
+        for (f in l.take(8)) { val t = f.town; val d = sqrt(g.dist2(t.cx, t.cz, g.mapX, g.mapZ)).toInt()
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x449AE0B0), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${t.name}  ·  ${d}m ${g.dirName(t.cx - g.player.x, t.cz - g.player.z)}", color = Color(0xFF9AE0B0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("${t.name}  ·  ${d}m ${g.dirName(t.cx - g.mapX, t.cz - g.mapZ)}", color = Color(0xFF9AE0B0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(when { f.state >= 5 -> "They'd like to join you. Talk to anyone there."; f.state == 4 && f.trouble == Towns.BEASTS -> "${f.t.short}. Find it and end it."; f.state == 4 -> "${f.t.short}. Bring ${I.many(f.n, f.item)}."; f.state == 3 -> "You've been there. Ask what's wrong."; else -> "You've heard of it. Nobody's sure what it's like." }, color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
                 }
                 Ways(vm, g, t.name, t.cx, t.cz, null)
@@ -141,7 +141,7 @@ private fun Ways(vm: GameVM, g: Game, name: String, x: Float, z: Float, t: Town?
 private fun TownCard(vm: GameVM, g: Game, t: Town?) {
     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val here = t == null; val name = t?.name ?: g.townName(); val lvl = t?.level ?: max(0, Settlement.level(g)); val pop = t?.pop ?: g.pop(); val beds = t?.beds ?: g.housing(); val style = t?.style ?: g.towns.style
-    val x = t?.cx ?: (g.homeX + 0.5f); val z = t?.cz ?: (g.homeZ + 0.5f); val d = sqrt(g.dist2(x, z, g.player.x, g.player.z)).toInt(); val inIt = here && g.atCamp()
+    val x = t?.cx ?: (g.homeX + 0.5f); val z = t?.cz ?: (g.homeZ + 0.5f); val d = sqrt(g.dist2(x, z, g.mapX, g.mapZ)).toInt(); val inIt = here && g.atCamp()
     var edit by remember(name) { mutableStateOf(name) }; val focus = LocalFocusManager.current
     fun save() { val v = edit; if (v.isNotBlank() && v.trim() != name) { vm.audio.click(); vm.post { it.towns.rename(t, v) } }; focus.clearFocus() }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(if (inIt) Color(0x22FF9A40) else Color(0x22000000), RoundedCornerShape(10.dp)).border(1.dp, if (inIt) Color(0x66FF9A40) else Color(0x33FFFFFF), RoundedCornerShape(10.dp)).padding(10.dp)) {
@@ -150,7 +150,7 @@ private fun TownCard(vm: GameVM, g: Game, t: Town?) {
                 textStyle = TextStyle(color = Hearth, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFamily = FontFamily.Serif), modifier = Modifier.width(170.dp).background(Color(0x33000000), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
             Spacer(Modifier.width(8.dp))
             if (edit.trim() != name && edit.isNotBlank()) CardButton("Save name", Gold) { save() }
-            else Text(Settlement.levels[lvl] + (if (inIt) "  ·  you're here" else "  ·  ${d}m ${g.dirName(x - g.player.x, z - g.player.z)}"), color = Bone, fontSize = 13.sp)
+            else Text(Settlement.levels[lvl] + (if (inIt) "  ·  you're here" else "  ·  ${d}m ${g.dirName(x - g.mapX, z - g.mapZ)}"), color = Bone, fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
             if (!inIt) Ways(vm, g, name, x, z, t)
         }

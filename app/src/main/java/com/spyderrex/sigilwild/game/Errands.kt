@@ -166,7 +166,7 @@ class Errands(private val g: Game, private val pp: Peoples) {
 
     // ------------------------------------------------------------------ lamps
     var clock = 0f; private set
-    private fun span() = 200f + min(4, n.v[Peoples.TRIAL]) * 50f
+    private fun span() = 240f + min(8, n.v[Peoples.TRIAL]) * 60f
 
     // ------------------------------------------------------------------ every moment
     fun step(dt: Float, p: Planet) {

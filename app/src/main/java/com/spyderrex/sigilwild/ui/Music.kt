@@ -97,7 +97,7 @@ private fun TuneList(vm: GameVM, pick: Pair<String, String>?, done: () -> Unit) 
                     Text(r.by + (if (also.isEmpty()) "" else "  ·  also: $also"), color = Dim, fontSize = 11.sp, maxLines = 1)
                 }
                 val off = r.id in vm.skipTunes
-                if (pick != null) Text("Use this", color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { vm.audio.click(); if (off) vm.toggleTune(r.id); val k = pick.first; vm.post { it.score.choose(k, r.id) }; done() }.padding(horizontal = 12.dp, vertical = 10.dp))
+                if (pick != null) Text("Use this", color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { vm.audio.click(); if (off) vm.toggleTune(r.id); val k = pick.first; vm.audio.hurry = true; vm.post { it.score.choose(k, r.id) }; done() }.padding(horizontal = 12.dp, vertical = 10.dp))
                 else Text(if (off) "Left out" else "In the game", color = if (off) Dim else Color(0xFF9AE8B0), fontSize = 12.sp, modifier = Modifier.clickable { vm.audio.click(); vm.toggleTune(r.id) }.padding(horizontal = 12.dp, vertical = 10.dp))
             }
         }

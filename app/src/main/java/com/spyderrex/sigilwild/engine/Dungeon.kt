@@ -19,6 +19,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
         val bossNames = listOf("The Hollow King", "Matriarch of Bone", "The Thornmother")
 
         fun regionOf(v: Int) = Math.floorDiv(v, REGION)
+        fun forget() = cache.clear()
 
         fun of(seed: Int, rx: Int, rz: Int, gen: WorldGen): Dungeon? {
             if (Cosmos.isAlien(seed)) return null
@@ -37,7 +38,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
             val ez = rz * REGION + 24 + Noise.hashInt(rx, rz, 3, s) % (REGION - 90)
             if (ex * ex + ez * ez < 110 * 110) return null
             val size = 4 * CELL + 1
-            for ((dx, dz) in listOf(0 to 0, size to 0, 0 to size, size to size, size / 2 to size / 2, -8 to -8)) if (Sanctum.near(seed, ex + dx, ez + dz) != null) return null
+            for ((dx, dz) in listOf(0 to 0, size to 0, 0 to size, size to size, size / 2 to size / 2, -8 to -8)) if (Sanctum.near(seed, ex + dx, ez + dz) != null || gen.seas.drowns(ex + dx, ez + dz, 22f)) return null
             val h = gen.height(ex, ez)
             if (h < FY + 10 || h <= Chunk.SEA) return null
             val tier = (sqrt((ex * ex + ez * ez).toFloat()) / 500f).toInt().coerceAtMost(3)
@@ -46,14 +47,14 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
 
         /** The dungeon whose bounds contain this column, if any. */
         fun at(seed: Int, x: Int, z: Int, gen: WorldGen): Dungeon? {
-            if (DeepFloor.isDeep(x, z)) return null
+            if (DeepFloor.isDeep(x, z) || Under.layer(x, z) > 0) return null
             val rx = regionOf(x); val rz = regionOf(z)
             for (dz in -1..0) for (dx in -1..0) { val d = of(seed, rx + dx, rz + dz, gen) ?: continue; if (d.contains(x, z)) return d }
             return null
         }
 
         fun nearest(seed: Int, x: Float, z: Float, gen: WorldGen, r: Int = 2): Dungeon? {
-            if (DeepFloor.isDeep(x.toInt(), z.toInt())) return null
+            if (DeepFloor.isDeep(x.toInt(), z.toInt()) || Under.layer(x, z) > 0) return null
             val rx = regionOf(x.toInt()); val rz = regionOf(z.toInt())
             var best: Dungeon? = null; var bd = Float.MAX_VALUE
             for (dz in -r..r) for (dx in -r..r) { val d = of(seed, rx + dx, rz + dz, gen) ?: continue; val dd = (d.ex - x) * (d.ex - x) + (d.ez - z) * (d.ez - z); if (dd < bd) { bd = dd; best = d } }

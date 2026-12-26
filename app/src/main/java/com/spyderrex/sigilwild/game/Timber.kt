@@ -27,8 +27,8 @@ class Falling(val x: Float, val y: Float, val z: Float, val yaw: Float, val logs
 class Timber(private val g: Game) {
     val falling = java.util.concurrent.CopyOnWriteArrayList<Falling>()
     companion object {
-        val trunk = BooleanArray(128).also { for (i in intArrayOf(B.LOG, B.PALE_LOG, B.STEM, B.CACTUS)) it[i] = true }
-        val crown = BooleanArray(128).also { for (i in intArrayOf(B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.CAP_RED, B.CAP_BLUE)) it[i] = true }
+        val trunk = BooleanArray(256).also { for (i in intArrayOf(B.LOG, B.PALE_LOG, B.STEM, B.CACTUS)) it[i] = true }
+        val crown = BooleanArray(256).also { for (i in intArrayOf(B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.CAP_RED, B.CAP_BLUE)) it[i] = true }
         /** How many steps from the wood a leaf can hang. */
         private const val HANG = 5
         private val SIDES = arrayOf(intArrayOf(1, 0, 0), intArrayOf(-1, 0, 0), intArrayOf(0, 1, 0), intArrayOf(0, -1, 0), intArrayOf(0, 0, 1), intArrayOf(0, 0, -1))

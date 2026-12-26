@@ -19,6 +19,13 @@ object Biome {
 class WorldGen(val seed: Int, val planet: Planet? = null) {
     private val alien: AlienGen? = planet?.let { Cosmos.markAlien(seed); AlienGen(it, this) }
 
+    /** The seas, the great lakes, and everything under them. */
+    val seas = Seas(this, planet)
+    internal val alienSea get() = alien?.sea ?: Chunk.SEA
+    internal fun tooHigh(x: Int, z: Int) = alien == null && peaks(x, z) > 0.32f
+    /** How the land lies before any water comes into it. */
+    internal fun lie(x: Int, z: Int): Int = if (alien != null) alien.height(x, z) else floor(baseShape(x, z, false)).toInt()
+
     private fun smooth(e0: Float, e1: Float, x: Float): Float { val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
 
     fun temperature(x: Int, z: Int) = Noise.fbm(x / 520f, z / 520f, 3, seed + 11)
@@ -42,13 +49,25 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         return h
     }
 
-    fun height(x: Int, z: Int): Int = alien?.height(x, z) ?: (water(x, z) and 0xFFFF).toInt() - 1000
+    fun height(x: Int, z: Int): Int { val k = Under.layer(x, z); return max(1, if (k > 0) min(bed(x - Under.ox(k), z - Under.oz(k)) + k * Under.STEP, Chunk.H - 2) else bed(x, z)) }
+    /** The ground, however far down: out at sea it can be hundreds of blocks below where the land's own rock ends. */
+    fun bed(x: Int, z: Int): Int = alien?.bed(x, z) ?: ((water(x, z) and 0xFFFF).toInt() - 1000)
 
     /** The surface of a river, creek or pond in this column, or -1 if there is none. */
-    fun waterLevel(x: Int, z: Int): Int = alien?.waterLevel(x, z) ?: ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it }
+    fun waterLevel(x: Int, z: Int): Int { val k = Under.layer(x, z); if (k > 0) return Chunk.H - 1; return alien?.waterLevel(x, z) ?: ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it } }
+
+    /** The land, with a sea or a great lake let into it, and its rivers running down to meet it. */
+    private fun water(x: Int, z: Int): Long {
+        val b = seas.at(x, z) ?: return dryWater(x, z); val t = b.inside(x, z); if (t <= -Basin.BANK) return dryWater(x, z)
+        fun out(wl: Int, h: Int) = ((wl + 1000).toLong() shl 16) or (h.coerceIn(-900, Chunk.H - 8) + 1000).toLong()
+        if (t > 0f) { val d = b.depth(t, x, z); return if (d <= 0f) out(-1, b.level + 1 + (-d).toInt()) else out(b.level, b.level - max(1, floor(d + 0.5f).toInt())) }
+        val w = dryWater(x, z); val h0 = (w and 0xFFFF).toInt() - 1000; val wl = (w shr 16).toInt() - 1000; val k = (-t / Basin.BANK).let { it * it * (3 - 2 * it) }; val edge = b.level + 1
+        if (wl < 0) return out(-1, max(edge, (edge + (h0 - edge) * k + 0.3f).toInt()))
+        val nl = max(b.level, (b.level + (wl - b.level) * k + 0.3f).toInt()); return out(nl, min(nl - 1, nl - (wl - h0)))
+    }
 
     /** Rivers, creeks and ponds shape the land. Packs (water level + 1000) shl 16 or (ground + 1000). */
-    private fun water(x: Int, z: Int): Long {
+    private fun dryWater(x: Int, z: Int): Long {
         val full = baseShape(x, z, true)
         val h0 = floor(full).toInt().coerceIn(6, Chunk.H - 8)
         fun out(wl: Int, h: Int) = ((wl + 1000).toLong() shl 16) or (h.coerceIn(6, Chunk.H - 8) + 1000).toLong()
@@ -127,6 +146,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         }
     }
 
+    private val deepSea = SeaFloor(this, planet)
     /** Fills a chunk. Edits from the save are applied afterwards by the World. */
     /** The floor of the Deep you're on, if any. */
     @Volatile var deep: DeepFloor? = null
@@ -140,10 +160,11 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
 
     fun generate(c: Chunk) {
         if (DeepFloor.isDeep(c.cx * 16, c.cz * 16)) { generateDeep(c); return }
-        alien?.let { it.generate(c); c.recomputeHeights(); return }
+        val under = Under.layer(c.cx * 16, c.cz * 16); if (under > 0) { deepSea.fill(c, under); c.recomputeHeights(); return }
+        alien?.let { it.generate(c); if (seas.any) deepSea.dress(c, 0); c.recomputeHeights(); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
         val heights = IntArray(18 * 18)
-        for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
+        for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = bed(x0 + x, z0 + z)
         val biomes = IntArray(256)
         val wls = IntArray(18 * 18)
         for (z in -1..16) for (x in -1..16) wls[(z + 1) * 18 + x + 1] = waterLevel(x0 + x, z0 + z)
@@ -157,7 +178,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
             val steep = maxOf(abs(h - heights[(z + 1) * 18 + x]), abs(h - heights[(z + 1) * 18 + x + 2]), abs(h - heights[z * 18 + x + 1]), abs(h - heights[(z + 2) * 18 + x + 1]))
             for (y in 0 until Chunk.H) {
                 var id = B.AIR
-                if (y == 0) id = B.BEDROCK
+                if (y == 0 && h > 0) id = B.BEDROCK
                 else if (y <= h) {
                     val depth = h - y
                     id = when {
@@ -179,6 +200,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         placeTrees(c)
         placeCaches(c)
         placeDungeons(c)
+        deepSea.dress(c, 0)
         c.recomputeHeights()
     }
 
@@ -274,7 +296,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         val rx0 = Sanctum.regionOf(x0 - 24); val rx1 = Sanctum.regionOf(x0 + 40)
         val rz0 = Sanctum.regionOf(z0 - 24); val rz1 = Sanctum.regionOf(z0 + 40)
         for (rz in rz0..rz1) for (rx in rx0..rx1) {
-            val s = Sanctum.of(seed, rx, rz) ?: continue
+            val s = Sanctum.of(seed, rx, rz) ?: continue; if (seas.drowns(s.shaftX0 + 2, s.shaftZ0 + 2, 26f)) continue
             if (!s.touchesChunk(c.cx, c.cz)) continue
             val surface = height(s.shaftX0 + 2, s.shaftZ0 + 2)
             for (z in 0 until 16) for (x in 0 until 16) {
@@ -292,7 +314,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         val x0 = c.cx * 16; val z0 = c.cz * 16
         for (z in 0 until 16) for (x in 0 until 16) {
             val h = heights[(z + 1) * 18 + x + 1]
-            if (h + 1 >= Chunk.H) continue
+            if (h + 1 >= Chunk.H || h < 1) continue
             val top = c.get(x, h, z); val above = c.get(x, h + 1, z)
             if (above != B.AIR) continue
             val wx = x0 + x; val wz = z0 + z

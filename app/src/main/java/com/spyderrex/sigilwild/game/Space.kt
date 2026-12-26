@@ -291,9 +291,9 @@ class Space(private val g: Game) {
         b.post?.let { p -> return listOf(p.name, "Yours: ${p.form.lowercase()}" + (if (p.kind == Berth.STATION) ", ${g.frontier.people(p)} people" else ""), if (p.hurt >= g.day) "Being mended" else g.frontier.daily(p).take(4).joinToString(", ") { "${it.second} ${I.name(it.first).lowercase()}" } + " a day") }
         if (b.kind == Orb.LAMP) return listOf(b.name, "Long, short, short.", "Somebody's out there.")
         b.fleet?.let { a -> return listOf(b.name, a.about, "${a.darts} fighters, ${a.guns} gunships" + (if (a.great == 2) ", and the flagship" else if (a.great == 1) ", and a carrier" else ""), "Your wing: ${g.stars.wing()}") }; val p = b.planet ?: return listOf(b.name, when (b.kind) { Orb.STAR -> sys.star.title; Orb.STATION -> "Fuel, a market, news and a hot meal"; Orb.ROCKS -> "Shoot the rocks for metal and crystal"; Orb.HULK -> if (b.used) "Searched" else "Dark and silent"; Orb.WHALE -> "Very large, and singing"; else -> "A black hole. The way to another galaxy" })
-        val n = g.worlds.notes[p.id]; val out = arrayListOf(p.name, p.kind.title + " · gravity ${"%.1f".format(p.gravity)}" + (if (!p.air) " · no air" else "") + (if (p.heat > 1) " · burning hot" else if (p.heat < -1) " · freezing" else ""))
-        out += if (p.race != null) "Lights below: the ${p.race.folk} live here" else if (p.isHome) "Home" else "No lights below"
-        if (n != null) out += (if (n.level >= 0) "${n.colony}: ${Settlement.levels[max(0, n.level)]}, ${n.pop} people. " else "") + (if (p.isHome) "" else g.peoples.card(p).joinToString(" ")) else out += "No one from home has set foot here"
+        val n = g.worlds.notes[p.id]; val out = arrayListOf(p.name, p.kind.title + " · gravity ${"%.1f".format(p.gravity)}" + (if (!p.air && !(p.goal == com.spyderrex.sigilwild.engine.Goal.SKY && g.peoples.errands.over(p))) " · no air" else "") + (if (p.heat > 1) " · burning hot" else if (p.heat < -1) " · freezing" else ""))
+        out += if (p.race != null) g.peoples.below(p) else if (p.isHome) "Home" else "No lights below"
+        if (n != null) out += (if (n.level >= 0) "${n.colony}: ${Settlement.levels[max(0, n.level)]}, ${n.pop} people. " else "") + (if (p.isHome) "" else g.peoples.brief(p)) else out += "No one from home has set foot here"
         g.stars.word(p.id)?.let { out += it }
         return out
     }

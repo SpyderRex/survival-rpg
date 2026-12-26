@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.floor
+import kotlin.math.min
 
 /**
  * The endless world: chunks are generated and meshed on worker threads around the player.
@@ -25,12 +26,14 @@ class World(val seed: Int, val planet: Planet? = null) {
 
     @Volatile var radius = 4
     @Volatile var focusCx = 0; @Volatile var focusCz = 0
+    /** Somewhere else that has to be ready too: the next stretch of water down, or up. Middle and reach, in chunks. */
+    @Volatile var also: IntArray? = null
     private val pending = ConcurrentHashMap.newKeySet<Long>()
     private val seq = AtomicLong()
 
     private inner class Job(val key: Long, val mesh: Boolean, val urgent: Boolean, val look: Boolean = false, val again: Boolean = false) : Comparable<Job>, Runnable {
         val order = seq.incrementAndGet()
-        fun dist(): Int { val dx = Chunk.keyX(key) - focusCx; val dz = Chunk.keyZ(key) - focusCz; return dx * dx + dz * dz }
+        fun dist(): Int { val dx = Chunk.keyX(key) - focusCx; val dz = Chunk.keyZ(key) - focusCz; val d = dx.toLong() * dx + dz.toLong() * dz; val a = also ?: return min(d, 1_000_000_000L).toInt(); val ex = Chunk.keyX(key) - a[0]; val ez = Chunk.keyZ(key) - a[1]; return min(min(d, ex.toLong() * ex + ez.toLong() * ez + 6), 1_000_000_000L).toInt() }
         override fun compareTo(other: Job): Int {
             if (look != other.look) return if (look) -1 else 1
             if (urgent != other.urgent) return if (urgent) -1 else 1
@@ -39,7 +42,7 @@ class World(val seed: Int, val planet: Planet? = null) {
             return if (d != 0) d else order.compareTo(other.order)
         }
         override fun run() {
-            if (look) { try { lookAround(focusCx, focusCz, radius) } catch (e: Throwable) { lastError = e } finally { looking.set(false) }; return }
+            if (look) { try { val a = also; lookAround(focusCx, focusCz, radius); if (a != null) lookAround(a[0], a[1], a[2]); forget(a) } catch (e: Throwable) { lastError = e } finally { looking.set(false) }; return }
             if (again) { try { doAgain(key) } catch (e: Throwable) { lastError = e } finally { redoing.remove(key) }; return }
             try {
                 if (mesh) doMesh(key) else doGenerate(key)
@@ -110,7 +113,8 @@ class World(val seed: Int, val planet: Planet? = null) {
     }
 
     private fun doGenerate(key: Long) {
-        if (chunks[key]?.generated == true) return
+        // made already, but something from far away took its place in the list for a moment: put it back
+        chunks[key]?.let { if (it.generated) { near.set(slot(it.cx, it.cz), it); return } }
         val c = Chunk(Chunk.keyX(key), Chunk.keyZ(key))
         gen.generate(c)
         edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
@@ -185,11 +189,13 @@ class World(val seed: Int, val planet: Planet? = null) {
                 if (pending.add(id)) pool.execute(Job(key, true, false))
             }
         }
-        // unload far chunks (edits are kept separately)
-        val drop = r + 3
+    }
+    /** Unloads far chunks (edits are kept separately). */
+    private fun forget(a: IntArray?) {
+        val pcx = focusCx; val pcz = focusCz; val drop = radius + 3
+        fun off(c: Chunk, x: Int, z: Int, r: Int): Boolean { val dx = (c.cx - x).toLong(); val dz = (c.cz - z).toLong(); return dx * dx + dz * dz > r.toLong() * r }
         for ((key, c) in chunks) {
-            val dx = c.cx - pcx; val dz = c.cz - pcz
-            if (dx * dx + dz * dz > drop * drop) { chunks.remove(key); near.compareAndSet(slot(c.cx, c.cz), c, null); unloaded.add(key) }
+            if (off(c, pcx, pcz, drop) && (a == null || off(c, a[0], a[1], a[2] + 3))) { chunks.remove(key); near.compareAndSet(slot(c.cx, c.cz), c, null); unloaded.add(key) }
         }
     }
 
@@ -206,8 +212,8 @@ class World(val seed: Int, val planet: Planet? = null) {
     fun waterY(x: Int, z: Int): Int {
         val c = chunkAt(x, z) ?: return -1; if (!c.generated) return -1
         val lx = x and 15; val lz = z and 15; var y = c.height[lz * 16 + lx] + 1
-        if (c.get(lx, y, lz) != B.WATER) return -1
-        while (y < Chunk.H - 1 && c.get(lx, y + 1, lz) == B.WATER) y++
+        if (!B.wet[c.get(lx, y, lz)]) return -1
+        while (y < Chunk.H - 1 && B.wet[c.get(lx, y + 1, lz)]) y++
         return if (c.get(lx, y + 1, lz) == B.ICE) -1 else y
     }
 

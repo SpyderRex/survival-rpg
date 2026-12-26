@@ -80,7 +80,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        g.realms.quit(); noteDown()
+        g.realms.quit(); noteDown(); g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet()); for (n in crew) n.home = 0L
@@ -89,12 +89,12 @@ class Worlds(private val g: Game) {
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))
         val f = file(to); val back = f != null && f.exists()
         if (back) try { restore(f!!) } catch (e: Exception) { clear() }
-        g.peoples.arrive()
+        g.sea.settle(back); g.peoples.arrive()
         g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
         g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
-        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d) } }
+        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d); g.sea.port.dawn(d) } }
         n.lastDay = g.day; g.saveRequested = true
         if (!Cosmos.isDeck(to)) { g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new") }
     } }
@@ -201,6 +201,7 @@ class Worlds(private val g: Game) {
     private var safe: FloatArray? = null; private var safeT = 0f; private var burnT = 0f; private var spawnT = 0f; private var chokeT = 0f
     val airless get() = planet?.breathable == false && planet?.kind != WorldKind.ORBIT && !g.deep.active
     private fun sheltered(): Boolean {
+        if (g.sea.aboard || g.sea.indoors) return true
         val v = g.voyage; if (v.parkedHere && g.dist2(v.x, v.z, g.player.x, g.player.z) < 15f * 15f) return true
         if (g.hasHome && g.dist2(g.homeX + 0.5f, g.homeZ + 0.5f, g.player.x, g.player.z) < g.safeRadius().let { it * it }) return true
         val px = floor(g.player.x).toInt(); val py = floor(g.player.y).toInt(); val pz = floor(g.player.z).toInt()
@@ -235,7 +236,7 @@ class Worlds(private val g: Game) {
 
     // ------------------------------------------------------------------ creatures and people
     private fun spawn(p: Planet) {
-        if (p.kind == WorldKind.ORBIT) return
+        if (p.kind == WorldKind.ORBIT || g.sea.layer > 0 || g.sea.diving) return
         if (g.underground && p.kind != WorldKind.ISLES) { cave(); return }
         val pl = g.player
         val calm = g.mobs.count { it.type == MobType.GRAZER || it.type == MobType.GLIDER }; val foes = g.mobs.count { it.type.hostile }

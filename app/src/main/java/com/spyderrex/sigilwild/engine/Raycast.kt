@@ -30,7 +30,7 @@ object Raycast {
             if (id < 0) return out
             if (id == B.WATER) {
                 if (!out.water) { out.water = true; out.wx = x; out.wy = y; out.wz = z }
-            } else if (id == B.AIR && y > 0 && Props.tall[w.get(x, y - 1, z) and 127]) {
+            } else if (id == B.AIR && y > 0 && Props.tall[w.get(x, y - 1, z) and 255]) {
                 // the upper half of something tall is still that thing
                 out.hit = true; out.x = x; out.y = y - 1; out.z = z; out.nx = fx; out.ny = 0; out.nz = fz; out.dist = t; out.block = w.get(x, y - 1, z)
                 return out

@@ -15,6 +15,8 @@ uniform vec4 uDynCol[4];
 uniform int uDynCount;
 uniform float uBright;
 uniform float uCutY;        // cutaway height (underground, zoomed out)
+uniform vec4 uSea;          // the sea's surface here, is it one of the lower stretches, how bright its ripples are, how it glows of its own accord
+uniform vec3 uSeaK;         // how quickly the light goes, going down: red first, then green, then blue
 
 vec3 dynLight(vec3 wp){
   vec3 acc = vec3(0.0);
@@ -50,6 +52,8 @@ uniform vec3 uLeafTint2;
 uniform float uWet;         // how rain-soaked the open ground is
 uniform vec3 uEye;
 out float vWet;
+out float vDeep;
+uniform vec3 uSeaTint;
 out float vFade;
 out vec3 vTint;
 out float vSnowK;
@@ -82,12 +86,13 @@ void main(){
   float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
   vShade = sh * ao;
-  vSky = float(aInfo.z) / 15.0;
+  vSky = float(aInfo.z & 15u) / 15.0;
+  vDeep = float(aInfo.z >> 4u) * 2.0;
   vBlk = float(aInfo.w) / 15.0;
   vWP = p;
   // rain darkens what lies open to the sky, and makes it shine a little where you look along it
   vWet = 0.0;
-  if (uWet > 0.0 && tile != 5u) { vec3 e = normalize(uEye - p); float open = smoothstep(0.86, 1.0, vSky); vWet = uWet * open * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); }
+  if (uWet > 0.0 && tile != 5u && vDeep < 0.5) { vec3 e = normalize(uEye - p); float open = smoothstep(0.86, 1.0, vSky); vWet = uWet * open * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); }
   // seasons: leaves turn and grass browns; winter lays snow on open grass
   vTint = vec3(1.0); vSnowK = 0.0;
   if (tile == 8u) vTint = uLeafTint;
@@ -97,6 +102,7 @@ void main(){
   else if (tile == 2u || tile == 4u || tile == 61u || tile == 126u || tile == 134u || tile == 135u || tile == 86u || tile == 15u || tile == 17u) vTint = uSoilTint;
   else if (tile == 5u) vTint = uWaterTint;
   else if (tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u) vTint = uLeafTint2;
+  if (tile >= 144u && tile <= 161u && tile != 155u && tile != 157u && tile != 159u) vTint = uSeaTint;
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """
@@ -113,6 +119,8 @@ in vec3 vTint;
 in float vSnowK;
 in float vFade;
 in float vWet;
+in float vDeep;
+uniform highp float uTime;
 uniform vec4 uSee;          // the player's chest, and how wide to clear the view around it
 out vec4 fragColor;
 void main(){
@@ -131,8 +139,15 @@ void main(){
   t.rgb = mix(t.rgb * vTint, vec3(0.92, 0.94, 0.98), vSnowK);
   float s = vSky * vSky;
   vec3 sky = uSunLight * s;
+  // under water the sun goes out a little at a time, and near the top it ripples
+  float dp = uSea.y > 0.5 ? max(uSea.x - vWP.y, 0.0) : vDeep;
+  if (dp > 0.0) {
+    sky *= exp(-uSeaK * dp);
+    if (dp < 22.0 && uSea.z > 0.0) { vec2 q = vWP.xz * 0.9 + vec2(uTime * 0.35, -uTime * 0.27); float r = abs(sin(q.x + sin(q.y * 1.3 + uTime * 0.6)) + sin(q.y * 1.1 + sin(q.x * 0.9 - uTime * 0.5))); sky *= 1.0 + uSea.z * (1.0 - dp / 22.0) * pow(max(1.0 - r, 0.0), 3.0); }
+    sky += uSea.w * vec3(0.9, 0.35, 0.12);
+  }
   float b = pow(vBlk, 1.35);
-  vec3 torch = vec3(1.0, 0.76, 0.48) * b * 1.15;
+  vec3 torch = mix(vec3(1.0, 0.76, 0.48), vec3(0.5, 1.08, 1.0), clamp(dp / 34.0, 0.0, 0.85)) * b * (1.15 + min(dp, 60.0) * 0.012);
   vec3 L = max(sky, torch) + vec3(0.07, 0.072, 0.09) + dynLight(vWP);
   vec3 c = t.rgb * L * vShade * uBright;
   if (vWet > 0.0) c = c * (1.0 - 0.26 * min(vWet, 1.0)) + uFogCol * max(vWet - 1.0, 0.0) * 0.11;
@@ -277,6 +292,7 @@ void main(){ vP = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }
 uniform mat4 uInvVP;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
+uniform vec4 uBelow;
 uniform vec3 uSunDir;
 uniform float uDaylight;
 uniform float uTime;
@@ -372,6 +388,7 @@ void main(){
   float sd2 = dot(d, s2);
   c += vec3(0.4, 0.65, 1.0) * pow(max(sd2, 0.0), 300.0) * 0.45 * sunUp;
   if (sd2 > 0.99955) c = vec3(0.92, 0.97, 1.0);
+  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(0.012, 0.15, -d.y));      // deep water has only more of itself behind it
   fragColor = vec4(c, 1.0);
 }
 """
@@ -391,6 +408,7 @@ vec3 rotY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c * v.x + 
 uniform mat4 uInvVP;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
+uniform vec4 uBelow;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
 uniform float uSunSize;     // cosine of its edge
@@ -451,6 +469,7 @@ void main(){
     if (uBigRing > 0.5 && tR > 0.0) { float rr = length(d * tR - uBig.xyz) / uBig.w; float bb = dot(d, uBig.xyz); float dsc = bb * bb - (1.0 - uBig.w * uBig.w); float tP = dsc > 0.0 ? bb - sqrt(dsc) : 1e9;
       if (rr > 1.35 && rr < 2.3 && tR < tP) c = mix(c, mix(uBigA, vec3(1.0, 0.94, 0.84), 0.6), (0.55 + 0.4 * sin(rr * 38.0)) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.15, 2.3, rr))); }
   }
+  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(0.012, 0.15, -d.y));      // deep water has only more of itself behind it
   fragColor = vec4(c, 1.0);
 }
 """

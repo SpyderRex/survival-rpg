@@ -32,7 +32,11 @@ object T {
     const val LAVA = 124; const val CRYSTAL = 125; const val DUST = 126; const val CORAL = 127; const val FROND = 128; const val BULB = 129; const val PODS = 130; const val GEAR = 131
     const val MARBLE = 132; const val OBSIDIAN = 133; const val FLESH = 134; const val EYE = 135; const val OBELISK = 136; const val OBELISK_LIT = 137; const val HEART = 138; const val STAR_ORE = 139
     const val HULL = 140; const val CONSOLE = 141; const val CLOUD = 142; const val LENS = 143
-    const val COUNT = 144
+    // under the sea
+    const val KELP = 144; const val KELP_TOP = 145; const val SEAGRASS = 146; const val SEA_FAN = 147; const val ANEMONE = 148; const val GLOWWEED = 149; const val TUBEWORM = 150
+    const val BRAIN_CORAL = 151; const val FIRE_CORAL = 152; const val BLUE_CORAL = 153; const val SPONGE = 154; const val SMOKER = 155; const val NODULES = 156; const val CLAM = 157; const val OOZE = 158
+    const val PGLASS = 159; const val GLOW_CORAL = 160; const val SEA_LILY = 161; const val OLD_BONE = 162; const val HATCH = 163; const val SUNKEN = 164; const val SUNKEN_LIT = 165; const val TIDE_BELL = 166
+    const val COUNT = 167
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4; const val PROP = 5 }
@@ -81,10 +85,16 @@ object B {
     const val LAVA = 103; const val CRYSTAL = 104; const val DUST = 105; const val CORAL = 106; const val FROND = 107; const val BULB = 108; const val PODS = 109; const val GEAR = 110
     const val MARBLE = 111; const val OBSIDIAN = 112; const val FLESH = 113; const val EYE = 114; const val OBELISK = 115; const val OBELISK_LIT = 116; const val HEART = 117; const val STAR_ORE = 118
     const val HULL = 119; const val CONSOLE = 120; const val CLOUD = 121; const val TELESCOPE = 122; const val POD = 123; const val WAYGATE = 124; const val STATION = 125; const val COUNTER = 126; const val THINKER = 127
-    const val COUNT = 102
+    // ---- under the sea. These have no item of the same number: what each one leaves you with is its drop
+    const val KELP = 128; const val KELP_TOP = 129; const val SEAGRASS = 130; const val SEA_FAN = 131; const val ANEMONE = 132; const val GLOWWEED = 133; const val TUBEWORM = 134
+    const val BRAIN_CORAL = 135; const val FIRE_CORAL = 136; const val BLUE_CORAL = 137; const val SPONGE = 138; const val SMOKER = 139; const val NODULES = 140; const val CLAM = 141; const val OOZE = 142
+    const val PGLASS = 143; const val GLOW_CORAL = 144; const val SEA_LILY = 145; const val OLD_BONE = 146; const val HATCH = 147; const val SUNKEN = 148; const val SUNKEN_LIT = 149; const val TIDE_BELL = 150
+    const val COUNT = 151
+    /** Items for the sea's blocks (see I). */
+    const val I_PEARL = 266; const val I_KELP = 267; const val I_SHELL = 269; const val I_GEL = 270; const val I_CORAL = 271; const val I_SPONGE = 272; const val I_PGLASS = 280; const val I_GLOWCORAL = 281; const val I_SUNKEN = 282
 
     val RUNE_NAMES = listOf("Ash", "Tide", "Thorn", "Gale", "Bone", "Star")
-    val defs = arrayOfNulls<BlockDef>(128)
+    val defs = arrayOfNulls<BlockDef>(256)
     private fun d(b: BlockDef) { defs[b.id] = b }
 
     init {
@@ -210,14 +220,27 @@ object B {
         d(BlockDef(THINKER, "Thinking Stone", shape = Shape.PROP, opaque = false, hardness = 99f, light = 9, top = T.OBELISK_LIT, breakable = false, interact = true))
         d(BlockDef(COUNTER, "Counter", shape = Shape.PROP, opaque = false, hardness = 1.4f, tool = Tool.AXE, light = 3, top = T.PLANKS, interact = true))
         d(BlockDef(CLOCK, "Clock Face", hardness = 1.5f, tool = Tool.PICK, light = 6, top = T.BRASS, side = T.CLOCK))
+        fun weed(id: Int, name: String, tile: Int, light: Int = 0, drop: Int = I_KELP) = d(BlockDef(id, name, shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.1f, light = light, top = tile, drop = drop))
+        weed(KELP, "Giant Kelp", T.KELP); weed(KELP_TOP, "Kelp Crown", T.KELP_TOP); weed(SEAGRASS, "Seagrass", T.SEAGRASS); weed(SEA_FAN, "Sea Fan", T.SEA_FAN, 0, I_CORAL); weed(ANEMONE, "Anemone", T.ANEMONE, 3, I_CORAL)
+        weed(GLOWWEED, "Glowweed", T.GLOWWEED, 9, I_GEL); weed(TUBEWORM, "Tube Worms", T.TUBEWORM, 4, I_GEL); weed(SEA_LILY, "Sea Lily", T.SEA_LILY, 5, I_GEL); weed(NODULES, "Metal Nodules", T.NODULES, 2, -1)
+        d(BlockDef(BRAIN_CORAL, "Brain Coral", hardness = 0.8f, tool = Tool.PICK, top = T.BRAIN_CORAL, drop = I_CORAL)); d(BlockDef(FIRE_CORAL, "Fire Coral", hardness = 0.8f, tool = Tool.PICK, top = T.FIRE_CORAL, drop = I_CORAL)); d(BlockDef(BLUE_CORAL, "Blue Coral", hardness = 0.8f, tool = Tool.PICK, top = T.BLUE_CORAL, drop = I_CORAL))
+        d(BlockDef(GLOW_CORAL, "Glow Coral", hardness = 0.8f, tool = Tool.PICK, light = 11, top = T.GLOW_CORAL, drop = I_GLOWCORAL)); d(BlockDef(SPONGE, "Barrel Sponge", hardness = 0.4f, top = T.SPONGE, drop = I_SPONGE))
+        d(BlockDef(SMOKER, "Black Smoker", hardness = 2f, tool = Tool.PICK, light = 9, top = T.SMOKER, drop = -1)); d(BlockDef(OOZE, "Ooze", hardness = 0.5f, tool = Tool.SHOVEL, top = T.OOZE, drop = CLAY)); d(BlockDef(OLD_BONE, "Old Bone", hardness = 1.4f, tool = Tool.PICK, top = T.OLD_BONE, drop = 135))
+        d(BlockDef(CLAM, "Giant Clam", shape = Shape.PROP, opaque = false, hardness = 1.6f, tool = Tool.PICK, light = 4, top = T.CLAM, interact = true, drop = I_SHELL))
+        d(BlockDef(PGLASS, "Pressure Glass", opaque = false, translucent = true, hardness = 2.4f, tool = Tool.PICK, top = T.PGLASS, drop = I_PGLASS))
+        d(BlockDef(HATCH, "Sea Hatch", shape = Shape.PROP, opaque = false, hardness = 3f, tool = Tool.PICK, light = 9, top = T.HATCH, interact = true, breakable = false))
+        d(BlockDef(SUNKEN, "Drowned Stone", hardness = 2f, tool = Tool.PICK, top = T.SUNKEN, drop = I_SUNKEN)); d(BlockDef(SUNKEN_LIT, "Drowned Lamp", hardness = 2f, tool = Tool.PICK, light = 12, top = T.SUNKEN_LIT, drop = I_SUNKEN))
+        d(BlockDef(TIDE_BELL, "Tide Bell", shape = Shape.PROP, opaque = false, hardness = 99f, light = 12, top = T.TIDE_BELL, breakable = false, interact = true))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 
-    fun def(id: Int): BlockDef = defs[id and 127] ?: defs[0]!!
+    fun def(id: Int): BlockDef = defs[id and 255] ?: defs[0]!!
 
     // fast lookup tables for the mesher and physics
-    val solid = BooleanArray(128) { defs[it]?.solid ?: false }
-    val opaque = BooleanArray(128) { defs[it]?.opaque ?: false }
-    val light = IntArray(128) { defs[it]?.light ?: 0 }
-    val shape = IntArray(128) { defs[it]?.shape ?: Shape.CUBE }
+    /** Water, and everything that grows in it: you swim through all of it alike. */
+    val wet = BooleanArray(256).also { for (i in intArrayOf(WATER, KELP, KELP_TOP, SEAGRASS, SEA_FAN, ANEMONE, GLOWWEED, TUBEWORM, NODULES, SEA_LILY)) it[i] = true }
+    val solid = BooleanArray(256) { defs[it]?.solid ?: false }
+    val opaque = BooleanArray(256) { defs[it]?.opaque ?: false }
+    val light = IntArray(256) { defs[it]?.light ?: 0 }
+    val shape = IntArray(256) { defs[it]?.shape ?: Shape.CUBE }
 }

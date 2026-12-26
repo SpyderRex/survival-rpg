@@ -94,7 +94,7 @@ private fun JobCard(vm: GameVM, g: Game, p: Project, beat: Int, near: Pair<Set<I
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text((if (ready) "✓ " else "") + p.title, color = if (ready) Green else Gold, fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFamily = FontFamily.Serif)
-                val far = if (p.hasSpot) "  ·  ${sqrt(g.dist2(g.player.x, g.player.z, p.x, p.z)).toInt()}m ${g.dirName(p.x - g.player.x, p.z - g.player.z)}" else ""
+                val far = if (p.hasSpot) "  ·  ${sqrt(g.dist2(g.mapX, g.mapZ, p.x, p.z)).toInt()}m ${g.dirName(p.x - g.mapX, p.z - g.mapZ)}" else ""
                 if (ready && p.then.isNotEmpty()) Text("You have it all. ${p.then}$far", color = Bone, fontSize = 12.sp)
                 else if (far.isNotEmpty()) Text("${p.place.replaceFirstChar { it.uppercase() }}$far", color = Dim, fontSize = 11.sp)
             }
@@ -177,7 +177,7 @@ internal fun StoresPage(vm: GameVM, g: Game) {
     }
 }
 private fun places(g: Game, f: com.spyderrex.sigilwild.game.Needs.Found, most: Int): String {
-    val l = listOfNotNull(if (f.pack > 0) "${f.pack} with you" else null) + f.at.take(most).map { s -> val d = if (s.x.isNaN()) 0 else sqrt(g.dist2(s.x, s.z, g.player.x, g.player.z)).toInt(); "${s.n} in ${s.what}" + (if (s.x.isNaN()) "" else if (d < 3) " (right here)" else " (${d}m ${g.dirName(s.x - g.player.x, s.z - g.player.z)})") }
+    val l = listOfNotNull(if (f.pack > 0) "${f.pack} with you" else null) + f.at.take(most).map { s -> val d = if (s.x.isNaN()) 0 else sqrt(g.dist2(s.x, s.z, g.mapX, g.mapZ)).toInt(); "${s.n} in ${s.what}" + (if (s.x.isNaN()) "" else if (d < 3) " (right here)" else " (${d}m ${g.dirName(s.x - g.mapX, s.z - g.mapZ)})") }
     return l.joinToString(",  ") + (if (f.at.size > most) ",  and ${f.at.size - most} more" else "")
 }
 
@@ -197,7 +197,7 @@ private fun Finder(vm: GameVM, g: Game, beat: Int) {
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text("${I.name(f.id)}   ${f.total}", color = Bone, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text((listOfNotNull(if (f.pack > 0) "${f.pack} with you" else null) + f.at.take(4).map { s -> "${s.n} in ${s.what}" + (if (s.x.isNaN()) "" else " (${sqrt(g.dist2(s.x, s.z, g.player.x, g.player.z)).toInt()}m ${g.dirName(s.x - g.player.x, s.z - g.player.z)})") }).joinToString(",  "), color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
+            Text((listOfNotNull(if (f.pack > 0) "${f.pack} with you" else null) + f.at.take(4).map { s -> "${s.n} in ${s.what}" + (if (s.x.isNaN()) "" else " (${sqrt(g.dist2(s.x, s.z, g.mapX, g.mapZ)).toInt()}m ${g.dirName(s.x - g.mapX, s.z - g.mapZ)})") }).joinToString(",  "), color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
         }
         f.at.firstOrNull { !it.x.isNaN() }?.let { s -> CardButton("Show me", Cyan) { vm.audio.click(); vm.post { it.guideTo(s.what, s.x, s.z) }; vm.closeMenu() } }
     }

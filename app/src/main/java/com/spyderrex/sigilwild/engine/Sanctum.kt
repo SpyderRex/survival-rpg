@@ -27,15 +27,16 @@ class Sanctum(val seed: Int, val rx: Int, val rz: Int) {
             val k = Chunk.key(rx, rz) xor (seed.toLong() shl 20)
             val v = cache.getOrPut(k) {
                 val home = rx == 0 && rz == 0
-                if (home || Noise.hash(rx, rz, 7, seed) < 0.72f) Sanctum(seed, rx, rz) else NONE
+                if (home || Noise.hash(rx, rz, 7, seed) < 0.72f) Sanctum(seed, rx, rz).let { s -> if (!home && Seas.of[seed]?.drowns(s.shaftX0 + 2, s.shaftZ0 + 2, 26f) == true) NONE else s } else NONE
             }
             return v as? Sanctum
         }
 
+        fun forget() = cache.clear()
         fun regionOf(v: Int) = floor(v / REGION.toFloat()).toInt()
 
         fun near(seed: Int, x: Int, z: Int): Sanctum? {
-            if (DeepFloor.isDeep(x, z)) return null
+            if (DeepFloor.isDeep(x, z) || Under.layer(x, z) > 0) return null
             // the first Sanctum lies across the line between two regions, so it's always checked by its own bounds
             if (x in 16..60 && z in -20..20) of(seed, 0, 0)?.let { if (it.containsXZ(x, z)) return it }
             val s = of(seed, regionOf(x), regionOf(z)) ?: return null
