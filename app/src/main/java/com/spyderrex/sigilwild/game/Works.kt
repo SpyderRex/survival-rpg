@@ -388,7 +388,7 @@ class Works(private val g: Game) {
     // ------------------------------------------------------------------ putting it all into the world
     private val queue = java.util.ArrayDeque<IntArray>(); private var layAt = 0f; private var beat = 0f; private var grew = 0f; private var hum = 0f
     val laying get() = queue.isNotEmpty()
-    private fun run(n: Int) { var k = n; while (k-- > 0) { val j = queue.poll() ?: return; when { j[3] == -3 -> for (y in j[1]..min(Chunk.H - 2, j[1] + 15)) if (g.world.ready(j[0], j[2])) g.roads.clear(j[0], y, j[2]); j[3] < 0 -> laidDone(j); j[3] == B.AIR -> g.roads.clear(j[0], j[1], j[2]); else -> g.folk.lay(j[0], j[1], j[2], j[3]) } } }
+    private fun run(n: Int) { var k = n; var free = 3000; while (k-- > 0) { val j = queue.poll() ?: return; if (j[3] == B.AIR && free > 0 && g.world.ready(j[0], j[2]) && g.world.get(j[0], j[1], j[2]) == B.AIR) { free--; k++; continue }; when { j[3] == -3 -> for (y in j[1]..min(Chunk.H - 2, j[1] + 15)) if (g.world.ready(j[0], j[2])) g.roads.clear(j[0], y, j[2]); j[3] < 0 -> laidDone(j); j[3] == B.AIR -> g.roads.clear(j[0], j[1], j[2]); else -> g.folk.lay(j[0], j[1], j[2], j[3]) } } }
     private fun laidDone(j: IntArray) { if (j[3] == -1) dig(j[0])?.let { it.laid = j[1] } else dams.firstOrNull { it.id == j[0] }?.laid = true; g.saveRequested = true }
     fun flush() { while (queue.isNotEmpty()) run(5000) }
     /** Everything near you that's been built and isn't there yet. */

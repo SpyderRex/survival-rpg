@@ -16,8 +16,8 @@ object SeaWorks {
         val gen = g.world.gen; val L = d.y; val l = ArrayList<IntArray>(); fun put(x: Int, y: Int, z: Int, id: Int) { if (L + y in 1..Chunk.H - 2) l += intArrayOf(d.x + x, L + y, d.z + z, id) }
         fun bed(x: Int, z: Int) = gen.bed(d.x + x, d.z + z)
         val fish = d.ore == Ore.FISHERY; val metal = d.ore == Ore.SEAMETAL; val R = intArrayOf(0, 5, 6, 8, 8)[stage]; val lamp = if (stage >= 3) B.AETHER_LAMP else B.LANTERN
-        // what was there before comes down first
-        if (stage in 2..3) for (y in 34 downTo 1) for (z in -11..11) for (x in -11..11) l += intArrayOf(d.x + x, L + y, d.z + z, B.AIR)
+        // what stood here before comes down first, top to bottom
+        if (stage in 2..3 && d.laid in 1 until stage) rig(g, d, d.laid).filter { it[3] != B.AIR && it[1] > gen.bed(it[0], it[2]) }.sortedByDescending { it[1] }.forEach { l += intArrayOf(it[0], it[1], it[2], if (it[1] <= gen.waterLevel(it[0], it[2])) B.WATER else B.AIR) }
         fun leg(x: Int, z: Int, w: Int, top: Int, id: Int) { for (y in max(1, bed(x, z)) - L..top) for (a in 0 until w) for (b in 0 until w) put(x + a, y, z + b, if (y % 5 == 0 && id == B.HULL) B.BRASS else id) }
         fun rail(R0: Int, y: Int) { for (k in -R0..R0) for (s in intArrayOf(-R0, R0)) { if (abs(k) > 1 || s < 0) { put(k, y, s, B.FENCE); put(s, y, k, B.FENCE) } } }
         if (stage == 1) {

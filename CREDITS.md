@@ -277,3 +277,6 @@ Tsorthan Grove's tracks are used under [CC BY 4.0](https://creativecommons.org/l
 - "Rain (loopable)" by Ylmir: https://opengameart.org/content/rain-loopable
 - "Crow caw" by zeroisnotnull: https://opengameart.org/content/crow-caw
 - freesound.org sounds, through the FSD50K collection: 134813, 233092, 233093, 233097, 233171, 233175, 233176, 322404, 322406, 377044, 378334, 378644, 380156, 398734, 399449, 399453, 418523, 423811, 51161, 326463, 328398, 413204, 415153, 418509, 54269, 72718, 94920
+
+## Made for this game
+- The whale songs, the bubbles and the creaking hull (s_whale, s_bubbles, s_creak) were made by a script, from scratch, for this game.
