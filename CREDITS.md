@@ -1,0 +1,279 @@
+# Music and sounds in Sigilwild
+
+Files are in `app/src/main/res/raw`: `m_` music, `s_` sounds, `b_` background loops. All were shortened, faded, made equally loud and re-encoded.
+
+## Music
+
+Tsorthan Grove's tracks are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The rest are listed as CC0.
+
+- `m_legend` "The Ancient Legend" by vitalezzz (CC0): https://opengameart.org/content/the-ancient-legend
+- `m_hope` "The Hope" by TAD (CC0): https://opengameart.org/content/the-hope
+- `m_grassland` "Fantasy: Grasslands" by Doge (CC0): https://opengameart.org/content/fantasy-grasslands
+- `m_downriver` "Down The River" by Loyalty Freak Music (CC0): https://opengameart.org/content/down-the-river
+- `m_pastorale` "Pastorale II" by Spring Spring (CC0): https://opengameart.org/content/springs-pastorales
+- `m_exploring` "Medieval: Exploration" by RandomMind (CC0): https://opengameart.org/content/medieval-exploration
+- `m_nature` "Back to Nature" by troubadour, from Fantasy Song Pack Volume 1 (CC0): https://opengameart.org/content/fantasy-song-pack-volume-1
+- `m_grasslands` "Grasslands" by Juhani Junkala (SubspaceAudio), from JRPG Pack 1 Exploration (CC0): https://opengameart.org/content/jrpg-pack-1-exploration
+- `m_prairienight` "Prairie Nights" by Juhani Junkala (SubspaceAudio), from JRPG Pack 1 Exploration (CC0): https://opengameart.org/content/jrpg-pack-1-exploration
+- `m_mystics` "Tha'el Mines" by Juhani Junkala (SubspaceAudio), from JRPG Pack 1 Exploration (CC0): https://opengameart.org/content/jrpg-pack-1-exploration
+- `m_sneaking` "Sneaking Around" by Juhani Junkala (SubspaceAudio), from JRPG Pack 1 Exploration (CC0): https://opengameart.org/content/jrpg-pack-1-exploration
+- `m_woodlands` "Wandering Woodlands" by troubadour, from Fantasy Song Pack Volume 1 (CC0): https://opengameart.org/content/fantasy-song-pack-volume-1
+- `m_forestorch` "Beautiful Forest" by nene (CC0): https://opengameart.org/content/beautiful-forest-orchestra
+- `m_winged` "The Winged Forest" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/the-winged-forest
+- `m_cathedralwood` "Cathedral in the Forest" by congusbongus (CC0): https://opengameart.org/content/cathedral-in-the-forest-ambient-loop
+- `m_sprigs` "Springly Sprigs" by troubadour, from Fantasy Song Pack Volume 1 (CC0): https://opengameart.org/content/fantasy-song-pack-volume-1
+- `m_flora` "Yellow Flowers and Tall Mossy Trees" by Écrivain (CC0): https://opengameart.org/content/yellow-flowers-and-tall-mossy-trees
+- `m_peacevalley` "Orient Peace Valley" by Tozan (CC0): https://opengameart.org/content/orient-peace-valley
+- `m_settlement` "Desert Settlement" by vitalezzz (CC0): https://opengameart.org/content/desert-settlement
+- `m_watchsand` "Watch The Sand" by SpringySpringo (CC0): https://opengameart.org/content/watch-the-sand
+- `m_caravan` "Wasteland Caravan" by vitalezzz (CC0): https://opengameart.org/content/wasteland-caravan
+- `m_firstsnow` "First Snow" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/first-snow-1
+- `m_frost` "Frost in the Northern Winter" by The Oracle (CC0): https://opengameart.org/content/frost-in-the-northern-winter
+- `m_frozenjungle` "Frozen Jungle" by Loyalty Freak Music (CC0): https://opengameart.org/content/frozen-jungle
+- `m_snowday` "Snow Day" by troubadour, from Fantasy Song Pack Volume 1 (CC0): https://opengameart.org/content/fantasy-song-pack-volume-1
+- `m_winds` "Mysterious Winds" by A_Thor (CC0): https://opengameart.org/content/mysterious-winds
+- `m_ruinedcity` "Ruined City Theme" by CleytonKauffman (CC0): https://opengameart.org/content/ruined-city-theme
+- `m_earlydawn` "Rise Of The Early Dawn" by antonioraymond71 (CC0): https://opengameart.org/content/rise-of-the-early-dawn
+- `m_merchants` "Merchants and Sea Salt" by NBJDLukasAbsolute (CC0): https://opengameart.org/content/merchants-and-sea-salt
+- `m_baubles` "Mere Baubles" by Spring Spring (CC0): https://opengameart.org/content/mere-baublessailing-the-mysterious-seas
+- `m_trialsea` "Trials of the Sea" by Crocdent (CC0): https://opengameart.org/content/trials-of-the-sea
+- `m_throughsea` "Through Fire, Through Sea" by KiluaBoy (CC0): https://opengameart.org/content/through-fire-through-sea-violin-flute-loop
+- `m_fallenage` "Ambience of a Fallen Age" by Umplix (CC0): https://opengameart.org/content/ambience-of-a-fallen-age
+- `m_tragic` "Tragic" by HaelDB (CC0): https://opengameart.org/content/tragic-ambient-main-menu
+- `m_tiki` "Enchanted Tiki 86" by cynicmusic (CC0): https://opengameart.org/content/enchanted-tiki-86
+- `m_mystery` "A Mystery Travel" by cybersoft (CC0): https://opengameart.org/content/a-mystery-travel
+- `m_moonlit` "Moonlit Clouds" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/moonlit-clouds
+- `m_risingmoon` "Fantasy: Rising Moon" by RandomMind (CC0): https://opengameart.org/content/fantasy-rising-moon
+- `m_midnight` "A Midnights Dream" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/a-midnights-dream
+- `m_dryads` "Dryad's Dream" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/dryads-dream
+- `m_whispers` "Midnight Whispers" by outer123 (CC0): https://opengameart.org/content/midnight-whispers
+- `m_storm` "Eye of the Storm" by Indieteur (CC0): https://opengameart.org/content/eye-of-the-storm-0
+- `m_bluerain` "Blue Rain" by Pro Sensory (CC0): https://opengameart.org/content/blue-rain
+- `m_bards` "Medieval: The Bard's Tale" by RandomMind (CC0): https://opengameart.org/content/medieval-the-bards-tale
+- `m_fireplace` "Calm Fireplace Guitar Song" by ShggothSlave (CC0): https://opengameart.org/content/calm-fireplace-guitar-song
+- `m_smallfire` "A Small Fire Will Do" by Trex0n (CC0): https://opengameart.org/content/a-small-fire-will-do-calming-loop
+- `m_quiet3` "Quiet Village 3" by Holizna, from Quiet Village (Collection) (CC0): https://opengameart.org/content/quiet-village-collection
+- `m_hotsprings` "Hot Springs Town" by Kistol (CC0): https://opengameart.org/content/hot-springs-town
+- `m_towerinn` "Medieval: The Old Tower Inn" by RandomMind (CC0): https://opengameart.org/content/medieval-the-old-tower-inn
+- `m_harvest` "Medieval: Harvest Season" by RandomMind (CC0): https://opengameart.org/content/medieval-harvest-season
+- `m_feast` "Medieval: King's Feast" by RandomMind (CC0): https://opengameart.org/content/medieval-kings-feast
+- `m_hub` "Nostalgic Town Hub" by antonioraymond71 (CC0): https://opengameart.org/content/nostalgic-rpg-town-hub-theme
+- `m_mystictown` "Mystical Town" by symphony (CC0): https://opengameart.org/content/mystical-rpg-maker-town-theme
+- `m_hometown` "Home Town" by Juhani Junkala (SubspaceAudio), from JRPG Pack 2 Towns (CC0): https://opengameart.org/content/jrpg-pack-2-towns
+- `m_sunshine` "Sunshine Coast" by Juhani Junkala (SubspaceAudio), from JRPG Pack 2 Towns (CC0): https://opengameart.org/content/jrpg-pack-2-towns
+- `m_bazaar` "Bazaar" by Juhani Junkala (SubspaceAudio), from JRPG Pack 2 Towns (CC0): https://opengameart.org/content/jrpg-pack-2-towns
+- `m_growing` "Growing Village" by earlbeat (CC0): https://opengameart.org/content/growing-village
+- `m_magicians` "The Town Where I Got the Magic Bottle" by Ragnar Random, from Orchestral and World Music Pack (CC0): https://opengameart.org/content/orchestral-and-world-music-pack
+- `m_university` "University of Magic" by Drummyfish (CC0): https://opengameart.org/content/university-of-magic
+- `m_busystreet` "Busy but Calm Street" by SkyleTheFrench (CC0): https://opengameart.org/content/busy-but-calm-street
+- `m_itemshop` "Welcome to the Item Shop" by congusbongus (CC0): https://opengameart.org/content/welcome-to-the-item-shop
+- `m_village2068` "Village, 2068" by Loyalty Freak Music (CC0): https://opengameart.org/content/village-2068
+- `m_nightdrive` "Night Driving" by Holizna, from Relaxing Instrumentals (Collection) (CC0): https://opengameart.org/content/relaxing-instrumentals-collection
+- `m_wooden` "Wooden Inn" by Indieteur (CC0): https://opengameart.org/content/wooden-inn
+- `m_calmtheme` "Calm Theme" by pebonius (CC0): https://opengameart.org/content/calm-theme
+- `m_flutenist` "Flutenist Dance 3" by Spring Spring (CC0): https://opengameart.org/content/flutenist-dance-3
+- `m_inlove` "In Love" by Pro Sensory (CC0): https://opengameart.org/content/in-love
+- `m_serenade` "Serenade Guitar" by Pro Sensory (CC0): https://opengameart.org/content/serenade-guitar
+- `m_atlast` "Peace at Last" by Trex0n (CC0): https://opengameart.org/content/peace-at-last-loop
+- `m_peaceful` "Peaceful Days" by Juhani Junkala (SubspaceAudio), from JRPG Pack 4 Calm (CC0): https://opengameart.org/content/jrpg-pack-4-calm
+- `m_memories` "Summer Memories" by Juhani Junkala (SubspaceAudio), from JRPG Pack 4 Calm (CC0): https://opengameart.org/content/jrpg-pack-4-calm
+- `m_innocence` "Innocence" by Juhani Junkala (SubspaceAudio), from JRPG Pack 4 Calm (CC0): https://opengameart.org/content/jrpg-pack-4-calm
+- `m_cave1` "Cave 1" by Holizna, from Caves (Collection) (CC0): https://opengameart.org/content/caves-collection
+- `m_cave3` "Cave 3" by Holizna, from Caves (Collection) (CC0): https://opengameart.org/content/caves-collection
+- `m_cave5` "Cave 5" by Holizna, from Caves (Collection) (CC0): https://opengameart.org/content/caves-collection
+- `m_intocaves` "Into the Caves" by Umplix (CC0): https://opengameart.org/content/into-the-caves
+- `m_deepcaverns` "The Deeper Caverns" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/the-deeper-caverns
+- `m_darkshrine` "Dark Shrine" by qubodup (CC0): https://opengameart.org/content/dark-shrine-loop
+- `m_cathedral` "Cathedral" by Umplix (CC0): https://opengameart.org/content/cathedral-0
+- `m_eviltemple` "Evil Temple" by HaelDB (CC0): https://opengameart.org/content/evil-temple-ambiance-loop
+- `m_refraction` "Crystal Caverns: Refraction" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/crystal-caverns
+- `m_ruinedtemple` "Into the Ruined Temple" by SterlingRay (CC0): https://opengameart.org/content/into-the-ruined-temple
+- `m_qetzyl` "Dungeon of Qetzyl" by Ragnar Random, from Orchestral and World Music Pack (CC0): https://opengameart.org/content/orchestral-and-world-music-pack
+- `m_vampire` "Tower of the Vampire" by Ragnar Random, from Orchestral and World Music Pack (CC0): https://opengameart.org/content/orchestral-and-world-music-pack
+- `m_catacombs` "Catacombs" by Juhani Junkala (SubspaceAudio), from JRPG Pack 3 Evil (CC0): https://opengameart.org/content/jrpg-pack-3-evil
+- `m_evilawakes` "Ancient Evil Awakens" by Juhani Junkala (SubspaceAudio), from JRPG Pack 3 Evil (CC0): https://opengameart.org/content/jrpg-pack-3-evil
+- `m_witchlair` "Witch's Lair" by Juhani Junkala (SubspaceAudio), from JRPG Pack 3 Evil (CC0): https://opengameart.org/content/jrpg-pack-3-evil
+- `m_beyond` "Whispers From Beyond" by Juhani Junkala (SubspaceAudio), from JRPG Pack 3 Evil (CC0): https://opengameart.org/content/jrpg-pack-3-evil
+- `m_labyrinth` "Great Labyrinth" by MintoDog (CC0): https://opengameart.org/content/great-labyrinthorchestral-dungeon-music
+- `m_battleb` "Battle Theme B for RPG" by cynicmusic (CC0): https://opengameart.org/content/battle-theme-b-for-rpg
+- `m_medbattle` "Medieval: Battle" by RandomMind (CC0): https://opengameart.org/content/medieval-battle
+- `m_hopebattle` "Hope" by MintoDog (CC0): https://opengameart.org/content/hopeorchestral-battle-music
+- `m_komikubattle` "Battle Theme" by Loyalty Freak Music (CC0): https://opengameart.org/content/battle-theme-3
+- `m_sultan` "Poison the Sultan With Saltpeter" by Ragnar Random, from Orchestral and World Music Pack (CC0): https://opengameart.org/content/orchestral-and-world-music-pack
+- `m_titans` "Encounter With the Witches" by Juhani Junkala (SubspaceAudio), from JRPG Pack 5 Action (CC0): https://opengameart.org/content/jrpg-pack-5-action
+- `m_epicboss` "Epic Boss Battle" by Juhani Junkala (SubspaceAudio), from Boss Battle Music (CC0): https://opengameart.org/content/boss-battle-music
+- `m_rpgboss` "Boss Battle Theme" by CleytonKauffman (CC0): https://opengameart.org/content/boss-battle-theme
+- `m_pursuit` "Determined Pursuit" by Emma_MA (CC0): https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+- `m_finalbattle` "The Final Battle" by skrjablin (CC0): https://opengameart.org/content/the-final-battle
+- `m_armies` "Army Approaching" by Juhani Junkala (SubspaceAudio), from JRPG Pack 5 Action (CC0): https://opengameart.org/content/jrpg-pack-5-action
+- `m_prepare` "Prepare to fight" by Basil (CC0): https://opengameart.org/content/prepare-to-fight
+- `m_solarsail` "Solar Sail" by vitalezzz (CC0): https://opengameart.org/content/solar-sail
+- `m_elevator` "Space Elevator" by vitalezzz (CC0): https://opengameart.org/content/space-elevator
+- `m_mirage` "Moonlit Mirage" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/moonlit-mirage
+- `m_navigation` "Cosmic Navigation" by Synth-thetic (CC0): https://opengameart.org/content/cosmic-navigation
+- `m_synthwave4k` "Synthwave 4k" by cynicmusic (CC0): https://opengameart.org/content/calm-ambient-1-synthwave-4k
+- `m_safespace` "Safe Space" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/safe-space-0
+- `m_magnificent` "The Magnificent Cosmos" by Adiutorium (CC0): https://opengameart.org/content/the-magnificent-cosmos
+- `m_lostmoon` "Lost on the Moon" by Some Weirdo (CC0): https://opengameart.org/content/lost-on-the-moon
+- `m_syfy` "Syfy Ambience" by Pro Sensory (CC0): https://opengameart.org/content/syfy-ambience
+- `m_sevenandeight` "Seven and Eight" by cynicmusic (CC0): https://opengameart.org/content/icy-realm-seven-and-eight
+- `m_spaceboss` "Space Boss Battle" by MintoDog (CC0): https://opengameart.org/content/space-boss-battle
+- `m_spacebattle` "Space Battle" by MintoDog (CC0): https://opengameart.org/content/space-battle
+- `m_assault` "Planetary Assault" by vitalezzz (CC0): https://opengameart.org/content/planetary-assault
+- `m_spacegras` "Space Gras" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/space-gras
+- `m_snowglobe` "Snow Globe" by Bobjt (CC0): https://opengameart.org/content/snow-globe
+- `m_strangemoon` "Strange Moon" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/strange-moon
+- `m_abandoned` "Abandoned Planet" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/abandoned-planet
+- `m_barren` "Barren Planet" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/barren-planet
+- `m_alone` "Alone with the Stars" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/alone-with-the-stars
+- `m_hiddentemple` "Hidden Temple" by Eldritch Grim (CC0): https://opengameart.org/content/hidden-temple
+- `m_unexplored` "Unexplored Expansion" by Bo Jingles (CC0): https://opengameart.org/content/unexplored-expansion
+- `m_gem` "Crystal Caverns: Gem" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/crystal-caverns
+- `m_shimmer` "Crystal Caverns: Shimmer" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/crystal-caverns
+- `m_crystalcave` "Crystal Cave" by Pro Sensory (CC0): https://opengameart.org/content/crystal-cave
+- `m_frozenveil` "Beyond the Frozen Veil" by Synth-thetic (CC0): https://opengameart.org/content/beyond-the-frozen-veil
+- `m_mevalian` "Mevalian Winter" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/mevalian-winter
+- `m_oceaneyes` "Eyes of the Ocean" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/eyes-of-the-ocean
+- `m_underwater2` "Underwater Theme II" by CleytonKauffman (CC0): https://opengameart.org/content/underwater-theme-ii
+- `m_iridescent` "Iridescent Deep" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/iridescent-deep
+- `m_utopian` "Dreams of Utopian Clouds" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/dreams-of-utopian-clouds
+- `m_cinematic` "After the Storm" by Eltonthomasmba (CC0): https://opengameart.org/content/inspirational-cinematic-ambient-after-the-storm
+- `m_silvertower` "Dreams of a Silver Tower" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/dreams-of-a-silver-tower
+- `m_clocktower` "Clocktower" by KiluaBoy (CC0): https://opengameart.org/content/clocktower-clockwise-clockwork-time-passing-loop
+- `m_factory` "Factory" by tamesu (CC0): https://opengameart.org/content/factory-0
+- `m_spacearp` "Space Arp" by Centurion_of_war (CC0): https://opengameart.org/content/space-arp
+- `m_glades` "Crystal Glades" by Tozan (CC0): https://opengameart.org/content/crystal-glades
+- `m_wastelands` "Wastelands" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/wastelands
+- `m_infection` "Infection in the Walls" by Tsorthan Grove (CC BY 4.0): https://opengameart.org/content/welcome-to-stillwater
+- `m_sunrisewater` "Sunrise Over Water" by SterlingRay (CC0): https://opengameart.org/content/sunrise-over-water
+- `m_frontier` "The Final Frontier" by vitalezzz (CC0): https://opengameart.org/content/the-final-frontier
+- `m_passing` "The Hero's Passing" by Umplix (CC0): https://opengameart.org/content/the-heros-passing
+- `m_towntheme` "Town Theme RPG" by cynicmusic (CC0): https://opengameart.org/content/town-theme-rpg
+- `m_warhorns` "War Horns" by Eldritch Grim (CC0): https://opengameart.org/content/war-horns
+- `m_day` "Daylight": made for this game
+- `m_night` "Nightfall": made for this game
+- `m_deep` "The Deep": made for this game
+- `m_space` "Between the Stars": made for this game
+- `m_strange` "Strange Skies": made for this game
+
+## Sounds (listed as CC0)
+
+- Many by Kenney: https://kenney.nl
+- "Tree Creaking" by AntumDeluge: https://opengameart.org/content/tree-creaking
+- "Evil Laugh 2" by AntumDeluge: https://opengameart.org/content/evil-laugh-2
+- "Kitten Mew" by AntumDeluge: https://opengameart.org/content/kitten-mew
+- "Bear Growls" by AntumDeluge: https://opengameart.org/content/bear-growls
+- "Gorilla Sounds" by AntumDeluge: https://opengameart.org/content/gorilla-sounds
+- "Sheep Baa" by AntumDeluge: https://opengameart.org/content/sheep-baa
+- "Ticking Clock" by AntumDeluge: https://opengameart.org/content/ticking-clock-0
+- "Sirens and Alarm Noise" by aquinn: https://opengameart.org/content/sirens-and-alarm-noise
+- "Space Winds" by aquinn: https://opengameart.org/content/space-winds
+- "Zombie / Skeleton / Monster Voice Effects" by ArcadeParty: https://opengameart.org/content/zombie-skeleton-monster-voice-effects
+- "RPG Sound Pack" by artisticdude: https://opengameart.org/content/rpg-sound-pack
+- "Swishes Sound Pack" by artisticdude: https://opengameart.org/content/swishes-sound-pack
+- "Freeze Spell" by artisticdude: https://opengameart.org/content/freeze-spell-0
+- "Zombies Sound Pack" by artisticdude: https://opengameart.org/content/zombies-sound-pack
+- "Goblins Sound Pack" by artisticdude: https://opengameart.org/content/goblins-sound-pack
+- "Ice spells" by bart: https://opengameart.org/content/ice-spells
+- "Warp Engine Engage Sound" by bart: https://opengameart.org/content/warp-engine-engage-sound
+- "Steam release sounds" by bart: https://opengameart.org/content/steam-release-sounds
+- "68 Workshop Sounds" by bart: https://opengameart.org/content/68-workshop-sounds
+- "Steam whistle" by bart: https://opengameart.org/content/steam-whistle
+- "Ticking clock." by bart: https://opengameart.org/content/ticking-clock
+- "Steam boiler sound loop" by bart: https://opengameart.org/content/steam-boiler-sound-loop
+- "SkeletonSFXShortPack" by Colodical: https://opengameart.org/content/skeletonsfxshortpack
+- "Monster snarls" by Darsycho: https://opengameart.org/content/monster-snarls
+- "Ambient Alien Light sfx" by Dr. Neptune: https://opengameart.org/content/ambient-alien-light-sfx
+- "Applause in a large hall or church" by eXpl0it3r: https://opengameart.org/content/applause-in-a-large-hall-or-church
+- "Frog Croaks" by EZduzziteh: https://opengameart.org/content/frog-croaks
+- "Sci-fi ambience SFX" by Fun Gi Development: https://opengameart.org/content/sci-fi-ambience-sfx
+- "Win Jingle" by Fupi: https://opengameart.org/content/win-jingle
+- "Classic fanfare lick" by fvcalderan: https://opengameart.org/content/classic-fanfare-lick
+- "Tiny creatures sounds" by fvcalderan: https://opengameart.org/content/tiny-creatures-sounds
+- "Boar" by fvcalderan: https://opengameart.org/content/boar-0
+- "Insect Sounds" by fvcalderan: https://opengameart.org/content/insect-sounds
+- "Ambient Bird Sounds" by isaiah658: https://opengameart.org/content/ambient-bird-sounds
+- "Magic Spell SFX" by JaggedStone: https://opengameart.org/content/magic-spell-sfx
+- "Loopable Dungeon Ambience" by JaggedStone: https://opengameart.org/content/loopable-dungeon-ambience
+- "Skippy Fish Water Sound Collection" by jcpmcdonald: https://opengameart.org/content/skippy-fish-water-sound-collection
+- "Cat Purr & Meow" by Kerzoven: https://opengameart.org/content/cat-purr-meow
+- "tree chop fall thud" by kheetor: https://opengameart.org/content/tree-chop-fall-thud
+- "AMB Morning Sounds (Perfect Loop)" by Kresiek The Furry: https://opengameart.org/content/amb-morning-sounds-perfect-loop
+- "Swamp Environment Audio" by LokiF: https://opengameart.org/content/swamp-environment-audio
+- "wind1" by Luke.RUSTLTD: https://opengameart.org/content/wind1
+- "Medieval sound effects - Weapon Textures" by MedicineStorm: https://opengameart.org/content/medieval-sound-effects-weapon-textures
+- "Space Sound Effects" by messersm: https://opengameart.org/content/space-sound-effects
+- "Victory" by Musheran: https://opengameart.org/content/victory-6
+- "Cheers" by Nocturnal_Vanguard: https://opengameart.org/content/cheers-0
+- "Group giggling" by Nocturnal_Vanguard: https://opengameart.org/content/group-giggling
+- "Ghostly Humming" by Nocturnal_Vanguard: https://opengameart.org/content/ghostly-humming
+- "Teleport Spell" by Ogrebane: https://opengameart.org/content/teleport-spell
+- "open chest SFX" by Oiboo: https://opengameart.org/content/open-chest-sfx
+- "Alien sounds" by OpenGameArt: https://opengameart.org/content/alien-sounds
+- "Sound Effects Pack" by OwlishMedia: https://opengameart.org/content/sound-effects-pack
+- "Fireplace Sound loop" by PagDev: https://opengameart.org/content/fireplace-sound-loop
+- "Monster or beast sounds" by pauliuw: https://opengameart.org/content/monster-or-beast-sounds
+- "Dog sounds" by pauliuw: https://opengameart.org/content/dog-sounds
+- "Forest bird sounds" by pauliuw: https://opengameart.org/content/forest-bird-sounds
+- "Background voices" by pauliuw: https://opengameart.org/content/background-voices
+- "SFX: The Ultimate 2017 16 bit Mini pack" by phoenix1291: https://opengameart.org/content/sfx-the-ultimate-2017-16-bit-mini-pack
+- "Bell dings/chimes" by PWL: https://opengameart.org/content/bell-dingschimes
+- "Liquid Bottle Drink Set" by qubodup: https://opengameart.org/content/liquid-bottle-drink-set
+- "6 Short water splashes" by qubodup: https://opengameart.org/content/6-short-water-splashes
+- "Tiny Naval Battle Sounds Set" by qubodup: https://opengameart.org/content/tiny-naval-battle-sounds-set
+- "Door Open, Door Close Set" by qubodup: https://opengameart.org/content/door-open-door-close-set
+- "Fantozzi's Footsteps (Grass/Sand & Stone)" by qubodup: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+- "20 Rustles of dry leaves" by qubodup: https://opengameart.org/content/20-rustles-dry-leaves
+- "Rocket launch" by qubodup: https://opengameart.org/content/rocket-launch
+- "Ghost Monster Voice Moaning & Growling" by qubodup: https://opengameart.org/content/ghost-monster-voice-moaning-growling
+- "Dripping water loop" by qubodup: https://opengameart.org/content/dripping-water-loop
+- "4 Atmospheric ghostly loops" by qubodup: https://opengameart.org/content/4-atmospheric-ghostly-loops
+- "Sea and river wave sounds" by RandomMind: https://opengameart.org/content/sea-and-river-wave-sounds
+- "Solo Seagull Sound Effects" by Rango Mango: https://opengameart.org/content/solo-seagull-sound-effects
+- "80 CC0 RPG SFX" by rubberduck: https://opengameart.org/content/80-cc0-rpg-sfx
+- "80 CC0 creture SFX #2" by rubberduck: https://opengameart.org/content/80-cc0-creture-sfx-2
+- "75 CC0 breaking / falling / hit sfx" by rubberduck: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+- "100 CC0 SFX" by rubberduck: https://opengameart.org/content/100-cc0-sfx
+- "100 CC0 metal and wood SFX" by rubberduck: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- "40 CC0 water / splash / slime SFX" by rubberduck: https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+- "80 CC0 creature SFX" by rubberduck: https://opengameart.org/content/80-cc0-creature-sfx
+- "100 CC0 SFX #2" by rubberduck: https://opengameart.org/content/100-cc0-sfx-2
+- "25 CC0 bang / firework SFX" by rubberduck: https://opengameart.org/content/25-cc0-bang-firework-sfx
+- "30 CC0 SFX loops" by rubberduck: https://opengameart.org/content/30-cc0-sfx-loops
+- "50 CC0 Sci-Fi SFX" by rubberduck: https://opengameart.org/content/50-cc0-sci-fi-sfx
+- "windy ambient noise" by Some Weirdo: https://opengameart.org/content/windy-ambient-noise
+- "Cure Magic" by Someoneman: https://opengameart.org/content/cure-magic
+- "Sonar Ping" by Spiceman: https://opengameart.org/content/sonar-ping
+- "Various Sound Effects" by Spring Spring: https://opengameart.org/content/various-sound-effects-0
+- "Opening and Closing a Map Sounds" by Spring Spring: https://opengameart.org/content/opening-and-closing-a-map-sounds
+- "Steamboat Engine Sound" by Spring Spring: https://opengameart.org/content/steamboat-engine-sound
+- "20 Sword Sound Effects (Attacks and Clashes)" by StarNinjas: https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+- "7 Eating Crunches" by StarNinjas: https://opengameart.org/content/7-eating-crunches
+- "16 Monster Growls" by StarNinjas: https://opengameart.org/content/16-monster-growls
+- "Donkey Bray" by StarNinjas: https://opengameart.org/content/donkey-bray
+- "7 Ghast Sounds" by StarNinjas: https://opengameart.org/content/7-ghast-sounds
+- "Crowd Shouting/Speaking Ambience" by StarNinjas: https://opengameart.org/content/crowd-shoutingspeaking-ambience
+- "Bird chirping sounds" by syncopika: https://opengameart.org/content/bird-chirping-sounds
+- "cricket sounds" by syncopika: https://opengameart.org/content/cricket-sounds
+- "cicada sounds" by syncopika: https://opengameart.org/content/cicada-sounds
+- "Baby Animals - Sounds Pack" by Technopeasant: https://opengameart.org/content/baby-animals-sounds-pack
+- "Shovel Sound" by themightyglider: https://opengameart.org/content/shovel-sound
+- "Sow seeds" by themightyglider: https://opengameart.org/content/sow-seeds
+- "Breaking Rock" by themightyglider: https://opengameart.org/content/breaking-rock
+- "Hammer on Anvil" by themightyglider: https://opengameart.org/content/hammer-on-anvil
+- "Catching fire" by themightyglider: https://opengameart.org/content/catching-fire
+- "Metal footsteps on concrete" by Thimras: https://opengameart.org/content/metal-footsteps-on-concrete
+- "Cannon fire" by Thimras: https://opengameart.org/content/cannon-fire
+- "Scifi City - Ambient Loop" by TinyWorlds: https://opengameart.org/content/scifi-city-ambient-loop
+- "Baby Sound Effect" by TokyoGeisha: https://opengameart.org/content/baby-sound-effect
+- "CC0 Deep Monster Roar" by trazzz123: https://opengameart.org/content/cc0-deep-monster-roar
+- "150 Combat Sound Effects" by untamedpixels: https://opengameart.org/content/150-combat-sound-effects
+- "Fantasy Sound Effects (Tinysized SFX)" by Vehicle: https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+- "Blacksmith's Hammer" by VishwaJai: https://opengameart.org/content/blacksmiths-hammer
+- "Dragon Flap" by VishwaJai: https://opengameart.org/content/dragon-flap-0
+- "Horde War Drums loop" by William Hector: https://opengameart.org/content/horde-war-drums-loop
+- "Crickets Ambient Noise - loopable" by Wolfgang_: https://opengameart.org/content/crickets-ambient-noise-loopable
+- "Alien Animal Sounds" by wubitog: https://opengameart.org/content/alien-animal-sounds
+- "Rain (loopable)" by Ylmir: https://opengameart.org/content/rain-loopable
+- "Crow caw" by zeroisnotnull: https://opengameart.org/content/crow-caw
+- freesound.org sounds, through the FSD50K collection: 134813, 233092, 233093, 233097, 233171, 233175, 233176, 322404, 322406, 377044, 378334, 378644, 380156, 398734, 399449, 399453, 418523, 423811, 51161, 326463, 328398, 413204, 415153, 418509, 54269, 72718, 94920
