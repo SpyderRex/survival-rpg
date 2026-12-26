@@ -19,6 +19,7 @@ import kotlin.math.sqrt
 /** What the works look like on the ground: every block, in the order it's dug or laid. The big moving things are drawn by [Rigs]. A job is x, y, z and a block; -3 for a block fells whatever's growing there. */
 object Layout {
     fun dig(g: Game, d: Dig, stage: Int): List<IntArray> {
+        if (d.ore.sea) return SeaWorks.rig(g, d, stage)
         val gen = g.world.gen; val gy = d.y; val dug = ArrayList<IntArray>(); val laid = ArrayList<IntArray>(); val fell = ArrayList<IntArray>()
         fun put(dx: Int, dy: Int, dz: Int, id: Int) { laid += intArrayOf(d.x + dx, gy + 1 + dy, d.z + dz, id) }
         fun h(dx: Int, dz: Int) = gen.height(d.x + dx, d.z + dz)
@@ -73,6 +74,7 @@ object Layout {
                     for (o in 1..4) for (s in -1..1) { val px = (cos(a) * (far - o) - sin(a) * s).roundToInt(); val pz = (sin(a) * (far - o) + cos(a) * s).roundToInt(); if (gen.waterLevel(d.x + px, d.z + pz) > 0) { laid += intArrayOf(d.x + px, wl, d.z + pz, B.PLANKS); if (o == 4 && s != 0) laid += intArrayOf(d.x + px, wl + 1, d.z + pz, B.FENCE) } }
                     post(x, z, 2, lamp); val bx = (cos(a) * (far + 2)).roundToInt(); val bz = (sin(a) * (far + 2)).roundToInt(); if (gen.waterLevel(d.x + bx, d.z + bz) <= 0) { laid += intArrayOf(d.x + bx, h(bx, bz) + 1, d.z + bz, B.URN); laid += intArrayOf(d.x + bx + 1, h(bx + 1, bz) + 1, d.z + bz, B.CHEST.let { B.URN }) }; break@look }
             }
+            else -> {}
         }
         dug.sortByDescending { it[1] }; laid.sortBy { it[1] }; return fell + dug + laid
     }

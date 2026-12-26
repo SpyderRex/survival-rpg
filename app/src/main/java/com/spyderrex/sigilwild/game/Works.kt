@@ -32,7 +32,13 @@ enum class Ore(val title: String, val give: List<Pair<Int, Int>>, val color: Lon
     RIVER("river gold", listOf(I.GOLD to 2, I.SILVER to 22, B.SAND to 18, B.CLAY to 8, B.GRAVEL to 6), 0xFFD050L, 3, listOf("Gold pans", "Paddle dredge", "Bucket dredge", "Leviathan"), "Something in the shallows winked at the sun."),
     OIL("oil", listOf(I.CRUDE to 10), 0x2A2430L, 3, listOf("Hand-dug well", "Derrick", "Oil field", "Deep field"), "A black pool with a rainbow on it, and no birds."),
     GAS("natural gas", listOf(I.GAS to 10), 0x8AC8E8L, 4, listOf("Capped vent", "Gas well", "Gas field", "Deep field"), "A small blue flame, burning on bare stone. It's been lit since before there were people to light it."),
-    AETHER("aether", listOf(I.AETHER to 5, I.GLIMMER to 4), 0x7AE8FFL, 3, listOf("Ley spring", "Ley tap", "Ley crown", "Ley cathedral"), "Your hair stands up. The stones hum one note, very low, all together.");
+    AETHER("aether", listOf(I.AETHER to 5, I.GLIMMER to 4), 0x7AE8FFL, 3, listOf("Ley spring", "Ley tap", "Ley crown", "Ley cathedral"), "Your hair stands up. The stones hum one note, very low, all together."),
+    FISHERY("fish", listOf(I.RAW_FISH to 22, I.KELP to 8, I.SHELL to 3), 0x7AB8D8L, 2, listOf("Fishing nets", "Fishing station", "Great fishery", "Singing fishery"), "The water's so full of fish here that it can't lie flat."),
+    SEAOIL("oil under the sea", listOf(I.CRUDE to 20), 0x5A5068L, 4, listOf("Drilling barge", "Oil rig", "Great platform", "Golem platform"), "There's a rainbow on the water, and it isn't going anywhere."),
+    SEAGAS("gas under the sea", listOf(I.GAS to 20), 0x8AC8E8L, 4, listOf("Tapping barge", "Gas rig", "Great platform", "Golem platform"), "Bubbles, coming up in a line, as if something down there were counting."),
+    SEAMETAL("sea-floor metal", listOf(I.IRON to 10, I.BRASS_INGOT to 4, I.GOLD to 1, I.STAR_METAL to 1, I.PEARL to 1), 0xC8A070L, 4, listOf("Dredging barge", "Sea-floor harvester", "Great harvester", "Golem harvester"), "The floor's covered in black lumps like potatoes, and every one of them is metal.");
+    /** Out on the water: it takes a harbor to get there. */
+    val sea get() = this == FISHERY || this == SEAOIL || this == SEAGAS || this == SEAMETAL
     val pit get() = this == STONE || this == COAL || this == COPPER
     /** How far across the works are, from the middle out. */
     fun reach(stage: Int) = if (pit) intArrayOf(8, 9, 12, 15, 15)[stage] else if (this == RIVER) 6 else 9
@@ -71,7 +77,8 @@ class Works(private val g: Game) {
             listOf("Old Soot", "Widow's Seam", "The Grumbler", "Little Dragon", "Blackapple", "Ember Hole"), listOf("Red Annie", "The Long Drop", "Hammerfall", "Rustwater", "Deep Martha", "The Patience"),
             listOf("Penny Bottom", "Green Kettle", "The Verdigris", "Kettle's End", "Bellmetal"), listOf("Winking Bend", "Fool's Elbow", "The Shallows", "Goldtooth", "Miller's Luck"),
             listOf("The Black Spring", "Greasy Tom", "Old Slow", "Midnight Pool", "Tarkettle"), listOf("The Blue Candle", "Whistling Jack", "The Long Breath", "Saint's Kettle", "Hush"),
-            listOf("The Hum", "Seven Notes", "Starwell", "The Low Choir", "Morning Glass"))
+            listOf("The Hum", "Seven Notes", "Starwell", "The Low Choir", "Morning Glass"),
+            listOf("Silver Ground", "The Larder", "Gannet Bank", "Aunt's Purse", "The Boiling"), listOf("Black Tide", "Old Molasses", "The Slick", "Kraken's Inkwell"), listOf("The Kettle", "Bubble Row", "The Sneeze", "Whistle Deep"), listOf("Potato Field", "The Button Box", "Marble Run", "Pebble Bank"))
         val need = floatArrayOf(0.5f, 1.4f, 3f, 4.5f)
         val times = floatArrayOf(0f, 1f, 2f, 4f, 7f)
         /** What's near a first town, and how far off to start looking for it. */
@@ -158,8 +165,17 @@ class Works(private val g: Game) {
         val got = placed[0L] ?: 0; if (got < near.size) return look(0L, m.cx, m.cz, near[got].first, near[got].second)
         for (q in g.realms.all) if (q.placed) { val c = placed[q.key] ?: 0; if (c < 2) return look(q.key, q.x + 0.5f, q.z + 0.5f, listOf(Ore.IRON, Ore.COAL, Ore.AETHER, Ore.OIL, Ore.STONE, Ore.COPPER)[(q.id * 2 + c * 3) % 6], 130) { if (!q.joined) { it.owner = q.id + 2; it.stage = 1 + c % 2 } else it.known = true } }
         for (t in g.towns.others) { val c = placed[t.key] ?: 0; if (c < 4) return look(t.key, t.cx, t.cz, Ore.entries[(((t.key ushr 7) + c * 2) % 9).toInt().let { if (it < 0) it + 9 else it }], 185) }
-        return false
+        return afloat(m)
     }
+    /** And under the water, once there's a sea to look in: a few good places on its shelf, where the floor can still be reached by a leg. */
+    private fun afloat(m: Towns.Seat): Boolean {
+        val b = g.world.gen.seas.near ?: return false; val c = placed[SEA] ?: 0; val want = listOf(Ore.FISHERY, Ore.SEAOIL, Ore.SEAMETAL, Ore.SEAGAS, Ore.FISHERY, Ore.SEAOIL, Ore.SEAMETAL, Ore.SEAGAS); if (c >= want.size) return false; val k = tries++; val gen = g.world.gen
+        val a0 = kotlin.math.atan2(m.cz - b.z, m.cx - b.x); val a = a0 + (if (k % 2 == 0) 1 else -1) * (k * 0.06f + (c % 3) * 0.5f); val d = b.r * (0.97f - (k % 9) * 0.05f); val x = (b.x + cos(a) * d).roundToInt(); val z = (b.z + sin(a) * d).roundToInt()
+        fun deep(px: Int, pz: Int): Int { val w = gen.waterLevel(px, pz); return if (w <= 0) -1 else w - gen.bed(px, pz) }
+        val ok = deep(x, z) in 9..26 && listOf(9 to 9, -9 to 9, 9 to -9, -9 to -9, 12 to 0, -12 to 0, 0 to 12, 0 to -12).all { (ox, oz) -> deep(x + ox, z + oz) in 5..28 } && digs.none { g.dist2(it.cx, it.cz, x.toFloat(), z.toFloat()) < 105f * 105f } && gen.seas.specials(b).none { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 60f * 60f } && g.sea.port.mine.none { g.dist2(it.cx, it.cz, x.toFloat(), z.toFloat()) < 85f * 85f }
+        if (ok) { lay(want[c], x, z, floatArrayOf(b.level.toFloat(), 0f)); placed.merge(SEA, 1, Int::plus); tries = 0 } else if (k > 240) { placed.merge(SEA, 1, Int::plus); tries = 0 }; return true
+    }
+    private val SEA = -77L
 
     // ------------------------------------------------------------------ finding it
     private fun found(d: Dig, how: String) {
@@ -181,27 +197,28 @@ class Works(private val g: Game) {
         if (level < 2 || !g.folk.on) return; val far = 250f + level * 95f + (if (n(Plan.SIGNAL) > 0) 500f else 0f); val seats = g.towns.others.map { it.cx to it.cz } + (if (g.hasHome) listOf(g.homeX + 0.5f to g.homeZ + 0.5f) else emptyList())
         fun d(q: Dig) = seats.minOfOrNull { g.dist2(it.first, it.second, q.cx, q.cz) } ?: 1e12f
         val few = digs.count { it.known && it.owner <= 1 } < 2 + level * 2; if (!few && r.nextFloat() > 0.35f) return
-        digs.filter { !it.known && it.owner <= 1 }.minByOrNull { d(it) }?.takeIf { d(it) < far * far }?.let { found(it, if (n(Plan.SIGNAL) > 0) "The Signal Tower has heard something under the ground:" else "Your prospectors are back, and very pleased with themselves. They've found") }
+        if (g.sea.port.best > 0 && r.nextFloat() < 0.6f) digs.filter { !it.known && it.ore.sea }.minByOrNull { d(it) }?.let { found(it, "The boats are in, and they've found"); return }
+        digs.filter { !it.known && it.owner <= 1 && !it.ore.sea }.minByOrNull { d(it) }?.takeIf { d(it) < far * far }?.let { found(it, if (n(Plan.SIGNAL) > 0) "The Signal Tower has heard something under the ground:" else "Your prospectors are back, and very pleased with themselves. They've found") }
     }
     /** You pay, and somebody goes to look today. */
     fun send() {
         val cost = 40; if (digs.none { !it.known && it.owner <= 1 }) { g.say("There's nothing left to find for a long way round."); return }; if (g.stat("prospect") == g.day) { g.say("They're already out looking. Try again tomorrow."); return }
         if (g.craftHave(I.SILVER) < cost) { g.say("Prospectors want $cost silver, and sandwiches."); return }; g.takeForCraft(I.SILVER, cost); g.stats["prospect"] = g.day; val m = g.towns.main() ?: return
-        digs.filter { !it.known && it.owner <= 1 }.minByOrNull { g.dist2(it.cx, it.cz, m.cx, m.cz) }?.let { found(it, "It took them an hour. They've found") }
+        digs.filter { !it.known && it.owner <= 1 && (!it.ore.sea || g.sea.port.best > 0) }.minByOrNull { g.dist2(it.cx, it.cz, m.cx, m.cz) }?.let { found(it, "It took them an hour. They've found") }
     }
 
     // ------------------------------------------------------------------ digging
-    private val most get() = intArrayOf(0, 0, 2, 4, 7, 10, 14, 18, 22)[level.coerceIn(0, 8)]
-    fun top(d: Dig): Int = if (level < d.ore.level) 0 else if (level < 3) 1 else if (level < 5) 2 else if (level < 6 || golems == 0) 3 else 4
+    private val most get() = intArrayOf(0, 0, 2, 4, 7, 10, 14, 18, 22)[level.coerceIn(0, 8)] + (if (g.sea.port.best > 0) 2 + g.sea.port.best else 0)
+    fun top(d: Dig): Int = if (level < d.ore.level || d.ore.sea && g.sea.port.best == 0) 0 else if (level < 3) 1 else if (level < 5) 2 else if (level < 6 || golems == 0) 3 else 4
     /** Why a place isn't getting any bigger. */
-    fun waits(d: Dig): String? = if (d.stage >= 4) null else if (d.stage < top(d)) null else if (level < d.ore.level) "It needs a ${Settlement.levels[d.ore.level]}." else when (d.stage) { 1 -> "Bigger machines come with a Town."; 2 -> "The giant machines come with an Aether City."; else -> if (level < 6) "The next step comes with a Metropolis." else "The next step needs a Golem Works." }
+    fun waits(d: Dig): String? = if (d.stage >= 4) null else if (d.stage < top(d)) null else if (d.ore.sea && g.sea.port.best == 0) "It needs a harbor." else if (level < d.ore.level) "It needs a ${Settlement.levels[d.ore.level]}." else when (d.stage) { 1 -> "Bigger machines come with a Town."; 2 -> "The giant machines come with an Aether City."; else -> if (level < 6) "The next step comes with a Metropolis." else "The next step needs a Golem Works." }
     private fun crews() = 1 + min(4, g.towns.people() / 30)
     /** Which places are being worked on just now. */
     fun busy(): List<Dig> = digs.filter { it.mine && it.stage < top(it) }.sortedWith(compareBy({ it.stage }, { -it.work }, { it.ore.ordinal })).take(crews())
     /** So many days of it. */
     fun grow(days: Float) {
         if (!here || level < 2 || !g.folk.on) return
-        if (digs.count { it.mine } < most) { val m = g.towns.main(); if (m != null) { val have = digs.filter { it.mine }.groupingBy { it.ore }.eachCount(); digs.filter { it.known && it.owner == 0 && it.ore.level <= level }.minByOrNull { (have[it.ore] ?: 0) * 900f + sqrt(g.dist2(it.cx, it.cz, m.cx, m.cz)) }?.let { claim(it) } } }
+        if (digs.count { it.mine } < most) { val m = g.towns.main(); if (m != null) { val have = digs.filter { it.mine }.groupingBy { it.ore }.eachCount(); digs.filter { it.known && it.owner == 0 && it.ore.level <= level && (!it.ore.sea || g.sea.port.best > 0) }.minByOrNull { (have[it.ore] ?: 0) * 900f + sqrt(g.dist2(it.cx, it.cz, m.cx, m.cz)) }?.let { claim(it) } } }
         val pace = (0.8f + g.towns.people() / 70f) * this.pace
         for (d in busy()) { d.work += days * pace; if (d.work >= need[d.stage]) up(d) }
         for (q in dams) if (!q.done) { q.work += days * pace; if (q.work >= 3f) finished(q) }
@@ -276,11 +293,11 @@ class Works(private val g: Game) {
         val w = g.realms; if (level < 3 || w.all.any { !it.placed }) return; val open = w.all.filter { !it.joined }; if (open.isEmpty()) return
         for (d in digs) { val q = realm(d); if (q != null && q.joined) { d.owner = 1; d.known = true }; if (q != null && !q.joined && d.stage < 3 && r.nextFloat() < 0.04f * days) { d.stage++; q.might += 6 } }
         // somebody else gets there first
-        if (g.day % 6 == 1) { val q = open.random(r); val seats = g.towns.others.map { it.cx to it.cz } + (if (g.hasHome) listOf(g.homeX + 0.5f to g.homeZ + 0.5f) else emptyList()); if (digs.count { it.owner == q.id + 2 } < 4) digs.filter { d -> d.owner == 0 && seats.none { g.dist2(it.first, it.second, d.cx, d.cz) < 400f * 400f } }.minByOrNull { g.dist2(it.cx, it.cz, q.x.toFloat(), q.z.toFloat()) }?.takeIf { g.dist2(it.cx, it.cz, q.x.toFloat(), q.z.toFloat()) < 760f * 760f }?.let { d -> d.owner = q.id + 2; d.stage = 1; if (d.known && q.met) { g.say("${q.name} has put a fence around ${d.name}, and is digging the ${d.ore.title} there."); g.kin.tell("${q.name} has taken ${d.name}.") } } }
+        if (g.day % 6 == 1) { val q = open.random(r); val seats = g.towns.others.map { it.cx to it.cz } + (if (g.hasHome) listOf(g.homeX + 0.5f to g.homeZ + 0.5f) else emptyList()); if (digs.count { it.owner == q.id + 2 } < 4) digs.filter { d -> d.owner == 0 && !d.ore.sea && seats.none { g.dist2(it.first, it.second, d.cx, d.cz) < 400f * 400f } }.minByOrNull { g.dist2(it.cx, it.cz, q.x.toFloat(), q.z.toFloat()) }?.takeIf { g.dist2(it.cx, it.cz, q.x.toFloat(), q.z.toFloat()) < 760f * 760f }?.let { d -> d.owner = q.id + 2; d.stage = 1; if (d.known && q.met) { g.say("${q.name} has put a fence around ${d.name}, and is digging the ${d.ore.title} there."); g.kin.tell("${q.name} has taken ${d.name}.") } } }
         // and they quarrel with each other over it
         if (r.nextFloat() < 0.07f) { val d = digs.filter { it.owner >= 2 && it.known }.randomOrNull(r); val q = d?.let { realm(it) }; val o = open.filter { it !== q && it.met }.randomOrNull(r); if (d != null && q != null && o != null && !o.ally) { val won = r.nextInt(q.might + o.might) < o.might; if (won) d.owner = o.id + 2; val s = "${o.name} and ${q.name} have fought over the ${d.ore.title} at ${d.name}. ${(if (won) o else q).short.replaceFirstChar { it.uppercase() }} ${if (won) "has it now" else "held on to it"}."; g.say(s); g.kin.tell(s) } }
         if (letters.isNotEmpty() || raid != null || g.day < quiet) return
-        val foe = open.filter { it.war && it.calm <= g.day + 3 }.randomOrNull(r); val sites = mine.filter { it.stage >= 1 }; if (sites.isEmpty()) return
+        val foe = open.filter { it.war && it.calm <= g.day + 3 }.randomOrNull(r); val sites = mine.filter { it.stage >= 1 && !it.ore.sea }; if (sites.isEmpty()) return
         if (foe != null && w.peril && g.difficulty > 0 && r.nextFloat() < 0.4f) { quiet = g.day + 4; come(sites.random(r), foe, true); return }
         if (r.nextFloat() > 0.3f) return; val q = open.filter { it.met && !it.war }.randomOrNull(r) ?: return; quiet = g.day + 4 + r.nextInt(3)
         if (q.mood >= 30 || q.trade && r.nextBoolean() || !w.peril || g.difficulty == 0) order(q) else demand(sites.filter { it.share == 0 }.maxByOrNull { it.stage * 10 + r.nextInt(25) } ?: return, q)
@@ -329,9 +346,9 @@ class Works(private val g: Game) {
     private fun staff(d: Dig) = crew.getOrPut(d.id * 10 + d.owner) { val q = kotlin.random.Random(d.id * 91 + d.owner * 7 + g.homeSeed); List(2 + min(2, d.stage)) { k -> val e = Npcs.make(q); e.hutBuilt = true; e.town = -d.key; e.wantN = 0; e.trade = if (k == 0) Trade.MASON else e.trade; e } }
     private fun people(d: Dig, far: Float) {
         if (d.stage <= 0 || far > 52f * 52f || g.realms.field != null || g.underground) return; val q = realm(d); if (q != null && q.war) return
-        for (n in staff(d)) if (g.mobs.none { it.npc === n && !it.dead }) { val a = (n.look % 628) / 100f; val rr = d.ore.reach(d.stage) + 2.5f + n.look % 3; val x = d.cx + cos(a) * rr; val z = d.cz + sin(a) * rr; if (!g.world.ready(floor(x).toInt(), floor(z).toInt())) continue
+        for (n in staff(d)) if (g.mobs.none { it.npc === n && !it.dead }) { val a = (n.look % 628) / 100f; if (d.ore.sea) { if (d.laid < d.stage) continue; val y = d.y + 1.1f + SeaWorks.deck(d.stage); val x = d.cx + (if (d.stage == 1) 0f else 1.5f) + cos(a) * 1.6f + (if (d.stage == 1) 3f else 2.5f); val z = d.cz + (if (d.stage == 1) 2.8f else 4.5f) * (if (n.look % 2 == 0) 1f else 0.8f); if (g.world.ready(floor(x).toInt(), floor(z).toInt())) g.mobs.add(Mob(MobType.SURVIVOR, x, y, z).also { it.npc = n; it.homeX = x; it.homeZ = z; it.coat = d.ore.color; it.helm = true; it.sitting = true }); continue }; val rr = d.ore.reach(d.stage) + 2.5f + n.look % 3; val x = d.cx + cos(a) * rr; val z = d.cz + sin(a) * rr; if (!g.world.ready(floor(x).toInt(), floor(z).toInt())) continue
             val m = Mob(MobType.SURVIVOR, x, g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = n; it.homeX = d.cx; it.homeZ = d.cz; it.coat = q?.color ?: d.ore.color; it.helm = true }; if (!Sense.ground(g.world, x, z)) { val s = Sense.dry(g.world, m, x, m.y, z); m.x = s[0]; m.y = s[1]; m.z = s[2] }; g.mobs.add(m) }
-        for (m in g.mobs) { if (m.npc?.town != -d.key || m.dead) continue; m.hp = m.maxHp; if (r.nextFloat() < 0.14f) for (k in 0 until 5) { val a = r.nextFloat() * 6.283f; val rr = d.ore.reach(d.stage) + 1.5f + r.nextFloat() * 3f; val x = d.cx + cos(a) * rr; val z = d.cz + sin(a) * rr; if (Sense.ground(g.world, x, z)) { m.goalX = x; m.goalZ = z; m.goalR = 1.6f; m.hasGoal = true; break } } }
+        for (m in g.mobs) { if (m.npc?.town != -d.key || m.dead) continue; m.hp = m.maxHp; if (!d.ore.sea && r.nextFloat() < 0.14f) for (k in 0 until 5) { val a = r.nextFloat() * 6.283f; val rr = d.ore.reach(d.stage) + 1.5f + r.nextFloat() * 3f; val x = d.cx + cos(a) * rr; val z = d.cz + sin(a) * rr; if (Sense.ground(g.world, x, z)) { m.goalX = x; m.goalZ = z; m.goalR = 1.6f; m.hasGoal = true; break } } }
     }
     fun at(town: Long): Dig? = if (town > -8_000_000_000L) null else digs.firstOrNull { it.key == -town }
     fun talk(n: Npc) {
@@ -384,7 +401,7 @@ class Works(private val g: Game) {
         blasts(dt); if (!here || g.deep.active || g.space.active || !g.started) return
         layAt += dt; if (layAt > 0.1f) { layAt = 0f; if (queue.isNotEmpty() && g.realms.field == null) { val j = queue.peek(); val seen = j[3] >= 0 && g.dist2(j[0].toFloat(), j[2].toFloat(), g.player.x, g.player.z) < 75f * 75f; run(if (seen) 40 else 260); if (seen && r.nextFloat() < 0.35f) { g.sound(if (j[3] == B.AIR) Sfx.ROCK_BREAK else Sfx.HAMMER, j[0].toFloat(), j[2].toFloat()); dust(j[0] + 0.5f, j[1] + 0.6f, j[2] + 0.5f, 5) } } }
         beat -= dt; if (beat <= 0f) { beat = 0.8f; raise(); val p = g.player; if (raid != null) dusk()
-            for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.aloft) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
+            for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.flying) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
  }
         grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f; if (digs.size > 3 && digs.none { it.known }) prospect() }
         tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.12f else 6f }
@@ -395,7 +412,7 @@ class Works(private val g: Game) {
     private fun dust(x: Float, y: Float, z: Float, n: Int) { for (k in 0 until n) g.particles.add(Particle(x + r.nextFloat() - 0.5f, y, z + r.nextFloat() - 0.5f, r.nextFloat() * 2 - 1f, 1f + r.nextFloat(), r.nextFloat() * 2 - 1f, 0.8f, 0xFFB8AC98.toInt(), 0.09f, 3f)) }
     /** A road to each of the works, laid by the same people who lay all the others. */
     private fun roads() {
-        val d = digs.firstOrNull { it.mine && it.stage >= 1 && it.road <= g.day && it.road >= 0 && g.roads.all.none { q -> q.b == it.key } } ?: return; val seats = g.towns.others.map { Triple(it.key, it.x, it.z) } + (if (g.hasHome) listOf(Triple(Game.pack(g.homeX, g.homeY, g.homeZ), g.homeX, g.homeZ)) else emptyList())
+        val d = digs.firstOrNull { it.mine && !it.ore.sea && it.stage >= 1 && it.road <= g.day && it.road >= 0 && g.roads.all.none { q -> q.b == it.key } } ?: return; val seats = g.towns.others.map { Triple(it.key, it.x, it.z) } + (if (g.hasHome) listOf(Triple(Game.pack(g.homeX, g.homeY, g.homeZ), g.homeX, g.homeZ)) else emptyList())
         val t = seats.minByOrNull { g.dist2(it.second.toFloat(), it.third.toFloat(), d.cx, d.cz) } ?: return; if (g.roads.spur(t.first, d.key, t.second, t.third, d.x, d.z, d.ore.reach(4) + 4, "the road to ${d.name}") { ok -> d.road = if (ok) 0 else g.day + 6 }) d.road = g.day + 1
     }
 

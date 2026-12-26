@@ -84,7 +84,7 @@ class Signs(private val g: Game) {
         if (g.camZoom > 0.3f) return true
         val c = g.camPos; val dx = b[0] + 0.5f - c[0]; val dy = b[1] + 0.8f - c[1]; val dz = b[2] + 0.5f - c[2]
         val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f)
-        Raycast.cast(g.world, c[0], c[1], c[2], dx / l, dy / l, dz / l, l, hit) { x, y, z, id, _ -> !B.opaque[id and 127] || g.faded(x, y, z, id) }
+        Raycast.cast(g.world, c[0], c[1], c[2], dx / l, dy / l, dz / l, l, hit) { x, y, z, id, _ -> !B.opaque[id and 255] || g.faded(x, y, z, id) }
         return !hit.hit || hit.dist > l - 1.2f
     }
     private val quiet = setOf(Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.LAMP, Plan.SKYLAMP, Plan.TENT, Plan.DEEPGATE)

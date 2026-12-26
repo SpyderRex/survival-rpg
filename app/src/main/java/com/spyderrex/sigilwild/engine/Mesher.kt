@@ -13,9 +13,9 @@ class Mesher(private val world: World) {
         /** Rounded land: natural ground and leaves have their corners and edges softened. */
         @Volatile var smooth = true
         const val BIAS = 64                   // positions are stored +4 blocks so softened corners can reach past the chunk edge
-        private val SMOOTH = BooleanArray(128).also { a ->
+        private val SMOOTH = BooleanArray(256).also { a ->
             for (id in intArrayOf(B.GRASS, B.DIRT, B.STONE, B.SAND, B.SNOW, B.SNOW_GRASS, B.GRAVEL, B.CLAY, B.MUD, B.SANDSTONE, B.ASH, B.BASALT, B.MYCEL,
-                B.COAL_ORE, B.IRON_ORE, B.AETHER_ORE, B.ICE, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.FARMLAND, B.CAP_RED, B.CAP_BLUE, B.EMBER_VENT, B.LAVA, B.DUST, B.FLESH, B.CORAL, B.STAR_ORE, B.CLOUD)) a[id] = true
+                B.COAL_ORE, B.IRON_ORE, B.AETHER_ORE, B.ICE, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.FARMLAND, B.CAP_RED, B.CAP_BLUE, B.EMBER_VENT, B.LAVA, B.DUST, B.FLESH, B.CORAL, B.STAR_ORE, B.CLOUD, B.BRAIN_CORAL, B.FIRE_CORAL, B.BLUE_CORAL, B.GLOW_CORAL, B.SPONGE, B.OOZE, B.SMOKER, B.OLD_BONE)) a[id] = true
         }
         const val M = 15                      // light margin around the chunk
         const val RW = 16 + 2 * M             // region width
@@ -70,7 +70,7 @@ class Mesher(private val world: World) {
         // ---- faces
         outN = 0; outQuads = 0; toutN = 0; toutQuads = 0
         for (y in 0 until Chunk.H) for (z in 0 until 16) for (x in 0 until 16) {
-            val id = rb[ri(x + M, y, z + M)].toInt() and 127
+            val id = rb[ri(x + M, y, z + M)].toInt() and 255
             if (id == B.AIR) continue
             val d = B.def(id)
             when (d.shape) {
@@ -89,7 +89,7 @@ class Mesher(private val world: World) {
         // block light sources
         for (y in 0 until Chunk.H) for (z in 0 until RW) for (x in 0 until RW) {
             val i = ri(x, y, z)
-            val l = B.light[rb[i].toInt() and 127]
+            val l = B.light[rb[i].toInt() and 255]
             if (l > 0) { blk[i] = l.toByte(); queue[qt++] = i }
         }
         qt = flood(blk, 0, qt)
@@ -104,7 +104,7 @@ class Mesher(private val world: World) {
         flood(sky, qh, qt)
     }
 
-    private fun shadedOpen(i: Int) = sky[i].toInt() < 14 && !B.opaque[rb[i].toInt() and 127]
+    private fun shadedOpen(i: Int) = sky[i].toInt() < 14 && !B.opaque[rb[i].toInt() and 255]
 
     private fun flood(arr: ByteArray, h0: Int, t0: Int): Int {
         var qh = h0; var qt = t0
@@ -116,7 +116,7 @@ class Mesher(private val world: World) {
             val y = i / (RW * RW); val rem = i - y * RW * RW; val z = rem / RW; val x = rem - z * RW
             fun go(j: Int) {
                 if (arr[j] >= l) return
-                val b = rb[j].toInt() and 127
+                val b = rb[j].toInt() and 255
                 if (B.opaque[b]) return
                 arr[j] = l.toByte()
                 queue[qt] = j; qt = (qt + 1) % n
@@ -128,8 +128,8 @@ class Mesher(private val world: World) {
         return qt
     }
 
-    private fun idAt(x: Int, y: Int, z: Int): Int = if (y < 0) B.BEDROCK else if (y >= Chunk.H) B.AIR else rb[ri(x + M, y, z + M)].toInt() and 127
-    private fun opq(x: Int, y: Int, z: Int) = if (y < 0) true else if (y >= Chunk.H) false else B.opaque[rb[ri(x + M, y, z + M)].toInt() and 127]
+    private fun idAt(x: Int, y: Int, z: Int): Int = if (y < 0) B.BEDROCK else if (y >= Chunk.H) B.AIR else rb[ri(x + M, y, z + M)].toInt() and 255
+    private fun opq(x: Int, y: Int, z: Int) = if (y < 0) true else if (y >= Chunk.H) false else B.opaque[rb[ri(x + M, y, z + M)].toInt() and 255]
     private fun skyAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H) 15 else if (y < 0) 0 else sky[ri(x + M, y, z + M)].toInt()
     private fun blkAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H || y < 0) 0 else blk[ri(x + M, y, z + M)].toInt()
 
@@ -147,16 +147,18 @@ class Mesher(private val world: World) {
             val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]
             val nid = idAt(nx, ny, nz)
             if (!visible(id, nid, d)) continue
-            if (liquid && f == 3 && nid != B.AIR) continue
+            if (liquid && (f == 3 && nid != B.AIR || B.wet[nid] || ny >= Chunk.H)) continue
             val tile = when (f) { 2 -> d.top; 3 -> d.bottom; else -> d.side }
-            val topDrop = liquid && idAt(x, y + 1, z) != B.WATER
+            val topDrop = liquid && !B.wet[idAt(x, y + 1, z)]
             emitFace(x, y, z, f, tile, d.translucent, if (topDrop) 14 else 16)
         }
     }
 
+    /** How far under water this open spot is, in twos (0: it's dry). */
+    private fun sunk(x: Int, y: Int, z: Int): Int { if (y < 0 || y >= Chunk.H || !B.wet[idAt(x, y, z)]) return 0; var n = 1; while (n < 30 && y + n < Chunk.H && B.wet[idAt(x, y + n, z)]) n++; return (n + 1) / 2 shl 4 }
     private fun emitFace(x: Int, y: Int, z: Int, f: Int, tile: Int, trans: Boolean, topH: Int) {
         val c = CORN[f]
-        val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]
+        val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]; val dp = if (trans) 0 else sunk(nx, ny, nz)
         // tangent axes for AO
         val aos = IntArray(4); val sks = IntArray(4); val bls = IntArray(4)
         for (k in 0 until 4) {
@@ -184,13 +186,13 @@ class Mesher(private val world: World) {
             val px = (x + c[k * 3]) * 16
             val py = y * 16 + (if (c[k * 3 + 1] == 1) topH else 0)
             val pz = (z + c[k * 3 + 2]) * 16
-            put(trans, px, py, pz, tile, f * 4 + k, aos[k], sks[k], bls[k])
+            put(trans, px, py, pz, tile, f * 4 + k, aos[k], sks[k] or dp, bls[k])
         }
         if (trans) toutQuads++ else outQuads++
     }
 
     private fun cross(x: Int, y: Int, z: Int, d: BlockDef) {
-        val s = skyAt(x, y, z); val b = blkAt(x, y, z)
+        val s = skyAt(x, y, z) or sunk(x, y, z); val b = blkAt(x, y, z)
         val lo = 2; val hi = 14
         val pts = arrayOf(intArrayOf(lo, lo, hi, hi), intArrayOf(lo, hi, hi, lo))
         for (p in pts) {
@@ -235,7 +237,7 @@ class Mesher(private val world: World) {
 
     private fun prop(x: Int, y: Int, z: Int, id: Int) {
         val t = propTurn(x, y, z, id)
-        val s = maxOf(skyAt(x, y, z), skyAt(x, y + 1, z)); val b = maxOf(blkAt(x, y, z), blkAt(x, y + 1, z))
+        val s = maxOf(skyAt(x, y, z), skyAt(x, y + 1, z)) or sunk(x, y + 1, z); val b = maxOf(blkAt(x, y, z), blkAt(x, y + 1, z))
         val fade = if (Fade.block[id]) 1 else 0
         Props.boxes[id]?.let { for (q in it) box(x, y, z, q, t, s, b, fade) }
         if (id == B.FENCE) {

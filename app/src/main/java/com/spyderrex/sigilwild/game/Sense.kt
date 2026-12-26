@@ -52,7 +52,7 @@ object Sense {
             val id = if (y == fy + 1) up else w.get(bx, y, bz)
             if (id < 0) return WALL
             if (id == B.LAVA || id == B.CAMPFIRE) { gy = y; return BURN }
-            if (id == B.WATER) { gy = y; val b = w.get(bx, y - 1, bz); return if (b > 0 && B.solid[b]) SHALLOW else WET }
+            if (id > 0 && B.wet[id]) { gy = y; val b = w.get(bx, y - 1, bz); return if (b > 0 && B.solid[b]) SHALLOW else WET }
             if (B.solid[id] && !(doors && id == B.DOOR)) {
                 gy = y + 1
                 if (penned && y >= fy && fence(id)) return WALL
@@ -80,7 +80,7 @@ object Sense {
         if (!m.inWater) return y
         val bx = floor(m.x).toInt(); val bz = floor(m.z).toInt()
         if (w.get(bx, y, bz) != B.WATER && w.get(bx, y - 1, bz) == B.WATER) return y
-        var k = 0; while (k++ < 12 && w.get(bx, y, bz) == B.WATER) y++
+        var k = 0; while (k++ < 12 && w.get(bx, y, bz).let { it >= 0 && B.wet[it] }) y++
         return y
     }
 

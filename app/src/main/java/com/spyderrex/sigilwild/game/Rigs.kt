@@ -41,6 +41,7 @@ object Rigs {
     // ------------------------------------------------------------------ what you'd see if nobody's found it yet
     private fun sign(g: Game, d: Dig, t: Float) {
         val y = d.y + 1f; val q = java.util.Random(d.id * 77L)
+        if (d.ore.sea) { val c = d.ore.color; lit { for (k in 0..9) { val u = (t * 0.35f + k * 0.37f) % 1f; begin(d.cx + (q.nextFloat() - 0.5f) * 5f, y + 0.02f, d.cz + (q.nextFloat() - 0.5f) * 5f, t, 0.9f, 0f, 0f, 1f); box(0f, 0f, 0f, 0.12f + u * 0.5f, 0.03f, 0.12f + u * 0.5f, k * 0.7f, if (d.ore == Ore.SEAOIL) (if (k % 3 == 0) 0x6A4A8AL else 0x1A1620L) else if (d.ore == Ore.FISHERY) 0xD8E8F0L else c, if (d.ore == Ore.SEAOIL) 0f else 0.4f * (1f - u)) } }; return }
         when (d.ore) {
             Ore.OIL -> { at(d.cx, y - 0.02f, d.cz, 0.4f); for (k in 0..5) box((q.nextFloat() - 0.5f) * 3f, 0.03f, (q.nextFloat() - 0.5f) * 3f, 0.7f + q.nextFloat(), 0.03f, 0.6f + q.nextFloat() * 0.7f, 0f, 0x141018L); for (k in 0..2) { val u = (t * 0.5f + k * 0.37f) % 1f; box(k * 0.7f - 0.7f, 0.05f, k * 0.4f - 0.5f, 0.12f + u * 0.12f, 0.12f * (1f - u) + 0.02f, 0.12f + u * 0.12f, 0f, 0x2A2438L) } }
             Ore.GAS -> { at(d.cx, y, d.cz); for (k in 0..4) box((q.nextFloat() - 0.5f) * 2.4f, 0.12f, (q.nextFloat() - 0.5f) * 2.4f, 0.4f, 0.16f, 0.35f, q.nextFloat() * 0.4f, 0x6A6660L); flame(d.cx, y + 0.1f, d.cz, t, 0.9f, true); flame(d.cx + 0.8f, y, d.cz + 0.5f, t + 1f, 0.5f, true) }
@@ -54,6 +55,7 @@ object Rigs {
     // ------------------------------------------------------------------ the works
     private fun rig(g: Game, d: Dig, t: Float) {
         val s = min(d.stage, d.laid); val y = d.y + 1f; val x = d.cx; val z = d.cz; val go = if (s >= 2 && g.works.power < 1f && d.mine) t * 0.4f else t
+        if (d.ore.sea) { SeaWorks.draw(d, t, go); return }
         when (d.ore) {
             Ore.STONE, Ore.COAL, Ore.COPPER -> { val R = d.ore.reach(s); val fl = y - intArrayOf(0, 3, 5, 8, 8)[s]; val paint = if (d.ore == Ore.COAL) YELLOW else if (d.ore == Ore.COPPER) 0x3E8A70L else 0xA84A34L
                 when (s) { 1 -> { crane(x + R + 0.6f, y, z - R * 0.5f, go, 0.8f, d); barrow(x + sin(t * 0.3f) * 4f, z + cos(t * 0.3f) * 3f, fl, t, d) }
@@ -73,6 +75,7 @@ object Rigs {
                 val tall = if (s >= 3) 15f else 3f + s * 2f; begin(x, y, z, go * 0.5f, 1f, 0f, 0f, 1f); box(0f, tall / 2, 0f, 0.13f + s * 0.05f, tall / 2, 0.13f + s * 0.05f, 0f, 0xBFF6FFL, 0.8f)
                 if (s >= 2) for (q in 0..(s - 2)) { begin(x, y + 3.4f + q * 2.4f, z, go * (if (q % 2 == 0) 0.6f else -0.5f), 1f, 0f, sin(go * 0.4f + q) * 0.2f, 1f); val r = 3.2f - q * 0.5f; for (k in 0 until 16) { val a = k * 0.3927f; box(cos(a) * r, 0f, sin(a) * r, 0.1f, 0.09f, r * 0.21f, 0f, if (k % 4 == 0) GLOW else BRASS, if (k % 4 == 0) 1f else 0.35f) } }; if (s >= 4) golem(x + cos(t * 0.1f) * 6.8f, y, z + sin(t * 0.1f) * 6.8f, t * 0.1f + 1.57f, t, false) }
             Ore.RIVER -> dredge(d, s, go)
+            else -> {}
         }
     }
     private fun heap(x: Float, y: Float, z: Float, col: Long, s: Float) { at(x, y, z, 0.5f, s); for (k in 0..3) box(0f, 0.25f + k * 0.42f, 0f, 1.7f - k * 0.42f, 0.25f, 1.7f - k * 0.42f, 0f, col); box(0.8f, 0.3f, 0.9f, 0.7f, 0.3f, 0.7f, 0.3f, col) }

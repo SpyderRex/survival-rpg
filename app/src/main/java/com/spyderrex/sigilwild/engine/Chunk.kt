@@ -23,13 +23,13 @@ class Chunk(val cx: Int, val cz: Int) {
     /** Bumped when light from a neighbor may have changed. */
     @Volatile var lightDirty = 0
 
-    fun get(x: Int, y: Int, z: Int): Int = if (y < 0 || y >= H) (if (y < 0) B.BEDROCK else B.AIR) else blocks[idx(x, y, z)].toInt() and 127
+    fun get(x: Int, y: Int, z: Int): Int = if (y < 0 || y >= H) (if (y < 0) B.BEDROCK else B.AIR) else blocks[idx(x, y, z)].toInt() and 255
 
     fun setRaw(x: Int, y: Int, z: Int, id: Int) { if (y in 0 until H) blocks[idx(x, y, z)] = id.toByte() }
 
     fun recomputeHeight(x: Int, z: Int) {
         var y = H - 1
-        while (y >= 0 && !B.opaque[blocks[idx(x, y, z)].toInt() and 127]) y--
+        while (y >= 0 && !B.opaque[blocks[idx(x, y, z)].toInt() and 255]) y--
         height[z * S + x] = y
     }
 

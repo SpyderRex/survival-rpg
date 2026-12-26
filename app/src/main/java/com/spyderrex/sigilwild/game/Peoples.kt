@@ -86,7 +86,7 @@ class Peoples(private val g: Game) {
             n.keep = keep.take(60); dress(p, n)
             // the old stones are gone from places that have a new story, and so are the holes somebody once dug where a city stands now
             for ((k, m) in g.world.edits) { val cx = Chunk.keyX(k) * 16; val cz = Chunk.keyZ(k) * 16; val near = p.sites.filter { it.type >= Planet.CITY && it.x + it.r > cx - 2 && it.x - it.r < cx + 18 && it.z + it.r > cz - 2 && it.z - it.r < cz + 18 }
-                val it = m.entries.iterator(); while (it.hasNext()) { val e = it.next(); val b = e.value.toInt() and 127; val x = cx + (e.key and 15); val z = cz + (e.key shr 4 and 15)
+                val it = m.entries.iterator(); while (it.hasNext()) { val e = it.next(); val b = e.value.toInt() and 255; val x = cx + (e.key and 15); val z = cz + (e.key shr 4 and 15)
                     if (!p.stones && (b == B.OBELISK || b == B.OBELISK_LIT || b == B.HEART) || near.any { s -> (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z) <= (s.r + 1) * (s.r + 1) }) it.remove() } }
         } else dress(p, n)
     }

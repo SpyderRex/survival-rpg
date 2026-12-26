@@ -34,12 +34,13 @@ object Caches {
         return c
     }
 
+    fun forget() = cache.clear()
     private fun compute(gen: WorldGen, cx: Int, cz: Int): Cache? {
         val s = gen.seed + 401
         if (Noise.hash(cx, cz, 1, s) > 0.42f) return null
         val x = cx * CELL + 8 + Noise.hashInt(cx, cz, 2, s) % (CELL - 16)
         val z = cz * CELL + 8 + Noise.hashInt(cx, cz, 3, s) % (CELL - 16)
-        if (x * x + z * z < 40 * 40) return null
+        if (x * x + z * z < 40 * 40 || gen.seas.drowns(x, z, 14f)) return null
         // stay clear of the labyrinths
         for ((dx, dz) in listOf(0 to 0, 8 to 0, -8 to 0, 0 to 8, 0 to -8)) if (Sanctum.near(gen.seed, x + dx, z + dz) != null) return null
         val h = gen.height(x, z)
@@ -65,7 +66,7 @@ object Caches {
 
     /** The cache whose chest stands at this block, if any. */
     fun at(gen: WorldGen, x: Int, y: Int, z: Int): Cache? {
-        if (DeepFloor.isDeep(x, z)) return null
+        if (DeepFloor.isDeep(x, z) || Under.layer(x, z) > 0) return null
         val c = of(gen, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL)) ?: return null
         if (z != c.z || y != c.y) return null
         return if (x == c.x || (c.kind == VAULT && x == c.x2)) c else null
@@ -73,7 +74,7 @@ object Caches {
 
     /** The cache nearest to a point, within a few cells. */
     fun near(gen: WorldGen, px: Float, pz: Float, cells: Int, filter: (Cache) -> Boolean = { true }): Cache? {
-        if (DeepFloor.isDeep(px.toInt(), pz.toInt())) return null
+        if (DeepFloor.isDeep(px.toInt(), pz.toInt()) || Under.layer(px, pz) > 0) return null
         val cx = Math.floorDiv(px.toInt(), CELL); val cz = Math.floorDiv(pz.toInt(), CELL)
         var best: Cache? = null; var bd = Float.MAX_VALUE
         for (dz in -cells..cells) for (dx in -cells..cells) {

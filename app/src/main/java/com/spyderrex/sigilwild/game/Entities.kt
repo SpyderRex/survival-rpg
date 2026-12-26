@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** Anything with a body that moves through the voxel world. Position is the center of the feet. */
-open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val height: Float) {
+open class Body(var x: Float, var y: Float, var z: Float, var halfW: Float, var height: Float) {
     var vx = 0f; var vy = 0f; var vz = 0f
     var yaw = 0f
     var onGround = false
@@ -49,8 +49,8 @@ open class Body(var x: Float, var y: Float, var z: Float, val halfW: Float, val 
     fun move(w: World, dt: Float): Boolean {
         val feet = w.get(floor(x).toInt(), floor(y + 0.1f).toInt(), floor(z).toInt())
         val mid = w.get(floor(x).toInt(), floor(y + height * 0.5f).toInt(), floor(z).toInt())
-        inWater = feet == B.WATER || mid == B.WATER
-        headInWater = w.get(floor(x).toInt(), floor(y + height - 0.15f).toInt(), floor(z).toInt()) == B.WATER
+        inWater = feet >= 0 && B.wet[feet] || mid >= 0 && B.wet[mid]
+        headInWater = w.get(floor(x).toInt(), floor(y + height - 0.15f).toInt(), floor(z).toInt()).let { it >= 0 && B.wet[it] }
         // vertical
         val ny = y + vy * dt
         if (free(w, x, ny, z)) { y = ny; onGround = false }
@@ -138,6 +138,11 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     DRONE("Shear Drone", 34, 7, 7f, true, 0.35f, 0.6f, animal = false),
     TROOPER("Shear Trooper", 70, 10, 3.8f, true, 0.3f, 1.8f, animal = false),
     WALKER("Shear Walker", 4200, 28, 2.8f, true, 1.3f, 4.6f, animal = false, boss = true),
+    // everything in the deep water, and there's a great deal of it: what each one is comes from its Fin
+    SEALIFE("Something in the sea", 20, 0, 3f, false, 0.4f, 0.4f, swimmer = true),
+    SEAHUNTER("Something with teeth", 90, 12, 5f, true, 0.6f, 0.8f, swimmer = true),
+    DEEPKING("Something enormous", 3000, 28, 4f, true, 2f, 3f, animal = false, boss = true, swimmer = true),
+    MERROW("Merrow", 400, 0, 2f, false, 0.4f, 1.8f, animal = false, person = true, swimmer = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
@@ -145,6 +150,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
+    /** What kind of sea creature it is, how many of them are swimming as one, and how far it's leaning into a turn. */
+    var fin: Fin? = null; var shoal = 1; var bank = 0f
     var little: Little? = null
     /** In a battle: 1 on your side, 2 against you, 3 on their way home. Whose colors, a helmet or not, and how hard they hit. */
     var side = 0; var coat = -1L; var helm = false; var power = 0f
@@ -178,7 +185,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     val herd get() = tame && (type == MobType.RAM || type == MobType.DUSKFOWL)
 
     // what it makes of the ground, and of you
-    val wade = Sense.wade(type); val tallBody = height > 1f
+    val wade = Sense.wade(type); val tallBody = type.height > 1f
     /** Watches its step: everything but a foe that has seen you. */
     val careful get() = !(type.hostile && aggro)
     var veer = if (Random.nextBoolean()) 1f else -1f
@@ -282,7 +289,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         else if (inWater) {
             // ride at the surface
             var top = floor(y + 0.1f).toInt(); val bx = floor(x).toInt(); val bz = floor(z).toInt(); var k = 0
-            while (k++ < 14 && w.get(bx, top, bz) == B.WATER) top++
+            while (k++ < 14 && w.get(bx, top, bz).let { it >= 0 && B.wet[it] }) top++
             val ride = top - height * Sense.draft(type)
             vy += (((ride - y) * 5f).coerceIn(-2.5f, 3.4f) - vy) * (dt * 7f).coerceAtMost(1f)
         } else vy -= 26f * dt * grav

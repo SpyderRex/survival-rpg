@@ -45,6 +45,8 @@ enum class Mood(val family: Int, val rest: Float, tunes: String) {
     CLOCKWORK(6, 14f, "clocktower mystics"), CLOCKWORKNIGHT(6, 14f, "factory ruinedcity"),
     AXIOM(6, 14f, "spacearp glades"), AXIOMNIGHT(6, 14f, "strange sevenandeight"),
     WATCHER(6, 14f, "wastelands winged"), WATCHERNIGHT(6, 14f, "infection witchlair"),
+    OPENSEA(8, 16f, "throughsea sunrisewater baubles trialsea"), OPENSEANIGHT(8, 16f, "oceaneyes iridescent winds"),
+    UNDERSEA(8, 12f, "underwater2 iridescent shimmer"), ABYSS(8, 14f, "mirage refraction strange"), DROWNED(8, 10f, "utopian gem silvertower"),
     ALIENCITY(5, 12f, "frozenjungle cathedralwood storm"),
     ROMANCE(7, 2f, "inlove serenade"),
     WEDDING(7, 0f, "atlast"),
@@ -57,6 +59,7 @@ enum class Mood(val family: Int, val rest: Float, tunes: String) {
         CAVES -> "Caves"; SANCTUM -> "Sanctums"; DUNGEON -> "Vaults and dungeons"; DEEP -> "The Deep"; BATTLE -> "Battles"; BOSS -> "Great beasts"; WAR -> "Raids and sieges"; SPACE -> "Space: each star has its own"; DOGFIGHT -> "Battles in space"; STATION -> "Space stations"
         DUST -> "Dust worlds"; EMBER -> "Ember worlds"; CRYSTAL -> "Crystal worlds"; SPORES -> "Fungal worlds"; ICE -> "Ice worlds"; OCEAN -> "Ocean worlds"; ISLES -> "Worlds of floating isles"; CLOCKWORK -> "Clockwork worlds"; AXIOM -> "Axiom worlds"; WATCHER -> "Watching worlds"
         DUSTNIGHT -> "Dust worlds, by night"; EMBERNIGHT -> "Ember worlds, by night"; CRYSTALNIGHT -> "Crystal worlds, by night"; SPORESNIGHT -> "Fungal worlds, by night"; ICENIGHT -> "Ice worlds, by night"; OCEANNIGHT -> "Ocean worlds, by night"; ISLESNIGHT -> "Floating isles, by night"; CLOCKWORKNIGHT -> "Clockwork worlds, by night"; AXIOMNIGHT -> "Axiom worlds, by night"; WATCHERNIGHT -> "Watching worlds, by night"
+        OPENSEA -> "The open sea, by day"; OPENSEANIGHT -> "The open sea, by night"; UNDERSEA -> "Under the sea"; ABYSS -> "The deepest water"; DROWNED -> "The drowned city"
         ALIENCITY -> "Cities of other peoples"; ROMANCE -> "Out together"; WEDDING -> "Weddings"; FALLEN -> "When you fall"
     }
 }
@@ -75,10 +78,11 @@ object Bed {
 /** What things sound like underfoot, under a pick, coming apart, and going down. */
 object Foley {
     private const val STONE = 0; private const val WOOD = 1; private const val SOIL = 2; private const val LEAF = 3; private const val GLASS = 4; private const val METAL = 5; private const val SAND = 6; private const val SNOW = 7; private const val GRASS = 8; private const val CLOTH = 9
-    private val made = IntArray(128).also { a ->
+    private val made = IntArray(256).also { a ->
         fun put(k: Int, vararg ids: Int) { for (i in ids) a[i] = k }
         put(WOOD, B.LOG, B.PALE_LOG, B.PLANKS, B.PALE_PLANKS, B.TIMBER, B.BENCH, B.CHEST, B.DOOR, B.DOOR_OPEN, B.LADDER, B.BOOKSHELF, B.FENCE, B.GATE, B.GATE_OPEN, B.LOOM, B.TANNING_RACK, B.DRYING_RACK, B.STEM, B.FALLEN_BRANCH, B.COUNTER, B.SPIKES, B.ROOTS, B.TORCH)
         put(SOIL, B.DIRT, B.CLAY, B.MUD, B.FARMLAND, B.MYCEL, B.FLESH, B.GRAVEL)
+        put(LEAF, B.KELP, B.KELP_TOP, B.SEAGRASS, B.SEA_FAN, B.ANEMONE, B.GLOWWEED, B.TUBEWORM, B.SEA_LILY, B.SPONGE); put(SOIL, B.OOZE); put(GLASS, B.PGLASS, B.GLOW_CORAL); put(METAL, B.HATCH, B.TIDE_BELL)
         put(GRASS, B.GRASS); put(SAND, B.SAND, B.ASH, B.DUST); put(SNOW, B.SNOW, B.SNOW_GRASS, B.CLOUD); put(CLOTH, B.BED)
         put(LEAF, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.TALL_GRASS, B.FLOWER_RED, B.MOONBLOOM, B.MUSHROOM, B.BERRY_BUSH, B.CROPS, B.SPROUT_WHEAT, B.SPROUT_ROOT, B.REED, B.CACTUS, B.FROND, B.BULB, B.PODS, B.CAP_RED, B.CAP_BLUE, B.THATCH, B.CORAL)
         put(GLASS, B.GLASS, B.SKYGLASS, B.CRYSTAL, B.ICE, B.LANTERN, B.AETHER_LAMP, B.TELESCOPE)
@@ -144,7 +148,7 @@ class Score(private val g: Game) {
         if (dark && g.daylight > 0.45f) dark = false else if (!dark && g.daylight < 0.28f) dark = true
         val f = feel(); val s = place(f); val k = s?.key ?: ""; if (f != next || k != nextKey) { next = f; nextKey = k; held = 0f } else held += dt
         val same = f == mood && k == (spot?.key ?: "")
-        val patience = when { same -> 0f; f.family == 7 || mood.family == 7 -> 0.4f; f == Mood.BOSS || f == Mood.WAR -> 0.7f; f.fight -> if (mood.fight) 3f else 1.2f; mood.fight -> 5f; f.family == 2 || mood.family == 2 -> 6f; f.family == 4 || mood.family == 4 || f.family == 5 || mood.family == 5 -> 1.5f; else -> 5f }
+        val patience = when { same -> 0f; f.family == 7 || mood.family == 7 -> 0.4f; f == Mood.BOSS || f == Mood.WAR -> 0.7f; f.fight -> if (mood.fight) 3f else 1.2f; mood.fight -> 5f; f.family == 2 || mood.family == 2 || f.family == 8 || mood.family == 8 -> 6f; f.family == 4 || mood.family == 4 || f.family == 5 || mood.family == 5 -> 1.5f; else -> 5f }
         if (!same && held >= patience) { mood = f; spot = s; theme = s?.let { tune(it) } } else if (same && s != null && theme.let { it == null || it in left }) theme = tune(s)
     }
     /** What this place plays: what it was given, or something nowhere else you know is using. */
@@ -192,6 +196,7 @@ class Score(private val g: Game) {
             f == Mood.TOWN || f == Mood.TOWNNIGHT -> cityHere()
             f == Mood.ALIENCITY -> { val p = w.planet ?: return null; val s = p.soc ?: return null; val c = alienHere() ?: return null; val foe = s.stance == com.spyderrex.sigilwild.engine.Stance.HOSTILE; val i = Math.floorMod(s.race.ordinal * 5 + c, CITYDAY.size); val a = if (dark) CITYDARK else CITYDAY; val k = i % a.size; Spot("c${p.id}_$c:$n", (if (c == 0) s.city else if (c == 1) s.city2 else "A village of ${p.name}") + by, if (foe && c == 0) (if (dark) WARDARK else WARDAY) else emptyList(), a.drop(k) + a.take(k)) }
             f == Mood.SPACE -> { val s = g.space.sys; Spot("s${s.key}", "The sky at ${s.name}", if (s.isHome) listOf("solarsail") else emptyList(), f.tunes.drop(1) + words("shimmer gem utopian silvertower")) }
+            f.family == 8 -> Spot("sea${if (f == Mood.OPENSEA || f == Mood.OPENSEANIGHT) "" else "${w.id}"}:${f.name}", f.place, f.tunes, if (dark) FARDARK else FAR)
             f == Mood.STATION -> Spot("d${w.id}", w.planet?.name ?: "The station", f.tunes, words("spacearp itemshop safespace village2068"))
             f.family == 6 -> Spot("p${w.id}:$n", (w.planet?.name ?: "This world") + by, f.tunes, if (dark) FARDARK else FAR)
             else -> null
@@ -217,6 +222,9 @@ class Score(private val g: Game) {
         if (g.love.wedding) return Mood.WEDDING
         fight()?.let { return it }
         if (g.love.date != null) return Mood.ROMANCE
+        g.sea.let { q -> if (q.near && !g.deep.active) { val d = q.depth(p.y); val was = mood.family == 8 && mood != Mood.OPENSEA && mood != Mood.OPENSEANIGHT
+            if (q.layer > 0 || (q.diving || p.inWater) && d > (if (was) 4f else 8f)) return if (q.inCity) Mood.DROWNED else if (d > (if (mood == Mood.ABYSS) 80f else 95f)) Mood.ABYSS else Mood.UNDERSEA
+            if (g.worlds.planet == null && (q.sailing && q.out > (if (mood.family == 8) 25f else 60f) || q.diving && mood.family == 8)) return if (dark) Mood.OPENSEANIGHT else Mood.OPENSEA } }
         val k = g.worlds.planet?.kind
         if (g.deep.active) return Mood.DEEP
         if (g.dungeon != null) return Mood.DUNGEON
@@ -257,6 +265,10 @@ class Score(private val g: Game) {
         if (g.space.active) { val s = g.space; want[Bed.ENGINE] = 0.55f + min(0.3f, s.speed / 400f); rates[Bed.ENGINE] = (0.8f + s.speed / 260f).coerceIn(0.7f, 1.7f); return }
         if (g.dead) return
         val p = g.player; val px = floor(p.x).toInt(); val pz = floor(p.z).toInt(); val k = g.worlds.planet?.kind
+        g.sea.let { q ->
+            if (q.diving) { want[Bed.UNDER] = 0.55f; val v = q.pace; if (q.sub.skin == 0) { want[Bed.SKIM] = 0.12f + min(0.2f, v * 0.025f); rates[Bed.SKIM] = (0.42f + v * 0.02f).coerceIn(0.4f, 0.8f) }; if (q.depth(p.y) > 90f) want[Bed.EERIE] = 0.28f; return }
+            if (q.sailing) { want[Bed.SEA] = 0.7f; want[Bed.WIND] = min(0.6f, 0.15f + q.pace * 0.025f); if (q.ship.mark == 2) { want[Bed.MACHINES] = 0.3f }; if (q.ship.mark == 3) { want[Bed.AIRSHIP] = 0.3f; rates[Bed.AIRSHIP] = 0.8f }; return }
+            if (q.layer > 0 && !p.inWater) { want[Bed.DRIPS] = 0.45f; want[Bed.TEMPLE] = 0.35f; return } }
         if (g.aloft) { val c = if (g.sky.flying) g.sky.speed else g.skim.speed; val i = if (g.sky.flying) Bed.AIRSHIP else Bed.SKIM; want[i] = 0.7f; rates[i] = (0.8f + c * 0.022f).coerceIn(0.7f, 1.6f); want[Bed.WIND] = min(0.8f, c * 0.035f); return }
         if (g.rail.riding) { want[Bed.TRAIN] = 0.6f; rates[Bed.TRAIN] = if (g.rail.tunnel) 0.8f else 1f; want[Bed.WIND] = if (g.rail.tunnel) 0.15f else 0.35f; return }
         if (p.headInWater) { want[Bed.UNDER] = 0.7f; return }
@@ -328,8 +340,10 @@ class Score(private val g: Game) {
 
     /** Something you can hear but not see. */
     private fun afar() {
-        if (g.worlds.away) { if (g.worlds.planet?.kind == WorldKind.ICE && g.rnd.nextFloat() < 0.4f) off(Sfx.HUM, 0.8f, 0.5f); if (g.worlds.planet?.kind == WorldKind.ORBIT) off(if (g.rnd.nextBoolean()) Sfx.COMPUTER else Sfx.SCI_DOOR, 1f, 0.35f); return }
-        if (g.underground) { if (g.rnd.nextFloat() < 0.5f) off(Sfx.STONES, 0.8f, 0.3f); return }
+        if (g.worlds.away && !(g.sea.diving || g.sea.sailing)) { if (g.worlds.planet?.kind == WorldKind.ICE && g.rnd.nextFloat() < 0.4f) off(Sfx.HUM, 0.8f, 0.5f); if (g.worlds.planet?.kind == WorldKind.ORBIT) off(if (g.rnd.nextBoolean()) Sfx.COMPUTER else Sfx.SCI_DOOR, 1f, 0.35f); return }
+        if (g.underground && g.sea.layer == 0) { if (g.rnd.nextFloat() < 0.5f) off(Sfx.STONES, 0.8f, 0.3f); return }
+        if (g.sea.sailing) { if (g.daylight > 0.4f) off(Sfx.GULL, 1f, 0.35f); return }
+        if (g.sea.diving || g.player.headInWater && g.sea.near) { val q = g.rnd.nextFloat(); if (q < 0.4f) off(Sfx.WHALE, 0.8f, 0.22f) else if (q < 0.75f) off(Sfx.BUBBLES, 0.8f, 0.3f) else off(Sfx.CREAK, 0.7f, 0.18f); return }
         if (g.aloft || g.rail.riding || g.player.headInWater) return
         val b = g.landHere(); val lv = townHere(); val day = g.daylight > 0.4f; val r = g.rnd.nextFloat(); val winter = g.season == 3
         if (lv >= 2 && day && r < 0.55f) {

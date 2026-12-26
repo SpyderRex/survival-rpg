@@ -11,15 +11,18 @@ object Props {
     private val wood = T.LOG_SIDE; private val board = T.PLANKS; private val stone = T.COBBLE; private val steel = T.STEEL
 
     /** How a prop turns: 0 its front to the open side, 1 flat across a doorway, 2 flat against a wall. */
-    val turn = IntArray(128).also { it[B.DOOR] = 1; it[B.DOOR_OPEN] = 1; it[B.GATE] = 1; it[B.GATE_OPEN] = 1; it[B.LADDER] = 2 }
+    val turn = IntArray(256).also { it[B.DOOR] = 1; it[B.DOOR_OPEN] = 1; it[B.GATE] = 1; it[B.GATE_OPEN] = 1; it[B.LADDER] = 2 }
     /** A standing flame drawn inside the prop, at this height (sixteenths), or -1. */
-    val flame = IntArray(128) { -1 }.also { it[B.CAMPFIRE] = 1; it[B.HEARTH] = 9 }
+    val flame = IntArray(256) { -1 }.also { it[B.CAMPFIRE] = 1; it[B.HEARTH] = 9 }
 
     /** Things more than a block and a half tall: looking at their upper half still means them. */
-    val tall = BooleanArray(128).also { for (id in intArrayOf(B.WELL, B.SMELTER, B.FURNACE, B.WAYSTONE, B.DEEP_GATE, B.OBELISK, B.OBELISK_LIT, B.HEART, B.TELESCOPE, B.POD, B.WAYGATE, B.STATION, B.THINKER)) it[id] = true }
+    val tall = BooleanArray(256).also { for (id in intArrayOf(B.WELL, B.SMELTER, B.FURNACE, B.WAYSTONE, B.DEEP_GATE, B.OBELISK, B.OBELISK_LIT, B.HEART, B.TELESCOPE, B.POD, B.WAYGATE, B.STATION, B.THINKER, B.TIDE_BELL)) it[id] = true }
 
-    val boxes = arrayOfNulls<Array<Box>>(128)
+    val boxes = arrayOfNulls<Array<Box>>(256)
     init {
+        boxes[B.CLAM] = arrayOf(b(0, 0, 1, 16, 5, 15, T.CLAM), b(1, 5, 2, 15, 7, 14, T.FLESH), b(6, 7, 7, 10, 11, 11, T.MARBLE), b(0, 8, 0, 16, 14, 4, T.CLAM), b(1, 12, 3, 15, 16, 7, T.CLAM))
+        boxes[B.HATCH] = arrayOf(b(0, 0, 0, 16, 3, 16, T.STEEL), b(1, 3, 1, 15, 5, 15, T.HATCH), b(7, 5, 3, 9, 7, 13, T.BRASS), b(3, 5, 7, 13, 7, 9, T.BRASS), b(6, 5, 6, 10, 9, 10, T.BRASS, T.AETHER_LAMP))
+        boxes[B.TIDE_BELL] = arrayOf(b(0, 0, 0, 16, 3, 16, T.SUNKEN), b(1, 3, 6, 3, 28, 10, T.SUNKEN), b(13, 3, 6, 15, 28, 10, T.SUNKEN), b(0, 27, 5, 16, 31, 11, T.SUNKEN_LIT), b(4, 10, 4, 12, 13, 12, T.TIDE_BELL), b(5, 13, 5, 11, 21, 11, T.TIDE_BELL), b(6, 21, 6, 10, 24, 10, T.BRASS), b(7, 7, 7, 9, 10, 9, T.STEEL))
         boxes[B.BENCH] = arrayOf(
             b(1, 0, 2, 4, 11, 5, wood), b(12, 0, 2, 15, 11, 5, wood), b(1, 0, 11, 4, 11, 14, wood), b(12, 0, 11, 15, 11, 14, wood),
             b(2, 3, 3, 14, 4, 13, board), b(0, 11, 1, 16, 14, 15, board, T.BENCH_TOP),
