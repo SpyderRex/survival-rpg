@@ -776,7 +776,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); camps.step(dt); frontier.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -3994,6 +3994,19 @@ class Game(val homeSeed: Int) {
     }
 
     /** Gets you out of anywhere. */
+    /** Somebody's just put a wall or a post where you're standing. */
+    @Volatile var inWay = false
+    /** They notice, and move you out of it: to the nearest place there's room, or up on top of whatever it was. */
+    private fun makeWay() {
+        inWay = false; if (aloft || riding != null || dead || player.free(world, player.x, player.y, player.z)) return
+        val bx = floor(player.x) + 0.5f; val by = floor(player.y); val bz = floor(player.z) + 0.5f; var best = 1e9f; var tx = 0f; var ty = 0f; var tz = 0f
+        for (dy in -2..44) for (dz in -7..7) for (dx in -7..7) { val q = dx * dx + dz * dz + dy * dy * 0.8f; if (q >= best || by + dy < 1f || !world.ready((bx + dx).toInt(), (bz + dz).toInt())) continue
+            val x = bx + dx; val y = by + dy + 0.02f; val z = bz + dz; if (!player.free(world, x, y, z)) continue
+            // somewhere to stand, or water to swim in
+            val under = world.get(floor(x).toInt(), floor(y).toInt() - 1, floor(z).toInt()); val here = world.get(floor(x).toInt(), floor(y).toInt(), floor(z).toInt()); if (!(under > 0 && B.solid[under]) && !(here > 0 && B.wet[here])) continue
+            best = q; tx = x; ty = y; tz = z }
+        if (best < 1e8f) { player.x = tx; player.y = ty; player.z = tz; player.vx = 0f; player.vy = 0f; player.vz = 0f; player.fallSpeed = 0f; say("\"Mind yourself!\" They wait while you step out of the way.") }
+    }
     fun unstuck() {
         riding = null; ground()
         if (deep.active) { deep.leave(); return }

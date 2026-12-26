@@ -157,6 +157,7 @@ class Folk(private val g: Game) {
         if (y !in 1 until Chunk.H) return
         if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.set(x, y, z, id) } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { ConcurrentHashMap() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
         val k = Game.pack(x, y, z); if (B.light[id] > 0) g.lights.add(k) else g.lights.remove(k)
+        val p = g.player; if (B.solid[id] && y < p.y + 1.9f && y + 1f > p.y && kotlin.math.abs(x + 0.5f - p.x) < 1f && kotlin.math.abs(z + 0.5f - p.z) < 1f) g.inWay = true
     }
 
     // ------------------------------------------------------------------ while you were away
