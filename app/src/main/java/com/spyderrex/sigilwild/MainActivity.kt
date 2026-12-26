@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         if (n == "play") { vm.nextIntro(1); return }
         val g = vm.game ?: return
         if (n == "warn") { android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen} menu ${vm.menu}"); return }
+        if (com.spyderrex.sigilwild.ui.demo28(vm, g, n)) return
         vm.closeMenu(); vm.closeChest()
         when (n) {
             "notips" -> vm.changeTips(false)
@@ -273,7 +274,7 @@ class MainActivity : ComponentActivity() {
             "hole" -> g.post { val q = it.space; q.foes.clear(); val t = (-6..6).flatMap { a -> (-6..6).map { b -> a to b } }.mapNotNull { (a, b) -> com.spyderrex.sigilwild.engine.Cosmos.system(it.homeSeed, 0, a, b) }.filter { s -> s.star == com.spyderrex.sigilwild.engine.StarKind.HOLE }.minByOrNull { s -> q.distance(s) }!!; it.voyage.fuel = 60; q.jump(t) }
             "tohole" -> g.post { it.space.flyTo(it.space.bodies.first { b -> b.kind == com.spyderrex.sigilwild.game.Orb.HOLE }) }
             "knot" -> g.post { it.space.act()!!.second(); it.dialog!!.options[0].second(it) }
-            "village" -> g.post { val q = it.worlds.planet!!.sites.firstOrNull { q -> q.type == com.spyderrex.sigilwild.engine.Planet.VILLAGE } ?: it.worlds.planet!!.sites[1]; it.player.x = q.x + 0.5f; it.player.z = q.z + 12.5f; it.player.y = 93f; it.started = false; it.camYaw = -1.57f; it.camPitch = -0.12f }
+            "village" -> g.post { val q = it.worlds.planet!!.sites.firstOrNull { q -> q.type == com.spyderrex.sigilwild.engine.Planet.CITY } ?: it.worlds.planet!!.sites[1]; it.player.x = q.x + 0.5f; it.player.z = q.z + 12.5f; it.player.y = 93f; it.started = false; it.camYaw = -1.57f; it.camPitch = -0.12f }
             "talkto" -> g.post { it.mobs.firstOrNull { m -> m.npc?.race != null }?.let { m -> it.worlds.nativeDialog(m, m.npc!!) } }
             "stars" -> vm.openMenu(Menu.STARS)
             "music" -> vm.openMenu(Menu.MUSIC); "settings" -> vm.openMenu(Menu.SETTINGS); "help" -> vm.openMenu(Menu.HELP); "shut" -> vm.closeMenu()
