@@ -351,11 +351,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         // sky first (no depth write)
         if (!underground && !eyeWet) {
             glDepthMask(false)
-            val bl = g.sea.below(dl)
-            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienSky(hv, zen, hor, now) } else {
+            val bl = g.sea.below(dl); val blT = max(1f, cp[1] - g.sea.top) / fogEnd
+            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienP.f("uBelowT", blT); alienSky(hv, zen, hor, now) } else {
             skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
             skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
-            skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
+            skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); skyP.f("uBelowT", blT); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
             glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
             glDepthMask(true)
         }

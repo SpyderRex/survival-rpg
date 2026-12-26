@@ -293,6 +293,7 @@ uniform mat4 uInvVP;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
 uniform vec4 uBelow;
+uniform float uBelowT;    // how steeply you have to look down before it's water that you're looking at
 uniform vec3 uSunDir;
 uniform float uDaylight;
 uniform float uTime;
@@ -388,7 +389,7 @@ void main(){
   float sd2 = dot(d, s2);
   c += vec3(0.4, 0.65, 1.0) * pow(max(sd2, 0.0), 300.0) * 0.45 * sunUp;
   if (sd2 > 0.99955) c = vec3(0.92, 0.97, 1.0);
-  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(0.012, 0.15, -d.y));      // deep water has only more of itself behind it
+  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y));      // deep water has only more of itself behind it
   fragColor = vec4(c, 1.0);
 }
 """
@@ -409,6 +410,7 @@ uniform mat4 uInvVP;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
 uniform vec4 uBelow;
+uniform float uBelowT;    // how steeply you have to look down before it's water that you're looking at
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
 uniform float uSunSize;     // cosine of its edge
@@ -469,7 +471,7 @@ void main(){
     if (uBigRing > 0.5 && tR > 0.0) { float rr = length(d * tR - uBig.xyz) / uBig.w; float bb = dot(d, uBig.xyz); float dsc = bb * bb - (1.0 - uBig.w * uBig.w); float tP = dsc > 0.0 ? bb - sqrt(dsc) : 1e9;
       if (rr > 1.35 && rr < 2.3 && tR < tP) c = mix(c, mix(uBigA, vec3(1.0, 0.94, 0.84), 0.6), (0.55 + 0.4 * sin(rr * 38.0)) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.15, 2.3, rr))); }
   }
-  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(0.012, 0.15, -d.y));      // deep water has only more of itself behind it
+  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y));      // deep water has only more of itself behind it
   fragColor = vec4(c, 1.0);
 }
 """
