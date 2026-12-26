@@ -251,6 +251,7 @@ class Riders(private val g: Game) {
     /** Come to a world: anybody from here is back where they belong, and anybody who came home by themselves is waiting. */
     fun landed(crew: List<Npc>) {
         for (n in crew) if (n.abroad && n.world == g.worlds.id) { n.abroad = false; n.home = if (g.hasHome && n.seat == Game.pack(g.homeX, g.homeY, g.homeZ)) 0L else if (g.towns.others.any { it.key == n.seat }) n.seat else 0L }
+        if (g.worlds.away && crew.isNotEmpty() && !Cosmos.isDeck(g.worlds.id)) g.bump("crew_world")
         arrivals(true)
         // left behind, once, on a world with nowhere to live
         if (g.worlds.away && !g.hasHome && !Cosmos.isDeck(g.worlds.id)) { val l = g.npcs.filter { !it.following && it.recruited && it !in crew }; for (n in l) { n.following = true; n.wait = false }; if (l.isNotEmpty()) found = l.joinToString(" and ") { it.first } }

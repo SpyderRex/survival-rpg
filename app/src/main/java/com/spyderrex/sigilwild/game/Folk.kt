@@ -198,7 +198,7 @@ class Folk(private val g: Game) {
         if (!g.towns.stranger) repeat(4) { g.biz.open(true) }
         return Lived(built, came, lvl0, Settlement.level(g))
     }
-    private fun newcomer(): Npc { val race = g.worlds.planet?.race; val n = if (race != null && g.rnd.nextFloat() < 0.6f) g.worlds.native(race, g.rnd) else if (g.worlds.away && g.rnd.nextFloat() < 0.3f) g.worlds.native(Race.entries.random(g.rnd), g.rnd) else Npcs.make(g.rnd); n.recruited = true; n.hutBuilt = true; n.wantN = 0; return n }
+    fun newcomer(): Npc { val race = g.worlds.planet?.race; val n = if (race != null && g.rnd.nextFloat() < 0.6f) g.worlds.native(race, g.rnd) else if (g.worlds.away && g.rnd.nextFloat() < 0.3f) g.worlds.native(Race.entries.random(g.rnd), g.rnd) else Npcs.make(g.rnd); n.recruited = true; n.hutBuilt = true; n.wantN = 0; return n }
 
     /** At dawn, word comes from the places you've settled on other worlds. */
     fun dawn() {

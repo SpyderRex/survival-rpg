@@ -80,7 +80,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        g.realms.quit(); noteDown(); g.sea.drop()
+        g.realms.quit(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet())
@@ -93,8 +93,8 @@ class Worlds(private val g: Game) {
         g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
         g.riders.landed(crew); g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
-        g.started = false; g.graceT = max(g.graceT, 5f)
-        if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d); g.sea.port.dawn(d) } }
+        g.started = false; g.graceT = max(g.graceT, 5f); val laid = g.colonies.arrive()
+        if (back && !laid && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d); g.sea.port.dawn(d) } }
         n.lastDay = g.day; g.saveRequested = true
         if (!Cosmos.isDeck(to)) { g.bump("world_visit"); if (!back && to != 0L) g.bump("world_new") }
     } }

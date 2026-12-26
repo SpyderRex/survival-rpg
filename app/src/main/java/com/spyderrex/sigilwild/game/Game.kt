@@ -495,7 +495,7 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
-    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val biz = Business(this); val rail = Rail(this)
+    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val biz = Business(this); val rail = Rail(this)
     /** In the air, on whichever of them. */
     val flying get() = sky.flying || skim.flying
     /** At the wheel of something: in the air, on the sea, or a long way under it. */
@@ -650,7 +650,7 @@ class Game(val homeSeed: Int) {
         score.step(dt)
         if (space.active) {
             // between worlds: the land below waits
-            if (!paused) { space.step(dt); if (space.active) riders.adrift(dt); frontier.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
+            if (!paused) { space.step(dt); if (space.active) riders.adrift(dt); frontier.step(dt); colonies.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
             if (space.active) { publishHud(dt); return }
         }
         if (!started) {
@@ -776,7 +776,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1802,7 +1802,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -3603,7 +3603,7 @@ class Game(val homeSeed: Int) {
     private fun homeDialog(m: Mob, n: Npc) {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         if (!n.following && friends() >= partyMax()) opts += "(Your party is full: ${party.joinToString(" and ") { it.name }})" to { g -> g.dialog = null }
-        else if (!n.following) opts += "Come with me" to { g -> n.following = true; g.tip("party", "Your party: up to two people can travel with you (three once your home is a town). Each trade helps in its own way: Wardens and Masons soften blows, Hunters shoot, Mystics heal, Cooks feed you, Smiths sharpen your strikes, Foragers find extra."); g.say("${n.name} picks up a weapon and falls in beside you."); g.dialog = null }
+        else if (!n.following) opts += "Come with me" to { g -> n.following = true; g.tip("party", "Your party: up to two people can travel with you (three once your home is a town), and they'll ride along in anything you do. Tap their names, under your health, to talk to them or ask them to wait. Each trade helps in its own way: Wardens and Masons soften blows, Hunters shoot, Mystics heal, Cooks feed you, Smiths sharpen your strikes, Foragers find extra."); g.say("${n.name} picks up a weapon and falls in beside you."); g.dialog = null }
         else opts.addAll(riders.orders(n))
         opts.addAll(love.options(m, n))
         wits.fromNeighbor(n)?.let { opts += it }
@@ -4216,7 +4216,7 @@ class Game(val homeSeed: Int) {
             realms.line ?: deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else stars.alert),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, love.line() ?: rain.line() ?: events.line(),
-            strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing || climb.on, burst.shield.toInt(), party.filter { !army.marching(it) }.map { "${it.name.substringBefore(' ')} (${it.trade.title.substringBefore(' ')})" } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },
+            strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing || climb.on, burst.shield.toInt(), party.filter { !army.marching(it) }.sortedBy { if (love.isDear(it)) 0 else 1 }.map { it.first + (if (it.wait) " (waiting)" else if (love.isDear(it)) "" else " (${it.trade.title.substringBefore(' ')})") } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },
             mobs.none { it.type.hostile && it.aggro && !it.dead && it.distTo(player) < 24f }, delve.objective != null,
             flying, sky.callable, if (!flying) null else if (craft.auto) "Flying to ${craft.toName} ✕" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,
             if (deep.active) Boon.entries.filter { deep.boon(it) > 0 && it != Boon.BLESSING }.joinToString("  ") { it.title + (if (deep.boon(it) > 1) " ×${deep.boon(it)}" else "") }.ifEmpty { null } else null,

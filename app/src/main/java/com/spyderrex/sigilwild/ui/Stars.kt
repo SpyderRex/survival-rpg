@@ -105,7 +105,8 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
             Bar("HULL", s.hull, s.hullMax, Color(0xFF6AB0E0)); Bar("LIFE", h.hp.toFloat(), h.maxHp.toFloat(), Color(0xFFD9473F))
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { Mini("FOOD", h.hunger.toFloat(), Color(0xFFC07A20)); Mini("WATER", h.thirst.toFloat(), Color(0xFF2F7AC0)) }
             Text("Star fuel ${s.fuel}   ·   Speed ${s.speed.toInt()}", color = Bone, fontSize = 11.sp)
-            if (h.party.isNotEmpty()) Text("Crew: " + h.party.joinToString(", ") { it.substringBefore(" (") }, color = Color(0xFF9AE08A), fontSize = 10.sp)
+            if (h.party.isNotEmpty()) Text("With you: " + h.party.joinToString(", ") { it.substringBefore(" (") } + "  ▸", color = Color(0xFF9AE08A), fontSize = 11.sp, modifier = Modifier.clickable { vm.audio.click(); vm.post { it.riders.dialog() } }.padding(vertical = 3.dp))
+            if (g.colonies.aboard.isNotEmpty()) Text("Settlers aboard: ${g.colonies.aboard.size}", color = Color(0xFF9AE8B0), fontSize = 10.sp)
         }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(s.system, color = Sky, fontSize = 13.sp, fontFamily = FontFamily.Serif, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 2.dp))
@@ -136,6 +137,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
                     else if (t != null && s.dist > 40f) CardButton("Fly there", Gold) { vm.audio.click(); vm.post { it.space.flyTo(t) } }
                 }
             }
+            if (!list && !s.warping) g.colonies.below()?.let { p -> CardButton("Send settlers down to ${p.name} (${g.colonies.aboard.size})", Color(0xFF9AE8B0)) { vm.audio.click(); vm.post { it.colonies.drop(p) } } }
         }
         Messages(h, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = 16.dp))
         if (!s.warping) {
@@ -218,6 +220,7 @@ private fun SystemMap(vm: GameVM, g: Game, sys: StarSystem) {
                 if (!p.isHome) Text("Rich in ${g.frontier.rich(p)}." + (if (g.frontier.at(sys.key).any { it.kind == com.spyderrex.sigilwild.game.Berth.HOOK && it.world == p.id }) " Your Skyhook lifts it out." else ""), color = Color(0xFF9AE08A), fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 3.dp))
                 Text(p.race?.let { "The ${it.folk} live here. ${it.blurb}" } ?: if (p.isHome) "This is where you woke." else "Nobody has lived here for a long time.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 g.worlds.notes[p.id]?.let { n -> NoteLines(g, n) }
+                ColonyLine(vm, g, p)
                 Go(vm, g, p.id)
             }
         }

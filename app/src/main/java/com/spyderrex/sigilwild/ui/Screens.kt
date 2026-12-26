@@ -270,7 +270,7 @@ private fun PlayLayer(vm: GameVM) {
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(hud, Modifier); QuestChip(vm, hud) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(vm, hud, Modifier); QuestChip(vm, hud) }
             QuestTracker(vm, hud)
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
@@ -365,7 +365,7 @@ internal fun Mini(label: String, v: Float, col: Color) {
 }
 
 @Composable
-private fun Bars(h: Hud, modifier: Modifier) {
+private fun Bars(vm: GameVM, h: Hud, modifier: Modifier) {
     Column(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Bar("LIFE", h.hp.toFloat(), h.maxHp.toFloat(), Color(0xFFD9473F))
         Bar("WILL", h.mana.toFloat(), h.maxMana.toFloat(), Violet)
@@ -379,7 +379,7 @@ private fun Bars(h: Hud, modifier: Modifier) {
         if (h.shield > 0) Text("SHIELD ${h.shield}", color = Aether, fontSize = 10.sp)
         if (h.breath >= 0f) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Mini("BREATH", h.breath * 100f, Color(0xFF5AC8E8)); Text(if (h.breath < 0.25f) "Back to the ship!" else "no air here", color = if (h.breath < 0.25f) Color(0xFFFF8A7A) else Dim, fontSize = 10.sp) }
         if (h.underwater) Text("AIR " + "●".repeat((h.air * 1.0f).toInt().coerceIn(0, 10)), color = Aether, fontSize = 10.sp)
-        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  "), color = Color(0xFF9AE08A), fontSize = 10.sp)
+        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  ") + "  ▸", color = Color(0xFF9AE08A), fontSize = 11.sp, modifier = Modifier.clickable { vm.audio.click(); vm.post { it.riders.dialog() } }.padding(vertical = 3.dp))
     }
 }
 
@@ -1214,7 +1214,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1270,6 +1270,7 @@ private fun JournalMenu(vm: GameVM) {
                 15 -> SpaceTab(vm, g)
                 16 -> PeoplesTab(vm, g)
                 17 -> SeaTab(vm, g)
+                18 -> ColoniesTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
