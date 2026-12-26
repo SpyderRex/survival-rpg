@@ -144,6 +144,7 @@ class Audio(private val ctx: Context) {
                 // the same tune, by another name: let it play. Otherwise the old one makes way for the new
                 if (th != null && c != null && c.id == th) { mood = m; theme = th; stale = 0f }
                 else if (m.fight && mood.fight && c != null && c.id in m.tunes) mood = m
+                else if (hurry) { hurry = false; fade(0.8f); rest = 0.2f; mood = m; theme = th; turned = 0f; stale = 0f }
                 else { val calm = mood.fight && !m.fight; fade(if (m.fight) 0.8f else if (th == null || theme == null) 2.6f else 4f); rest = if (m.fight) 0f else if (calm) 3f else 1.4f; mood = m; theme = th; turned = 0f; stale = 0f }
             }
             // a tune that belongs to somewhere you've left is allowed to go on for a while
@@ -161,6 +162,8 @@ class Audio(private val ctx: Context) {
         val it = going.iterator(); while (it.hasNext()) { val p = it.next(); ease(p); if (p.v <= 0f) { p.p.release(); it.remove() } }
     }
     @Volatile var listening: String? = null; private set
+    /** You asked for the change, so it doesn't dawdle. */
+    @Volatile var hurry = false
     @Volatile private var hushT = 0L; private var duck = 1f
 
     /** The next tune for a mood: all of them once in some order before any comes round again. */
@@ -188,7 +191,7 @@ class Audio(private val ctx: Context) {
     /** Plays one tune from the start, for listening to on the Music page; the same one again stops it. */
     fun listen(id: String) { mu.post { if (listening == id) { cur?.done = true } else asked = id } }
     /** This one won't do: on to another. */
-    fun skipNow() { game?.let { g -> if (listening == null && g.score.theme != null) { g.post { it.score.another() }; mu.post { if (cur == null) rest = 0.4f }; return } }; mu.post { if (listening != null) cur?.done = true else if (cur != null) { fade(1f); rest = 0.8f } else rest = 0f } }
+    fun skipNow() { game?.let { g -> if (listening == null && g.score.theme != null) { hurry = true; g.post { it.score.another() }; mu.post { if (cur == null) rest = 0.4f }; return } }; mu.post { if (listening != null) cur?.done = true else if (cur != null) { fade(1f); rest = 0.8f } else rest = 0f } }
 
     // ------------------------------------------------------------------ the phone
     init {
