@@ -47,7 +47,7 @@ class Travel(private val g: Game) {
         val s = front(b); g.flash = 1.4f; shut = true
         g.goTo(Towns.Seat(name, t.x, t.y, t.z, t)); val p = g.player; p.x = s[0]; p.z = s[2]; p.y = s[1]; p.yaw = atan2(s[2] - b.cz, s[0] - b.cx); g.camYaw = p.yaw
         if (g.world.ready(floor(p.x).toInt(), floor(p.z).toInt())) { var n = 0; while (!p.free(g.world, p.x, p.y, p.z) && n++ < 20) p.y += 1f } else g.started = false
-        for (m in g.mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
+        for (m in g.mobs) if (m.npc?.let { it.following && !it.wait } == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
         sparkle(); g.bump("warp"); g.bump("travel"); g.graceT = max(g.graceT, 3f)
     }
     private fun sparkle() { val p = g.player; for (k in 0 until 34) g.particles.add(Particle(p.x, p.y + 1f, p.z, g.rnd.nextFloat() * 5 - 2.5f, g.rnd.nextFloat() * 4 - 0.5f, g.rnd.nextFloat() * 5 - 2.5f, 1f, if (k % 3 == 0) 0xFFC8A8FF.toInt() else 0xFF7AE8FF.toInt(), 0.1f, 1f, true)) }
@@ -224,7 +224,7 @@ class Rail(private val g: Game) {
         g.goTo(Towns.Seat(t.name, t.x, t.y, t.z, t)); val p = g.player
         if (b != null) { val f = g.travel.front(b); p.x = f[0]; p.y = f[1]; p.z = f[2]; p.yaw = atan2(f[2] - b.cz, f[0] - b.cx); g.camYaw = p.yaw
             if (g.world.ready(floor(p.x).toInt(), floor(p.z).toInt())) { var n = 0; while (!p.free(g.world, p.x, p.y, p.z) && n++ < 20) p.y += 1f } else g.started = false }
-        for (m in g.mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
+        for (m in g.mobs) if (m.npc?.let { it.following && !it.wait } == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
         g.sound(Sfx.CHIME)
     }
     fun stop() { riding = false; tunnel = false; dest = null; legs = emptyList() }
