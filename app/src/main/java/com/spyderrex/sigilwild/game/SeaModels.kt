@@ -144,7 +144,7 @@ object SeaModels {
     fun all(g: Game, camX: Float, camZ: Float, far: Float) {
         val s = g.sea; if (g.deep.active || g.space.active) return; val t = now(); val night = g.daylight < 0.4f; fun near(x: Float, z: Float, k: Float = 0f) = g.dist2(x, z, camX, camZ) < (far + k) * (far + k)
         val lt = 0.3f + 0.7f * g.daylight
-        val b = s.sub; if (s.here && near(b.x, b.z) && !(s.diving && (g.fpView || g.camBack < Craft3.wide[b.k] + 1.9f))) { Models.fly(b.x, b.y + (if (s.diving) sin(b.bob * 1.3f) * 0.05f else 0f), b.z, b.yaw, b.pitch, b.bank, if (s.under) 0.85f else max(0.55f, lt), if (b.skin == 1) 15f else 1f); sub(b, t, s.diving) }
+        val b = s.sub; if (s.here && near(b.x, b.z) && !(s.diving && (g.fpView || g.camBack < Craft3.hides[b.k]))) { Models.fly(b.x, b.y + (if (s.diving) sin(b.bob * 1.3f) * 0.05f else 0f), b.z, b.yaw, b.pitch, b.bank, if (s.under) 0.85f else max(0.55f, lt), if (b.skin == 1) 15f else 1f); sub(b, t, s.diving) }
         if (s.layer > 0) return
         val v = s.ship; if (v.mark > 0 && v.here && near(v.x, v.z, 14f)) { Models.fly(v.x, v.y - floatArrayOf(0f, 0.45f, 0.6f, 0.75f)[v.mark] + sin(v.bob * 0.9f) * 0.12f, v.z, v.yaw, sin(v.bob * 0.7f) * 0.02f + min(0.05f, v.speed * 0.0022f), v.lean + sin(v.bob * 0.55f) * 0.025f, lt, 1f); ship(v.mark, t, v.speed, v.spin, night) }
         for (q in s.port.sails) if (near(q.x, q.z, 16f)) { val dn = if (q.sink > 0f) q.sink else 0f; Models.fly(q.x, s.top - 0.5f + sin(q.t * 0.8f) * 0.13f - dn * 0.9f, q.z, q.yaw, sin(q.t * 0.6f) * 0.02f - dn * 0.09f, sin(q.t * 0.5f) * 0.035f + dn * 0.05f, if (q.hurt > 0f) 1.4f else lt, 1f); other(q.kind, t, q.speed, night || q.kind == 3, q.seed) }

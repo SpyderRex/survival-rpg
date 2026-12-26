@@ -1328,7 +1328,7 @@ private fun MapMenu(vm: GameVM) {
     }
     var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
-    if (g.underground) { UndergroundMapMenu(vm, g); return }
+    if (g.underground && g.sea.layer == 0) { UndergroundMapMenu(vm, g); return }
     val places = remember(vm.tick / 20) { val px = g.mapX; val pz = g.mapZ; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
