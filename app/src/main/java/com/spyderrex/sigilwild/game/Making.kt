@@ -65,7 +65,7 @@ class Making(private val g: Game) {
             for ((r, t) in now.steps) for (k in 0 until t) { if (!g.canCraft(r, g.stationsNear())) { ok = false; break }; g.craft(r) }
         } finally { g.hush = false }
         val id = c.last.first.out; if (!I.isPlaceable(id) && id != I.HOE && id != I.ROD && id != I.BOAT) g.selected = held
-        if (ok) { val b = c.before(); g.sound(Sfx.PICKUP); g.pop(g.player.x, g.player.y + 2.1f, g.player.z, "+${I.many(c.made, id)}", 0xFF9AE08A.toInt()); g.say("+${I.many(c.made, id)}${if (b.isEmpty()) "" else "  ·  made $b on the way"}${g.needs.note(id)}") }
+        if (ok) { val b = c.before(); g.sound(when { id in intArrayOf(I.IRON, I.STEEL, I.BRASS_INGOT, I.STAR_METAL) || Gear.isGear(id) -> Sfx.ANVIL; I.def(id).hunger > 0 -> Sfx.FIRE; I.isPlaceable(id) -> Sfx.HAMMER; else -> Sfx.EQUIP }); g.pop(g.player.x, g.player.y + 2.1f, g.player.z, "+${I.many(c.made, id)}", 0xFF9AE08A.toInt()); g.say("+${I.many(c.made, id)}${if (b.isEmpty()) "" else "  ·  made $b on the way"}${g.needs.note(id)}") }
         return ok
     }
 }

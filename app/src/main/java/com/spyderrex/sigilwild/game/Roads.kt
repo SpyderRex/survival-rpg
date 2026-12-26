@@ -210,7 +210,7 @@ class Roads(private val g: Game) {
         val r = all.firstOrNull { !it.done && it.street } ?: all.firstOrNull { !it.done } ?: return
         val near = g.dist2(r.x(r.laid).toFloat(), r.z(r.laid).toFloat(), g.player.x, g.player.z) < 70f * 70f
         repeat(if (near) 1 else 2) { if (!r.done) { pave(r, r.laid); r.laid++ } }
-        if (near && g.rnd.nextFloat() < 0.5f) { val i = r.laid - 1; g.sound(Sfx.PLACE, r.x(i).toFloat(), r.z(i).toFloat()); for (k in 0 until 4) g.particles.add(Particle(r.x(i) + g.rnd.nextFloat() * 3 - 1f, r.h(i) + 1.2f, r.z(i) + g.rnd.nextFloat() * 3 - 1f, g.rnd.nextFloat() - 0.5f, 1.2f, g.rnd.nextFloat() - 0.5f, 0.7f, 0xFFB8AC98.toInt(), 0.07f, 4f)) }
+        if (near && g.rnd.nextFloat() < 0.5f) { val i = r.laid - 1; g.sound(Sfx.HAMMER, r.x(i).toFloat(), r.z(i).toFloat()); for (k in 0 until 4) g.particles.add(Particle(r.x(i) + g.rnd.nextFloat() * 3 - 1f, r.h(i) + 1.2f, r.z(i) + g.rnd.nextFloat() * 3 - 1f, g.rnd.nextFloat() - 0.5f, 1.2f, g.rnd.nextFloat() - 0.5f, 0.7f, 0xFFB8AC98.toInt(), 0.07f, 4f)) }
         if (r.done) finished(r)
     }
     /** So many days of road-building at once. */

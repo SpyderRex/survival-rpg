@@ -59,7 +59,7 @@ class Voyage(private val g: Game) {
             val h = gen.height(x0, z0); if (h <= 32 || gen.waterLevel(x0, z0) > 0 || abs(gen.height(x0 + 7, z0) - h) > 4 || abs(gen.height(x0, z0 + 7) - h) > 4 || abs(gen.height(x0 - 7, z0) - h) > 4) continue
             if (Sanctum.near(g.seed, x0, z0) != null || g.hasHome && g.dist2(x0.toFloat(), z0.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < 90f * 90f) continue
             if (g.marks.keys.any { val (mx, _, mz) = Game.unpack(it); abs(mx - x0) < 24 && abs(mz - z0) < 24 }) continue
-            g.stats["star_x"] = x0; g.stats["star_z"] = z0; g.stats["star_stage"] = 1; g.flash = 1.2f; g.sound(Sfx.THUNDER, pitch = 0.6f)
+            g.stats["star_x"] = x0; g.stats["star_z"] = z0; g.stats["star_stage"] = 1; g.flash = 1.2f; g.sound(Sfx.BOOM, pitch = 0.8f); g.sound(Sfx.THUNDER, pitch = 0.7f)
             g.reading = "A light goes over, low and fast, throwing your shadow the wrong way round. A long moment later the ground jumps.\n\nSomething has fallen out of the sky, ${d.toInt()} paces to the ${g.dirName(x0 - g.player.x, z0 - g.player.z)}.\n\nIt wasn't a star. Stars don't try to pull up."
             return
         }
@@ -97,7 +97,7 @@ class Voyage(private val g: Game) {
         if (mended() == MEND.size) { mendDone(); return }
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         val can = MEND.indices.filter { gave(it) < MEND[it].second && have(MEND[it].first) > 0 }
-        if (can.isNotEmpty()) opts += "Put in what I have" to { _ -> for (i in can) { val (id, n) = MEND[i]; val k = min(n - gave(i), have(id)); take(id, k); g.bump("mend_$i", k) }; g.needs.stale(); g.sound(Sfx.PLACE); if (mended() == MEND.size) mendDone() else mendDialog() }
+        if (can.isNotEmpty()) opts += "Put in what I have" to { _ -> for (i in can) { val (id, n) = MEND[i]; val k = min(n - gave(i), have(id)); take(id, k); g.bump("mend_$i", k) }; g.needs.stale(); g.sound(Sfx.HAMMER); if (mended() == MEND.size) mendDone() else mendDialog() }
         opts += "Not yet" to { _ -> g.dialog = null }
         g.dialog = Dialog("Mending the Wren", MEND.indices.joinToString("\n") { i -> (if (gave(i) >= MEND[i].second) "✓ " else "· ") + "${I.name(MEND[i].first)}: ${gave(i)} of ${MEND[i].second}" + (if (gave(i) < MEND[i].second && have(MEND[i].first) > 0) "   (you have ${have(MEND[i].first)})" else "") } + "\n\nYou can look at this list anywhere: Journal, then Needs.", opts, 0xFF9EC8E8)
     }
@@ -117,14 +117,14 @@ class Voyage(private val g: Game) {
     fun shipDialog() {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val inPack = g.inv.count(I.STARFUEL)
         opts += (if (fuel > 0) "Lift off" else "✗ Lift off (needs 1 star fuel)") to { _ -> if (fuel > 0) launch() else g.dialog = Dialog("Dry tanks", "The ship hums, and doesn't move.\n\nStar fuel is brewed at a workbench from 1 aether shard, 2 coal and 1 glimmer. Every people out there sells it, too." + (if (g.worlds.away) "\n\nIf you're truly stranded, there's always the old thread home: it's slow, but it never breaks." else ""), listOf("All right" to { _: Game -> g.dialog = null }) + (if (g.worlds.away) listOf("Follow the thread home" to { _: Game -> g.dialog = null; g.time = 0.02f; g.day++; g.worlds.go(0L); arrive() }) else emptyList()), 0xFFFFC04A) }
-        if (inPack > 0 && fuel < tank) opts += "Fill the tanks (+${min(inPack, tank - fuel)})" to { _ -> val k = min(inPack, tank - fuel); g.inv.remove(I.STARFUEL, k); fuel += k; g.sound(Sfx.SPLASH); shipDialog() }
+        if (inPack > 0 && fuel < tank) opts += "Fill the tanks (+${min(inPack, tank - fuel)})" to { _ -> val k = min(inPack, tank - fuel); g.inv.remove(I.STARFUEL, k); fuel += k; g.sound(Sfx.POUR); shipDialog() }
         opts += "Open the hold" to { _ -> g.dialog = null; g.openChest = Game.HOLD_KEY; g.sound(Sfx.CHEST) }
         opts += "Look at the star map" to { _ -> g.dialog = null; g.wantStars = true }
         if (g.isNight) opts += "Sleep aboard until morning" to { _ -> g.dialog = null; g.time = 0.02f; g.day++; g.hp = min(g.maxHp.toFloat(), g.hp + 40f); g.say("You sleep to the small sounds of the ship. Morning comes.") }
         opts += "Step away" to { _ -> g.dialog = null }
         g.dialog = Dialog(shipName.replaceFirstChar { it.uppercase() }, "Star fuel: $fuel of $tank\nHull: ${hull.toInt()} of ${hullMax.toInt()}" + (if (range > 0) "\nReach: ${"%.1f".format(range)} light-years" else "\nReach: the worlds of your own sun") + "\n\nFood aboard: ${g.inv.count(I.STAR_JAM) + g.inv.count(I.STEW) + g.inv.count(I.BREAD) + g.inv.count(I.COOKED_MEAT)} meals. Waterskins: ${g.inv.count(I.SKIN_FULL)}." + (if (g.party.isNotEmpty()) "\nCrew: ${g.party.joinToString(", ") { it.name }}." else ""), opts, 0xFFFFE8A0)
     }
-    fun launch() { g.dialog = null; fuel--; lifting = true; liftT = 0f; g.leaveMount(); g.cancelAct(); g.bump("launches"); g.sound(Sfx.ROAR, pitch = 1.6f); if (g.deep.active) g.deep.leave(true) }
+    fun launch() { g.dialog = null; fuel--; lifting = true; liftT = 0f; g.leaveMount(); g.cancelAct(); g.bump("launches"); g.sound(Sfx.LAUNCH); if (g.deep.active) g.deep.leave(true) }
 
     // ------------------------------------------------------------------ coming down
     /** This town's landing pad, if it's finished. */
@@ -193,7 +193,7 @@ class Voyage(private val g: Game) {
         } else if (landing) {
             if (settle) { val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; yaw = g.camYaw + 1.2f; settle = false }
             landT -= dt; val up = max(0f, landT) * max(0f, landT) * 5.5f; p.x = x; p.z = z; p.y = y + 0.6f + up; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true; flames(p.y - 0.8f, dt)
-            if (landT <= 0f) { landing = false; step0(); g.skim.unpack(x, y, z); g.sound(Sfx.BREAK, pitch = 0.5f); g.saveRequested = true
+            if (landT <= 0f) { landing = false; step0(); g.skim.unpack(x, y, z); g.sound(Sfx.THUD, pitch = 0.7f); g.sound(Sfx.STEAM, pitch = 0.8f); g.saveRequested = true
                 val n = g.worlds.here; val t = g.worlds.tale; if (g.worlds.away && !Cosmos.isDeck(g.worlds.id) && !n.healed && g.stat("seen_${g.worlds.id}") == 0) { g.stats["seen_${g.worlds.id}"] = 1; val pl = g.worlds.planet!!; g.reading = "${pl.name.uppercase()}\n${pl.kind.title}\n\n${pl.kind.blurb}\n\n" + (if (!pl.air) "There is no air here.  " else "") + (if (pl.gravity < 0.75f) "You feel light on your feet.  " else "") + (if (pl.heat > 1) "It's very hot.  " else if (pl.heat < -1) "It's bitterly cold.  " else "") + (if (pl.race != null) "Smoke rises from a village not far off." else "Nobody has walked here for a long time.") + "\n\nThree obelisks stand somewhere on this world. ${t?.let { "This is its story: ${it.title}." } ?: ""}" } }
         }
     }

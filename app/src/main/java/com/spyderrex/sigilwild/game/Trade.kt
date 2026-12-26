@@ -85,13 +85,13 @@ class Business(private val g: Game) {
     }
     private fun paint(b: Building) {
         val c = listOf("Harbor blue", "Barn red", "Meadow green", "Honey gold", "Dusk violet", "Bone white", "Midnight", "Rose")
-        g.dialog = Dialog("A new coat", "\"Now we're talking,\" says the wright, and gets out all the pots at once.", c.mapIndexed { i, n -> n to { q: Game -> q.stats["skim_paint"] = i; q.sound(Sfx.PLACE); q.say("Your skimmer is ${n.lowercase()} now."); q.dialog = null } } + listOf("Leave her as she is" to { _: Game -> counter(b) }), 0xFF9AE8F0)
+        g.dialog = Dialog("A new coat", "\"Now we're talking,\" says the wright, and gets out all the pots at once.", c.mapIndexed { i, n -> n to { q: Game -> q.stats["skim_paint"] = i; q.sound(Sfx.OK); q.say("Your skimmer is ${n.lowercase()} now."); q.dialog = null } } + listOf("Leave her as she is" to { _: Game -> counter(b) }), 0xFF9AE8F0)
     }
     /** The teacher's desk. */
     fun school() {
         val n = learned[townKey()] ?: 0; val done = g.stat("taught") == g.day + 1; val pupils = g.love.kids.count { !it.grown && g.love.stage(it) in 1..2 }
         g.dialog = Dialog("The School of ${g.townName()}", "Twenty small coats on twenty small hooks, and one on the floor.\n\nThe town has had $n morning${if (n == 1) "" else "s"} of lessons. Its shops earn ${min(40, n)}% more for it." + (if (pupils > 0) "\n\n${if (pupils == 1) "One of the pupils is yours" else "$pupils of the pupils are yours"}, and waving." else ""),
-            listOf((if (done) "(You've taught today)" else "Teach this morning's lesson") to { q: Game -> if (!done) { q.stats["taught"] = q.day + 1; learned.merge(townKey(), 2) { a, b -> min(60, a + b) }; q.gainXp(12); q.sound(Sfx.QUEST)
+            listOf((if (done) "(You've taught today)" else "Teach this morning's lesson") to { q: Game -> if (!done) { q.stats["taught"] = q.day + 1; learned.merge(townKey(), 2) { a, b -> min(60, a + b) }; q.gainXp(12); q.sound(Sfx.BOOK)
                 q.dialog = Dialog("The lesson", listOf("You draw a map of everywhere you've been. It takes up the whole wall. Somebody asks what's in the empty part, and you say that's the best question anyone's asked all year.", "You explain how a sigil works. Forty minutes later somebody at the back lights their own pencil, and is very proud, and slightly on fire.", "You tell them about the first night: the cold hearth, and nothing in your hands. Nobody fidgets. \"And then what?\" says someone. And then this, you say. Look out of the window.").random(q.rnd) + "\n\n(The town learns, and so do you.)", listOf("Class dismissed" to { z: Game -> z.dialog = null }), 0xFFC8E0A0) } }, "Leave them to it" to { q: Game -> q.dialog = null }), 0xFFC8E0A0)
     }
 

@@ -163,6 +163,7 @@ fun App(vm: GameVM) {
             Menu.SETTINGS -> SettingsMenu(vm)
             Menu.HELP -> HelpMenu(vm)
             Menu.STARS -> StarMenu(vm)
+            Menu.MUSIC -> MusicMenu(vm)
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
@@ -202,7 +203,10 @@ private fun TitleScreen(vm: GameVM) {
             Text(com.spyderrex.sigilwild.game.Difficulty.desc[vm.newDifficulty], color = Dim, fontSize = 10.sp, lineHeight = 13.sp)
             if (vm.hasSave) Text("A new world replaces your saved one.", color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = m) { Text("How to play", color = Bone) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) { Text("How to play", color = Bone) }
+                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) { Text("Music", color = Bone) }
+            }
         }
     }
 }
@@ -1610,6 +1614,9 @@ private fun SettingsMenu(vm: GameVM) {
                 Text("Look speed", color = Bone); Slider(value = vm.lookSpeed, onValueChange = { vm.changeLook(it) }, valueRange = 0.4f..2.2f)
                 Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
                 Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
+                Text("Surroundings", color = Bone); Text("Birds, wind, rain, water, crowds and engines.", color = Dim, fontSize = 11.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
+                NowPlaying(vm)
+                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -1667,15 +1674,12 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Trees. Every kind falls the same way now, pale ones, burnt ones, giant mushrooms, blossom trees in the park and all: cut the trunk anywhere, and the whole tree comes down and leaves its logs.
-· People out there. They're camped in twos and threes and fives, with a fire you can see the smoke of. Ask at your Hearth where they've been seen, go and talk to them, and bring them all home.
-· Meeting somebody. Say who you'd like to meet (Journal, Family) and somebody comes to town. The people close to you always have a pink heart over their heads, and they come looking for you once a day.
-· Space stations. Build one under your own suns, and then go aboard and walk about in it. Add gardens, markets, a tavern with a view, a shipyard, and watch it grow into a city.
-· Mines in the asteroids, Skyhooks that lift what a world is rich in straight up into orbit, and mirrors round the sun. All of it comes home to the Yard every day.
-· Two great ships after the Longthread: the Lodestar, and the Everhome, which has a garden in it. And fleets of freighters, surveyors and escorts.
-· Every other star, too. Build a station there and it's yours. Join them with Star Roads. There's always somebody out there with a job that wants doing.
-· Everything you build out there is on the Space page in the Journal.
-· Since 0.25: mines, dams, power and the Yard.
+· Music, and a great deal more of it: about four hours, by more than fifty musicians. Every kind of country has its own, and so do towns, great cities, nights, storms, caves, Sanctums, the Deep, every kind of planet, the stars, fights, great beasts, wars and weddings.
+· Sounds for everything you do. Wood, stone, earth, glass and metal each sound like themselves when you walk on them, cut them, break them and build with them. Spells, blades, guns, doors, trees coming down, ships taking off.
+· Creatures have voices. You can hear what's near, and which side it's on.
+· Places have sounds of their own: birds by day and crickets by night, streams and surf, wind on the heights, crowds, forges, the hum of a station.
+· Settings has a slider for the music, one for sound effects and one for your surroundings. The Music page lists every tune: listen to any of them, and leave out the ones you don't care for.
+· Since 0.26: trees that fall, camps, someone to meet, and building out among the stars.
 
 STATIONS, MINES AND SKYHOOKS
 Once you've flown the Wren, open the Journal and choose Space (or tap Build, when you're out there). It shows what could be built at the star you're at, what it takes, and what you have. Tap Build it and your people do the rest. If you're short of something, it goes on your list.

@@ -43,7 +43,7 @@ class Travel(private val g: Game) {
     }
     fun warp(t: Town) {
         val b = gateOf(t) ?: return; if (!canWarp(t)) { g.say(if (g.raiding) "Not while there are raiders about." else "You need to be in a town with a Waygate."); return }
-        sparkle(); val name = t.name; g.sound(Sfx.CAST, pitch = 0.7f); g.leaveMount(); g.cancelAct()
+        sparkle(); val name = t.name; g.sound(Sfx.PORTAL); g.leaveMount(); g.cancelAct()
         val s = front(b); g.flash = 1.4f; shut = true
         g.goTo(Towns.Seat(name, t.x, t.y, t.z, t)); val p = g.player; p.x = s[0]; p.z = s[2]; p.y = s[1]; p.yaw = atan2(s[2] - b.cz, s[0] - b.cx); g.camYaw = p.yaw
         if (g.world.ready(floor(p.x).toInt(), floor(p.z).toInt())) { var n = 0; while (!p.free(g.world, p.x, p.y, p.z) && n++ < 20) p.y += 1f } else g.started = false
@@ -181,7 +181,7 @@ class Rail(private val g: Game) {
         if (p == Plan.MAGLEV) { stale(); step(0f); legs = route(t) ?: return; total = legs.sumOf { it.t.len.toDouble() }.toFloat(); s = 0.5f }
         else { val b = g.buildings.first { it.plan == Plan.UNDERTRAIN && it.done }; val o = t.buildings.first { it.plan == Plan.UNDERTRAIN && it.done }; yaw = atan2(o.cz - b.cz, o.cx - b.cx); total = 11f; s = 0f }
         g.leaveMount(); g.cancelAct(); dest = t; name = t.name; v = 0f; clock = 0f; moved = false; skipIt = false; roll = 0f; tunnel = p == Plan.UNDERTRAIN; riding = true
-        g.sound(Sfx.DOOR, pitch = 1.2f); g.bump("train"); g.bump(if (tunnel) "undertrain" else "maglev"); if (!tunnel) place(); g.camYaw = yaw + (if (tunnel) 0f else 0.45f); g.camPitch = if (tunnel) -0.08f else -0.14f
+        g.sound(Sfx.SCI_DOOR); g.sound(Sfx.WHISTLE); g.bump("train"); g.bump(if (tunnel) "undertrain" else "maglev"); if (!tunnel) place(); g.camYaw = yaw + (if (tunnel) 0f else 0.45f); g.camPitch = if (tunnel) -0.08f else -0.14f
         g.tip("train", "Sit back and look around: drag to turn your head. Tap Arrive now if you're in a hurry.")
     }
     /** The way there, changing trains without getting up. */
@@ -201,7 +201,6 @@ class Rail(private val g: Game) {
     fun car(k: Int): FloatArray = place(s - k * 4.3f, false)
     fun ride(dt: Float) {
         val p = g.player; clock += dt; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; p.onGround = true; p.inWater = false; p.headInWater = false; g.graceT = max(g.graceT, 2f)
-        hum -= dt; if (hum <= 0f) { hum = 0.9f; g.sound(Sfx.PADDLE, pitch = if (tunnel) 0.5f + (clock % 2f) * 0.04f else 0.7f + v * 0.02f) }
         val t = dest ?: run { stop(); return }
         if (tunnel) {
             v = min(1f, clock * 0.5f) * 24f * (if (clock > total - 2f && ready(t)) max(0.12f, (total - clock) / 2f) else 1f); s += v * dt

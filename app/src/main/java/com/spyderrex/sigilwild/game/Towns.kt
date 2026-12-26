@@ -214,7 +214,7 @@ class Towns(private val g: Game) {
             // whoever walked here with you can stay, if you ask them
             others.add(t); enter(t); g.marks[t.key] = B.HEARTH
         }
-        g.bump("hearth"); g.bump("towns_founded"); g.sound(Sfx.LEVEL); g.gainXp(40); g.saveRequested = true
+        g.bump("hearth"); g.bump("towns_founded"); g.sound(Sfx.FANFARE); g.gainXp(40); g.saveRequested = true
         g.reading = "${g.townName().uppercase()}\n\nYou set the stone down, and the fire takes at the first spark, as if it had been waiting for somewhere to be.\n\n" +
             (if (go.isEmpty()) "Nobody lives here yet but you. Survivors you meet will come if you ask them, and so will anyone traveling with you." else "The first wagon comes over the rise before the kettle boils. ${go.joinToString(", ") { it.name.substringBefore(' ') }} climb down, look around, and start arguing about where the well should go.") +
             "\n\nThis is ${style.land}: they'll build in ${style.title.lowercase()}, and it will be known for ${style.good}.\n\n$old is still yours, and so is this. Your Build menu, stockpile and people are always those of the town you're nearest to. A Caravan Yard in each lets them share what they have.\n\n(You can give it a name of your own: Journal, then Cities.)"
@@ -337,7 +337,7 @@ class Towns(private val g: Game) {
     }
     private fun help(f: FreeTown, n: Npc) {
         if (f.trouble != BEASTS) { if (g.craftHave(f.item) < f.n) return; g.takeForCraft(f.item, f.n) }
-        f.state = 5; g.bump("free_helped"); g.gainXp(40); g.sound(Sfx.QUEST); g.needs.stale(); g.saveRequested = true
+        f.state = 5; g.bump("free_helped"); g.gainXp(40); g.sound(Sfx.CHEER); g.needs.stale(); g.saveRequested = true
         val gift = listOf(I.SILVER to 60, I.AETHER to 3, I.GLIMMER to 6, I.ECHO to 1)[Math.floorMod(f.key.hashCode(), 4)]; g.give(gift.first, gift.second)
         g.dialog = Dialog(f.town.name, "${f.t.thanks}\n\n${n.name} puts something in your hand and closes your fingers over it. \"We don't have much. Take this, or I'll follow you until you do.\"", listOf("Thank you" to { q: Game -> freeTalkAgain(f, n) }), 0xFFFFB060)
     }
@@ -346,7 +346,7 @@ class Towns(private val g: Game) {
         val t = f.town; free.remove(f.key); none[f.key] = true; val cx = Math.floorDiv(t.x, CELL); val cz = Math.floorDiv(t.z, CELL); g.stats["freed_$cx,$cz"] = 1
         g.stats.remove("slain_${f.key}"); g.mobs.removeAll { it.npc?.town == f.key }; for (n in t.npcs) { n.town = 0L; n.recruited = true; n.home = 0L }
         t.pop = t.npcs.size; t.since = g.day; t.camp = g.campLevels.size; g.marks[t.key] = B.HEARTH; others.add(t); enter(t); news = null
-        g.bump("towns_joined"); g.sound(Sfx.LEVEL); g.gainXp(60); g.saveRequested = true
+        g.bump("towns_joined"); g.sound(Sfx.FANFARE); g.score.later(1.5f, Sfx.CHEER); g.gainXp(60); g.saveRequested = true
         g.reading = "${t.name.uppercase()}\n\nThey carry the tables out into the street. There's more food than anybody admits to having had. Somebody's uncle sings, for a long time.\n\nAt midnight ${f.elder} takes a brand from your fire, the one you carry with you without knowing it, and lights their Hearth with it.\n\n\"There,\" they say. \"Now it's the same fire.\"\n\n${t.name} is one of your towns now: ${t.npcs.size} people, and ${t.buildings.size} buildings in ${t.style.title.lowercase()}. It's known for ${t.style.good}."
     }
 

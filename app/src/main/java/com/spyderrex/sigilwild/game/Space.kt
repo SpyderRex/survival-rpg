@@ -157,7 +157,7 @@ class Space(private val g: Game) {
         if (g.hunger > 40f && g.thirst > 40f) g.hp = min(g.maxHp.toFloat(), g.hp + dt * 0.8f)
         g.mana = min(g.maxMana.toFloat(), g.mana + dt)
         calmT += dt; if (calmT > 7f && v.hull < v.hullMax) v.hull = min(v.hullMax, v.hull + dt * (if (v.fit[Fit.HULL.ordinal] >= 3) 8f else 2.2f))
-        humT -= dt; if (humT <= 0f) { humT = 1.3f; g.sound(Sfx.PADDLE, pitch = 0.3f + speed * 0.0012f) }
+        
         while (true) { when (g.input.taps.poll() ?: break) { "use" -> act()?.second?.invoke(); "torp" -> fight.torpedo() } }
     }
     /** Hangs the camera behind the ship, trailing a little on the turns, and never inside anything. */
@@ -197,11 +197,11 @@ class Space(private val g: Game) {
     }
     internal fun sparks(s: Shot, c: Int, n: Int) = burst(s.x, s.y, s.z, c, n, 14f)
     internal fun burst(bx: Float, by: Float, bz: Float, c: Int, n: Int, k: Float) { repeat(n) { dust.add(Particle(bx, by, bz, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, (r.nextFloat() - 0.5f) * 2 * k, 0.5f + r.nextFloat() * 0.6f, c, 0.25f + r.nextFloat() * 0.3f, 0f, true)) } }
-    internal fun harm(h: Float) { calmT = 0f; v.hull -= h; hitT = 0.4f; if (h > 1f) { g.sound(Sfx.HURT, pitch = 0.7f); g.hurtFlashAsk = true }; if (v.hull <= 0f) lost() }
-    internal fun down(e: Foe) { foes.remove(e); if (e.kind >= 2) { for (k in 0..5) { val q = nodeAt(e, k); burst(q[0], q[1], q[2], if (k % 2 == 0) 0xFFFFB050.toInt() else 0xFFFFF0C0.toInt(), 30, 30f) }; g.sound(Sfx.THUNDER, pitch = 0.6f); g.bump("capitals"); g.gainXp(120); loot.add(Float3(e.x, e.y + 4f, e.z, I.SHEAR_CORE, 3 + e.kind)); loot.add(Float3(e.x + 6f, e.y, e.z, I.STAR_METAL, 6)) } else if (r.nextFloat() < (if (e.big) 0.5f else 0.14f)) loot.add(Float3(e.x, e.y + 2f, e.z, I.SHEAR_CORE, 1)); burst(e.x, e.y, e.z, 0xFFFF9A40.toInt(), 34, 22f); g.sound(Sfx.BREAK, pitch = 0.6f); g.bump("shears"); g.gainXp(if (e.big) 24 else 10); loot.add(Float3(e.x, e.y, e.z, I.SILVER, 6 + r.nextInt(10))); loot.add(Float3(e.x + 2, e.y, e.z, listOf(I.STARFUEL, I.STEEL, I.AETHER, I.STAR_METAL).random(r), 1 + r.nextInt(2))); if (foes.isEmpty() && fight.fray == null) g.say("Quiet again.") }
-    internal fun crack(k: Rock) { rocks.remove(k); burst(k.x, k.y, k.z, 0xFFB8AE9A.toInt(), 16, 12f); g.sound(Sfx.BREAK, pitch = 0.8f); val id = when (k.ore) { 0 -> I.IRON; 1 -> I.STAR_METAL; 2 -> I.COAL; else -> if (r.nextFloat() < 0.5f) I.STARGLASS else I.AETHER }; loot.add(Float3(k.x, k.y, k.z, id, 1 + (k.r / 3.5f).toInt())) ; g.bump("rocks") }
+    internal fun harm(h: Float) { calmT = 0f; v.hull -= h; hitT = 0.4f; if (h > 1f) { g.sound(Sfx.METAL, pitch = 0.6f); g.hurtFlashAsk = true }; if (v.hull <= 0f) lost() }
+    internal fun down(e: Foe) { foes.remove(e); if (e.kind >= 2) { for (k in 0..5) { val q = nodeAt(e, k); burst(q[0], q[1], q[2], if (k % 2 == 0) 0xFFFFB050.toInt() else 0xFFFFF0C0.toInt(), 30, 30f) }; g.sound(Sfx.BOOM); g.bump("capitals"); g.gainXp(120); loot.add(Float3(e.x, e.y + 4f, e.z, I.SHEAR_CORE, 3 + e.kind)); loot.add(Float3(e.x + 6f, e.y, e.z, I.STAR_METAL, 6)) } else if (r.nextFloat() < (if (e.big) 0.5f else 0.14f)) loot.add(Float3(e.x, e.y + 2f, e.z, I.SHEAR_CORE, 1)); burst(e.x, e.y, e.z, 0xFFFF9A40.toInt(), 34, 22f); g.sound(Sfx.EXPLODE); g.bump("shears"); g.gainXp(if (e.big) 24 else 10); loot.add(Float3(e.x, e.y, e.z, I.SILVER, 6 + r.nextInt(10))); loot.add(Float3(e.x + 2, e.y, e.z, listOf(I.STARFUEL, I.STEEL, I.AETHER, I.STAR_METAL).random(r), 1 + r.nextInt(2))); if (foes.isEmpty() && fight.fray == null) g.say("Quiet again.") }
+    internal fun crack(k: Rock) { rocks.remove(k); burst(k.x, k.y, k.z, 0xFFB8AE9A.toInt(), 16, 12f); g.sound(Sfx.ROCK_BREAK, pitch = 0.8f); val id = when (k.ore) { 0 -> I.IRON; 1 -> I.STAR_METAL; 2 -> I.COAL; else -> if (r.nextFloat() < 0.5f) I.STARGLASS else I.AETHER }; loot.add(Float3(k.x, k.y, k.z, id, 1 + (k.r / 3.5f).toInt())) ; g.bump("rocks") }
     private fun lootStep(dt: Float) { for (q in loot) { q.t += dt; val dx = x - q.x; val dy = y - q.y; val dz = z - q.z; val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 5f) { loot.remove(q); g.give(q.id, q.n); g.sound(Sfx.PICKUP) } else if (l < 90f) { val s = (110f - l) * 0.9f; q.x += dx / l * s * dt; q.y += dy / l * s * dt; q.z += dz / l * s * dt } else if (q.t > 90f) loot.remove(q) } }
-    private fun lost() { v.hull = v.hullMax * 0.5f; fight.clear(); g.sound(Sfx.MOB_DIE, pitch = 0.5f); val home = bodies.firstOrNull { it.planet?.id == v.at } ?: bodies.firstOrNull { it.kind == Orb.WORLD }
+    private fun lost() { v.hull = v.hullMax * 0.5f; fight.clear(); g.sound(Sfx.BOOM, pitch = 0.7f); val home = bodies.firstOrNull { it.planet?.id == v.at } ?: bodies.firstOrNull { it.kind == Orb.WORLD }
         if (home != null) { place(home.x + home.r * 1.6f, home.y + 8f, home.z + home.r * 1.2f) }; auto = false; speed = 0f; g.say("The hull gives, and then a thread you'd forgotten pulls tight. You come to in quiet orbit, a little singed.") }
 
     // ------------------------------------------------------------------ what you can do where you are
@@ -218,18 +218,18 @@ class Space(private val g: Game) {
             else -> null
         }
     }
-    fun land(p: Planet) { active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.CAST, pitch = 0.5f); g.bump("landings") }
+    fun land(p: Planet) { active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.THRUST, pitch = 0.7f); g.bump("landings") }
 
     /** Onto the deck of a station of yours. */
-    fun board(p: Post) { val id = p.deck; active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; if (id != g.worlds.id) g.worlds.go(id) else g.started = false; v.arrive(); g.sound(Sfx.CAST, pitch = 0.5f); g.bump("boarded")
+    fun board(p: Post) { val id = p.deck; active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; if (id != g.worlds.id) g.worlds.go(id) else g.started = false; v.arrive(); g.sound(Sfx.SCI_DOOR); g.bump("boarded")
         if (g.stat("deck_${p.id}") == 0) { g.stats["deck_${p.id}"] = 1; g.gainXp(20); g.reading = "${p.name.uppercase()}\n${p.form}\n\nThe lock opens, and there's a street.\n\nIt isn't a long one. It goes from the landing circle to a window, and on the other side of the window there isn't anything at all, for a very long way, and then there's a star.\n\nSomebody has planted flowers.\n\n(The desk by the landing circle runs the station. What you add to it, you'll find here. You can set down a Hearthstone and build, too, as you would anywhere.)" } }
     /** Along the star road: no fuel, no distance. */
-    fun road(s: StarSystem) { warpTo = longArrayOf(s.galaxy.toLong(), s.sx.toLong(), s.sy.toLong()); knot = false; roadTo = s.key; warpT = 2.6f; target = null; auto = false; dust.clear(); g.sound(Sfx.CAST, pitch = 0.5f); g.say("The ring fills up with somebody else's evening, and you fly into it.") }
+    fun road(s: StarSystem) { warpTo = longArrayOf(s.galaxy.toLong(), s.sx.toLong(), s.sy.toLong()); knot = false; roadTo = s.key; warpT = 2.6f; target = null; auto = false; dust.clear(); g.sound(Sfx.WARP, pitch = 1.1f); g.say("The ring fills up with somebody else's evening, and you fly into it.") }
     private var roadTo = -1L
     /** What the big ship has aboard, wherever it is. */
     private fun below() {
         val o = ArrayList<Pair<String, (Game) -> Unit>>(); val need = v.tank - v.fuel; val got = min(need, g.frontier.have(I.STARFUEL))
-        if (need > 0 && got > 0) o += "Fill the tanks from your stores ($got)" to { _ -> var k = got; for (i in listOf(g.works.yard, v.hold, g.stockpile, g.inv)) { val q = min(k, i.count(I.STARFUEL)); if (q > 0) { i.remove(I.STARFUEL, q); k -= q; v.fuel += q } }; g.sound(Sfx.SPLASH); below() }
+        if (need > 0 && got > 0) o += "Fill the tanks from your stores ($got)" to { _ -> var k = got; for (i in listOf(g.works.yard, v.hold, g.stockpile, g.inv)) { val q = min(k, i.count(I.STARFUEL)); if (q > 0) { i.remove(I.STARFUEL, q); k -= q; v.fuel += q } }; g.sound(Sfx.POUR); below() }
         o += "Supper" to { _ -> g.hunger = 100f; g.thirst = 100f; g.hp = g.maxHp.toFloat(); g.mana = g.maxMana.toFloat(); g.say("Somebody has laid the long table, and somebody else has already started."); g.dialog = null }
         o += "Work going" to { _ -> g.frontier.board { below() } }
         if (g.isNight) o += "Sleep until morning" to { _ -> g.dialog = null; g.time = 0.02f; g.day++; g.hp = g.maxHp.toFloat(); g.say("You sleep in your own bed, going very fast.") }
@@ -240,8 +240,8 @@ class Space(private val g: Game) {
     private fun dock(b: Orb) {
         val race = b.race!!; val f = g.worlds.friends(race); val cost = max(1, 5 - f / 4); val room = v.tank - v.fuel; val afford = min(room, g.inv.count(I.SILVER) / cost)
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
-        if (room > 0) opts += (if (afford > 0) "Fill the tanks: $afford cells for ${afford * cost} silver" else "✗ Fill the tanks ($cost silver a cell)") to { _ -> if (afford > 0) { g.inv.remove(I.SILVER, afford * cost); v.fuel += afford; g.sound(Sfx.SPLASH) }; dock(b) }
-        if (v.hull < v.hullMax) opts += "Mend the hull (free)" to { _ -> v.hull = v.hullMax; g.sound(Sfx.PLACE); dock(b) }
+        if (room > 0) opts += (if (afford > 0) "Fill the tanks: $afford cells for ${afford * cost} silver" else "✗ Fill the tanks ($cost silver a cell)") to { _ -> if (afford > 0) { g.inv.remove(I.SILVER, afford * cost); v.fuel += afford; g.sound(Sfx.POUR) }; dock(b) }
+        if (v.hull < v.hullMax) opts += "Mend the hull (free)" to { _ -> v.hull = v.hullMax; g.sound(Sfx.HAMMER); dock(b) }
         opts += "Visit the market" to { _ -> g.worlds.trade(null, race) }
         opts += "Ask for news" to { _ -> rumor(b, race) }
         opts += "Work going" + (g.frontier.job?.let { "  ·  ${it.title}" } ?: "") to { _ -> g.frontier.board { dock(b) } }
@@ -260,17 +260,17 @@ class Space(private val g: Game) {
         g.dialog = Dialog("A drifting hulk", "No lights. No answer. Your lamp goes in ahead of you.\n\n${logs[k]}", listOf("Take what's useful" to { _: Game -> b.used = true; g.bump("hulk_${sys.key}"); g.bump("hulks"); g.give(I.SILVER, 15 + r.nextInt(25)); g.give(listOf(I.STAR_METAL, I.STARGLASS, I.AETHER).random(r), 2 + r.nextInt(3)); g.give(I.STARFUEL, 1 + r.nextInt(4)); if (r.nextFloat() < 0.4f) { val (a, m) = Gear.loot(r, 3, 1, 2); g.give(a, 1, false, m) }; g.gainXp(15); g.dialog = null },
             "Leave it be" to { _: Game -> b.used = true; g.bump("hulk_${sys.key}"); g.gainXp(20); g.dialog = null; g.say("You close the door gently behind you.") }), 0xFF9AA8B8)
     }
-    private fun whale(b: Orb) { val first = g.stat("whales") == 0; val today = g.stat("whale_day") == g.day; if (!today) { g.stats["whale_day"] = g.day; g.bump("whales"); g.gainXp(if (first) 40 else 10); v.fuel = min(v.tank, v.fuel + 3); g.hp = g.maxHp.toFloat(); g.mana = g.maxMana.toFloat(); g.burst.add(50f) }; g.sound(Sfx.CHIME, pitch = 0.3f)
+    private fun whale(b: Orb) { val first = g.stat("whales") == 0; val today = g.stat("whale_day") == g.day; if (!today) { g.stats["whale_day"] = g.day; g.bump("whales"); g.gainXp(if (first) 40 else 10); v.fuel = min(v.tank, v.fuel + 3); g.hp = g.maxHp.toFloat(); g.mana = g.maxMana.toFloat(); g.burst.add(50f) }; g.sound(Sfx.HUM, pitch = 0.7f)
         g.dialog = Dialog("Star whales", (if (first) "They're enormous. They're quiet, and then they aren't: a note so low you feel it in your teeth before you hear it.\n\nA calf comes over to look at you with an eye the size of a barn door, decides you're all right, and rolls away under its mother.\n\n" else "The herd slows to let you keep pace a while.\n\n") + (if (today) "They sing, and you just listen." else "The song shakes daylight loose into your tanks. (+3 star fuel, and you feel wonderful.)"), listOf("Stay a little longer" to { _: Game -> g.dialog = null }), 0xFF8AB8FF) }
 
     // ------------------------------------------------------------------ between the stars
     fun distance(s: StarSystem) = sqrt((s.x - sys.x) * (s.x - sys.x) + (s.y - sys.y) * (s.y - sys.y))
     fun cost(s: StarSystem) = max(1, ceil(distance(s) * 1.5f).toInt())
     fun canJump(s: StarSystem): String? = when { !active -> "You have to be in space."; s.key == sys.key -> "You're already here."; v.tier < 2 -> "The Wren can't cross between stars. You need a starship."; foes.isNotEmpty() -> "Not with the Shear so close."; distance(s) > v.range -> "Out of reach: ${"%.1f".format(distance(s))} light-years, and your drive can do ${"%.1f".format(v.range)}."; v.fuel < cost(s) -> "Needs ${cost(s)} star fuel, and you have ${v.fuel}."; else -> null }
-    fun jump(s: StarSystem) { canJump(s)?.let { g.say(it); return }; v.fuel -= cost(s); warpTo = longArrayOf(s.galaxy.toLong(), s.sx.toLong(), s.sy.toLong()); knot = false; warpT = 4.2f; target = null; auto = false; dust.clear(); g.sound(Sfx.ROAR, pitch = 1.9f); g.say("The drive takes hold of a thread, and pulls.") ; g.bump("jumps") }
+    fun jump(s: StarSystem) { canJump(s)?.let { g.say(it); return }; v.fuel -= cost(s); warpTo = longArrayOf(s.galaxy.toLong(), s.sx.toLong(), s.sy.toLong()); knot = false; warpT = 4.2f; target = null; auto = false; dust.clear(); g.sound(Sfx.WARP); g.say("The drive takes hold of a thread, and pulls.") ; g.bump("jumps") }
     private fun knotDialog(b: Orb) { g.dialog = Dialog(b.name, "Up close it isn't black. It's every color at once, going round and round, too tired to be seen.\n\nThe ship's drive hums along with it, as if it knows the tune. On the other side is another galaxy: ${Cosmos.galaxyName(sys.galaxy + 1, g.homeSeed)}." + (if (sys.galaxy > 0) "\n\nOr you could turn the way the thread came from, back toward ${Cosmos.galaxyName(sys.galaxy - 1, g.homeSeed)}." else ""),
         listOf("Go in" to { _: Game -> through(sys.galaxy + 1) }) + (if (sys.galaxy > 0) listOf("Go back" to { _: Game -> through(sys.galaxy - 1) }) else emptyList()) + listOf("Not yet" to { _: Game -> g.dialog = null }), 0xFFFFB060) }
-    private fun through(gal: Int) { if (v.tier < 2) { g.dialog = Dialog("Too small", "The Wren shudders and backs away by herself. She'd come out in pieces. This needs a real ship.", listOf("All right" to { _: Game -> g.dialog = null }), 0xFFFFB060); return }; g.dialog = null; warpTo = longArrayOf(gal.toLong(), 0, 0); knot = true; warpT = 6f; target = null; auto = false; g.sound(Sfx.ROAR, pitch = 0.4f); g.bump("knots") }
+    private fun through(gal: Int) { if (v.tier < 2) { g.dialog = Dialog("Too small", "The Wren shudders and backs away by herself. She'd come out in pieces. This needs a real ship.", listOf("All right" to { _: Game -> g.dialog = null }), 0xFFFFB060); return }; g.dialog = null; warpTo = longArrayOf(gal.toLong(), 0, 0); knot = true; warpT = 6f; target = null; auto = false; g.sound(Sfx.WARP, pitch = 0.7f); g.bump("knots") }
     private fun emerge() {
         val w = warpTo ?: return; warpTo = null; var s = Cosmos.system(g.homeSeed, w[0].toInt(), w[1].toInt(), w[2].toInt())
         if (s == null) { loop@ for (q in 0..6) for (dy in -q..q) for (dx in -q..q) { s = Cosmos.system(g.homeSeed, w[0].toInt(), dx, dy); if (s != null && s!!.star != StarKind.HOLE) break@loop } }

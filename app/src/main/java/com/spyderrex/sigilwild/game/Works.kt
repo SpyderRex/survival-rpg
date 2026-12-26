@@ -235,7 +235,7 @@ class Works(private val g: Game) {
             g.post { q -> searching = false; if (f != null && q.world === world) { val d = Dam((dams.maxOfOrNull { it.id } ?: -1) + 1, f.x, f.z, f.axis, f.level, f.pool, f.span); d.jobs = f.jobs; d.cells = f.cells; d.ends = f.ends; dams.add(d); g.say("Your people have found a place for a dam, and are arguing happily about it."); g.kin.tell("Work begins on a dam: ${d.name}."); g.saveRequested = true } } }
         if (g.roads.inline) go() else Thread({ go() }, "dams").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
-    private fun finished(q: Dam) { q.done = true; g.bump("dams"); g.sound(Sfx.LEVEL); g.gainXp(80); val m = g.towns.main(); g.say("${q.name} is finished! There's a lake behind it, and ${q.power} power coming off it."); g.kin.tell("${q.name} is finished. Everyone went to look at the lake."); g.tip("dam", "Your people have dammed a river. It makes power, day and night, for nothing. It's on your map" + (if (m != null) ", ${sqrt(g.dist2(m.cx, m.cz, q.cx, q.cz)).toInt()} paces ${g.dirName(q.cx - m.cx, q.cz - m.cz)} of ${m.name}" else "") + ". You can walk along the top."); g.saveRequested = true }
+    private fun finished(q: Dam) { q.done = true; g.bump("dams"); g.sound(Sfx.FANFARE); g.gainXp(80); val m = g.towns.main(); g.say("${q.name} is finished! There's a lake behind it, and ${q.power} power coming off it."); g.kin.tell("${q.name} is finished. Everyone went to look at the lake."); g.tip("dam", "Your people have dammed a river. It makes power, day and night, for nothing. It's on your map" + (if (m != null) ", ${sqrt(g.dist2(m.cx, m.cz, q.cx, q.cz)).toInt()} paces ${g.dirName(q.cx - m.cx, q.cz - m.cz)} of ${m.name}" else "") + ". You can walk along the top."); g.saveRequested = true }
     /** For tests: a dam, now. */
     fun damNow(): Dam? { if (dams.none { !it.done }) { tired = -9; seekDam(); g.runPosted() }; return dams.lastOrNull()?.also { if (!it.done) finished(it) } }
     fun flooded(x: Int, z: Int): Boolean { for (d in dams) if (d.done && abs(d.x - x) < 64 && abs(d.z - z) < 64 && pack(x, z) in d.cells) return true; return false }
@@ -313,12 +313,12 @@ class Works(private val g: Game) {
         raid = null; done(d, w, r.nextInt(strength(d) + q.n * 4) < strength(d), true)
     }
     private fun battle(d: Dig, q: Realm, n: Int, ours: Boolean) {
-        val help = 2 + (if (ours) d.guard * 3 else 0) + min(4, golems) + (if (g.realms.called) min(10, g.realms.muster()) else 0); g.sound(Sfx.ROAR, pitch = 0.6f); g.say(if (ours) "${q.name} has come for ${d.name}!" else "\"To arms!\" somebody shouts, from inside the shed.")
+        val help = 2 + (if (ours) d.guard * 3 else 0) + min(4, golems) + (if (g.realms.called) min(10, g.realms.muster()) else 0); g.sound(Sfx.DRUMS); g.say(if (ours) "${q.name} has come for ${d.name}!" else "\"To arms!\" somebody shouts, from inside the shed.")
         g.realms.begin(Field("The fight for ${d.name}", d.cx, d.cz, q.color, n, help, g.levelHere() + 1, false, null, listOf(MobType.SOLDIER)) { won -> done(d, q, won, ours) }.also { val a = r.nextFloat() * 6.283f; it.dir[0] = cos(a); it.dir[1] = sin(a) })
     }
     private fun done(d: Dig, q: Realm, won: Boolean, ours: Boolean) {
         g.mobs.removeAll { it.npc?.town == -d.key }
-        if (won) { g.bump("fields_won"); g.gainXp(50); g.sound(Sfx.LEVEL); q.might = max(25, q.might - 14); if (q.war) q.score = min(100, q.score + 18); if (ours) { put(I.SILVER, 40 + q.might / 2); g.say("${d.name} holds. ${q.name} goes home with its wagons as empty as they came."); g.kin.tell("${d.name} was held against ${q.name}.") } else { d.owner = 1; d.known = true; d.since = g.day; d.guard = 1; g.say("${d.name} is yours, and so is everything in it."); g.kin.tell("You took ${d.name} from ${q.name}.") } }
+        if (won) { g.bump("fields_won"); g.gainXp(50); g.sound(Sfx.VICTORY); q.might = max(25, q.might - 14); if (q.war) q.score = min(100, q.score + 18); if (ours) { put(I.SILVER, 40 + q.might / 2); g.say("${d.name} holds. ${q.name} goes home with its wagons as empty as they came."); g.kin.tell("${d.name} was held against ${q.name}.") } else { d.owner = 1; d.known = true; d.since = g.day; d.guard = 1; g.say("${d.name} is yours, and so is everything in it."); g.kin.tell("You took ${d.name} from ${q.name}.") } }
         else if (ours) { d.owner = q.id + 2; d.guard = 0; d.share = 0; if (q.war) q.score = max(-100, q.score - 12); g.sound(Sfx.HURT, pitch = 0.6f); g.say("${q.name} has taken ${d.name}. Your people walked home, and they're furious. Go and talk to whoever's in charge there now, and you can take it back."); g.kin.tell("${q.name} has taken ${d.name}.") }
         else g.say("You fall back from ${d.name}. The ${d.ore.title} isn't going anywhere.")
         g.saveRequested = true
@@ -382,13 +382,13 @@ class Works(private val g: Game) {
     }
     fun step(dt: Float) {
         blasts(dt); if (!here || g.deep.active || g.space.active || !g.started) return
-        layAt += dt; if (layAt > 0.1f) { layAt = 0f; if (queue.isNotEmpty() && g.realms.field == null) { val j = queue.peek(); val seen = j[3] >= 0 && g.dist2(j[0].toFloat(), j[2].toFloat(), g.player.x, g.player.z) < 75f * 75f; run(if (seen) 40 else 260); if (seen && r.nextFloat() < 0.35f) { g.sound(if (j[3] == B.AIR) Sfx.BREAK else Sfx.PLACE, j[0].toFloat(), j[2].toFloat()); dust(j[0] + 0.5f, j[1] + 0.6f, j[2] + 0.5f, 5) } } }
+        layAt += dt; if (layAt > 0.1f) { layAt = 0f; if (queue.isNotEmpty() && g.realms.field == null) { val j = queue.peek(); val seen = j[3] >= 0 && g.dist2(j[0].toFloat(), j[2].toFloat(), g.player.x, g.player.z) < 75f * 75f; run(if (seen) 40 else 260); if (seen && r.nextFloat() < 0.35f) { g.sound(if (j[3] == B.AIR) Sfx.ROCK_BREAK else Sfx.HAMMER, j[0].toFloat(), j[2].toFloat()); dust(j[0] + 0.5f, j[1] + 0.6f, j[2] + 0.5f, 5) } } }
         beat -= dt; if (beat <= 0f) { beat = 0.8f; raise(); val p = g.player; if (raid != null) dusk()
             for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.aloft) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
  }
         grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f; if (digs.size > 3 && digs.none { it.known }) prospect() }
         tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.12f else 6f }
-        hum -= dt; if (hum <= 0f) { hum = 1.7f; digs.filter { it.stage >= 2 }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }?.takeIf { g.dist2(it.cx, it.cz, g.player.x, g.player.z) < 38f * 38f && !g.underground }?.let { g.sound(Sfx.STEP_HARD, it.cx, it.cz, 0.35f + it.ore.ordinal * 0.03f) } }
+        hum -= dt; if (hum <= 0f) { hum = 2.6f + g.rnd.nextFloat() * 2f; digs.filter { it.stage >= 2 }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }?.takeIf { g.dist2(it.cx, it.cz, g.player.x, g.player.z) < 38f * 38f && !g.underground }?.let { g.sound(intArrayOf(Sfx.DRILL, Sfx.STEAM, Sfx.HAMMER, Sfx.MINE)[g.rnd.nextInt(4)], it.cx, it.cz, 0.55f + it.ore.ordinal * 0.03f) } }
     }
     @Volatile private var busyDam = false
     private fun refill(q: Dam) { busyDam = true; val gen = g.world.gen; val go = { val f = runCatching { Damming.again(gen, q) }.getOrNull(); if (f != null) { q.cells = f.cells; q.ends = f.ends; q.jobs = f.jobs } else q.jobs = emptyList(); busyDam = false }; if (g.roads.inline) go() else Thread({ go() }, "lake").apply { isDaemon = true }.start() }
@@ -406,14 +406,14 @@ class Works(private val g: Game) {
     fun charge(x: Int, y: Int, z: Int): Boolean {
         if (g.deep.active || Sanctum.near(g.seed, x, z) != null && y < Sanctum.FY + 12) { g.say("Not in here. Something would mind."); return false }
         if (g.towns.buildings().any { x in it.x - 5..it.x + it.plan.footW(it.rot) + 4 && z in it.z - 5..it.z + it.plan.footD(it.rot) + 4 }) { g.say("That's much too close to a building."); return false }
-        charges += Charge(x, y, z); g.sound(Sfx.BUZZ); g.say("Three."); g.tip("charge", "Stand well back! It goes off in three seconds, breaks rock and earth for a few paces around, and drops it all in your pack."); return true
+        charges += Charge(x, y, z); g.sound(Sfx.FUSE); g.sound(Sfx.BUZZ); g.say("Three."); g.tip("charge", "Stand well back! It goes off in three seconds, breaks rock and earth for a few paces around, and drops it all in your pack."); return true
     }
     private fun blasts(dt: Float) {
         val i = charges.iterator(); while (i.hasNext()) { val c = i.next(); val w = c.t.toInt(); c.t -= dt; if (c.t.toInt() != w && c.t > 0f) g.say(if (w == 3) "Two." else if (w == 2) "One." else "Fingers in ears."); c.tick -= dt; if (c.tick <= 0f) { c.tick = 0.09f; g.particles.add(Particle(c.x + 0.5f, c.y + 1.2f, c.z + 0.5f, r.nextFloat() - 0.5f, 1.5f, r.nextFloat() - 0.5f, 0.5f, 0xFFFFC040.toInt(), 0.08f, 3f, true)) }
             if (c.t <= 0f) { i.remove(); boom(c) } }
     }
     private fun boom(c: Charge) {
-        val got = HashMap<Int, Int>(); val trees = ArrayList<IntArray>(); val p = g.player; g.sound(Sfx.THUNDER, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
+        val got = HashMap<Int, Int>(); val trees = ArrayList<IntArray>(); val p = g.player; g.sound(Sfx.EXPLODE, c.x.toFloat(), c.z.toFloat()); g.sound(Sfx.BOOM, c.x.toFloat(), c.z.toFloat(), 1.3f); g.shake = max(g.shake, 0.7f * (1f - min(1f, sqrt(g.dist2(p.x, p.z, c.x + 0.5f, c.z + 0.5f)) / 40f)))
         for (dy in -3..3) for (dz in -3..3) for (dx in -3..3) { if (dx * dx + dy * dy + dz * dz > 10) continue; val x = c.x + dx; val y = c.y + dy; val z = c.z + dz; if (y <= 1) continue; val b = g.world.get(x, y, z); if (b <= 0 || b == B.WATER || b == B.LAVA) continue; val d = B.def(b); if (!d.breakable || g.isEdit(x, y, z) || g.keepsafe(x, y, z, b) || g.roads.on(x, z)) continue
             if (g.timber.timber(x, y, z, b)) trees += intArrayOf(x, y, z); g.world.set(x, y, z, B.AIR); val q = if (d.drop == 0) b else d.drop; if (q > 0) got.merge(q, 1, Int::plus) }
         for (k in 0 until 40) { val a = r.nextFloat() * 6.283f; val v = 2f + r.nextFloat() * 6f; g.particles.add(Particle(c.x + 0.5f, c.y + 0.8f, c.z + 0.5f, cos(a) * v, 2f + r.nextFloat() * 6f, sin(a) * v, 1f + r.nextFloat() * 0.5f, if (k % 3 == 0) 0xFFFFB040.toInt() else 0xFF8A8078.toInt(), 0.16f, if (k % 3 == 0) 2f else 9f, k % 3 == 0)) }

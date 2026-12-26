@@ -82,7 +82,7 @@ class Deep(private val g: Game) {
         if (d > best) { put("best", d); if (d % 5 == 1 && d > 1) g.say("A new depth. You can begin from here next time.") }
         g.bump("deep_floor")
         g.say("Floor $d. ${f.bandName}.")
-        g.sound(Sfx.CAST, pitch = 0.6f)
+        g.sound(Sfx.PORTAL, pitch = 0.7f)
     }
 
     /** Rebuilds the floor you were on (after entering it, or when a save is loaded). */
@@ -122,7 +122,7 @@ class Deep(private val g: Game) {
             B.DEEP_GATE -> {
                 val u = f.upGate()
                 if (x == u[0] && z == u[2]) { g.dialog = Dialog("The way back", "Return to the surface? You keep everything you've found. The gifts of the Deep stay behind.", listOf("Go up" to { it: Game -> it.dialog = null; leave() }, "Stay" to { it: Game -> it.dialog = null }), 0xFFB08AFF); return true }
-                if (!open) { g.say("The gate is dark. " + task()); g.sound(Sfx.CLICK, pitch = 0.6f); return true }
+                if (!open) { g.say("The gate is dark. " + task()); g.sound(Sfx.NO); return true }
                 reward(f)
                 offer(1, "Floor ${f.depth} is behind you. The Deep offers a gift. Choose one, and go down.") { enter(f.depth + 1) }
             }
@@ -150,7 +150,7 @@ class Deep(private val g: Game) {
     }
 
     private fun unseal() {
-        open = true; put("open", 1); g.sound(Sfx.QUEST); g.say("Far off, a gate shudders awake. The way down is open.")
+        open = true; put("open", 1); g.sound(Sfx.STONES, pitch = 0.7f); g.sound(Sfx.QUEST); g.say("Far off, a gate shudders awake. The way down is open.")
         g.pop(g.player.x, g.player.y + 2.4f, g.player.z, "The way down is open", 0xFFB08AFF.toInt()); g.delve.refresh()
     }
 
@@ -229,7 +229,7 @@ class Deep(private val g: Game) {
                 if (f.kind == DeepFloor.GUARDIAN) {
                     val t = when ((f.depth / 5 - 1) % 3) { 0 -> MobType.HOLLOW_KING; 1 -> MobType.BONE_MATRIARCH; else -> MobType.THORN_MOTHER }
                     val m = Mob(t, cx, DeepFloor.FY.toFloat(), cz - 2.5f, mobLevel()); m.homeX = cx; m.homeZ = cz; m.aggro = d2 < 100f
-                    g.mobs.add(m); bossOut = true; g.say("${t.title} waits in the last hall."); g.sound(Sfx.ROAR, cx, cz, 0.7f)
+                    g.mobs.add(m); bossOut = true; g.say("${t.title} waits in the last hall."); g.sound(Sfx.ROAR_BIG, cx, cz, 0.8f)
                     continue
                 }
                 if (f.kind == DeepFloor.WARDEN) { spawn(f, if (f.band == 1) MobType.CINDER_HOUND else if (f.band == 3) MobType.FROSTWOLF else MobType.WARDEN, cx, cz - 2.5f, true)?.let { it.raider = false; wardenId = it.id }; repeat(1 + f.depth / 7) { spawn(f, pick(f), cx + 2f, cz + 2f - it, false) }; continue }

@@ -34,7 +34,7 @@ class Dogfight(private val g: Game, private val s: Space) {
         if (fray != null || g.dialog != null) return
         for (b in s.bodies) { val a = b.fleet ?: continue; if (b.used || d2(b.x, b.y, b.z, s.x, s.y, s.z) > 330f * 330f) continue
             for (e in s.foes) s.foes.remove(e); val f = Fray(a, b); b.worn?.let { w -> f.darts = w[0]; f.guns = w[1] }; fray = f; s.auto = false; s.target = null
-            g.sound(Sfx.ROAR, pitch = 0.7f); g.say("${a.title}! ${a.about}")
+            g.sound(Sfx.ALARM, pitch = 0.9f); g.say("${a.title}! ${a.about}")
             repeat(g.stars.wing()) { k -> wing.add(Foe(s.x - cos(s.yaw) * (14f + k * 5f) - sin(s.yaw) * (if (k % 2 == 0) 9f + k * 3 else -9f - k * 3), s.y + 2f, s.z - sin(s.yaw) * (14f + k * 5f) + cos(s.yaw) * (if (k % 2 == 0) 9f + k * 3 else -9f - k * 3), false, k, 0, g.stars.wingColor(k)).also { it.hp = 70 + g.level * 3; it.max = it.hp; it.vx = cos(s.yaw) * 30f; it.vz = sin(s.yaw) * 30f }) }
             if (wing.isNotEmpty()) g.say("${wing.size} fighters of yours fall in beside you.")
             if (a.great > 0) { val e = Foe(b.x, b.y, b.z, true, 0, 1 + a.great, a.col, IntArray(if (a.great == 2) 6 else 4) { 150 + a.lvl * 35 }); e.hp = (if (a.great == 2) 3600 else 1500) + a.lvl * 150; e.max = e.hp; b.worn?.let { w -> e.hp = max(e.max / 4, min(e.max, w[2] + e.max / 5)); for (k in e.nodes.indices) e.nodes[k] = min(e.nodes[k], w.getOrElse(3 + k) { 0 }) }; f.boss = e; s.foes.add(e); g.tip("capital", "That's no ordinary ship. The blue lamps along it hold up its shield: put them all out first, and then nothing's protecting the ship itself. Your torpedoes hit very hard; use them whenever they're ready.") }
@@ -47,7 +47,7 @@ class Dogfight(private val g: Game, private val s: Space) {
             val ox = b?.x ?: (s.x + cos(a) * 150f); val oy = b?.y ?: (s.y + r.nextFloat() * 40f - 20f); val oz = b?.z ?: (s.z + sin(a) * 150f)
             s.foes.add(Foe(ox, oy, oz, gun, f.made++ % 7, if (gun) 1 else 0, f.a.col).also { it.hp += f.a.lvl * (if (gun) 22 else 9); it.max = it.hp }) }
         // is it over?
-        if (f.darts <= 0 && f.guns <= 0 && s.foes.isEmpty()) { f.orb.used = true; fray = null; for (w in wing) w.t = 999f; g.sound(Sfx.LEVEL); g.stars.beaten(f.a); return }
+        if (f.darts <= 0 && f.guns <= 0 && s.foes.isEmpty()) { f.orb.used = true; fray = null; for (w in wing) w.t = 999f; g.sound(Sfx.VICTORY); g.stars.beaten(f.a); return }
         val far = d2(f.orb.x, f.orb.y, f.orb.z, s.x, s.y, s.z) > 640f * 640f; f.gone = if (far) f.gone + dt else 0f
         if (f.gone > 3f) { clear(); s.auto = false; g.say("You leave them behind. What's left of them will still be there.") }
     }
@@ -61,7 +61,7 @@ class Dogfight(private val g: Game, private val s: Space) {
         meet(); fray?.let { battle(it, dt) }
         val sys = s.sys; val danger = (sys.planets.firstOrNull { !it.isHome }?.danger ?: 1); val foes = s.foes
         if (fray == null && (g.difficulty > 0 && foes.isEmpty() && !sys.isHome || g.difficulty > 1 && foes.isEmpty())) { foeT -= dt * (if (sys.isHome) 0.35f else 1f); if (foeT <= 0f && !s.docking) { foeT = 110f + r.nextFloat() * 120f; val n = 1 + r.nextInt(min(3, 1 + danger / 2)); val a = r.nextFloat() * 6.283f
-            repeat(n) { foes.add(Foe(s.x + cos(a) * 150f + it * 12f, s.y + r.nextFloat() * 40f - 20f, s.z + sin(a) * 150f + it * 9f, it == 0 && danger >= 3, it).also { e -> e.hp += danger * (if (e.big) 14 else 6); e.max = e.hp }) }; s.auto = false; s.stir(); g.sound(Sfx.ROAR, pitch = 1.4f); g.say(if (n > 1) "Shears! $n black ships fold out of the dark." else "A Shear! A black ship folds out of the dark."); g.tip("shears", "The Shear's ships cut whatever ties worlds together. Hold Fire: the ship turns toward the nearest one, and your lances lean the same way. Or hold Boost and outrun them.") } }
+            repeat(n) { foes.add(Foe(s.x + cos(a) * 150f + it * 12f, s.y + r.nextFloat() * 40f - 20f, s.z + sin(a) * 150f + it * 9f, it == 0 && danger >= 3, it).also { e -> e.hp += danger * (if (e.big) 14 else 6); e.max = e.hp }) }; s.auto = false; s.stir(); g.sound(Sfx.ALARM); g.say(if (n > 1) "Shears! $n black ships fold out of the dark." else "A Shear! A black ship folds out of the dark."); g.tip("shears", "The Shear's ships cut whatever ties worlds together. Hold Fire: the ship turns toward the nearest one, and your lances lean the same way. Or hold Boost and outrun them.") } }
         torpT = max(0f, torpT - dt); fireCd -= dt; val f = s.fwd(); if (g.input.attack && fireCd <= 0f) lances(f)
         for (e in foes) if (e.kind >= 2) capital(e, dt) else dart(e, f, dt)
         for (w in wing) mate(w, f, dt)
@@ -79,11 +79,11 @@ class Dogfight(private val g: Game, private val s: Space) {
     private fun lances(f: FloatArray) {
         fireCd = 0.24f; val gl = s.v.fit[Fit.GUNS.ordinal]; val (d, aim) = aimed(f, 170f, 0.86f)
         for (o in if (gl >= 2) listOf(-1.4f, -0.7f, 0.7f, 1.4f) else listOf(-0.9f, 0.9f)) s.shots.add(Shot(s.x - sin(s.yaw) * o + f[0] * 2f, s.y + f[1] * 2f - 0.2f, s.z + cos(s.yaw) * o + f[2] * 2f, d[0] * 190f, d[1] * 190f, d[2] * 190f, power(), true).also { it.aim = if (gl >= 3) aim else null })
-        g.sound(Sfx.CAST, pitch = 1.9f)
+        g.sound(Sfx.LASER)
     }
     fun torpedo() {
         if (torpT > 0f) return; val f = s.fwd(); val (d, a0) = aimed(f, 260f, 0.55f); val aim = a0 ?: s.nearFoe(); torpT = 5f
-        s.shots.add(Shot(s.x + f[0] * 3f, s.y + f[1] * 3f - 0.6f, s.z + f[2] * 3f, d[0] * 60f, d[1] * 60f, d[2] * 60f, power() * 12, true).also { it.boom = 15f; it.aim = aim; it.life = 5f }); g.sound(Sfx.ROAR, pitch = 1.8f)
+        s.shots.add(Shot(s.x + f[0] * 3f, s.y + f[1] * 3f - 0.6f, s.z + f[2] * 3f, d[0] * 60f, d[1] * 60f, d[2] * 60f, power() * 12, true).also { it.boom = 15f; it.aim = aim; it.life = 5f }); g.sound(Sfx.THRUST, pitch = 1.1f); g.sound(Sfx.LASER_BIG, pitch = 0.8f)
     }
 
     // ------------------------------------------------------------------ how they fly
@@ -125,7 +125,7 @@ class Dogfight(private val g: Game, private val s: Space) {
         val f = fray ?: return; val hot = if (e.hp < e.max / 2) 1.5f else 1f; val lvl = f.a.lvl
         if (e.cd <= 0f) { e.cd = 1.5f / hot; val t = if (wing.isNotEmpty() && r.nextFloat() < 0.4f) wing.random(r) else null; val side = if (r.nextBoolean()) 1f else -1f; val sx = e.x - sin(e.yaw) * 10f * side * k; val sz = e.z + cos(e.yaw) * 10f * side * k; val dx = (t?.x ?: s.x) - sx; val dy = (t?.y ?: s.y) - e.y; val dz = (t?.z ?: s.z) - sz; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1f); if (l < 280f) repeat(3) { spit(sx, e.y, sz, dx / l, dy / l, dz / l, 78f, 7f, 6 + lvl) } }
         // every so often, everything at once
-        if (e.kind == 3) { ringT -= dt; if (ringT <= 0f) { ringT = 8f / hot; val dx = s.x - e.x; val dy = s.y - e.y; val dz = s.z - e.z; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1f); g.sound(Sfx.ROAR, pitch = 0.8f); for (q in 0 until 14) { val b = q * 0.4488f; val wx = -dz / l; val wz = dx / l; spit(e.x, e.y, e.z, dx / l + wx * cos(b) * 0.22f, dy / l + sin(b) * 0.22f, dz / l + wz * cos(b) * 0.22f, 58f, 0f, 8 + lvl) } } }
+        if (e.kind == 3) { ringT -= dt; if (ringT <= 0f) { ringT = 8f / hot; val dx = s.x - e.x; val dy = s.y - e.y; val dz = s.z - e.z; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1f); g.sound(Sfx.LASER_BIG, pitch = 0.6f); for (q in 0 until 14) { val b = q * 0.4488f; val wx = -dz / l; val wz = dx / l; spit(e.x, e.y, e.z, dx / l + wx * cos(b) * 0.22f, dy / l + sin(b) * 0.22f, dz / l + wz * cos(b) * 0.22f, 58f, 0f, 8 + lvl) } } }
     }
 
     // ------------------------------------------------------------------ what they shoot
@@ -153,10 +153,10 @@ class Dogfight(private val g: Game, private val s: Space) {
             if (up) { s.sparks(q, 0xFF6A8AFF.toInt(), 3) } else if (q.boom <= 0f) { hurt(e, q.dmg, q) }; return true }
         return false
     }
-    private fun lamp(e: Foe, i: Int, dmg: Int) { e.nodes[i] -= dmg; e.hurt = 0.1f; if (e.nodes[i] <= 0) { e.nodes[i] = 0; val p = Space.nodeAt(e, i); s.burst(p[0], p[1], p[2], 0xFF9AF0FF.toInt(), 26, 20f); g.sound(Sfx.BREAK, pitch = 0.8f); val left = e.nodes.count { it > 0 }; g.say(if (left > 0) "A shield lamp goes out. $left to go." else "Its shield is down! Hit the ship itself!") } }
+    private fun lamp(e: Foe, i: Int, dmg: Int) { e.nodes[i] -= dmg; e.hurt = 0.1f; if (e.nodes[i] <= 0) { e.nodes[i] = 0; val p = Space.nodeAt(e, i); s.burst(p[0], p[1], p[2], 0xFF9AF0FF.toInt(), 26, 20f); g.sound(Sfx.EXPLODE, pitch = 1.1f); val left = e.nodes.count { it > 0 }; g.say(if (left > 0) "A shield lamp goes out. $left to go." else "Its shield is down! Hit the ship itself!") } }
     /** A torpedo, going off among whatever's there. */
     private fun blast(q: Shot) {
-        s.burst(q.x, q.y, q.z, 0xFFFFB050.toInt(), 40, 26f); g.sound(Sfx.BREAK, pitch = 0.5f); g.sound(Sfx.THUNDER, pitch = 1.4f)
+        s.burst(q.x, q.y, q.z, 0xFFFFB050.toInt(), 40, 26f); g.sound(Sfx.EXPLODE); g.sound(Sfx.BOOM)
         for (e in s.foes) { if (e.kind < 2) { val l = sqrt(d2(e.x, e.y, e.z, q.x, q.y, q.z)); if (l < q.boom) hurt(e, (q.dmg * (1f - l / q.boom * 0.5f)).toInt(), null); continue }
             var done = false; for (i in e.nodes.indices) if (e.nodes[i] > 0) { val p = Space.nodeAt(e, i); if (hit(q, p[0], p[1], p[2], q.boom * 0.8f)) { lamp(e, i, q.dmg); done = true } }
             if (!done && e.nodes.none { it > 0 } && d2(q.x, q.y, q.z, e.x, e.y, e.z) < 60f * 60f) hurt(e, q.dmg, null) }

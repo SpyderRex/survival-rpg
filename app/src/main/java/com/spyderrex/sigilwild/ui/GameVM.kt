@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spyderrex.sigilwild.engine.Atlas
 import com.spyderrex.sigilwild.game.Game
+import com.spyderrex.sigilwild.game.Sfx
 import com.spyderrex.sigilwild.game.Hud
 import com.spyderrex.sigilwild.game.ItemArt
 import com.spyderrex.sigilwild.game.Save
@@ -26,7 +27,7 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, CREATE, INTRO, PLAY }
-enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP, STARS }
+enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP, STARS, MUSIC }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)
@@ -60,6 +61,10 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var newDifficulty by mutableIntStateOf(prefs.getInt("newdiff", 1))
     var musicVol by mutableFloatStateOf(prefs.getFloat("music", 0.55f))
     var sfxVol by mutableFloatStateOf(prefs.getFloat("sfx", 0.8f))
+    /** Birds, wind, water, crowds, engines: the sounds of a place. */
+    var bedVol by mutableFloatStateOf(prefs.getFloat("beds", 0.7f))
+    /** Tunes that are left out of the game. */
+    var skipTunes by mutableStateOf<Set<String>>(prefs.getStringSet("skiptunes", null)?.toSet() ?: emptySet())
     val audio = Audio(app)
     var seenSkillUps by mutableIntStateOf(0)
 
@@ -83,27 +88,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     init {
         settings.radius = radius; settings.quality = quality; settings.brightness = brightness; settings.soft = softStyle; com.spyderrex.sigilwild.engine.Mesher.smooth = softStyle
-        audio.musicVol = musicVol; audio.sfxVol = sfxVol
-        // sound runs at frame rate so effects land on time
-        viewModelScope.launch {
-            var last = System.nanoTime()
-            while (true) {
-                delay(16)
-                val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceAtMost(0.1f); last = now
-                val g = game
-                if (g != null && screen == Screen.PLAY) {
-                    while (true) { val e = g.sounds.poll() ?: break; audio.play(e) }
-                    audio.update(if (g.started) g.musicWant() else 1, dt)
-                    val lw = if (g.started && !g.underground && !g.space.active) g.localWeather() else 0
-                    val inside = if (g.exposed) 1f else 0.35f
-                    audio.ambience(if (lw == com.spyderrex.sigilwild.game.Weather.RAIN) 0.55f * g.weatherAmt * inside else if (lw == com.spyderrex.sigilwild.game.Weather.STORM) 0.85f * g.weatherAmt * inside else 0f,
-                        if (lw == com.spyderrex.sigilwild.game.Weather.SNOW || lw == com.spyderrex.sigilwild.game.Weather.STORM) 0.5f * g.weatherAmt * inside else if (lw == com.spyderrex.sigilwild.game.Weather.FOG) 0.2f * g.weatherAmt else 0f, dt)
-                } else { audio.update(1, dt); audio.ambience(0f, 0f, dt) }
-            }
-        }
+        audio.musicVol = musicVol; audio.sfxVol = sfxVol; audio.bedVol = bedVol; audio.skipped = skipTunes
         viewModelScope.launch {
             while (true) {
                 delay(100)
+                audio.game = if (screen == Screen.PLAY) game else null
                 val g = game ?: continue
                 hud = g.hud
                 tick++
@@ -216,7 +205,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- menus
     // a search never outlives the menu it was typed in
-    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; menu = m; game?.paused = true }
+    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; menu = m; game?.paused = true
+        audio.ui(when (m) { Menu.MAP, Menu.STARS -> Sfx.MAP; Menu.JOURNAL, Menu.HELP -> Sfx.PAGE; Menu.SPELLS -> Sfx.BOOK; else -> Sfx.MENU_OPEN }) }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
     /** Which of the small cards beside your stats is opened out to be read in full: "quest", "camp", "goal", or none. */
@@ -224,8 +214,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     /** Pack page: 0 what you carry, 1 what's in your chests; and what you're looking for there. */
     var packTab by mutableIntStateOf(0); var storeSearch by mutableStateOf(""); var storeShelf by mutableIntStateOf(0)
     fun openNeeds() { journalTab = 1; openMenu(Menu.JOURNAL) }
-    fun closeMenu() { craftSearch = ""; buildSearch = ""; menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
-    fun closeChest() { chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
+    fun closeMenu() { if (menu != Menu.NONE) audio.ui(Sfx.MENU_CLOSE); craftSearch = ""; buildSearch = ""; menu = Menu.NONE; game?.paused = chestOpen || reading != null || dialog != null }
+    fun closeChest() { if (chestOpen) audio.ui(Sfx.CHEST_CLOSE); chestOpen = false; game?.let { it.openChest = Long.MIN_VALUE; it.paused = menu != Menu.NONE || reading != null || dialog != null } }
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
     /** Walks away from whatever is being asked: no answer given, nothing bought. A story with only one way on simply goes on. */
     fun leaveDialog() { val d = dialog ?: return; if (d.options.size == 1) chooseDialog(0) else if (!d.must) { audio.click(); post { g -> if (g.dialog === d) g.dialog = null; g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } } }
@@ -233,6 +223,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun changeTips(v: Boolean) { tipsOn = v; prefs.edit().putBoolean("tips", v).apply(); game?.tipsOn = v; if (!v) game?.tipNow = null }
     fun changeMusic(v: Float) { musicVol = v; audio.musicVol = v; prefs.edit().putFloat("music", v).apply() }
     fun changeSfx(v: Float) { sfxVol = v; audio.sfxVol = v; prefs.edit().putFloat("sfx", v).apply() }
+    fun changeBeds(v: Float) { bedVol = v; audio.bedVol = v; prefs.edit().putFloat("beds", v).apply() }
+    fun toggleTune(id: String) {
+        val off = id !in skipTunes; skipTunes = if (off) skipTunes + id else skipTunes - id; audio.skipped = skipTunes; prefs.edit().putStringSet("skiptunes", skipTunes).apply()
+        if (off && audio.playing == id && audio.listening == null) audio.skipNow()
+    }
     fun changeNewDifficulty(d: Int) { newDifficulty = d; prefs.edit().putInt("newdiff", d).apply() }
     fun changeDifficulty(d: Int) { post { it.difficulty = d; it.applyDifficulty(); it.say("Difficulty: ${com.spyderrex.sigilwild.game.Difficulty.names[d]}.") } }
     fun closeReading() { reading = null; game?.paused = menu != Menu.NONE || chestOpen || dialog != null }

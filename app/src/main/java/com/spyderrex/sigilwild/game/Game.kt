@@ -48,7 +48,8 @@ class Glow(val x: Float, val y: Float, val z: Float, var life: Float, val r: Flo
 class Message(val text: String, val at: Long)
 /** A floating number or word above something. */
 class Pop(val x: Float, var y: Float, val z: Float, val text: String, val color: Int) { var t = 0f }
-class SoundEvent(val id: Int, val vol: Float, val pitch: Float)
+/** [pan]: from -1, all in your left ear, to 1. */
+class SoundEvent(val id: Int, val vol: Float, val pitch: Float, val pan: Float = 0f)
 
 object Weather {
     const val CLEAR = 0; const val RAIN = 1; const val STORM = 2; const val SNOW = 3; const val FOG = 4
@@ -67,8 +68,29 @@ object Sfx {
     const val SPLASH = 14; const val DOOR = 15; const val URN = 16; const val ROAR = 17; const val STEP_SOFT = 18; const val STEP_HARD = 19; const val BLOCK = 20
     const val CLICK = 21; const val HOLLOW = 22; const val QUEST = 23; const val TALK = 24; const val COINS = 25; const val LOOT = 26
     const val THUNDER = 27; const val CHIME = 28; const val BUZZ = 29; const val PADDLE = 30
+    const val SLASH = 31; const val CLANG = 32; const val METAL = 33; const val PLACE_WOOD = 34; const val PLACE_STONE = 35; const val PLACE_GLASS = 36; const val CHEST_CLOSE = 37; const val FANFARE = 38
+    const val VICTORY = 39; const val DRINK = 40; const val POUR = 41; const val DOOR_CLOSE = 42; const val GATE = 43; const val GLASS = 44; const val ROAR_BIG = 45; const val STEP_SAND = 46
+    const val STEP_SNOW = 47; const val STEP_WOOD = 48; const val STEP_METAL = 49; const val STEP_WET = 50; const val EQUIP = 51; const val DRAW = 52; const val CHOP = 53; const val MINE = 54
+    const val DIG = 55; const val RUSTLE = 56; const val WOOD_BREAK = 57; const val ROCK_BREAK = 58; const val TIMBER = 59; const val TREEFALL = 60; const val THUD = 61; const val STONES = 62
+    const val FIRE = 63; const val ICE = 64; const val HEAL = 65; const val PORTAL = 66; const val WARD = 67; const val WARP = 68; const val LAUNCH = 69; const val THRUST = 70
+    const val LASER = 71; const val LASER_BIG = 72; const val LASER_FOE = 73; const val EXPLODE = 74; const val BOOM = 75; const val CANNON = 76; const val SCI_DOOR = 77; const val COMPUTER = 78
+    const val ALARM = 79; const val PAGE = 80; const val BOOK = 81; const val MAP = 82; const val MENU_OPEN = 83; const val MENU_CLOSE = 84; const val OK = 85; const val NO = 86
+    const val HAMMER = 87; const val ANVIL = 88; const val SAW = 89; const val STEAM = 90; const val DRILL = 91; const val WHISTLE = 92; const val BELL = 93; const val GONG = 94
+    const val DRUMS = 95; const val CHEER = 96; const val HEARTS = 97; const val BABY = 98; const val GIGGLE = 99; const val CAT = 100; const val PURR = 101; const val DOG = 102
+    const val WHINE = 103; const val WOLF = 104; const val HOWL = 105; const val BOAR = 106; const val BEAR = 107; const val SHEEP = 108; const val FOWL = 109; const val FROG = 110
+    const val OWL = 111; const val CROW = 112; const val BIRD = 113; const val GULL = 114; const val ELK = 115; const val HORSE = 116; const val HISS = 117; const val BUG = 118
+    const val WINGS = 119; const val GHOST = 120; const val GOBLIN = 121; const val BONES = 122; const val MONSTER = 123; const val SLIME = 124; const val ROBOT = 125; const val ALIEN = 126
+    const val CUTE = 127; const val STOMP = 128; const val HUM = 129; const val CLOCK = 130; const val LAMP = 131; const val FUSE = 132; const val SONAR = 133
+    /** The sound files are named after these, with a number for each of the ways it can sound. */
     val names = listOf("hit", "crit", "swing", "bow", "bolt", "hurt", "mob_die", "pickup", "break", "place", "chest", "cast", "level", "eat",
-        "splash", "door", "urn", "roar", "step_soft", "step_hard", "block", "click", "hollow", "quest", "talk", "coins", "loot", "thunder", "chime", "buzz", "paddle")
+        "splash", "door", "urn", "roar", "step_soft", "step_hard", "block", "click", "zombie", "quest", "talk", "coins", "loot", "thunder", "chime", "buzz", "paddle",
+        "slash", "clang", "metal", "place_wood", "place_stone", "place_glass", "chest_close", "fanfare", "victory", "drink", "pour", "door_close", "gate", "glass", "roar_big", "step_sand",
+        "step_snow", "step_wood", "step_metal", "step_wet", "equip", "draw", "chop", "mine", "dig", "rustle", "wood_break", "rock_break", "timber", "treefall", "thud", "stones",
+        "fire", "ice", "heal", "portal", "ward", "warp", "launch", "thrust", "laser", "laser_big", "laser_foe", "explode", "boom", "cannon", "sci_door", "computer",
+        "alarm", "page", "book", "map", "menu_open", "menu_close", "ok", "no", "hammer", "anvil", "saw", "steam", "drill", "whistle", "bell", "gong",
+        "drums", "cheer", "hearts", "baby", "giggle", "cat", "purr", "dog", "whine", "wolf", "howl", "boar", "bear", "sheep", "fowl", "frog",
+        "owl", "crow", "bird", "gull", "elk", "horse", "hiss", "bug", "wings", "ghost", "goblin", "bones", "monster", "slime", "robot", "alien",
+        "cute", "stomp", "hum", "clock", "lamp", "fuse", "sonar")
 }
 
 object Difficulty {
@@ -375,13 +397,8 @@ class Game(val homeSeed: Int) {
         for (c in campStores()) { if (n <= 0) break; val k = min(c.count(id), n); c.remove(id, k); n -= k }
     }
 
-    /** Which music suits where you are: 0 day, 1 night, 2 the deep places. */
-    fun musicWant(): Int {
-        if (space.active) return 3
-        val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
-        if (player.y < world.surfaceY(px, pz) - 7 || (Sanctum.near(seed, px, pz) != null && player.y < Sanctum.FY + 6)) return 2
-        return if (worlds.away) 4 else if (daylight < 0.35f) 1 else 0
-    }
+    /** The music, the sounds of the place, and everybody's voices. */
+    val score = Score(this)
 
     fun applyDifficulty() { Mob.hpMul = Difficulty.hp[difficulty]; Mob.dmgMul = Difficulty.dmg[difficulty] }
 
@@ -389,7 +406,9 @@ class Game(val homeSeed: Int) {
     fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f) {
         val d = sqrt(dist2(x, z, player.x, player.z))
         val v = (1f - d / 28f).coerceIn(0f, 1f)
-        if (v > 0.02f && sounds.size < 32) sounds.add(SoundEvent(id, v, pitch * (0.94f + rnd.nextFloat() * 0.12f)))
+        // off to one side of you, it's in that ear
+        val pan = if (d < 1.2f) 0f else ((x - player.x) * -sin(camYaw) + (z - player.z) * cos(camYaw)) / d * min(1f, d / 6f) * 0.75f
+        if (v > 0.02f && sounds.size < 32) sounds.add(SoundEvent(id, v, pitch * (0.94f + rnd.nextFloat() * 0.12f), pan))
     }
     /** Which slot of the pack your hand holds, or -1 for an empty hand. It follows the item, not the slot. */
     var selected: Int
@@ -496,7 +515,7 @@ class Game(val homeSeed: Int) {
     val ray = RayHit()
     var targetMob: Mob? = null
     var rangedMob: Mob? = null
-    var mineX = 0; var mineY = -999; var mineZ = 0; var mineT = 0f
+    var mineX = 0; var mineY = -999; var mineZ = 0; var mineT = 0f; private var strikeT = 0f
     var attackCd = 0f
     private var spawnTimer = 0f
     private var mapTimer = 0f
@@ -616,6 +635,7 @@ class Game(val homeSeed: Int) {
         frameDt = dt
         refreshGear()
         applyDifficulty()
+        score.step(dt)
         if (space.active) {
             // between worlds: the land below waits
             if (!paused) { space.step(dt); frontier.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
@@ -782,7 +802,7 @@ class Game(val homeSeed: Int) {
             if (!wasAggro && m.aggro && m.type.hostile) {
                 if (m.champion) { sound(Sfx.ROAR, m.x, m.z); say("${m.title} has seen you!") }
                 else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
-                else if (m.type == MobType.HOLLOW && rnd.nextFloat() < 0.5f) sound(Sfx.HOLLOW, m.x, m.z)
+                else score.alert(m)
             }
             if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (hero.calling == Calling.BONECHANTER && (m.type == MobType.HOLLOW || m.type == MobType.BONEGUARD || m.type == MobType.HOLLOW_KING || m.type == MobType.BONE_MATRIARCH)) 0.75f else 1f) * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
             if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt)
@@ -814,7 +834,7 @@ class Game(val homeSeed: Int) {
         // footsteps and splashes
         if (player.onGround && mag > 0.05f) {
             stepAcc += sqrt(player.vx * player.vx + player.vz * player.vz) * dt
-            if (stepAcc > 2.1f) { stepAcc = 0f; val under = world.get(floor(player.x).toInt(), floor(player.y - 0.2f).toInt(), floor(player.z).toInt()); sound(if (under in intArrayOf(B.GRASS, B.DIRT, B.SAND, B.SNOW, B.SNOW_GRASS, B.MUD, B.LEAVES, B.GRAVEL, B.CLAY)) Sfx.STEP_SOFT else Sfx.STEP_HARD) }
+            if (stepAcc > 2.1f) { stepAcc = 0f; val under = world.get(floor(player.x).toInt(), floor(player.y - 0.2f).toInt(), floor(player.z).toInt()); sound(if (player.inWater) Sfx.STEP_WET else Foley.step(under)) }
         }
         if (player.inWater && !wasInWater && player.fallSpeed > 3f) sound(Sfx.SPLASH)
         wasInWater = player.inWater
@@ -1034,7 +1054,7 @@ class Game(val homeSeed: Int) {
                 dmg *= 0.2f
                 for (i in 0 until 8) particles.add(Particle(player.x + cos(camYaw) * 0.5f, player.y + 1.1f, player.z + sin(camYaw) * 0.5f, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.4f, 0xFFF0E8C0.toInt(), 0.07f, 6f, true))
                 if (rnd.nextFloat() < 0.3f) say("Blocked!")
-                sound(Sfx.BLOCK)
+                sound(Sfx.CLANG)
                 train(Skill.GUARD, 3)
             }
         }
@@ -1191,6 +1211,7 @@ class Game(val homeSeed: Int) {
         if (!tierOk) time *= 3.5f
         mineT += dt / max(0.05f, time)
         if (rnd.nextFloat() < dt * 10) chips(ray.x + 0.5f, ray.y + 0.5f, ray.z + 0.5f, ray.block, 1)
+        strikeT -= dt; if (strikeT <= 0f && time > 0.3f) { strikeT = 0.32f; sound(Foley.strike(d.id), ray.x + 0.5f, ray.z + 0.5f, 0.95f) }
         if (mineT >= 1f) {
             mineT = 0f
             breakBlock(ray.x, ray.y, ray.z, tierOk)
@@ -1242,9 +1263,9 @@ class Game(val homeSeed: Int) {
             if (hotT > 0f) { attackCd = 0.1f; return }
             val id = weaponId(); attackCd = gs.interval; val rocket = id == I.THUNDER_TUBE; val sp = if (rocket) 34f else 58f; val wild = if (rocket) 0f else heat * 0.03f
             projectiles.add(Projectile(sx, sy, sz, (dx + (rnd.nextFloat() - 0.5f) * wild) * sp, (dy + (rnd.nextFloat() - 0.5f) * wild) * sp, (dz + (rnd.nextFloat() - 0.5f) * wild) * sp, gs.damage.toInt().coerceAtLeast(1), if (rocket) 0xFFFF8A4A else if (id == I.STORM_RIFLE) 0xFF9AE0FF else 0xFFFFE08A, src = WClass.GUN, gravity = 0f).also { if (rocket) it.boom = 3.8f })
-            if (rocket) { sound(Sfx.ROAR, pitch = 2f); shake = max(shake, 0.12f) } else sound(Sfx.BOLT, pitch = if (id == I.STORM_RIFLE) 1.9f else 1.5f)
+            if (rocket) { sound(Sfx.CANNON, pitch = 1.1f); sound(Sfx.THRUST, pitch = 1.3f); shake = max(shake, 0.12f) } else sound(Sfx.LASER, pitch = if (id == I.STORM_RIFLE) 1.2f else 1f)
             heat += if (rocket) 0f else if (id == I.STORM_RIFLE) 0.036f else 0.045f
-            if (heat >= 1f) { heat = 1f; hotT = 1.7f; sound(Sfx.SPLASH, pitch = 1.8f); tip("heat", "Your gun is too hot, and needs a couple of seconds. Fire in bursts and it never stops.") }
+            if (heat >= 1f) { heat = 1f; hotT = 1.7f; sound(Sfx.STEAM, pitch = 1.2f); tip("heat", "Your gun is too hot, and needs a couple of seconds. Fire in bursts and it never stops.") }
         } else if (wc == WClass.BOW) {
             attackCd = gs.interval * (if (perk(Skill.ARCHERY, 10)) 0.8f else 1f)
             if (!inv.remove(I.ARROW, 1)) { say("You have no arrows. Make them from sticks and flint."); attackCd = 1.5f; return }
@@ -1309,7 +1330,7 @@ class Game(val homeSeed: Int) {
         // a solid hit staggers them for a moment
         if (src != WClass.GUN) m.attackCd = max(m.attackCd, 0.35f)
         pop(m.x, m.y + m.height + 0.2f, m.z, if (isCrit) "$dealt!" else "$dealt", if (isCrit) 0xFFFFD040.toInt() else 0xFFFFFFFF.toInt())
-        sound(if (isCrit) Sfx.CRIT else Sfx.HIT, m.x, m.z)
+        sound(if (isCrit) Sfx.CRIT else if (src == WClass.SWORD || src == WClass.DAGGER || src == WClass.AXE) Sfx.SLASH else Sfx.HIT, m.x, m.z); score.hurt(m)
         m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
         for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
         if (gs.fire > 0f && src >= 0) for (i in 0 until 4) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.5f, 0xFFFF8030.toInt(), 0.08f, -1f, true))
@@ -1351,7 +1372,7 @@ class Game(val homeSeed: Int) {
         if (!world.set(x, y, z, B.AIR)) return
         if (grew) timber.cut(x, y, z, player.x, player.z, whole = wood) else if (set) timber.cutPlanted(x, y, z, player.x, player.z)
         lights.remove(pack(x, y, z)); marks.remove(pack(x, y, z))
-        sound(if (id == B.URN) Sfx.URN else Sfx.BREAK, x + 0.5f, z + 0.5f)
+        sound(if (id == B.URN) Sfx.URN else Foley.broken(if (wood) B.LOG else id), x + 0.5f, z + 0.5f)
         if (id == B.HEARTH && hasHome && x == homeX && y == homeY && z == homeZ) { hasHome = false; say("Your Hearth goes cold. Your people will wait for a new one.") }
         chips(x + 0.5f, y + 0.5f, z + 0.5f, id, 10)
         // a chest spills its contents
@@ -1489,7 +1510,7 @@ class Game(val homeSeed: Int) {
                 bump("boss"); gainXp(60 + m.level * 5)
                 repeat(2) { k -> val (gid, gm) = Gear.loot(rnd, 3, 1, 3); dropAt(m.x + k - 0.5f, m.y + 0.5f, m.z, gid, 1, gm) }
                 dropAt(m.x, m.y + 0.5f, m.z + 0.6f, I.AETHER, 4 + rnd.nextInt(3)); dropAt(m.x, m.y + 0.5f, m.z - 0.6f, I.ECHO, 1)
-                say("${m.title} is destroyed!" + (if (deep.active) "" else " Its chest is unbound.")); sound(Sfx.QUEST)
+                say("${m.title} is destroyed!" + (if (deep.active) "" else " Its chest is unbound.")); sound(Sfx.VICTORY)
                 val asp = when (m.type) { MobType.HOLLOW_KING -> Aspect.KING; MobType.BONE_MATRIARCH -> Aspect.MATRIARCH; else -> Aspect.THORN }
                 if (stat("kill_${m.type.name}") == 0) reading = "${asp.title.uppercase()}\n\nThe guardian comes apart into threads of light, and the threads don't fade. They wind around your wrist and stay.\n\nYou can now call this Aspect: ${asp.move}. ${asp.desc}\n\nWhen your Threadburst gauge is full, it answers. Choose it in Spells."
                 mobs.filter { !it.dead && it.type.hostile && it.distTo(m) < 14f }.forEach { it.dead = true; it.deathT = 0f }
@@ -1497,7 +1518,7 @@ class Game(val homeSeed: Int) {
         }
         bump("kill_${m.type.name}")
         deep.onKill(m); worlds.onKill(m); towns.slain(m)
-        sound(Sfx.MOB_DIE, m.x, m.z)
+        score.died(m)
         if (m.type.animal) { bump("kill_animal"); train(Skill.SURVIVAL, 2) }
         // creatures carry weapons, armor and trinkets
         val tier = (m.level / 2).coerceIn(0, 3)
@@ -1592,7 +1613,7 @@ class Game(val homeSeed: Int) {
         if (ray.water && (!ray.hit || ray.dist > 0f)) return WorldAct("Drink") {
             var filled = 0
             for (i in 0 until inv.size) if (inv.counts[i] > 0 && inv.ids[i] == I.SKIN_EMPTY) { filled += inv.counts[i]; inv.ids[i] = I.SKIN_FULL; bump("fill_skin") }
-            thirst = min(100f, thirst + 25f); sound(Sfx.SPLASH)
+            thirst = min(100f, thirst + 25f); sound(Sfx.DRINK)
             say(if (filled > 0) "You drink, and fill your waterskin${if (filled > 1) "s" else ""}." else "You drink. Cold, and a little sweet.")
         }
         return null
@@ -1660,7 +1681,7 @@ class Game(val homeSeed: Int) {
         if (held == I.BOAT) { if (ray.water) return placeBoat(); say("Aim at open water to launch the boat."); return false }
         if (held == I.ROD && fishT > 0f) { fishT = 0f; say("You reel in your line."); return true }
         if (ray.water && (!ray.hit || ray.dist > 0f)) {
-            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); sound(Sfx.SPLASH); say("You fill the waterskin."); return true }
+            if (held == I.SKIN_EMPTY) { inv.takeFrom(selected); inv.add(I.SKIN_FULL, 1); bump("fill_skin"); sound(Sfx.POUR); say("You fill the waterskin."); return true }
             if (held == I.ROD) {
                 fishX = ray.wx + 0.5f; fishY = ray.wy.toFloat(); fishZ = ray.wz + 0.5f
                 val wet = rain.count > 0 && !rain.snow      // fish rise in the rain
@@ -1696,7 +1717,7 @@ class Game(val homeSeed: Int) {
         if (!world.set(px, py, pz, held)) return false
         trackPlaced(px, py, pz, held)
         bump("place_$held")
-        sound(Sfx.PLACE, px + 0.5f, pz + 0.5f)
+        sound(Foley.placed(held), px + 0.5f, pz + 0.5f)
         if (held == B.HEARTH) towns.hearthPlaced(px, py, pz)
         if (held in BUILD_BLOCKS) bump("build")
         inv.takeFrom(selected)
@@ -1712,7 +1733,7 @@ class Game(val homeSeed: Int) {
         val id = inv.ids[i]; val d = I.def(id)
         val plant = id == I.EMBERROOT && ray.hit && ray.block == B.FARMLAND
         if ((d.kind == Kind.FOOD || d.kind == Kind.POTION) && !plant) { if (eatCd <= 0f) useFromPack(i); return }
-        if (d.slot != Slot.NONE) { equipFrom(i); sound(Sfx.PICKUP); return }
+        if (d.slot != Slot.NONE) { equipFrom(i); sound(if (d.slot == Slot.WEAPON) Sfx.DRAW else Sfx.EQUIP); return }
         if (hotbarItem() == id) putAway() else selected = i
     }
     /** An empty hand: nothing to place, eat or wear by accident. */
@@ -1788,7 +1809,7 @@ class Game(val homeSeed: Int) {
                 if (to == B.DOOR && overlaps(player, x, y, z)) return
                 world.set(x, y, z, to)
                 for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }
-                sound(Sfx.DOOR, x + 0.5f, z + 0.5f)
+                sound(if (to == B.DOOR) Sfx.DOOR_CLOSE else Sfx.DOOR, x + 0.5f, z + 0.5f)
             }
             B.CHEST -> {
                 val k = pack(x, y, z)
@@ -2150,7 +2171,7 @@ class Game(val homeSeed: Int) {
         if (held == I.HOE && ray.block in intArrayOf(B.GRASS, B.DIRT, B.SNOW_GRASS, B.MYCEL, B.MUD) && (top == B.AIR || top == B.TALL_GRASS || top == B.FLOWER_RED)) {
             if (top != B.AIR) world.set(ray.x, ray.y + 1, ray.z, B.AIR)
             world.set(ray.x, ray.y, ray.z, B.FARMLAND)
-            sound(Sfx.BREAK, ray.x + 0.5f, ray.z + 0.5f, 0.8f)
+            sound(Sfx.DIG, ray.x + 0.5f, ray.z + 0.5f, 0.8f)
             bump("till"); wearTool()
             tip("garden", "Farmland! Hold Duskwheat Seeds or an Emberroot, aim at it and tap Plant. Crops grow in about half a day, faster in rain or near water, slowly in winter. Strike them when they are ripe.")
             return true
@@ -2160,7 +2181,7 @@ class Game(val homeSeed: Int) {
             world.set(ray.x, ray.y + 1, ray.z, sprout)
             planted[pack(ray.x, ray.y + 1, ray.z)] = now
             inv.takeFrom(selected)
-            sound(Sfx.PLACE, ray.x + 0.5f, ray.z + 0.5f, 1.2f)
+            sound(Sfx.DIG, ray.x + 0.5f, ray.z + 0.5f, 1.2f)
             bump("plant")
             return true
         }
@@ -2218,7 +2239,7 @@ class Game(val homeSeed: Int) {
         if (to == B.GATE && overlaps(player, x, y, z)) return
         world.set(x, y, z, to)
         for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.GATE || o == B.GATE_OPEN) world.set(x, y + dy, z, to) }
-        sound(Sfx.DOOR, x + 0.5f, z + 0.5f, 1.2f)
+        sound(Sfx.GATE, x + 0.5f, z + 0.5f)
     }
 
     // ======== pets (see Wild) ========
@@ -2710,7 +2731,7 @@ class Game(val homeSeed: Int) {
         }
         mana -= cost
         bump("cast")
-        sound(Sfx.CAST)
+        sound(when (sg) { Sigil.KINDLE -> Sfx.FIRE; Sigil.MEND -> Sfx.HEAL; Sigil.RIME -> Sfx.ICE; Sigil.WARD -> Sfx.WARD; Sigil.STRIDE -> Sfx.SWING; Sigil.UNMAKE -> Sfx.PORTAL; Sigil.ROOT -> Sfx.RUSTLE; else -> Sfx.CAST })
         train(Skill.SORCERY, 3)
         spellCd = sg.cooldown * (if (perk(Skill.SORCERY, 30)) 0.5f else 1f)
         for (i in 0 until 14) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(player.x + cos(a) * 0.5f, player.y + 1.2f, player.z + sin(a) * 0.5f, cos(a) * 1.5f, rnd.nextFloat() * 2f, sin(a) * 1.5f, 0.8f, col, 0.09f, -1f, true)) }
@@ -2966,7 +2987,7 @@ class Game(val homeSeed: Int) {
             if (!p.arrow && rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
             if (p.boom > 0f && (p.dead || p.life <= 0)) { explode(p); it.remove(); continue }
             if ((p.src == WClass.GUN || p.src == Projectile.TOWER) && (p.dead || p.life <= 0)) { if (particles.size < 600) for (i in 0 until 4) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.35f, p.color.toInt(), 0.07f, 3f, true)); it.remove(); continue }
-            if (p.big && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.COBBLE, 14); sound(Sfx.BREAK, p.x, p.z, 0.6f); if (dist2(p.x, p.z, player.x, player.z) < 400f) shake = max(shake, 0.2f); if (p.hostile && !dead && graceT <= 0f && dodgeT <= 0f && dist2(p.x, p.z, player.x, player.z) < 4f && abs(p.y - player.y) < 2.5f) hurt(p.damage * 0.5f, p.by); it.remove(); continue }
+            if (p.big && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.COBBLE, 14); sound(Sfx.STONES, p.x, p.z, 0.9f); sound(Sfx.THUD, p.x, p.z, 0.8f); if (dist2(p.x, p.z, player.x, player.z) < 400f) shake = max(shake, 0.2f); if (p.hostile && !dead && graceT <= 0f && dodgeT <= 0f && dist2(p.x, p.z, player.x, player.z) < 4f && abs(p.y - player.y) < 2.5f) hurt(p.damage * 0.5f, p.by); it.remove(); continue }
             if (p.arrow && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.PLANKS, 3); it.remove(); continue }
             if ((p.dead || p.life <= 0) && p.src == WClass.WAND) {
                 glows.add(Glow(p.x, p.y, p.z, 1.5f, 0.8f, 0.6f, 1f, 4f))
@@ -2983,7 +3004,7 @@ class Game(val homeSeed: Int) {
 
     /** A rocket, at the end of its career. */
     private fun explode(p: Projectile) {
-        val r = p.boom; glows.add(Glow(p.x, p.y, p.z, 9f, 1f, 0.6f, 0.25f, 5f)); sound(Sfx.BREAK, p.x, p.z, 0.45f); sound(Sfx.THUNDER, p.x, p.z, 1.5f); val pd = dist2(p.x, p.z, player.x, player.z); if (pd < 400f) shake = max(shake, 0.35f)
+        val r = p.boom; glows.add(Glow(p.x, p.y, p.z, 9f, 1f, 0.6f, 0.25f, 5f)); sound(Sfx.EXPLODE, p.x, p.z, 0.9f); sound(Sfx.BOOM, p.x, p.z, 1f); val pd = dist2(p.x, p.z, player.x, player.z); if (pd < 400f) shake = max(shake, 0.35f)
         for (k in 0 until 26) { val a = rnd.nextFloat() * 6.283f; val v = 2f + rnd.nextFloat() * 6f; particles.add(Particle(p.x, p.y + 0.2f, p.z, cos(a) * v, rnd.nextFloat() * 6f, sin(a) * v, 0.5f + rnd.nextFloat() * 0.4f, if (k % 3 == 0) 0xFFFFF0C0.toInt() else if (k % 3 == 1) 0xFFFF8A30.toInt() else 0xFF6A6058.toInt(), 0.16f, 3f, k % 3 != 2)) }
         for (m in mobs) { if (m.dead || m.tame || m.type.person) continue; val d = sqrt(dist2(p.x, p.z, m.x, m.z)) - m.halfW; if (d > r || abs(m.y + m.height * 0.4f - p.y) > r + m.height * 0.5f) continue; strike(m, p.damage * (1f - max(0f, d) / r * 0.55f), WClass.GUN, true); if (!foes.moves(m)) { m.vy = 6f; m.vx += (m.x - p.x) * 2.5f; m.vz += (m.z - p.z) * 2.5f } }
     }
@@ -3153,7 +3174,7 @@ class Game(val homeSeed: Int) {
             if (j !in 0 until d.size || equip[i] == 0) return
             if (d.counts[j] > 0) { if (to == 0 && I.def(inv.ids[j]).slot == i) equipFrom(j) else say("Drop it on an empty space."); return }
             d.ids[j] = equip[i]; d.counts[j] = 1; d.meta[j] = equipMeta[i]; d.wear[j] = equipWear[i]
-            equip[i] = 0; equipMeta[i] = 0; equipWear[i] = 0; refreshGear(); hp = min(hp, maxHp.toFloat()); sound(Sfx.PICKUP); return
+            equip[i] = 0; equipMeta[i] = 0; equipWear[i] = 0; refreshGear(); hp = min(hp, maxHp.toFloat()); sound(Sfx.EQUIP); return
         }
         val a = (if (from == 0) inv else c) ?: return
         if (i !in 0 until a.size || a.counts[i] <= 0) return
@@ -3575,7 +3596,7 @@ class Game(val homeSeed: Int) {
     private fun swingDoors(dt: Float) {
         doorT -= dt; if (doorT > 0f) return
         doorT = 0.12f
-        fun swing(x: Int, y: Int, z: Int, to: Int) { world.set(x, y, z, to); for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }; if (dist2(x + 0.5f, z + 0.5f, player.x, player.z) < 200f) sound(Sfx.DOOR, x + 0.5f, z + 0.5f, 1.1f) }
+        fun swing(x: Int, y: Int, z: Int, to: Int) { world.set(x, y, z, to); for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }; if (dist2(x + 0.5f, z + 0.5f, player.x, player.z) < 200f) sound(if (to == B.DOOR) Sfx.DOOR_CLOSE else Sfx.DOOR, x + 0.5f, z + 0.5f, 1.1f) }
         for (m in mobs) {
             if (!m.type.person || m.dead || m.perch > 0 || m.vx * m.vx + m.vz * m.vz < 0.2f || dist2(m.x, m.z, player.x, player.z) > 45f * 45f) continue
             val sp = sqrt(m.vx * m.vx + m.vz * m.vz); val x = floor(m.x + m.vx / sp * 0.7f).toInt(); val z = floor(m.z + m.vz / sp * 0.7f).toInt(); val y = floor(m.y + 0.1f).toInt()
@@ -3609,7 +3630,7 @@ class Game(val homeSeed: Int) {
                 val grew = timber.grew(j[0], j[1], j[2], cur); val wood = grew && timber.timber(j[0], j[1], j[2], cur)
                 world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true, wood); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
                 if (B.light[j[3]] > 0) lights.add(pack(j[0], j[1], j[2]))
-                if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(Sfx.PLACE, j[0].toFloat(), j[2].toFloat())
+                if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(if (rnd.nextFloat() < 0.6f) Sfx.HAMMER else Foley.placed(j[3]), j[0].toFloat(), j[2].toFloat())
             }
         }
         if (buildTimer > 0f) buildTimer -= dt
@@ -3920,7 +3941,7 @@ class Game(val homeSeed: Int) {
 
     private fun checkTown() {
         val l = Settlement.level(this)
-        if (lastLevel in 0 until l) { say("${townName()} has grown into a ${Settlement.levels[l]}!"); sound(Sfx.LEVEL); gainXp(10 * l); }
+        if (lastLevel in 0 until l) { say("${townName()} has grown into a ${Settlement.levels[l]}!"); sound(Sfx.FANFARE); score.later(1.6f, Sfx.CHEER); gainXp(10 * l); }
         lastLevel = l; towns.checkIn(l)
     }
 
@@ -3996,7 +4017,7 @@ class Game(val homeSeed: Int) {
             val (cx, cz) = dg.roomCentre(dg.bossI, dg.bossJ)
             val t = when (dg.bossKind) { 0 -> MobType.HOLLOW_KING; 1 -> MobType.BONE_MATRIARCH; else -> MobType.THORN_MOTHER }
             mobs.add(Mob(t, cx, com.spyderrex.sigilwild.engine.Dungeon.FY.toFloat(), cz - 2f, dg.tier * 2 + levelHere()).also { it.aggro = true; it.homeX = cx; it.homeZ = cz })
-            say("${dg.bossName} rises from the dark!"); sound(Sfx.ROAR, cx, cz, 0.7f)
+            say("${dg.bossName} rises from the dark!"); sound(Sfx.ROAR_BIG, cx, cz, 0.8f)
             tip("boss", "A guardian. Keep moving, step out of the ring of light before it slams, and strike when it pauses. Its health is shown at the top of the screen.")
         }
     }
@@ -4019,7 +4040,7 @@ class Game(val homeSeed: Int) {
             if (m.slamT < 0f) {
                 if (d < 4.6f) hurt(m.damage * 1.3f, m.title, false)
                 for (k in 0 until 40) { val a = k * 0.157f; particles.add(Particle(m.x, m.y + 0.2f, m.z, cos(a) * 8f, 1.5f, sin(a) * 8f, 0.5f, 0xFFC8B8A0.toInt(), 0.12f)) }
-                sound(Sfx.BREAK, m.x, m.z, 0.5f)
+                sound(Sfx.THUD, m.x, m.z, 0.8f)
             }
             return
         }
@@ -4051,7 +4072,7 @@ class Game(val homeSeed: Int) {
         val sp = if (arrow) 22f else 15f
         projectiles.add(Projectile(sx, sy, sz, dx / l * sp, dy / l * sp + (if (arrow) l * 0.2f else 0f), dz / l * sp, dmg, color, arrow = arrow, gravity = if (arrow) 9f else 0f, hostile = true, by = by))
         m.attackAnim = 1f
-        sound(if (arrow) Sfx.BOW else Sfx.BOLT, m.x, m.z, 0.8f)
+        sound(if (arrow) Sfx.BOW else if (m.type == MobType.DRONE || m.type == MobType.TROOPER || m.type == MobType.WALKER) Sfx.LASER_FOE else Sfx.FIRE, m.x, m.z, 0.9f)
     }
 
     private fun raids(dt: Float) {
@@ -4062,7 +4083,7 @@ class Game(val homeSeed: Int) {
             raidDay = day
             if (rnd.nextFloat() < 0.3f + 0.06f * min(5, Settlement.level(this))) {
                 raidT = 25f
-                say("Drums in the dark. Something is coming for ${townName()}!"); sound(Sfx.ROAR, pitch = 0.6f)
+                say("Drums in the dark. Something is coming for ${townName()}!"); sound(Sfx.DRUMS)
                 tip("raid", "A raid! Enemies will march on your Hearth. Your wardens and companion fight beside you. Defeat every raider to win their spoils.")
             }
         }
@@ -4087,7 +4108,7 @@ class Game(val homeSeed: Int) {
             val st = stockpile
             st.add(I.IRON, 4 + raidsWon); st.add(I.ARROW, 20); st.add(I.GLIMMER, 3)
             val (gid, gm) = Gear.loot(rnd, levelHere() / 2 + 1, 1, 1); st.add(gid, 1, gm)
-            say("The raid is broken! The raiders' spoils are in the stockpile."); sound(Sfx.QUEST); gainXp(15)
+            say("The raid is broken! The raiders' spoils are in the stockpile."); sound(Sfx.VICTORY); score.later(1.2f, Sfx.CHEER); gainXp(15)
         }
     }
 
