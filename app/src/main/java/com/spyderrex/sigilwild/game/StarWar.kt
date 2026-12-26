@@ -222,7 +222,7 @@ class StarWar(private val g: Game) {
         else if (g.hasHome) { p.x = g.homeX + 2.5f; p.z = g.homeZ + 0.5f; p.y = g.homeY + 0.2f }
         else if (f != null) { while (g.stat("sw_ring${f.idx}") == 0) ringUp(f); val q = ring(); p.x = q[0] + 3.5f; p.z = q[2] + 7.5f; p.y = q[1] + 0.2f; p.yaw = 1.57f }
         g.camYaw = p.yaw; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; g.started = false; g.travel.hold(); g.graceT = max(g.graceT, 5f)
-        for (m in g.mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
+        for (m in g.mobs) if (m.npc?.let { it.following && !it.wait } == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
         g.say(if (to == 0L) "One step, and you're home." else "One step, and a different sky."); g.tip("cross", "You've crossed between worlds without your ship! Step back through a gate to go home. If you need your ship here, the Stars page in the Journal can send for it."); g.saveRequested = true
     }
     /** The corner of the small gate that stands by the landing ground of a world that's been freed. */

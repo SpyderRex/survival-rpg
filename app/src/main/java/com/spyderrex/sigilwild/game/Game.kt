@@ -3517,7 +3517,7 @@ class Game(val homeSeed: Int) {
         ground(); if (deep.active) deep.leave(true)
         player.x = s.x + 1.5f; player.z = s.z + 0.5f; player.y = s.y + 1f; player.vx = 0f; player.vy = 0f; player.vz = 0f
         s.town?.let { if (!raiding && it in towns.others) towns.enter(it) }
-        for (m in mobs) if (m.npc?.following == true || m.tame && !m.herd && !m.sitting) { m.x = player.x - 0.8f; m.z = player.z + 0.8f; m.y = player.y; m.perch = 0; m.settle() }
+        for (m in mobs) if (m.npc?.let { it.following && !it.wait } == true || m.tame && !m.herd && !m.sitting) { m.x = player.x - 0.8f; m.z = player.z + 0.8f; m.y = player.y; m.perch = 0; m.settle() }
         var guard = 0; while (!player.free(world, player.x, player.y, player.z) && guard++ < 20) player.y += 1f
         if (!world.ready(floor(player.x).toInt(), floor(player.z).toInt())) started = false      // wait for the land
         for (i in 0 until 30) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 1f, 0xFFFF9A40.toInt(), 0.1f, 1f, true))
