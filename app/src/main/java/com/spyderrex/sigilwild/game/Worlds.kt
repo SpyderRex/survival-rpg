@@ -216,8 +216,8 @@ class Worlds(private val g: Game) {
         if (under == B.LAVA && pl.onGround) { burnT -= dt; if (burnT <= 0f) { burnT = 0.7f; g.hurt(if (g.voyage.suit >= 2) 3f else 8f, "molten rock"); pl.vy = 6f; for (i in 0 until 8) g.particles.add(Particle(pl.x, pl.y + 0.2f, pl.z, r.nextFloat() * 4 - 2, 2f + r.nextFloat() * 3, r.nextFloat() * 4 - 2, 0.6f, 0xFFFF9A30.toInt(), 0.09f, 6f, true)) } }
         safeT -= dt
         if (safeT <= 0f) { safeT = 0.8f; if (pl.onGround && under > 0 && under != B.LAVA && under != B.CLOUD && !g.voyage.lifting) safe = floatArrayOf(pl.x, pl.y, pl.z) }
-        if (p.kind == WorldKind.ORBIT && pl.y < 33f && g.started && !g.voyage.lifting && !g.voyage.landing) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.sound(Sfx.CAST, pitch = 1.4f); g.say("The line on your belt snaps tight, thinks about it, and reels you in.") }
-        if (p.kind == WorldKind.ISLES && pl.y < 7f && g.started) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.hp = max(1f, g.hp - 4f); g.sound(Sfx.CAST, pitch = 1.4f); g.say("The clouds catch you, consider you, and put you back.") }
+        if (p.kind == WorldKind.ORBIT && pl.y < 33f && g.started && !g.voyage.lifting && !g.voyage.landing) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.sound(Sfx.PORTAL); g.say("The line on your belt snaps tight, thinks about it, and reels you in.") }
+        if (p.kind == WorldKind.ISLES && pl.y < 7f && g.started) { val s = safe ?: floatArrayOf(g.spawnX, g.spawnY, g.spawnZ); pl.x = s[0]; pl.y = s[1] + 0.3f; pl.z = s[2]; pl.vx = 0f; pl.vy = 0f; pl.vz = 0f; pl.fallSpeed = 0f; g.hp = max(1f, g.hp - 4f); g.sound(Sfx.PORTAL); g.say("The clouds catch you, consider you, and put you back.") }
         // ---- drifting motes of the world's own color
         if (p.kind != WorldKind.ORBIT && r.nextFloat() < dt * 7f) { val c = p.leaf; val a = r.nextFloat() * 6.283f; val d = 3f + r.nextFloat() * 11f; val col = (0xFF shl 24) or ((c[0] * 200).toInt().coerceIn(0, 255) shl 16) or ((c[1] * 200).toInt().coerceIn(0, 255) shl 8) or (c[2] * 200).toInt().coerceIn(0, 255)
             when (p.kind) { WorldKind.EMBER -> g.particles.add(Particle(pl.x + cos(a) * d, pl.y + r.nextFloat() * 4, pl.z + sin(a) * d, 0.3f, 0.8f, 0f, 3f, 0xFFFF8A3A.toInt(), 0.04f, -0.2f, true)); WorldKind.ICE -> g.particles.add(Particle(pl.x + cos(a) * d, pl.y + 5f, pl.z + sin(a) * d, 0.5f, -0.8f, 0.2f, 4f, 0xFFF0F8FF.toInt(), 0.04f, 0.1f)); WorldKind.DUST, WorldKind.AXIOM -> {}
@@ -331,7 +331,7 @@ class Worlds(private val g: Game) {
     }
     private fun titan(p: Planet, t: Tale, x: Int, y: Int, z: Int) {
         val a = r.nextFloat() * 6.283f; val m = Mob(MobType.TITAN, x + 0.5f + cos(a) * 6f, y.toFloat() + 0.2f, z + 0.5f + sin(a) * 6f, danger()); m.epithet = t.titan; m.genome = Genome(p.seed + 77, Genome.HUNTER); m.homeX = x + 0.5f; m.homeZ = z + 0.5f; m.aggro = true
-        g.mobs.add(m); g.say("${t.titan} rises to see who's asking."); g.sound(Sfx.ROAR, m.x, m.z, 0.55f)
+        g.mobs.add(m); g.say("${t.titan} rises to see who's asking."); g.sound(Sfx.ROAR_BIG, m.x, m.z, 0.8f)
     }
     private fun wake(p: Planet, t: Tale, n: WorldNote, x: Int, y: Int, z: Int) {
         n.healed = true; g.bump("heart"); g.give(I.WORLD_HEART, 1); g.give(I.STARFUEL, 6); g.give(I.SILVER, 60 + p.danger * 10); g.gainXp(80 + p.danger * 10); g.sound(Sfx.LEVEL); p.race?.let { befriend(it, 5) }
@@ -346,7 +346,7 @@ class Worlds(private val g: Game) {
             MobType.GRAZER -> { g.give(I.STRANGE_MEAT, 1 + r.nextInt(2)); g.give(I.HIDE, 1); if (r.nextFloat() < 0.4f) g.give(I.FUR, 1); g.gainXp(2) }
             MobType.GLIDER -> { g.give(I.FEATHER, 1 + r.nextInt(2)); if (m.genome?.glow == true) g.give(I.GLIMMER, 1); g.gainXp(1) }
             MobType.STALKER -> { g.give(I.BONE, 1); if (r.nextFloat() < 0.4f) g.give(I.GLIMMER, 1); if (r.nextFloat() < 0.2f) g.give(I.STARFUEL, 1); if (r.nextFloat() < 0.35f) g.give(I.STRANGE_MEAT, 1); g.gainXp(5 + m.level) }
-            MobType.TITAN -> { here.titan = true; g.gainXp(60 + m.level * 6); g.give(I.STAR_METAL, 3); repeat(2) { val (a, b) = Gear.loot(r, 3, 1, 2); g.dropAt(m.x + it, m.y + 0.6f, m.z, a, 1, b) }; g.say("${m.title} kneels, and is still. The Heart is waiting for you."); g.sound(Sfx.QUEST) }
+            MobType.TITAN -> { here.titan = true; g.gainXp(60 + m.level * 6); g.give(I.STAR_METAL, 3); repeat(2) { val (a, b) = Gear.loot(r, 3, 1, 2); g.dropAt(m.x + it, m.y + 0.6f, m.z, a, 1, b) }; g.say("${m.title} kneels, and is still. The Heart is waiting for you."); g.sound(Sfx.VICTORY) }
             else -> {}
         }
     }

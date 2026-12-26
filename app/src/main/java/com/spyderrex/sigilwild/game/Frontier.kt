@@ -138,7 +138,7 @@ class Frontier(private val g: Game) {
         val s = here; if (!open) { g.say("You'd need a ship that flies, first."); return }; if (sites(s).none { it.first == k && it.second?.id == p?.id }) return
         if (!pay(k.cost)) { want("berth|${k.ordinal}", k.title); return }
         g.needs.finished("berth|${k.ordinal}"); val q = Post(next++, k, s.key, p?.id ?: 0L, g.day); q.name = when (k) { Berth.STATION -> names(s); Berth.ROCKS -> "${star(s)} Rocks"; Berth.HOOK -> "${p!!.name} Skyhook"; Berth.SUN -> "${star(s)} Mirrors" }; posts += q; sync(); g.space.posted()
-        g.bump("posts"); g.bump("post_${k.name}"); g.gainXp(60); g.sound(Sfx.LEVEL); g.saveRequested = true; g.kin.tell("${q.name} is open: ${g.towns.article(k.title.lowercase())}, ${if (s.isHome) "under your own suns" else "at ${s.name}"}."); g.stats["sys_${s.key}"] = max(1, g.stat("sys_${s.key}"))
+        g.bump("posts"); g.bump("post_${k.name}"); g.gainXp(60); g.sound(Sfx.FANFARE); g.saveRequested = true; g.kin.tell("${q.name} is open: ${g.towns.article(k.title.lowercase())}, ${if (s.isHome) "under your own suns" else "at ${s.name}"}."); g.stats["sys_${s.key}"] = max(1, g.stat("sys_${s.key}"))
         val t = when (k) { Berth.STATION -> "It starts as a lamp, a lock and a kettle, in that order.\n\nBy evening there are ${people(q)} people aboard, and somebody has already hung up a sign that says MIND YOUR HEAD, at a height that shows they learned it the hard way.\n\n(Dock with it to fill up, rest, trade, find work, or walk about. Add to it, and it'll grow by itself.)"
             Berth.ROCKS -> "The first drill bites, and slips, and bites again. You can't hear it, of course. You can see them all cheering, though, with nothing coming out.\n\n(What it digs up goes to the Yard at home, every day, wherever you are.)"
             Berth.HOOK -> "They let the cable down for most of an hour. Then, a very long way below, a very small voice on the radio says: \"Got it.\"\n\n(What ${p!!.name} is rich in goes up the cable and home to the Yard, every day.)"
@@ -169,7 +169,7 @@ class Frontier(private val g: Game) {
     fun lay() {
         val (n, c) = nextHull() ?: return; val t = g.voyage.tier; val h = HULLS[t - 2]; if (!pay(c)) { want("hull|$t", "Part ${g.stat("yard_parts") + 1} of $n"); return }; g.needs.finished("hull|$t"); g.bump("yard_parts"); g.sound(Sfx.QUEST); g.gainXp(60)
         if (g.stat("yard_parts") < h.third.size) { g.say("Part ${g.stat("yard_parts")} of ${h.third.size} is in. She's beginning to look like something."); return }
-        g.stats["yard_parts"] = 0; g.voyage.promote(t + 1); g.sound(Sfx.LEVEL); g.gainXp(200); g.bump("flagships"); g.kin.tell("${n.replaceFirstChar { it.uppercase() }} has been launched."); g.dialog = Dialog(n.replaceFirstChar { it.uppercase() }, "${h.second}\n\n(She'll be waiting for you out in the dark. When you land somewhere, you'll go down in the Longthread, and she'll stay up in orbit. You can call her whatever you like: the Space page in the Journal.)", listOf("To the stars" to { z: Game -> z.dialog = null }), 0xFFFFE8A0); g.saveRequested = true
+        g.stats["yard_parts"] = 0; g.voyage.promote(t + 1); g.sound(Sfx.FANFARE); g.gainXp(200); g.bump("flagships"); g.kin.tell("${n.replaceFirstChar { it.uppercase() }} has been launched."); g.dialog = Dialog(n.replaceFirstChar { it.uppercase() }, "${h.second}\n\n(She'll be waiting for you out in the dark. When you land somewhere, you'll go down in the Longthread, and she'll stay up in orbit. You can call her whatever you like: the Space page in the Journal.)", listOf("To the stars" to { z: Game -> z.dialog = null }), 0xFFFFE8A0); g.saveRequested = true
     }
 
     /** So that the insides match the outsides. */
@@ -242,7 +242,7 @@ class Frontier(private val g: Game) {
             else -> done(FIRST, 0, 0, 1, g.stat("world_new"), 1.6f, "Set foot somewhere new", "\"Any world nobody from home has stood on. Then stand on it. We've got a map with a hole in it and it's keeping us up at night.\"")
         }
     }
-    fun accept(j: Job) { job = j; g.sound(Sfx.CHIME); g.say("${j.title}: it's on the Space page of your Journal."); g.saveRequested = true }
+    fun accept(j: Job) { job = j; g.sound(Sfx.OK); g.say("${j.title}: it's on the Space page of your Journal."); g.saveRequested = true }
     fun giveUp() { job = null; g.say("You let them know. They say they understand, in a voice that doesn't."); g.saveRequested = true }
     fun progress(j: Job): Pair<Int, Int> = when (j.kind) { HUNT -> min(j.n, g.stat("shears") - j.start) to j.n; DRILL -> min(j.n, g.stat("rocks") - j.start) to j.n; SING -> min(1, g.stat("whales") - j.start) to 1; FIRST -> min(1, g.stat("world_new") - j.start) to 1; HAUL -> min(j.n, have(j.item)) to j.n; else -> 0 to 1 }
     fun how(j: Job): String = when (j.kind) { CHART -> sys(j.key)!!.let { "Jump to ${it.name} (it's on the star map)." }; LOST -> sys(j.key)!!.let { "Jump to ${it.name}, and look for the lamp." }; HUNT -> "${progress(j).first} of ${j.n} black ships"; DRILL -> "${progress(j).first} of ${j.n} rocks. There's an asteroid field at every star."; SING -> "Fly up to star whales and tap Listen. They're at about half the stars."; FIRST -> "Land on any world you've never been to."; else -> "Take ${I.many(j.n, j.item)} to any station (you have ${have(j.item)}), and tap Work." }
@@ -261,16 +261,16 @@ class Frontier(private val g: Game) {
         val v = g.voyage; val o = ArrayList<Pair<String, (Game) -> Unit>>(); val c = 0xFF000000 or p.kind.color; val out = daily(p).joinToString(", ") { "${it.second} ${I.name(it.first).lowercase()}" }; val on = aboard != null
         if (p.kind != Berth.STATION) {
             if (p.stage < top(p)) o += "Make it bigger now: ${price(p)} silver" to { _: Game -> hurry(p); dock(p) }
-            if (v.hull < v.hullMax) o += "Mend the hull" to { _: Game -> v.hull = v.hullMax; g.sound(Sfx.PLACE); dock(p) }
-            if (p.kind == Berth.SUN && v.fuel < v.tank) o += "Fill the tanks" to { _: Game -> v.fuel = v.tank; g.sound(Sfx.SPLASH); dock(p) }
+            if (v.hull < v.hullMax) o += "Mend the hull" to { _: Game -> v.hull = v.hullMax; g.sound(Sfx.HAMMER); dock(p) }
+            if (p.kind == Berth.SUN && v.fuel < v.tank) o += "Fill the tanks" to { _: Game -> v.fuel = v.tank; g.sound(Sfx.POUR); dock(p) }
             o += "Cast off" to { z: Game -> z.dialog = null }
             val say = when (p.kind) { Berth.ROCKS -> listOf("\"Mind the big one,\" says the foreman. \"We've named it Gerald. We've got him down for Thursday.\"", "Somebody's playing a mouth organ on an open channel. It's coming through forty feet of rock, and improved by it."); Berth.HOOK -> listOf("A car comes up, all frost, and a man gets out of it, all frost, and says it's lovely down there.", "\"It goes all the way down,\" the winchwoman tells you, proudly, as if there'd been some doubt."); else -> listOf("Everyone here wears dark glasses, indoors, at night. There isn't a night.", "\"Don't look straight at it,\" they tell you, all of them looking straight at it.") }
             g.dialog = Dialog("${p.name}, ${p.form.lowercase()}", say[(g.day + p.id) % 2] + "\n\n(" + (if (p.hurt >= g.day) "It's being mended: nothing till day ${p.hurt + 1}." else "$out a day, to the Yard.") + (waits(p)?.let { " $it" } ?: " It's growing: ${(p.work / days[p.stage] * 100).toInt().coerceIn(0, 99)}%.") + ")", o, c); return
         }
         if (!on) o += "Go aboard, and walk about" to { z: Game -> z.dialog = null; z.space.board(p) }
         val free = p.has(Fitting.DEPOT) || p.stage >= 3; val need = v.tank - v.fuel; val got = if (free) need else min(need, have(I.STARFUEL))
-        if (need > 0) o += (if (got > 0) "Fill the tanks" + (if (free) "" else " ($got from your stores)") else "✗ Fill the tanks (a Fuel Depot would do it for nothing)") to { _: Game -> if (got > 0) { if (!free) pay(listOf(I.STARFUEL to got)); v.fuel += got; g.sound(Sfx.SPLASH) }; dock(p) }
-        if (v.hull < v.hullMax) o += "Mend the hull" to { _: Game -> v.hull = v.hullMax; g.sound(Sfx.PLACE); dock(p) }
+        if (need > 0) o += (if (got > 0) "Fill the tanks" + (if (free) "" else " ($got from your stores)") else "✗ Fill the tanks (a Fuel Depot would do it for nothing)") to { _: Game -> if (got > 0) { if (!free) pay(listOf(I.STARFUEL to got)); v.fuel += got; g.sound(Sfx.POUR) }; dock(p) }
+        if (v.hull < v.hullMax) o += "Mend the hull" to { _: Game -> v.hull = v.hullMax; g.sound(Sfx.HAMMER); dock(p) }
         o += "Work going" + (job?.let { "  ·  ${it.title}" } ?: "") to { _: Game -> board { dock(p) } }
         if (p.fitted < Fitting.entries.size) o += "Add something to the station" to { _: Game -> fit(p) }
         if (p.has(Fitting.SHIPYARD)) o += "The Shipyard" to { _: Game -> yard(p) }
@@ -305,7 +305,7 @@ class Frontier(private val g: Game) {
     private fun road(p: Post) {
         val l = roads(p); g.dialog = Dialog("The star road", if (l.isEmpty()) "The ring is full of a sort of gray quiet, like a room with the lamp out.\n\n(It needs somewhere to go. Put a Star Road Gate on another station of yours, at another star.)" else "Each of them shows a different window, and somebody walking past it.\n\n(It costs nothing, and it doesn't matter how far.)", l.map { q -> "${q.name}, at ${sys(q.key)?.name ?: "a star"}" to { z: Game -> z.dialog = null; go(q) } } + (if (g.space.active || aboard != null) listOf(back(p)) else listOf(ok)), 0xFFC8A8FF)
     }
-    private fun go(q: Post) { g.bump("star_roads"); if (g.space.active) { g.space.road(sys(q.key) ?: return); return }; g.sound(Sfx.CAST, pitch = 0.5f); g.flash = 1f; g.worlds.go(q.deck); g.voyage.come(); val s = Deck.plots[Fitting.GATE.ordinal]; val l = sqrt((s.x * s.x + s.z * s.z).toFloat()); g.player.x = s.x * (l - 5f) / l + 0.5f; g.player.z = s.z * (l - 5f) / l + 0.5f; g.player.y = Deck.Y + 1.1f; g.say("${q.name}, at ${sys(q.key)?.name}. Your ship comes round to meet you.") }
+    private fun go(q: Post) { g.bump("star_roads"); if (g.space.active) { g.space.road(sys(q.key) ?: return); return }; g.sound(Sfx.WARP); g.flash = 1f; g.worlds.go(q.deck); g.voyage.come(); val s = Deck.plots[Fitting.GATE.ordinal]; val l = sqrt((s.x * s.x + s.z * s.z).toFloat()); g.player.x = s.x * (l - 5f) / l + 0.5f; g.player.z = s.z * (l - 5f) / l + 0.5f; g.player.y = Deck.Y + 1.1f; g.say("${q.name}, at ${sys(q.key)?.name}. Your ship comes round to meet you.") }
     /** A counter, a desk or a gate, on the deck of a station: whichever it stands nearest to. */
     fun touch(x: Int, z: Int, id: Int) {
         val p = aboard ?: return; val i = Deck.plots.take(10).withIndex().filter { p.fits and (1 shl it.index) != 0 }.minByOrNull { (it.value.x - x) * (it.value.x - x) + (it.value.z - z) * (it.value.z - z) }?.takeIf { abs(it.value.x - x) < 6 && abs(it.value.z - z) < 6 }?.let { Fitting.entries[it.index] }

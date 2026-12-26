@@ -115,7 +115,7 @@ class Love(private val g: Game) {
     fun word(b: Bond) = if (b.stage == WED) "your " + (if (sheIs(b)) "wife" else "husband") else stages[b.stage]
     private fun add(b: Bond, k: Int) {
         val was = b.hearts; b.hearts = (b.hearts + k).coerceIn(0, 100)
-        if (b.stage == 0 && b.hearts >= 20) { b.stage = FRIEND; g.say("You and ${b.first} are friends."); g.sound(Sfx.CHIME) }
+        if (b.stage == 0 && b.hearts >= 20) { b.stage = FRIEND; g.say("You and ${b.first} are friends."); g.sound(Sfx.HEARTS) }
         if (was < 45 && b.hearts >= 45 && b.stage < SWEET) g.say("Something has changed between you and ${b.first}. You could say so.")
         if (was < 80 && b.hearts >= 80 && b.stage == SWEET) g.say("You've begun to think about rings.")
     }
@@ -168,7 +168,7 @@ class Love(private val g: Game) {
         val d = m.distTo(g.player); if (d > 3f && !(d < 8f && m.attend > 0f)) { m.goalX = g.player.x; m.goalZ = g.player.z; m.goalR = 2.2f; m.hasGoal = true; 
             // the long way round: she comes out from behind something, just out of sight
             if (d > 9f && (m.noWay > 3f || visitT > 16f && (visitT % 12f) < 0.6f)) { m.noWay = 0f; for (k in 0 until 14) { val q = g.camYaw + 3.1416f + (if (k % 2 == 0) k else -k) * 0.17f; val x = g.player.x + cos(q) * 8f; val z = g.player.z + sin(q) * 8f; if (!g.world.ready(floor(x).toInt(), floor(z).toInt()) || !Sense.ground(g.world, x, z)) continue; val y = g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f; if (kotlin.math.abs(y - g.player.y) > 2.5f) continue; m.x = x; m.y = y; m.z = z; m.vx = 0f; m.vz = 0f; m.settle(); break } } }
-        else { visitor = null; visitDay = g.day; m.hasGoal = false; m.attend = 8f; m.yaw = atan2(g.player.z - m.z, g.player.x - m.x); hearts(m, 4); g.sound(Sfx.CHIME, m.x, m.z)
+        else { visitor = null; visitDay = g.day; m.hasGoal = false; m.attend = 8f; m.yaw = atan2(g.player.z - m.z, g.player.x - m.x); hearts(m, 4); g.sound(Sfx.HEARTS, m.x, m.z)
             val f = v.first; g.say(if (v.stage >= SWEET) "$f has come to find you, and takes your hand." else if (v.talked < 0) "$f, who came to town a while ago, has come over to say hello. Tap to talk." else "$f waves, and comes over. Tap to talk.")
             if (v.stage < SWEET) g.tip("visit", "$f would like to get to know you. Tap to talk, and choose Sit with $f a while. Talk each day, give small presents, and go out together. The Family page in the Journal shows how it's going.") }
     }
@@ -185,7 +185,7 @@ class Love(private val g: Game) {
         val used = g.npcs.map { it.name.substringBefore(' ') }; val f = (names - used.toSet()).ifEmpty { names }.random(r); val last = Npcs.name(r).substringAfter(' ')
         val n = Npc("$f $last", Trade.entries.random(r), r.nextInt(1 shl 20), 0, 0, true); n.hutBuilt = true; g.npcs.add(n); g.bump("recruit"); val b = Bond(n.name, n.look); b.since = g.day; bonds += b; b.hearts = 8
         val a = g.camYaw + 0.4f; g.mobs.add(Mob(MobType.SURVIVOR, g.player.x + cos(a) * 5f, g.player.y + 0.3f, g.player.z + sin(a) * 5f).also { it.npc = n; val s = Sense.dry(g.world, it, it.x, it.y, it.z); it.x = s[0]; it.y = s[1]; it.z = s[2]; it.attend = 6f })
-        g.sound(Sfx.CHIME)
+        g.sound(Sfx.HEARTS)
         val h = heart(b)
         return Dialog("Somebody new", say("There's a stranger at the well, filling a flask, and getting most of it on {his} boots.\n\n\"Sorry. Is this yours? The well. The town. All of it?\" {He} looks round, and then at you, a moment longer than people usually do. \"I'm ${n.name}. I was only going to stop for water.\"\n\n{He} hasn't left by evening.\n\n(${b.first} is ${h.title}. Talk to {him} each day, find out what {he} likes, and see what happens. The Journal's Family page keeps track.)".replace("{He}", if (woman) "She" else "He"), b.first, woman),
             listOf("Hello" to { q: Game -> q.dialog = null; q.mobs.firstOrNull { it.npc === n }?.let { _ -> q.love.find(n) } }), 0xFFFFA8B8)
@@ -218,7 +218,7 @@ class Love(private val g: Game) {
         var learn = ""
         if (know != 7) { val k = (0..2).first { know and (1 shl it) == 0 }; b.known = b.known or (1 shl k); learn = when (k) { 0 -> "\n\n(You've learned that ${b.first} loves ${I.name(h.loves[0]).lowercase()}.)"; 1 -> "\n\n(You've learned where ${b.first} would like to be: ${spots[h.spot]}.)"; else -> "\n\n(You've learned what ${b.first} dreams of: ${say(h.dream, b)}.)" } }
         else if (b.hearts > 60 && g.rnd.nextInt(4) == 0) line = "\"I told you what I wanted, once. ${say(h.dream, b).replaceFirstChar { it.uppercase() }}. I still do. I'd just want you in it, now.\""
-        m.attend = 4f; add(b, if (b.stage >= SWEET) 4 else 6); hearts(m, 5); g.sound(Sfx.TALK, m.x, m.z)
+        m.attend = 4f; add(b, if (b.stage >= SWEET) 4 else 6); hearts(m, 5); g.sound(Sfx.HEARTS, m.x, m.z)
         g.dialog = Dialog(b.name, line + learn, listOf("Back" to { q: Game -> q.dialog = null; q.talkTo(m) }, "See you soon" to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     /** 2 loved, 1 liked, 0 politely received, -1 not that. */
@@ -235,7 +235,7 @@ class Love(private val g: Game) {
         val t = when (k) { 2 -> listOf("{n} doesn't say anything at all, for once. {He} turns it over, and over again.\n\n\"How did you know?\"", "\"Oh,\" says {n}. And then, much later, in the middle of something else entirely: \"Oh.\"", "{n} laughs out loud, and looks round for somebody to show, and there's only you, and {he} shows you.").random(g.rnd)
             1 -> listOf("\"For me? Is it a day? It isn't a day. Thank you.\"", "{n} puts it somewhere safe at once, and then takes it out again to look at it.").random(g.rnd)
             else -> "\"That's... thank you. That's very practical.\" {He} means it kindly. {He} does use it." }.replace("{He}", if (she) "She" else "He")
-        m.attend = 4f; hearts(m, 4 + k * 5); g.sound(if (k == 2) Sfx.QUEST else Sfx.CHIME, m.x, m.z); add(b, when (k) { 2 -> 9; 1 -> 5; else -> 2 }); g.bump("love_gift")
+        m.attend = 4f; hearts(m, 4 + k * 5); g.sound(if (k == 2) Sfx.QUEST else Sfx.HEARTS, m.x, m.z); add(b, when (k) { 2 -> 9; 1 -> 5; else -> 2 }); g.bump("love_gift")
         g.dialog = Dialog(f, say(t, b), listOf("You're welcome" to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     private fun hearts(m: Mob, n: Int) { for (k in 0 until n) g.particles.add(Particle(m.x + g.rnd.nextFloat() * 0.8f - 0.4f, m.y + 1.5f + g.rnd.nextFloat() * 0.5f, m.z + g.rnd.nextFloat() * 0.8f - 0.4f, g.rnd.nextFloat() * 0.6f - 0.3f, 0.8f + g.rnd.nextFloat() * 0.6f, g.rnd.nextFloat() * 0.6f - 0.3f, 1.4f, if (k % 2 == 0) 0xFFFF7A9A.toInt() else 0xFFFFC0D0.toInt(), 0.075f, -0.3f, true)) }
@@ -287,7 +287,9 @@ class Love(private val g: Game) {
         g.dialog = Dialog("The question", say("You'd meant to do it somewhere better. You'd meant to do it with cleaner hands. You hold out the ring, and the words go off somewhere without you.\n\n\"Is that,\" says {n}. \"Are you.\"\n\nYou nod. It seems to cover it.\n\n\"Yes,\" says {n}. \"Yes. Obviously yes. Give it here before you drop it.\"\n\n(You're going to be married. ${if (shrine() != null) "When you're both ready, tell {him} it's time for the wedding: it'll be at the Shrine." else "The wedding will be at the Shrine. ${g.townName()} doesn't have one yet: you'll find it in Build."})", b), listOf(say("{He} said yes!", b) to { q: Game -> q.dialog = null }), 0xFFFFA8B8)
     }
     private fun shrine() = g.buildings.firstOrNull { it.plan == Plan.SHRINE && it.done }
-    private var petals = 0f
+    private var petals = 0f; private var party = 0f
+    /** The music plays on for a while after the vows. */
+    val wedding get() = party > 0f
     private fun wedding(n: Npc, b: Bond) {
         val s = shrine() ?: return; val f = g.travel.front(s, 2.2f); val p = g.player; val yaw = atan2(s.cz - f[2], s.cx - f[0]); g.leaveMount(); p.x = f[0]; p.y = f[1]; p.z = f[2]; p.yaw = yaw; g.camYaw = yaw + 0.5f; g.camPitch = -0.15f; var k = 0; while (!p.free(g.world, p.x, p.y, p.z) && k++ < 12) p.y += 1f
         // everyone comes
@@ -295,7 +297,7 @@ class Love(private val g: Game) {
         for (q in g.mobs.toList()) { val o = q.npc ?: continue; if (q.dead || !o.recruited) continue
             if (o === n) { q.x = p.x - d * 1.1f; q.z = p.z + c * 1.1f; q.y = p.y; q.yaw = yaw } else { val row = i / 8; val col = i % 8 - 3.5f; q.x = p.x - c * (3f + row * 1.3f) - d * col * 1.2f; q.z = p.z - d * (3f + row * 1.3f) + c * col * 1.2f; q.y = p.y; q.yaw = yaw; i++ }
             q.y = g.world.surfaceY(floor(q.x).toInt(), floor(q.z).toInt()) + 1f; q.settle(); q.attend = 40f }
-        b.stage = WED; b.wedDay = g.day; b.hearts = 100; petals = 14f; g.sound(Sfx.LEVEL); g.gainXp(100); g.bump("wed"); g.saveRequested = true; b.morning = g.day
+        b.stage = WED; b.wedDay = g.day; b.hearts = 100; petals = 14f; party = 100f; for (i in 0..5) g.score.later(i * 1.3f, Sfx.BELL, 1f + (i % 3) * 0.12f, 0.7f); g.score.later(1f, Sfx.CHEER, 1f, 0.8f); g.gainXp(100); g.bump("wed"); g.saveRequested = true; b.morning = g.day
         g.give(I.HONEYCAKE, 6); g.give(I.BOUQUET, 1); val h = heart(b)
         g.reading = say("THE WEDDING OF YOU AND ${b.first.uppercase()}\n\nIt's the whole town, and then some people nobody knows, who turn out to have heard there was cake.\n\nSomebody has hung lanterns. Somebody else has hung them again, higher. The mystic ties a thread around your two wrists, loosely, the way you'd tie a boat you trusted.\n\n${h.vow}\n\nYou say yours. It's shorter than you planned. It's enough.\n\nThe thread doesn't break when you let go. It just isn't a thing you can see any more.\n\nThere's dancing. There's a speech that goes on too long, and a dog, and an argument about whether the sun is coming up or going down. It's coming up.\n\n({n} is your ${if (sheIs(b)) "wife" else "husband"} now. ${if (home() == null) "Build a Family House, and it's where you'll live. " else ""}{n} can come with you anywhere without taking up a place in your party, and will have something for you each morning. When you'd both like children, talk to {him}.)", b)
     }
@@ -324,7 +326,7 @@ class Love(private val g: Game) {
     }
     private fun name(k: Kid): Dialog {
         val used = kids.map { it.first }; val l = (if (k.girl) girls else boys).filter { it !in used }.shuffled(Random(k.npc.look)).take(6); val she = k.girl; val f = spouse?.first ?: "Everyone"
-        val opts = l.map { nm -> nm to { q: Game -> q.dialog = null; naming = null; val n = Npc(nm, k.npc.trade, k.npc.look, 0, 0, true); n.hutBuilt = true; val c = Kid(n, k.girl, k.born, k.taken); kids += c; q.sound(Sfx.LEVEL); q.gainXp(40); q.bump("children"); q.saveRequested = true; q.say("Welcome home, $nm.") } }
+        val opts = l.map { nm -> nm to { q: Game -> q.dialog = null; naming = null; val n = Npc(nm, k.npc.trade, k.npc.look, 0, 0, true); n.hutBuilt = true; val c = Kid(n, k.girl, k.born, k.taken); kids += c; q.sound(Sfx.LEVEL); q.score.later(2.4f, Sfx.BABY); q.gainXp(40); q.bump("children"); q.saveRequested = true; q.say("Welcome home, $nm.") } }
         return Dialog(if (k.taken) "A knock at the door" else "The cradle", say(if (k.taken) "It's very late, and it's hardly a knock at all. There's a ${if (she) "girl" else "boy"} on the step, with a bundle, and a look of having practiced something to say and lost it on the way.\n\n\"There was a light,\" {he} says.\n\n\"Yes,\" says {n}, and holds the door wider. \"It's yours.\"\n\n{He} never had a name that anybody used.".replace("{He}", if (she) "She" else "He").replace("{n}", f)
             else "You're both asleep when it happens, naturally, after three days of looking.\n\nWhat wakes you is a small, furious, entirely new noise. The blanket's moving. There's a hand. It's the size of a coin, and it has hold of the end of the thread, and it does not mean to let go.\n\n\"Oh,\" says {n}. \"It's a ${if (she) "girl" else "boy"}. Oh, hello. Hello. We've been waiting for you.\"".replace("{n}", f), f, she) + "\n\nWhat will you call ${if (she) "her" else "him"}?", opts, 0xFFFFC8A0, must = true)
     }
@@ -355,6 +357,7 @@ class Love(private val g: Game) {
     fun step(dt: Float) {
         dating(dt); if (g.day != morn) { if (morn >= 0 || taste in 1..3) look(); morn = g.day }
         glow -= dt; if (glow <= 0f && closest.isNotEmpty()) { glow = 1.1f; for (m in g.mobs) if (m.type == MobType.SURVIVOR && !m.dead && close(m.npc) && m.distTo(g.player) < 26f) g.particles.add(Particle(m.x, m.y + 2.25f, m.z, 0f, 0.35f, 0f, 1.1f, 0xFFFF7A9A.toInt(), 0.085f, 0f, true)) }
+        if (party > 0f) party -= dt
         if (petals > 0f) { petals -= dt; if (g.rnd.nextFloat() < dt * 30f) g.particles.add(Particle(g.player.x + g.rnd.nextFloat() * 10 - 5, g.player.y + 5f, g.player.z + g.rnd.nextFloat() * 10 - 5, g.rnd.nextFloat() - 0.5f, -0.6f, g.rnd.nextFloat() - 0.5f, 4f, if (g.rnd.nextBoolean()) 0xFFF2B4CC.toInt() else 0xFFFFF0F4.toInt(), 0.08f, 0.5f)) }
         tick -= dt; if (tick > 0f) return; tick = 0.6f; gather(); seeking()
         if (!g.hasHome || g.deep.active || g.underground) return
@@ -378,10 +381,10 @@ class Love(private val g: Game) {
         val s = stage(k); val she = k.girl; val opts = ArrayList<Pair<String, (Game) -> Unit>>(); m.attend = 4f
         val lines = if (s == 1) listOf("\"I found a rock. It's the best one. You can hold it, but only for a bit.\"", "\"Did you know that if you spin round the whole world falls over? I've checked.\"", "\"I'm not muddy. This is what color I am now.\"", "\"When I'm big I'm going to have a skimmer, and a goose, and the goose will drive.\"", "\"Why is the sky up there? Who put it? Did they use a ladder?\"")
             else listOf("\"I can do it myself. I'm nearly done doing it myself. Could you hold this?\"", "\"I went as far as the last fence today. And a bit past. I'm only telling you because I came back.\"", "\"Everyone says I've got your walk. I don't know what's wrong with my walk.\"", "\"Do you ever think about the stars, and then get a sort of falling-up feeling? No? Fine. Me neither.\"")
-        opts += (if (k.played == g.day) "(You've played today)" else if (s == 1) "Play a game" else "Spend an hour together") to { q: Game -> if (k.played != q.day) { k.played = q.day; k.fond = min(100, k.fond + 6); hearts(m, 8); q.sound(Sfx.CHIME, m.x, m.z); q.gainXp(4)
+        opts += (if (k.played == g.day) "(You've played today)" else if (s == 1) "Play a game" else "Spend an hour together") to { q: Game -> if (k.played != q.day) { k.played = q.day; k.fond = min(100, k.fond + 6); hearts(m, 8); q.sound(Sfx.GIGGLE, m.x, m.z); q.gainXp(4)
             q.dialog = Dialog(k.first, say((if (s == 1) listOf("You're a monster. Then you're a horse. Then you're a different monster, who is friends with the first one. {n} is very strict about the rules, and changes them every minute.", "Hide and seek. {n} hides in the same place every time, and you look everywhere else first.", "You build a tower out of kindling. {n} knocks it down. This, it turns out, was the game.") else listOf("You walk out along the wall and back, not talking about much. At the end {n} says, \"That was good,\" and goes in before you can answer.", "You show {him} how to sharpen a blade. {He} shows you three things you've been doing wrong with your boots.".replace("{He}", if (she) "She" else "He"))).random(q.rnd), k.first, she), listOf("Again tomorrow" to { z: Game -> z.dialog = null; keepsake(k) }), 0xFFFFC8A0) } }
         val treat = listOf(I.TOY, I.HONEYCAKE, I.BREAD, I.DUSKBERRY).firstOrNull { g.inv.count(it) > 0 }
-        if (treat != null) opts += (if (k.fed == g.day) "(${if (she) "She" else "He"}'s had a treat today)" else "Give ${if (she) "her" else "him"} ${g.towns.article(I.name(treat).lowercase())}") to { q: Game -> if (k.fed != q.day && q.inv.remove(treat, 1)) { k.fed = q.day; k.fond = min(100, k.fond + (if (treat == I.TOY) 14 else 5)); hearts(m, 10); q.sound(Sfx.CHIME, m.x, m.z); q.dialog = Dialog(k.first, say(if (treat == I.TOY) "{n} doesn't say thank you. {He} holds it against {his} chest with both arms, and walks away very carefully, as if it might be asked for back.".replace("{He}", if (she) "She" else "He") else "It's gone before you've finished handing it over.\n\n\"What?\" says {n}, with {his} mouth full.", k.first, she), listOf("Off you go" to { z: Game -> z.dialog = null }), 0xFFFFC8A0) } }
+        if (treat != null) opts += (if (k.fed == g.day) "(${if (she) "She" else "He"}'s had a treat today)" else "Give ${if (she) "her" else "him"} ${g.towns.article(I.name(treat).lowercase())}") to { q: Game -> if (k.fed != q.day && q.inv.remove(treat, 1)) { k.fed = q.day; k.fond = min(100, k.fond + (if (treat == I.TOY) 14 else 5)); hearts(m, 10); q.sound(Sfx.GIGGLE, m.x, m.z); q.dialog = Dialog(k.first, say(if (treat == I.TOY) "{n} doesn't say thank you. {He} holds it against {his} chest with both arms, and walks away very carefully, as if it might be asked for back.".replace("{He}", if (she) "She" else "He") else "It's gone before you've finished handing it over.\n\n\"What?\" says {n}, with {his} mouth full.", k.first, she), listOf("Off you go" to { z: Game -> z.dialog = null }), 0xFFFFC8A0) } }
         opts += "Be good" to { q: Game -> q.dialog = null }
         g.dialog = Dialog("${k.first}, ${stageName[s]}", lines[Math.floorMod(g.day + k.npc.look, lines.size)] + "\n\n(${many(age(k), "day")} old. " + (if (s == 1) "In ${many(max(1, CHILD - age(k)), "day")} ${if (she) "she" else "he"}'ll be nearly grown." else "In ${many(max(1, YOUTH - age(k)), "day")} ${if (she) "she" else "he"}'ll be grown.") + (if (k.lessons > 0) " ${many(k.lessons, "morning")} at school." else if (g.buildings.none { it.plan == Plan.SCHOOL }) " There's no school here yet." else "") + ")", opts, 0xFFFFC8A0)
     }

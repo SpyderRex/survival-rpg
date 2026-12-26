@@ -58,7 +58,7 @@ class Events(private val g: Game) {
             return
         }
         if (stage == 0) { ravenT += 0.5f
-            if (raven == null && !g.underground && !g.dead) { val a = g.rnd.nextFloat() * 6.283f; g.mobs.add(Mob(MobType.RAVEN, g.player.x + cos(a) * 14f, g.player.y + 9f, g.player.z + sin(a) * 14f).also { it.npc = Npc("A raven", Trade.FORAGER, 0, 0, 0) }); g.sound(Sfx.HOLLOW, pitch = 2f); g.say("A raven circles down with a letter in its beak."); g.tip("raven", "A raven has a letter for you: news of something in the wild worth finding. Tap the raven (or Use when it's close) to read it.") }
+            if (raven == null && !g.underground && !g.dead) { val a = g.rnd.nextFloat() * 6.283f; g.mobs.add(Mob(MobType.RAVEN, g.player.x + cos(a) * 14f, g.player.y + 9f, g.player.z + sin(a) * 14f).also { it.npc = Npc("A raven", Trade.FORAGER, 0, 0, 0) }); g.sound(Sfx.CROW); g.sound(Sfx.WINGS); g.say("A raven circles down with a letter in its beak."); g.tip("raven", "A raven has a letter for you: news of something in the wild worth finding. Tap the raven (or Use when it's close) to read it.") }
             if (ravenT > 75f) { accept(false); g.say("The raven drops its letter at your feet: ${title()}.") }
             return
         }

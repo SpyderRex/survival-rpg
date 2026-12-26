@@ -89,6 +89,7 @@ class Wild(private val g: Game) {
         if (m.type == MobType.STRIDER) return g.ride(m)
         if (inHand && canTreat(m)) { treat(m); return true }
         m.sitting = !m.sitting; m.hasGoal = false; m.noWay = 0f
+        g.score.say(m)
         g.say(if (m.sitting) "${m.petName} sits and stays here." else "${m.petName} gets up to follow you.")
         g.pop(m.x, m.y + 1f, m.z, if (m.sitting) "stay" else "follow", 0xFFE8E0C8.toInt())
         return true
@@ -120,7 +121,7 @@ class Wild(private val g: Game) {
             g.pop(m.x, m.y + m.height + 0.5f, m.z, hearts(n, 3), 0xFFFF9AB8.toInt()); love(m, 2)
             g.say("$r eats from your hand, and stays. ${hearts(n, 3)} It trusts you a little more. Feed it again."); return true
         }
-        adopt(m, newName()); g.sound(Sfx.CHIME, m.x, m.z); love(m, 10); g.bump("tame"); g.gainXp(5)
+        adopt(m, newName()); g.sound(Sfx.HEARTS, m.x, m.z); love(m, 10); g.bump("tame"); g.gainXp(5)
         when (m.type) {
             MobType.STRIDER -> g.say("The Strider lowers its neck and lets you touch its crest. You name it ${m.petName}. Tap it to ride.")
             MobType.CAT -> g.say("The cat curls around your legs. You name her ${m.petName}. Cats purr and heal you a little when you rest near them, and hiss when danger comes.")

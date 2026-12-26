@@ -89,7 +89,7 @@ class Kin(private val g: Game) {
             "\"If you go really fast on the train, do you get there before you left?\"", "\"I know a secret. There's a frog in the well. He's called Gerald.\"", "\"When it's dark I'm not scared. I'm just awake.\"", "\"Can I hold the sword? Can I hold it if you hold it too?\"")[r]
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         opts += "Ask me a riddle, then" to { q: Game -> q.wits.fromChild(c.first) }
-        if (g.inv.count(I.TOY) > 0) opts += "Here, have a wooden goose" to { q: Game -> if (q.inv.remove(I.TOY, 1)) { q.dialog = Dialog(c.first, "${c.first} holds it very carefully, in both hands, and walks away without a word. From round the corner there's a shriek of joy, and then honking.", listOf("Heh" to { z: Game -> z.dialog = null }), 0xFFFFC890); q.gainXp(4); q.sound(Sfx.CHIME) } }
+        if (g.inv.count(I.TOY) > 0) opts += "Here, have a wooden goose" to { q: Game -> if (q.inv.remove(I.TOY, 1)) { q.dialog = Dialog(c.first, "${c.first} holds it very carefully, in both hands, and walks away without a word. From round the corner there's a shriek of joy, and then honking.", listOf("Heh" to { z: Game -> z.dialog = null }), 0xFFFFC890); q.gainXp(4); q.sound(Sfx.GIGGLE) } }
         opts += "Off you go" to { q: Game -> q.dialog = null }
         g.dialog = Dialog("${c.first}, ${if (g.day - c.born < HELP) "a child" else "nearly grown"} of ${g.townName()}", say + (if (folks != null) "\n\n(${folks.first} and ${folks.mate?.first ?: "nobody"}'s ${if (c.girl) "girl" else "boy"}, ${g.love.many(g.day - c.born, "day")} old.)" else ""), opts, 0xFFFFC890)
     }

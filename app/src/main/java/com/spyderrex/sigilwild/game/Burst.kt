@@ -68,7 +68,7 @@ class Burst(private val g: Game) {
             show = a; showT = 0f
             val d = if (a == Aspect.STAG) -7f else 2.6f
             sx = g.player.x + cos(g.player.yaw) * d; sz = g.player.z + sin(g.player.yaw) * d; sy = g.player.y; syaw = g.player.yaw
-            g.sound(Sfx.ROAR, pitch = 0.6f); g.sound(Sfx.QUEST)
+            g.sound(Sfx.ROAR_BIG, pitch = 1.1f); g.sound(Sfx.WARP, pitch = 1.3f)
             g.pop(g.player.x, g.player.y + 2.6f, g.player.z, a.move, a.color.toInt())
             g.say("${a.title} answers. ${a.move}!")
             return
@@ -81,7 +81,7 @@ class Burst(private val g: Game) {
                 name = "Earthbreaker"
                 for (m in foes(7.5f)) { wound(m, g.gs.damage * 4.5f + g.level * 2, 0xFFFFB050); m.attackCd = 2.5f; m.slowT = 3f; m.vy = 7f }
                 for (k in 0 until 60) { val an = k * 0.105f; g.particles.add(Particle(g.player.x, g.player.y + 0.2f, g.player.z, cos(an) * 11f, 2.5f, sin(an) * 11f, 0.7f, 0xFFC8A070.toInt(), 0.13f)) }
-                g.sound(Sfx.BREAK, pitch = 0.4f)
+                g.sound(Sfx.EXPLODE, pitch = 0.8f)
             }
             else -> {
                 stars = g.gs.wclass == WClass.WAND; name = if (stars) "Starfall" else "Rain of Arrows"
@@ -121,7 +121,7 @@ class Burst(private val g: Game) {
         if (a == Aspect.STAG) { sx += cos(syaw) * 13f * dt; sz += sin(syaw) * 13f * dt; for (k in 0 until 3) g.particles.add(Particle(sx + g.rnd.nextFloat() * 2 - 1, sy + g.rnd.nextFloat() * 3, sz + g.rnd.nextFloat() * 2 - 1, 0f, 1f, 0f, 0.7f, 0xFFFFE8A0.toInt(), 0.13f, 0f, true))
             for (m in foes(30f)) if (m.hurt <= 0f && g.dist2(m.x, m.z, sx, sz) < 16f) { wound(m, g.gs.damage * 4f + g.level * 4, a.color); m.burned = 4f } }
         if (!fired && showT > 0.9f && a != Aspect.STAG) {
-            fired = true; g.flash = max(g.flash, 0.6f); g.sound(Sfx.BREAK, pitch = 0.35f)
+            fired = true; g.flash = max(g.flash, 0.6f); g.sound(Sfx.BOOM)
             for (k in 0 until 70) { val an = k * 0.09f; g.particles.add(Particle(sx, sy + 0.2f, sz, cos(an) * 12f, 3f, sin(an) * 12f, 0.8f, a.color.toInt(), 0.14f, 4f, true)) }
             when (a) {
                 Aspect.KING -> for (m in foes(11f)) { wound(m, g.gs.damage * 6f + g.level * 6, a.color); m.attackCd = 2.5f; m.vy = 8f }

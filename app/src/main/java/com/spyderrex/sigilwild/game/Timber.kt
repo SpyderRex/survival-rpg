@@ -120,7 +120,7 @@ class Timber(private val g: Game) {
         val cr = if (leaves.size <= 64) leaves else leaves.filterIndexed { i, _ -> i * 64 / leaves.size != (i - 1) * 64 / leaves.size || i == 0 }
         fun turn(l: IntArray): IntArray { val ox = l[0] - x; val oz = l[2] - z; return intArrayOf(ox * dx + oz * dz, l[1] - low, -ox * dz + oz * dx, l[3]) }
         falling += Falling(x + 0.5f, low.toFloat(), z + 0.5f, k * (PI / 2).toFloat(), logs.map(::turn).toTypedArray(), cr.map(::turn).toTypedArray(), if (logs.isEmpty()) -1f else max(0.5f, stop), tall)
-        if (logs.isNotEmpty()) { g.sound(Sfx.BREAK, x + 0.5f, z + 0.5f, 0.55f); if (!keep) g.tip("timber", "Timber! Cut through a trunk anywhere and the whole tree comes down, away from you, whatever kind it is. Walk along it to gather the logs.") }
+        if (logs.isNotEmpty()) { g.sound(Sfx.TIMBER, x + 0.5f, z + 0.5f); if (!keep) g.tip("timber", "Timber! Cut through a trunk anywhere and the whole tree comes down, away from you, whatever kind it is. Walk along it to gather the logs.") }
         if (keep) kept += falling.last()
         real[falling.last()] = logs to leaves
     }
@@ -163,12 +163,12 @@ class Timber(private val g: Game) {
         val near = sqrt(g.dist2(f.x, f.z, g.player.x, g.player.z))
         if (g.particles.size < 500) repeat(min(46, f.crown.size)) { leaf(f, 1.8f) }
         if (logs.isNotEmpty()) {
-            g.sound(Sfx.BREAK, f.x + dx * f.tall * 0.6f, f.z + dz * f.tall * 0.6f, 0.42f); g.sound(Sfx.BLOCK, f.x, f.z, 0.5f)
+            g.sound(Sfx.TREEFALL, f.x + dx * f.tall * 0.6f, f.z + dz * f.tall * 0.6f, 0.9f); g.sound(Sfx.RUSTLE, f.x, f.z, 0.8f)
             for (k in 0 until min(14, f.logs.size * 2)) { val l = f.logs[k % f.logs.size]; val p = at(f, l); g.particles.add(Particle(p[0], p[1], p[2], g.rnd.nextFloat() * 3 - 1.5f, 1f + g.rnd.nextFloat() * 2, g.rnd.nextFloat() * 3 - 1.5f, 0.7f, 0xFFB8A88A.toInt(), 0.09f, 5f)) }
             // whatever was under it and ought to have known better
             for (m in g.mobs) { if (!m.type.hostile || m.dead) continue; val ex = m.x - f.x; val ez = m.z - f.z; val u = ex * dx + ez * dz; val v = abs(-ex * dz + ez * dx); if (u in 0.5f..f.tall + 1.5f && v < 1.3f && abs(m.y - f.y) < 3f) { val k = (8 + f.tall * 2).toInt(); m.hp -= k; m.hurt = 0.3f; g.pop(m.x, m.y + m.height + 0.2f, m.z, "$k timber!", 0xFFFFC070.toInt()); if (m.hp <= 0) g.kill(m) } }
             if (near < 14f) g.shake = max(g.shake, 0.35f)
-        } else g.sound(Sfx.BLOCK, f.x, f.z, 1.5f)
+        } else g.sound(Sfx.RUSTLE, f.x, f.z)
         if (kept.remove(f)) return
         spill(f.x, f.y, f.z, dx, dz, logs, leaves)
     }

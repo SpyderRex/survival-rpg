@@ -111,7 +111,7 @@ class Wits(private val g: Game) {
     }
     private fun judge(t: Int, lv: Int, q: Question, i: Int) {
         asked[t]++; val ok = i == q.right
-        if (ok) { right[t]++; run++; best = max(best, run); val p = prize(lv, run) * (if (daily) 3 else 1); won += p; g.give(I.SILVER, p); earn(2 + lv); g.sound(Sfx.CHIME, pitch = 1f + min(12, run) * 0.05f) } else { run = 0; if (!daily) candles--; g.sound(Sfx.HURT, pitch = 1.4f) }
+        if (ok) { right[t]++; run++; best = max(best, run); val p = prize(lv, run) * (if (daily) 3 else 1); won += p; g.give(I.SILVER, p); earn(2 + lv); g.sound(Sfx.CHIME, pitch = 1f + min(12, run) * 0.05f) } else { run = 0; if (!daily) candles--; g.sound(Sfx.NO) }
         val say = if (ok) listOf("\"Yes.\"", "\"Just so.\"", "\"Quick. I like quick.\"", "\"Hm! Yes.\"", "\"That's the one.\"").random(g.rnd) else "\"No. ${listOf("Good, though.", "I'd have liked it to be.", "Everybody says that.", "Not even on a holiday.").random(g.rnd)}\"\n\nIt's ${soft(q.answers[q.right])}."
         val more = if (daily) left > 0 else candles > 0
         g.dialog = Dialog(if (ok) "Right" else "Not that", say + (if (q.why.isNotEmpty()) "\n\n${q.why}" else ""), if (more) listOf("Next question" to { _: Game -> next() }, "Enough for now" to { _: Game -> finish() }) else listOf("And that's that" to { _: Game -> finish() }), if (ok) 0xFF9AE08A else 0xFFFF9A8A)
@@ -124,7 +124,7 @@ class Wits(private val g: Game) {
     fun fromChild(name: String) = one(name, 0xFFFFC890, if (g.rnd.nextFloat() < 0.7f) 6 else 0, "This one's REALLY hard.", 1) { g.gainXp(3); g.give(I.DUSKBERRY, 2) }
     private fun one(name: String, color: Long, t: Int, lead: String, lv: Int = tier(), prize: () -> Unit) {
         val q = make(t, lv)
-        g.dialog = Dialog(name, "\"$lead\"\n\n${q.ask}", q.answers.mapIndexed { i, s -> s to { _: Game -> asked[t]++; val ok = i == q.right; if (ok) { right[t]++; earn(2); g.sound(Sfx.CHIME); prize() } else g.sound(Sfx.HURT, pitch = 1.4f)
+        g.dialog = Dialog(name, "\"$lead\"\n\n${q.ask}", q.answers.mapIndexed { i, s -> s to { _: Game -> asked[t]++; val ok = i == q.right; if (ok) { right[t]++; earn(2); g.sound(Sfx.CHIME); prize() } else g.sound(Sfx.NO)
             g.dialog = Dialog(name, (if (ok) "\"${listOf("How did you KNOW that?", "Oh, you've heard it.", "Yes! I'll have to find a better one.").random(g.rnd)}\"" else "\"Ha! No. It's ${soft(q.answers[q.right])}.\"") + (if (q.why.isNotEmpty()) "\n\n${q.why}" else ""), listOf("Good one" to { z: Game -> z.dialog = null }), color) } } + ("I give up" to { z: Game -> z.dialog = Dialog(name, "\"It's ${soft(q.answers[q.right])}!\"", listOf("Of course it is" to { y: Game -> y.dialog = null }), color) }), color)
     }
 
@@ -134,8 +134,8 @@ class Wits(private val g: Game) {
     fun open(k: Int, tier: Int, at: Long) { kind = k; where = at; hints = 0; paid = false; board = Board.make(k, tier, Random(g.rnd.nextInt())) }
     val hintCost get() = if (hints == 0) 0 else 4 * hints
     fun hint() { val b = board ?: return; if (b.solved || b.lost) return; val c = hintCost; if (c > 0 && g.craftHave(I.SILVER) < c) { g.say("Another hint is $c silver."); return }; if (b.hint()) { if (c > 0) g.takeForCraft(I.SILVER, c); hints++; g.sound(Sfx.CHIME, pitch = 0.8f); check() } }
-    fun tap(i: Int) { val b = board ?: return; b.tap(i); g.sound(Sfx.BLOCK, pitch = 1.3f); check() }
-    fun press(i: Int) { val b = board ?: return; b.press(i); g.sound(Sfx.BLOCK, pitch = 1.1f); check() }
+    fun tap(i: Int) { val b = board ?: return; b.tap(i); g.sound(Sfx.CLICK); check() }
+    fun press(i: Int) { val b = board ?: return; b.press(i); g.sound(Sfx.CLICK); check() }
     private fun check() {
         val b = board ?: return; if (!b.solved || paid) return; paid = true; right[8]++; g.sound(Sfx.LEVEL); g.bump("puzzles")
         val k = max(1, 3 - hints); val s = (6 + b.tier * 5) * k / (if (where == HALL) 2 else 1); g.give(I.SILVER, s); earn(k * (2 + b.tier)); g.gainXp(4 + b.tier * 2)

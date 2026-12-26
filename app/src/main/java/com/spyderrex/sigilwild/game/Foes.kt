@@ -32,7 +32,7 @@ class Foes(private val g: Game) {
     private fun quake(m: Mob, rad: Float, dmg: Float): Int {
         for (o in g.mobs) if (o.side == 1 && !o.dead && g.dist2(o.x, o.z, m.x, m.z) < rad * rad) { g.realms.wound(o, (dmg * 0.8f).toInt()); o.vx += (o.x - m.x) * 1.5f; o.vz += (o.z - m.z) * 1.5f; o.vy = 5f }
         for (k in 0 until 36) { val a = k * 0.1745f; g.particles.add(Particle(m.x + cos(a) * rad * 0.4f, m.y + 0.2f, m.z + sin(a) * rad * 0.4f, cos(a) * rad * 1.3f, 1.4f, sin(a) * rad * 1.3f, 0.55f, 0xFFC8B8A0.toInt(), 0.13f)) }
-        g.sound(Sfx.BREAK, m.x, m.z, 0.45f); if (m.distTo(g.player) < 26f) g.shake = max(g.shake, 0.4f)
+        g.sound(Sfx.THUD, m.x, m.z, 0.7f); g.sound(Sfx.STONES, m.x, m.z, 0.8f); if (m.distTo(g.player) < 26f) g.shake = max(g.shake, 0.4f)
         return if (g.dist2(g.player.x, g.player.z, m.x, m.z) < rad * rad && abs(g.player.y - m.y) < 4f && g.dodgeT <= 0f) { g.player.vy = max(g.player.vy, 5f); dmg.toInt() } else 0
     }
     /** Trees that were in the way. */
@@ -64,7 +64,7 @@ class Foes(private val g: Game) {
         if (m.dashT > 0f) { m.dashT -= dt
             if (m.act == 2) { val v = m.leap / 0.95f; m.x += cos(m.dashA) * v * dt; m.z += sin(m.dashA) * v * dt; val k = 1f - m.dashT / 0.95f; m.y = ground(m.x, m.z) + sin(k * PI.toFloat()) * 5f; if (m.dashT <= 0f) { m.y = ground(m.x, m.z); return quake(m, 4.2f, m.damage * 1.2f) }; return 0 }
             val v = 15f * hot; val nx = m.x + cos(m.dashA) * v * dt; val nz = m.z + sin(m.dashA) * v * dt; m.yaw = m.dashA
-            if (wallAhead(nx + cos(m.dashA) * m.halfW, nz + sin(m.dashA) * m.halfW, m.y)) { m.dashT = 0f; m.stun = 4.5f; g.shake = max(g.shake, 0.5f); g.sound(Sfx.BREAK, m.x, m.z, 0.4f); g.pop(m.x, m.y + m.height + 0.4f, m.z, "Stuck fast!", 0xFFFFE070.toInt()); return 0 }
+            if (wallAhead(nx + cos(m.dashA) * m.halfW, nz + sin(m.dashA) * m.halfW, m.y)) { m.dashT = 0f; m.stun = 4.5f; g.shake = max(g.shake, 0.5f); g.sound(Sfx.THUD, m.x, m.z, 0.6f); g.sound(Sfx.STONES, m.x, m.z, 0.9f); g.pop(m.x, m.y + m.height + 0.4f, m.z, "Stuck fast!", 0xFFFFE070.toInt()); return 0 }
             m.x = nx; m.z = nz; m.walkPhase += dt * 16f; trample(m, 2); puff(m.x, m.y + 0.2f, m.z, 1, 0xFFC8B8A0.toInt(), 3f); settle(m, dt)
             if (m.attackCd <= 0f && m.distTo(g.player) < m.halfW + 1.3f && g.dodgeT <= 0f) { m.attackCd = 1.4f; g.player.vx += cos(m.dashA) * 14f; g.player.vz += sin(m.dashA) * 14f; g.player.vy = 6f; hit = (m.damage * 1.4f).toInt() }
             for (o in g.mobs) if (o.side == 1 && !o.dead && o.allyCd <= 0f && g.dist2(o.x, o.z, m.x, m.z) < (m.halfW + 1f).let { it * it }) { g.realms.wound(o, m.damage); o.vy = 6f; o.allyCd = 0.6f }
@@ -83,7 +83,7 @@ class Foes(private val g: Game) {
         }
         val v = m.type.speed * (if (m.slowT > 0f) 0.6f else 1f) * hot
         if (d > reach) { val nx = m.x + cos(m.yaw) * v * dt; val nz = m.z + sin(m.yaw) * v * dt; if (!wallAhead(nx + cos(m.yaw) * m.halfW, nz + sin(m.yaw) * m.halfW, m.y)) { m.x = nx; m.z = nz } else for (o in if (m.id % 2 == 0) floatArrayOf(1.2f, -1.2f, 2.2f, -2.2f) else floatArrayOf(-1.2f, 1.2f, -2.2f, 2.2f)) { val a = m.yaw + o; val ax = m.x + cos(a) * v * dt; val az = m.z + sin(a) * v * dt; if (!wallAhead(ax + cos(a) * m.halfW, az + sin(a) * m.halfW, m.y)) { m.x = ax; m.z = az; break } }
-            val was = (m.walkPhase / PI.toFloat()).toInt(); m.walkPhase += dt * v * 0.9f; if (m.type == MobType.COLOSSUS && (m.walkPhase / PI.toFloat()).toInt() != was) { g.sound(Sfx.BLOCK, m.x, m.z, 0.4f); if (m.distTo(g.player) < 20f) g.shake = max(g.shake, 0.14f); puff(m.x, m.y + 0.2f, m.z, 5, 0xFFC8B8A0.toInt(), 3f) }; trample(m, if (m.type == MobType.COLOSSUS) 2 else 1) }
+            val was = (m.walkPhase / PI.toFloat()).toInt(); m.walkPhase += dt * v * 0.9f; if (m.type == MobType.COLOSSUS && (m.walkPhase / PI.toFloat()).toInt() != was) { g.sound(Sfx.STOMP, m.x, m.z, 0.6f); if (m.distTo(g.player) < 20f) g.shake = max(g.shake, 0.14f); puff(m.x, m.y + 0.2f, m.z, 5, 0xFFC8B8A0.toInt(), 3f) }; trample(m, if (m.type == MobType.COLOSSUS) 2 else 1) }
         else if (m.attackCd <= 0f) { m.attackCd = 1.5f; m.attackAnim = 1f; if (t === g.player) { if (g.dodgeT <= 0f && abs(g.player.y - m.y) < m.height) hit = m.damage } else (t as? Mob)?.let { g.realms.wound(it, m.damage) } }
         settle(m, dt); return hit
     }
@@ -91,7 +91,7 @@ class Foes(private val g: Game) {
     private fun settle(m: Mob, dt: Float) { val h = ground(m.x, m.z); m.y += (h - m.y) * (dt * 7f).coerceAtMost(1f); m.onGround = true; m.vx = 0f; m.vz = 0f; m.vy = 0f }
     private fun rock(m: Mob, t: Body, d: Float) { val sy = m.y + m.height * 0.85f; val tm = d / 17f; g.projectiles.add(Projectile(m.x, sy, m.z, (t.x - m.x) / tm, (t.y + 0.8f - sy) / tm + 4.5f * tm, (t.z - m.z) / tm, m.damage, 0xFF8A8478, arrow = true, gravity = 9f, hostile = true, by = "a boulder").also { it.big = true }); g.sound(Sfx.SWING, m.x, m.z, 0.4f) }
     private fun bolt(m: Mob, t: Body, v: Float, dmg: Int, col: Long, by: String, wild: Float) { val sy = m.y + m.height * 0.7f; val dx = t.x - m.x; val dy = t.y + 1f - sy; val dz = t.z - m.z; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.1f); val a = atan2(dz, dx) + (r.nextFloat() - 0.5f) * wild * 2; val h = sqrt(dx * dx + dz * dz)
-        g.projectiles.add(Projectile(m.x + cos(a) * m.halfW, sy, m.z + sin(a) * m.halfW, cos(a) * h / l * v, dy / l * v, sin(a) * h / l * v, max(3, dmg), col, gravity = 0f, hostile = true, by = by)); g.sound(Sfx.BOLT, m.x, m.z, 1.2f) }
+        g.projectiles.add(Projectile(m.x + cos(a) * m.halfW, sy, m.z + sin(a) * m.halfW, cos(a) * h / l * v, dy / l * v, sin(a) * h / l * v, max(3, dmg), col, gravity = 0f, hostile = true, by = by)); g.sound(Sfx.FIRE, m.x, m.z, 0.9f) }
     private fun brood(m: Mob, t: MobType, n: Int) { if (g.mobs.count { it.type == t && !it.dead } > 7) return; repeat(n) { val a = r.nextFloat() * 6.283f; val x = m.x + cos(a) * (m.halfW + 1.5f); val z = m.z + sin(a) * (m.halfW + 1.5f); g.mobs.add(Mob(t, x, ground(x, z) + 0.3f, z, m.level / 2).also { it.aggro = true; it.side = m.side }) } }
 
     // ------------------------------------------------------------------ on the wing
@@ -136,10 +136,10 @@ class Foes(private val g: Game) {
                 if (m.tele > 0f) { m.tele -= dt; m.vx = 0f; m.vz = 0f; m.yaw = atan2(p.z - m.z, p.x - m.x); if (m.tele <= 0f) { m.dashT = 0.85f; m.dashA = m.yaw; g.sound(Sfx.ROAR, m.x, m.z, 1.5f) }; return }
                 if (m.dashT > 0f) { m.dashT -= dt; val ox = m.x; val oz = m.z; m.vx = cos(m.dashA) * 15f; m.vz = sin(m.dashA) * 15f; m.yaw = m.dashA; val b = m.move(g.world, dt)
                     if (m.attackCd <= 0f && d < m.halfW + 1.2f && g.dodgeT <= 0f) { m.attackCd = 1.3f; g.hurt((m.damage * 1.3f), m.title, true); p.vx += cos(m.dashA) * 11f; p.vz += sin(m.dashA) * 11f; p.vy = 5f; m.dashT = 0f }
-                    else if (b && g.dist2(ox, oz, m.x, m.z) < 0.01f) { m.dashT = 0f; m.stun = 2.8f; g.pop(m.x, m.y + m.height + 0.3f, m.z, "Dazed!", 0xFFFFE070.toInt()); g.sound(Sfx.BLOCK, m.x, m.z, 0.5f) }; return }
+                    else if (b && g.dist2(ox, oz, m.x, m.z) < 0.01f) { m.dashT = 0f; m.stun = 2.8f; g.pop(m.x, m.y + m.height + 0.3f, m.z, "Dazed!", 0xFFFFE070.toInt()); g.sound(Sfx.THUD, m.x, m.z, 0.9f) }; return }
                 m.skillA -= dt; if (m.aggro && m.skillA <= 0f && d in 4.5f..14f && m.onGround) { m.skillA = 6f; m.tele = 0.8f; warn(m) } }
             MobType.HEXER -> { m.skillA -= dt; m.skillB -= dt; if (!m.aggro) return
-                if (d < 5f && m.skillB <= 0f) { m.skillB = 5f; puff(m.x, m.y + 1f, m.z, 14, 0xFFC08AF0.toInt(), 3f, 0.1f, true); val a = r.nextFloat() * 6.283f; val s = Sense.dry(g.world, m, p.x + cos(a) * 10f, p.y, p.z + sin(a) * 10f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle(); puff(m.x, m.y + 1f, m.z, 14, 0xFFC08AF0.toInt(), 3f, 0.1f, true); g.sound(Sfx.CAST, m.x, m.z, 1.4f) }
+                if (d < 5f && m.skillB <= 0f) { m.skillB = 5f; puff(m.x, m.y + 1f, m.z, 14, 0xFFC08AF0.toInt(), 3f, 0.1f, true); val a = r.nextFloat() * 6.283f; val s = Sense.dry(g.world, m, p.x + cos(a) * 10f, p.y, p.z + sin(a) * 10f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.settle(); puff(m.x, m.y + 1f, m.z, 14, 0xFFC08AF0.toInt(), 3f, 0.1f, true); g.sound(Sfx.PORTAL, m.x, m.z, 1.2f) }
                 if (d < 9f) { m.vx -= (p.x - m.x) / d * 7f * dt; m.vz -= (p.z - m.z) / d * 7f * dt }
                 if (m.skillA <= 0f && d < 20f) { m.skillA = 2.1f; m.attackAnim = 1f; bolt(m, p, 14f, m.damage, 0xFFC08AF0, "a Hexer's bolt", 0.03f); if (r.nextFloat() < 0.18f && g.mobs.count { it.type == MobType.HOLLOW && !it.dead } < 4) { brood(m, MobType.HOLLOW, 2); g.pop(m.x, m.y + 2.2f, m.z, "Rise", 0xFFC08AF0.toInt()) } } }
             MobType.SHADE -> { if (m.aggro && d < 1.6f && m.allyCd <= 0f) { m.allyCd = 1.2f; g.mana = max(0f, g.mana - 9f) }; if (r.nextFloat() < dt * 5f) g.particles.add(Particle(m.x, m.y + 1f, m.z, 0f, 0.5f, 0f, 0.8f, 0xFF1A1030.toInt(), 0.14f, -0.2f)) }
@@ -150,7 +150,7 @@ class Foes(private val g: Game) {
     /** How a blow lands on the awkward ones. */
     fun soften(m: Mob, heavy: Boolean): Float {
         if (m.stun > 0f) return 1.6f
-        if (m.type == MobType.RUST_KNIGHT && !heavy) { var a = atan2(g.player.z - m.z, g.player.x - m.x) - m.yaw; while (a > PI) a -= (2 * PI).toFloat(); while (a < -PI) a += (2 * PI).toFloat(); if (abs(a) < 1.1f) { g.pop(m.x, m.y + m.height + 0.5f, m.z, "Clang!", 0xFFC8D0D8.toInt()); g.sound(Sfx.BLOCK, m.x, m.z, 1.4f); g.tip("knight", "Its shield turns blows from the front. Dodge past and strike from behind, or use an axe, a mace, an arrow it isn't expecting, or magic."); return 0.2f } }
+        if (m.type == MobType.RUST_KNIGHT && !heavy) { var a = atan2(g.player.z - m.z, g.player.x - m.x) - m.yaw; while (a > PI) a -= (2 * PI).toFloat(); while (a < -PI) a += (2 * PI).toFloat(); if (abs(a) < 1.1f) { g.pop(m.x, m.y + m.height + 0.5f, m.z, "Clang!", 0xFFC8D0D8.toInt()); g.sound(Sfx.CLANG, m.x, m.z); g.tip("knight", "Its shield turns blows from the front. Dodge past and strike from behind, or use an axe, a mace, an arrow it isn't expecting, or magic."); return 0.2f } }
         return 1f
     }
 

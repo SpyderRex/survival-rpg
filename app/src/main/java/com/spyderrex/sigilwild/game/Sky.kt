@@ -47,11 +47,11 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
         if (built) return
         if (!ship) {
             built = true; x = b.cx; z = b.cz; y = b.y + 1f; yaw = 0f; coming = false; store()
-            g.say("The ${kind.title} hums, lifts a hand's width off the deck, and waits for you."); g.sound(Sfx.LEVEL); return
+            g.say("The ${kind.title} hums, lifts a hand's width off the deck, and waits for you."); g.sound(Sfx.FANFARE); return
         }
         val dx = intArrayOf(1, 0, -1, 0)[b.rot and 3]; val dz = intArrayOf(0, 1, 0, -1)[b.rot and 3]      // the open side of the platform
         built = true; x = b.cx + dx * 6.3f; z = b.cz + dz * 6.3f; y = b.y + 9.7f; yaw = atan2(dz.toFloat(), dx.toFloat())
-        g.say("The mooring lines go taut. Your airship is ready!"); g.sound(Sfx.LEVEL)
+        g.say("The mooring lines go taut. Your airship is ready!"); g.sound(Sfx.FANFARE)
         g.tip("ship", "Your city has an airship! Climb the Skydock or stand beneath the ship and tap Board, or tap Call ship anywhere and it comes to you. The stick steers; hold Rise or Sink to change height; tap Land to come down. It can fly itself to a pin on your map.")
     }
 
@@ -154,7 +154,6 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
         }
         if (landing && y < floorY + (if (ship) 0.4f else 0.8f) && speed < (if (ship) 2.5f else 4f) && spot?.let { g.dist2(it[0], it[1], x, z) < 16f } != false) { disembark(); return }
         carry()
-        hum -= dt; if (hum <= 0f) { hum = if (ship) 1.1f else 0.85f; if (ship) g.sound(Sfx.PADDLE, pitch = 0.45f + speed * 0.012f) else g.sound(Sfx.PADDLE, pitch = 0.9f + speed * 0.03f) }
         if (!ship && speed > 6f && g.rnd.nextFloat() < dt * 26f) { val c = kotlin.math.cos(yaw); val s = sin(yaw); val w = if (g.rnd.nextBoolean()) 0.6f else -0.6f; g.particles.add(Particle(x - c * 1.3f - s * w, y + 0.12f, z - s * 1.3f + c * w, -vx * 0.1f, -0.4f, -vz * 0.1f, 0.5f, 0xFF6AE8FF.toInt(), 0.07f, 0f, true)) }
     }
 
