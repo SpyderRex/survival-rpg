@@ -177,8 +177,11 @@ class Seas(private val gen: WorldGen, private val p: Planet?) {
                 val out = ArrayList<SeaSpot>(); val w = if (b.kind == Basin.WIDE) 620f else b.r
             /** Room round it: nothing much higher close by, to be hidden behind. */
             fun open(s: SeaSpot, far: Int, by: Int): Boolean { for (k in 0 until 8) if (s.deep - (gen.waterLevel(s.x, s.z) - gen.bed(s.x + (cos(k * 0.785f) * far).toInt(), s.z + (sin(k * 0.785f) * far).toInt())) > by) return false; return true }
-            fun put(type: Int, k: Int, from: Int, to: Int, apart: Int) { for (q in 0 until 260) { val a = Noise.hash(q, k, type, b.seed + 41) * 6.283f; val d = (if (b.kind == Basin.WIDE) 190f else 0f) + sqrt(Noise.hash(q, k, type + 20, b.seed + 41)) * w; val x = b.x + (cos(a) * d).toInt(); val z = b.z + (sin(a) * d).toInt(); val s = spot(type, x, z, k) ?: continue
-                if (s.deep !in from..to || s.y > (if (s.layer == 0) 90 else 58) || b.kind == Basin.WIDE && leave(x, z) < 0.98f || out.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < apart * apart }) continue; if (q < 200 && !(if (type == SeaSpot.CITY) open(s, 19, 10) && open(s, 33, 18) else open(s, 7, 8))) continue; out += s; return } }
+            fun high(s: SeaSpot, far: Int): Int { var m = 0; for (k in 0 until 8) m = max(m, s.deep - (gen.waterLevel(s.x, s.z) - gen.bed(s.x + (cos(k * 0.785f) * far).toInt(), s.z + (sin(k * 0.785f) * far).toInt()))); return m }
+            fun put(type: Int, k: Int, from: Int, to: Int, apart: Int) { var best: SeaSpot? = null; var bh = 999; for (q in 0 until 260) { val a = Noise.hash(q, k, type, b.seed + 41) * 6.283f; val d = (if (b.kind == Basin.WIDE) 190f else 0f) + sqrt(Noise.hash(q, k, type + 20, b.seed + 41)) * w; val x = b.x + (cos(a) * d).toInt(); val z = b.z + (sin(a) * d).toInt(); val s = spot(type, x, z, k) ?: continue
+                if (s.deep !in from..to || s.y > (if (s.layer == 0) 90 else 58) || b.kind == Basin.WIDE && leave(x, z) < 0.98f || out.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < apart * apart }) continue; if (type == SeaSpot.CITY) { if (q < 200 && !(open(s, 19, 10) && open(s, 33, 18))) continue; out += s; return }
+                // nowhere as flat as it should be? then the flattest there is
+                val h = max(high(s, 5), high(s, 9) - 3); if (h <= 6) { out += s; return }; if (h < bh) { bh = h; best = s } }; best?.let { out += it } }
             put(SeaSpot.CITY, 0, if (square) 60 else 58, 128, 0)
             put(SeaSpot.BELL, 0, 8, 26, 90); put(SeaSpot.BELL, 1, 40, 125, 90); put(SeaSpot.BELL, 2, 138, 260, 60); if (out.none { it.type == SeaSpot.BELL && it.k == 2 }) put(SeaSpot.BELL, 2, 70, 260, 60)
             out }

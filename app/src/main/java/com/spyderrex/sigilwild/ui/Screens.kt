@@ -1694,14 +1694,22 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Every other world is different now. There are twelve peoples out there, and their cities are laid out in eleven ways, from rings and grids to canals, terraces and long avenues, built in what each people builds with.
-· Every world has something of its own to do. One wants a sky, one a garden, one wants its lost crew found, one its five lighthouses lit, one wants two old friends to speak to each other. Only a few still have the three obelisks.
-· Some peoples are far behind you. Teach them, and watch their city change around you. Some are far ahead, and can teach you things nobody at home knows. Most will trade, and stand beside you, if you give them reason to.
-· Some aren't friendly at all. Pay them, win them round, or go to war: take their forts, beat their fleet, and then the city.
-· Towns you found on other worlds are built from what that world is made of, and send home what it's rich in every day. A Field Base can be put up anywhere. An Embassy lets you speak with everyone from home.
-· One main theme for your world by day, and another by night. Every city, planet and star has its own, and small fights don't interrupt. The Music page lets you choose your own themes.
-· The skimmer and the airship stay where you sent them, and set you down.
-· Worlds you'd already visited have new cities and new stories. Anything you built there is just as you left it.
+· There are deep lakes and seas now, on your world and on others, and some worlds are nearly all ocean. The deepest water goes down more than two hundred paces, and it's darker, stranger and livelier all the way.
+· You'll need something to go down in. The Thimble is a brass submersible for one, made at a workbench. A harbor can rebuild it twice, to go as deep as there is.
+· Your people build harbors: a jetty first, then a light, a shipyard and a great harbor. Harbors build ships: a cutter, a steamer and a liner. Take the wheel, or let her sail herself.
+· Fishing grounds, oil platforms, gas platforms and works on the sea floor all send what they bring up to the Yard.
+· Fishing boats, traders, tankers, black sails and one ship that isn't quite there are out on the water. Hail them, or run.
+· Every sea has its own creatures, wrecks and ruins, and somewhere three bells. The biggest whale down there might come to know you.
+· None of the new water comes near anything you've built, dug or marked. If there was a town, a road or a hut in the way, the sea is somewhere else.
+· The Sea page in the Journal shows your nearest sea, and guides you to it.
+
+THE SEA
+Open the Journal and choose Sea, then Show me. Swim with the stick, hold Dive to go down and Jump to come up. Your breath shows under your health. A Diving Helmet lets you stay down much longer, and a Deep Suit lets you go deeper.
+Make the Thimble at a workbench: iron, brass, leather and pressure glass (from the smelter). Hold it, aim at the water and tap Launch. Stand next to it and tap Board. The stick steers, Sink goes down, Rise comes up. The window at the top shows how deep you are, how deep it can go, and its charge.
+It charges up at the surface, and beside smoking vents. If it runs flat or gets holed, it floats up by itself. It's never lost. Tap Call sub on any shore, or while swimming, and it comes to you.
+The Lamps make it easier to see and harder to hide. Sonar points a blue light at the nearest place worth seeing. Use the button that lights up to gather, open, ring or dock.
+Your people start a harbor by themselves once your main town is a real town. You can also send them from the Sea page, and pay silver to finish each step today. Talk to the harbormaster to have your submersible rebuilt or a ship built.
+Aboard a ship, the stick points where you want to go. Set a pin on the map and tap the Sail to button, and she'll find her own way. Dive takes you down from the ship, wherever it is. Ashore puts you on the nearest land.
 
 OTHER PEOPLES
 Land on a world with a city, walk in, and talk to anyone: they'll take you to whoever's in charge. The Peoples page in your Journal keeps track of everybody.

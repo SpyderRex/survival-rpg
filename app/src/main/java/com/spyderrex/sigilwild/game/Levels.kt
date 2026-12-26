@@ -141,6 +141,9 @@ clock 1.00 1.00 1.00 1.00
 lamp 0.80 0.65 1.00
 fuse 1.00
 sonar 1.00
+whale 0.95 0.95 0.96
+bubbles 0.96 0.97 0.96
+creak 0.95 0.95
 """
     /** For each of [Sfx.names], one number for each way it can sound. */
     val fx: Array<FloatArray> = table.trim().lines().associate { l -> l.split(' ').let { p -> p[0] to FloatArray(p.size - 1) { p[it + 1].toFloat() } } }.let { m -> Array(Sfx.names.size) { m[Sfx.names[it]] ?: floatArrayOf(0.4f) } }

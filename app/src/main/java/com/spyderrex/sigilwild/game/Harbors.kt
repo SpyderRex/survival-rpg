@@ -25,6 +25,7 @@ class Ship3 {
     val name get() = names[mark]; val len get() = lens[mark]; val hullMax get() = hulls[mark]
     companion object {
         val names = listOf("a ship", "the Gannet", "the Thistledown", "the Evenstar"); val kinds = listOf("", "Cutter", "Paddle steamer", "Aether liner")
+        fun beam(k: Int) = floatArrayOf(1f, 1.9f, 2.6f, 3.4f)[k]
         val speeds = floatArrayOf(0f, 11f, 16f, 23f); val lens = floatArrayOf(1f, 5.6f, 8.6f, 12.8f); val needs = intArrayOf(3, 3, 4, 5); val hulls = floatArrayOf(100f, 160f, 320f, 640f); val shot = intArrayOf(0, 26, 55, 110); val turn = floatArrayOf(1f, 1.25f, 0.95f, 0.8f)
         val seatX = floatArrayOf(0f, -1.75f, 2.5f, 2.7f); val seatY = floatArrayOf(0f, 0.73f, 1.0f, 5.52f); val cam = floatArrayOf(0f, 7f, 11f, 17f)
         val costs = listOf(emptyList(), listOf(B.PLANKS to 40, B.LOG to 10, I.CLOTH to 8, I.IRON to 6), listOf(I.STEEL to 20, B.PLANKS to 60, I.BRASS_INGOT to 10, I.COAL to 40), listOf(I.STEEL to 50, I.STAR_METAL to 10, I.CIRCUIT to 5, I.AETHER to 16, I.PGLASS to 16))
@@ -175,7 +176,7 @@ class Harbors(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ your ship
-    private fun deep(x: Float, z: Float, need: Int): Boolean { val bx = floor(x).toInt(); val bz = floor(z).toInt(); val wl = gen.waterLevel(bx, bz); if (wl <= 0 || wl - gen.bed(bx, bz) < need) return false; for (dy in 0..2) { val b = g.world.get(bx, wl + dy, bz); if (b > 0 && B.solid[b]) return false }; return true }
+    private fun deep(x: Float, z: Float, need: Int): Boolean { val bx = floor(x).toInt(); val bz = floor(z).toInt(); val wl = gen.waterLevel(bx, bz); if (wl <= 0 || wl - gen.bed(bx, bz) < need) return false; for (dy in 0..2) { val b = g.world.get(bx, wl + dy, bz); if (b > 0 && B.solid[b] && b != B.ICE) return false }; return true }
     private fun room(x: Float, z: Float, yaw: Float, len: Float, need: Int): Boolean { val c = cos(yaw); val n = sin(yaw); return deep(x + c * len, z + n * len, need) && deep(x, z, need) && deep(x - c * len * 0.7f, z - n * len * 0.7f, max(2, need - 1)) && deep(x - n * 2f + c * len * 0.4f, z + c * 2f + n * len * 0.4f, max(2, need - 1)) && deep(x + n * 2f + c * len * 0.4f, z - c * 2f + n * len * 0.4f, max(2, need - 1)) }
     fun bring(x: Float, z: Float, quiet: Boolean = false): Boolean {
         val v = ship; var got: FloatArray? = null; look@ for (q in 0..60 step 3) for (k in 0 until max(1, q)) { val a = k * 6.283f / max(1, q); val px = x + cos(a) * q; val pz = z + sin(a) * q; for (y in 0 until 8) if (room(px, pz, y * 0.785f, v.len, Ship3.needs[v.mark])) { got = floatArrayOf(px, pz, y * 0.785f); break@look } }
@@ -187,8 +188,10 @@ class Harbors(private val g: Game) {
     fun board() { if (ship.mark <= 0) return; g.leaveMount(); g.cancelAct(); g.riding = null; sailing = true; auto = false; ship.speed = 0f; ship.here = true; ship.at = g.worlds.id; seat(); g.sound(if (ship.mark == 1) Sfx.BELL else Sfx.WHISTLE, pitch = 0.8f); g.bump("ship_board"); g.say("You step aboard ${ship.name}. Somebody pipes, badly."); g.tip("ship3", "Push the stick the way you want to go, and she'll come round to it. Tap Dive to go down in your submersible from wherever she is, and Ashore near any beach. She can sail herself to your pin, or back to harbor.") }
     private fun seat() { val p = g.player; val v = ship; val c = cos(v.yaw); val n = sin(v.yaw); val k = v.mark; p.x = v.x + c * Ship3.seatX[k]; p.z = v.z + n * Ship3.seatX[k]; p.y = v.y + Ship3.seatY[k] + sin(v.bob * 0.9f) * 0.12f; p.vx = c * v.speed; p.vz = n * v.speed; p.vy = 0f; p.onGround = true; p.inWater = false; p.headInWater = false; p.fallSpeed = 0f; if (!g.fpView) p.yaw = v.yaw }
     private var turnT = 0f; private var steer = 0f
+    private var iceT = 0f
     fun sail(dt: Float, wantX: Float, wantZ: Float, mag: Float) {
-        val v = ship; val k = v.mark; var want = v.yaw; var go = 0f
+        s.crack -= dt
+        val v = ship; val k = v.mark; var want = v.yaw; var go = 0f; iceT -= dt; if (iceT <= 0f) { iceT = 0.14f; if (s.icy) { val c = cos(v.yaw); val n = sin(v.yaw); var q = -v.len * 0.8f; while (q <= v.len + 2.5f) { s.thaw(v.x + c * q, v.z + n * q, Ship3.beam(k), 0f); q += 2f } } }
         if (mag > 0.1f) { auto = false; want = atan2(wantZ, wantX); go = mag }
         else if (auto) { val t = to; if (t == null) auto = false else { val dx = t[0] - v.x; val dz = t[1] - v.z; val d = sqrt(dx * dx + dz * dz); if (d < 16f + v.len) { auto = false; g.say("Here's $toName.") } else { turnT -= dt; if (turnT <= 0f) { turnT = 0.3f; val a0 = atan2(dz, dx); var best = Float.NaN; for (o in floatArrayOf(0f, 0.3f, -0.3f, 0.65f, -0.65f, 1.05f, -1.05f, 1.5f, -1.5f, 2.1f, -2.1f)) { val a = a0 + o; if ((1..5).all { q -> deep(v.x + cos(a) * (v.len + q * min(9f, d / 5f)), v.z + sin(a) * (v.len + q * min(9f, d / 5f)), Ship3.needs[k]) }) { best = a; break } }
                 steer = best; slow = if (best.isNaN() || abs(best - a0) > 1f) slow + 0.3f else max(0f, slow - 0.1f); if (best.isNaN() && d < 90f || slow > 26f) { auto = false; slow = 0f; g.say(if (d < 140f) "This is as near as she can get to $toName." else "She can't find a way through to $toName from here.") } }; if (!steer.isNaN()) { want = steer; go = 1f } } } }

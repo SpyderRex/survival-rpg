@@ -2,6 +2,7 @@ package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.engine.Basin
+import com.spyderrex.sigilwild.engine.Biome
 import com.spyderrex.sigilwild.engine.Chunk
 import com.spyderrex.sigilwild.engine.SeaSpot
 import com.spyderrex.sigilwild.engine.Seas
@@ -179,6 +180,15 @@ class Marine(private val g: Game) {
 
     // ------------------------------------------------------------------ the submersible
     private val body = Body(0f, 0f, 0f, 1f, 2f)
+    /** Sea ice gives way to anything heavy: whatever of it is in this box is water again. */
+    fun thaw(x: Float, z: Float, w: Float, h: Float) {
+        val wl = level; if (layer != 0 || wl <= 0) return; var n = 0
+        for (bz in floor(z - w).toInt()..floor(z + w).toInt()) for (bx in floor(x - w).toInt()..floor(x + w).toInt()) for (y in wl..floor(wl + h).toInt()) if (g.world.get(bx, y, bz) == B.ICE && gen.waterLevel(bx, bz) == wl && gen.seas.at(bx, bz) != null) { g.world.set(bx, y, bz, if (y == wl) B.WATER else B.AIR); n++; if (g.particles.size < 600 && n % 2 == 0) g.particles.add(Particle(bx + 0.5f, y + 1f, bz + 0.5f, r.nextFloat() * 3f - 1.5f, 2f + r.nextFloat() * 2f, r.nextFloat() * 3f - 1.5f, 0.8f, 0xFFD8F0FF.toInt(), 0.16f, 9f)) }
+        if (n > 0 && crack <= 0f) { crack = 0.7f; g.sound(Sfx.ICE, pitch = 0.75f + r.nextFloat() * 0.2f); g.tip("icebreak", "The ice gives way. It's good to have something heavy.") }
+    }
+    var crack = 0f; private var thawT = 0f
+    /** Whether there's any ice about, to spare looking for it on every warm world. */
+    val icy get() = kind == WorldKind.ICE || kind == WorldKind.HOME && g.world.gen.biome(mx.toInt(), mz.toInt()) == Biome.TUNDRA
     private fun fits(x: Float, y: Float, z: Float): Boolean {
         val s = sub; val w = Craft3.wide[s.k]; val h = Craft3.tall[s.k]; if (!body.boxFree(g.world, x - w, y + 0.05f, z - w, x + w, y + h, z + w)) return false
         val b = g.world.get(floor(x).toInt(), floor(y + 0.4f).toInt(), floor(z).toInt()); return b >= 0 && B.wet[b]
@@ -213,6 +223,7 @@ class Marine(private val g: Game) {
         if (fast > 2f && !g.world.ready(floor(s.x + s.vx * 2f).toInt(), floor(s.z + s.vz * 2f).toInt())) v *= 0.15f
         s.vx += (ax * v - s.vx) * min(1f, dt * 1.7f); s.vz += (az * v - s.vz) * min(1f, dt * 1.7f)
         val roof = if (layer == 0) top - Craft3.draft[k] else 1e6f; val d = depth(s.y); val up = Craft3.lifts[k]
+        if (layer == 0) { crack -= dt; thawT -= dt; if (thawT <= 0f) { thawT = 0.1f; if (d < Craft3.tall[k] + 1.6f + max(0f, s.vy) * 0.2f && icy) thaw(s.x + s.vx * 0.25f, s.z + s.vz * 0.25f, Craft3.wide[k] + 0.9f, 1f) } }
         val wy = if (weak) 5.5f else if (rise) up else if (sink) -up else 0f
         s.vy += (wy - s.vy) * min(1f, dt * (if (wy == 0f) 2.4f else 1.9f))
         // as deep as she'll go
@@ -417,8 +428,11 @@ class Marine(private val g: Game) {
     private val kept = ConcurrentHashMap<Long, LongArray>()
     /** Before any of this world's land is made: tells the seas what to keep away from. */
     fun settle(before: Boolean) {
-        val id = g.worlds.id; var k = kept[id]; if (k == null) { k = if (before) dry().toLongArray() else LongArray(0); kept[id] = k; if (k.isNotEmpty()) recolor(g.world) }; if (k.isNotEmpty()) gen.seas.spare(k.toList())
+        val id = g.worlds.id; var k = kept[id]; if (k == null) { k = if (before) dry().toLongArray() else LongArray(0); kept[id] = k; if (k.isNotEmpty()) recolor(g.world); gen.seas.spare(k.toList()); if (before && gen.seas.any) fillIn(); return }; if (k.isNotEmpty()) gen.seas.spare(k.toList())
     }
+    /** A scrape somebody left in the wild, where there's sea now, has the sea in it: no pockets of air under the water. */
+    private fun fillIn() { for ((k, m) in g.world.edits) { val x0 = Chunk.keyX(k) * 16; val z0 = Chunk.keyZ(k) * 16; if (abs(x0) > 29000 || abs(z0) > 29000 || (gen.seas.at(x0 + 8, z0 + 8)?.inside(x0 + 8, z0 + 8) ?: -99f) < -Basin.BANK - 12f) continue
+        for ((i, b) in m) { val y = i / 256; val x = x0 + (i and 15); val z = z0 + ((i shr 4) and 15); if ((b.toInt() == B.AIR || b.toInt() and 255 == B.WATER) && y <= gen.waterLevel(x, z) && y > gen.bed(x, z)) m.remove(i) }; if (m.isEmpty()) g.world.edits.remove(k) } }
     fun forget(id: Long) { kept.remove(id) }
     /** Everything anyone has built, dug, planted, marked, laid, found or parked. */
     fun dry(): Set<Long> {

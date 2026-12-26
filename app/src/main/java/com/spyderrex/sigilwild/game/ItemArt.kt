@@ -16,8 +16,9 @@ object ItemArt {
 
     fun icon(id: Int, atlas: IntArray): IntArray {
         val px = IntArray(256)
-        if (id in 1 until 128) {
-            val tile = I.def(id).icon
+        val laid = I.sets[id]?.takeIf { id != I.CORAL }
+        if (id in 1 until 128 || laid != null) {
+            val tile = if (laid != null) B.def(laid).side else I.def(id).icon
             val x0 = (tile % Atlas.COLS) * 16; val y0 = (tile / Atlas.COLS) * 16
             for (y in 0 until 16) for (x in 0 until 16) px[y * 16 + x] = atlas[(y0 + y) * Atlas.W + x0 + x]
             return px
@@ -125,6 +126,18 @@ object ItemArt {
             I.SEEKER -> { line(7, 9, 7, 14, main, 2); line(7, 9, 3, 2, main, 2); line(8, 9, 12, 2, main, 2); p(3, 1, c(0x7AF0FF)); p(4, 1, c(0x7AF0FF)); p(12, 1, c(0x7AF0FF)); p(13, 1, c(0x7AF0FF)); p(7, 7, c(0xFFF6D0)) }
             I.DRILL -> { for (y in 4..9) for (x in 1..8) p(x, y, shade(main, 1.1f - (y - 4) * 0.08f)); for (y in 10..14) for (x in 2..4) p(x, y, c(0x3A3A44)); for (x in 9..14) for (y in 4..9) if (kotlin.math.abs(y - 6.5f) < (15 - x) * 0.5f) p(x, y, if ((x + y) % 2 == 0) c(0xE8ECF4) else c(0x8A92A4)); p(3, 6, c(0x2A2A30)); p(4, 6, c(0x2A2A30)) }
             I.CHAINSAW -> { for (y in 5..11) for (x in 1..6) p(x, y, shade(main, 1.1f - (y - 5) * 0.06f)); line(2, 3, 5, 3, c(0x3A3A44)); line(2, 4, 2, 4, c(0x3A3A44)); line(5, 4, 5, 4, c(0x3A3A44)); for (y in 6..10) for (x in 7..14) p(x, y, if (y == 6 || y == 10 || x == 14) (if ((x + y) % 2 == 0) c(0x2A2A30) else c(0x9AA0AC)) else c(0xD8DCE4)) }
+            I.PEARL -> { disc(8f, 8f, 5f, main, c(0xFFFFFF)); for (k in 0..3) { p(9 + k / 2, 11 - k / 2, c(0xF0B8D8)); p(6 + k, 12, c(0xB8D8F0)) }; p(6, 5, c(0xFFFFFF)); p(5, 6, c(0xFFFFFF)) }
+            I.KELP, I.DRIED_KELP -> { for (k in 0..2) { var px0 = 4 + k * 3; for (y in 14 downTo 2 + k % 2 * 2) { val w = kotlin.math.sin(y * 0.9f + k * 1.7f); px0 = 4 + k * 3 + kotlin.math.round(w).toInt(); p(px0, y, shade(main, 0.8f + k * 0.14f)); p(px0 + 1, y, shade(main, 0.95f + k * 0.14f)); if (id == I.KELP && y % 4 == k) p(px0 + 2, y, c(0xC8D060)) } } }
+            I.SHELL -> { for (y in 3..13) for (x in 1..14) { val dx = x - 7.5f; val dy = y - 13f; val rr = kotlin.math.sqrt(dx * dx + dy * dy); if (rr < 9.6f && dy <= 0f && kotlin.math.abs(dx) < 1.2f - dy * 0.85f) p(x, y, shade(main, if ((kotlin.math.atan2(dx, -dy) * 9f + 20f).toInt() % 2 == 0) 1.12f else 0.82f)) }; for (x in 6..9) p(x, 13, shade(main, 0.7f)) }
+            I.GEL -> { disc(8f, 9f, 5f, c(d.color and 0xFFFFFF, 190), c(0xFFFFFF)); for ((x, y) in listOf(6 to 10, 9 to 8, 10 to 11)) p(x, y, c(0xFFFFFF, 200)) }
+            I.CORAL -> { line(7, 14, 7, 7, main, 2); line(7, 9, 3, 5, main, 2); line(8, 8, 12, 4, main, 2); line(4, 6, 3, 2, shade(main, 1.15f)); line(12, 5, 13, 2, shade(main, 1.15f)); line(8, 7, 8, 2, shade(main, 1.1f)); for ((x, y) in listOf(3 to 2, 13 to 2, 8 to 1, 6 to 6)) p(x, y, c(0xFFE8F0)) }
+            I.SPONGE -> { for (y in 4..12) for (x in 2..13) if (!((x == 2 || x == 13) && (y == 4 || y == 12))) p(x, y, shade(main, if (Noise.hash(x, y, 77) < 0.2f) 0.55f else 0.95f + Noise.hash(x, y, 78) * 0.12f)) }
+            I.CHOWDER -> { for (y in 7..13) for (x in 1..14) { val w = if (y < 11) 6.6f else 5f - (y - 11) * 1.2f; if (kotlin.math.abs(x - 7.5f) <= w) p(x, y, shade(c(0x8A5A3A), 1.1f - (y - 7) * 0.06f)) }; for (x in 2..13) { p(x, 6, c(0xF4E8D0)); p(x, 7, c(0xE8D4B0)) }; p(4, 6, c(0xE88A5A)); p(7, 7, c(0x8AB05A)); p(10, 6, c(0xE88A5A)); p(12, 7, c(0x8AB05A)); for (k in 0..2) p(5 + k * 3, 3 + k % 2, c(0xFFFFFF, 150)) }
+            I.DIVE_HELM -> { disc(8f, 7.5f, 6f, main, shade(main, 1.3f)); for (x in 2..13) for (y in 12..14) p(x, y, shade(main, if (y == 12) 1.15f else 0.8f)); disc(8f, 7.5f, 3.3f, shade(main, 0.6f)); disc(8f, 7.5f, 2.4f, c(0x8ADCF0), c(0xE8FCFF)); for ((x, y) in listOf(3 to 13, 6 to 13, 9 to 13, 12 to 13)) p(x, y, c(0x5A4020)) }
+            I.DEEP_SUIT -> { for (y in 2..14) for (x in 2..13) { val arm = x < 4 || x > 11; if (arm && y > 9 || y < 4 && x in 6..9 || y > 10 && x in 7..8) continue; p(x, y, shade(main, if (arm) 0.8f else 1f + (8 - y) * 0.02f)) }; for (y in 4..10) p(7, y, c(0xE8C46A)); for (x in 4..11) p(x, 9, c(0xE8C46A)); p(5, 6, c(0x7AF0E0)); p(10, 6, c(0x7AF0E0)) }
+            I.SUB -> { for (y in 6..13) for (x in 1..14) { val dx = (x - 7.5f) / 6.8f; val dy = (y - 9.5f) / 3.8f; if (dx * dx + dy * dy <= 1f) p(x, y, shade(c(0xD8A038), 1.2f - (y - 6) * 0.07f)) }; for (y in 3..5) for (x in 6..9) p(x, y, c(0xB07A2A)); line(9, 1, 9, 3, c(0x5A4020)); p(10, 1, c(0x5A4020)); for (x in listOf(4, 8)) { p(x, 9, c(0x9AF0FF)); p(x + 1, 9, c(0x5AC8E8)); p(x, 10, c(0x5AC8E8)); p(x + 1, 10, c(0x3A98C0)) }; p(14, 7, c(0x5A4020)); p(15, 8, c(0x5A4020)); p(15, 11, c(0x5A4020)); p(14, 12, c(0x5A4020)); p(1, 10, c(0xFFF6B0)) }
+            I.SCALE -> { for (y in 2..13) for (x in 3..12) { val w = if (y < 8) 4.6f else 4.6f - (y - 8) * 0.8f; if (kotlin.math.abs(x - 7.5f) <= w) p(x, y, shade(main, 1.25f - (x + y) * 0.03f)) }; line(5, 4, 5, 8, c(0xFFFFFF)); for (y in 4..11 step 3) for (x in 5..10) if ((x + y) % 3 == 0) p(x, y, shade(main, 0.65f)) }
+            I.TRIDENT -> { line(3, 13, 9, 7, c(0x3A5A6A), 2); line(7, 5, 11, 9, main, 2); line(7, 5, 9, 1, main); line(9, 7, 13, 2, main, 2); line(11, 9, 15, 6, main); p(9, 1, c(0xFFFFFF)); p(14, 1, c(0xFFFFFF)); p(15, 5, c(0xFFFFFF)); p(5, 11, c(0x7AF0E0)) }
             else -> disc(8f, 8f, 5f, main)
         }
         // dark outline for readability
