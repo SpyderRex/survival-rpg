@@ -1675,6 +1675,7 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· A better balance of sound: the music is louder, and everything else is quieter and more even. The ding that comes with news of your towns is far softer than it was.
 · Music, and a great deal more of it: about four hours, by more than fifty musicians. Every kind of country has its own, and so do towns, great cities, nights, storms, caves, Sanctums, the Deep, every kind of planet, the stars, fights, great beasts, wars and weddings.
 · Sounds for everything you do. Wood, stone, earth, glass and metal each sound like themselves when you walk on them, cut them, break them and build with them. Spells, blades, guns, doors, trees coming down, ships taking off.
 · Creatures have voices. You can hear what's near, and which side it's on.
