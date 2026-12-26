@@ -1602,6 +1602,12 @@ private fun SettingsMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
+                Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
+                Text("Surroundings", color = Bone); Text("Birds, wind, rain, water, crowds and engines.", color = Dim, fontSize = 11.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
+                NowPlaying(vm)
+                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
+                Spacer(Modifier.height(10.dp))
                 Text("View distance: ${vm.radius} chunks", color = Bone)
                 Text("Lower is faster on older phones.", color = Dim, fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 3..7) OutlinedButton(onClick = { vm.changeRadius(r) }, modifier = Modifier.weight(1f)) { Text("$r", color = if (vm.radius == r) Gold else Bone) } }
@@ -1612,11 +1618,6 @@ private fun SettingsMenu(vm: GameVM) {
                 Spacer(Modifier.height(8.dp))
                 Text("Brightness", color = Bone); Slider(value = vm.brightness, onValueChange = { vm.changeBrightness(it) }, valueRange = 0.7f..1.8f)
                 Text("Look speed", color = Bone); Slider(value = vm.lookSpeed, onValueChange = { vm.changeLook(it) }, valueRange = 0.4f..2.2f)
-                Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
-                Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
-                Text("Surroundings", color = Bone); Text("Birds, wind, rain, water, crowds and engines.", color = Dim, fontSize = 11.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
-                NowPlaying(vm)
-                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
