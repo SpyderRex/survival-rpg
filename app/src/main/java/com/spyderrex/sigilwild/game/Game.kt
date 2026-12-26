@@ -347,12 +347,23 @@ class Game(val homeSeed: Int) {
     fun tip(key: String, text: String) { if (tipsOn && tipsShown.add(key)) tipNow = text }
     fun townName() = towns.name.ifEmpty { Settlement.name(seed + homeX * 31 + homeZ) }
     /** Who lives in this town (friends on the road with you count; friends from your other towns don't). */
-    fun pop() = npcs.count { it.home == 0L }
+    /** What's standing here and who lives here: counted once, and good until something changes. */
+    class Census(val frame: Int, val stir: Int, val built: Int, val folk: Int, val x: Int, val z: Int, val home: Boolean, val best: Int, val done: IntArray, val pop: Int, val beds: Int) { var level = -9 }
+    @Volatile private var counted: Census? = null; private var frameNo = 0
+    /** Bumped when a building is finished, or a different town is in hand. */
+    @Volatile var stir = 0
+    fun census(): Census {
+        val c = counted; if (c != null && c.frame == frameNo && c.stir == stir && c.built == buildings.size && c.folk == npcs.size && c.x == homeX && c.z == homeZ && c.home == hasHome && c.best == towns.best) return c
+        val d = IntArray(Plan.entries.size); var beds = 2; for (b in buildings) if (b.done) { d[b.plan.ordinal]++; beds += b.plan.housing }; var k = 0; for (n in npcs) if (n.home == 0L) k++
+        return Census(frameNo, stir, buildings.size, npcs.size, homeX, homeZ, hasHome, towns.best, d, k, beds).also { counted = it }
+    }
+    fun standing(p: Plan) = census().done[p.ordinal]
+    fun pop() = census().pop
     /** A different town is in hand now: nothing remembered about the last one holds. */
-    fun townMoved() { storesAt = 0L; lastLevel = Settlement.level(this) }
-    fun safeRadius() = 30f + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done } + (if (buildings.any { it.plan == Plan.SPIRE && it.done }) 60f else 0f)
-    fun townRadius() = min(190f, 48f + 16f * max(0, Settlement.level(this)) + 12f * buildings.count { it.plan == Plan.WATCHTOWER && it.done })
-    fun housing() = 2 + buildings.filter { it.done }.sumOf { it.plan.housing }
+    fun townMoved() { stir++; storesAt = 0L; lastLevel = Settlement.level(this) }
+    fun safeRadius() = 30f + 12f * standing(Plan.WATCHTOWER) + (if (standing(Plan.SPIRE) > 0) 60f else 0f)
+    fun townRadius() = min(190f, 48f + 16f * max(0, Settlement.level(this)) + 12f * standing(Plan.WATCHTOWER))
+    fun housing() = census().beds
     /** In camp (near your Hearth), or beside a chest anywhere: storage you can craft and build from without carrying it. */
     fun atCamp() = hasHome && dist2(player.x, player.z, homeX + 0.5f, homeZ + 0.5f) < max(48f, townRadius()).let { it * it }
     private var storesCache: List<Inventory> = emptyList(); private var storesAt = 0L; private var storesN = -1
@@ -495,7 +506,7 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
-    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val biz = Business(this); val rail = Rail(this)
+    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val townlife = Townlife(this); val biz = Business(this); val rail = Rail(this)
     /** In the air, on whichever of them. */
     val flying get() = sky.flying || skim.flying
     /** At the wheel of something: in the air, on the sea, or a long way under it. */
@@ -644,7 +655,7 @@ class Game(val homeSeed: Int) {
         if (burst.cinema > 0f && !paused) { burst.cinema -= dt; dt *= 0.35f }
         while (true) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
         world.update(player.x, player.z)
-        frameDt = dt
+        frameDt = dt; frameNo++
         refreshGear()
         applyDifficulty()
         score.step(dt)
@@ -838,7 +849,7 @@ class Game(val homeSeed: Int) {
         stepParticles(dt)
         stepDrops(dt)
         for (pp in pops) { pp.t += dt; pp.y += dt * 0.9f; if (pp.t > 1.1f) pops.remove(pp) }
-        people(dt)
+        people(dt); townlife.step(dt)
         stepWeather(dt)
         stepChimes(dt)
         stepGarden(dt)
@@ -2300,7 +2311,7 @@ class Game(val homeSeed: Int) {
     class CampLevel(val title: String, val intro: String, val tasks: List<CampTask>, val reward: List<Pair<Int, Int>>, val xp: Int)
     @Volatile var campLevel = 0
     private fun placedOrHas(id: Int) = minOf(1, stat("place_$id") + marks.values.count { it == id })
-    private fun built(p: Plan) = buildings.count { it.plan == p && it.done }
+    private fun built(p: Plan) = standing(p)
     private fun lvl() = Settlement.level(this)
     val campLevels: List<CampLevel> = listOf(
         CampLevel("A Roof Over Your Head", "Night comes fast. Gather loose stones and fallen branches, light a fire, pitch a lean-to and set up a bench to work at.", listOf(
@@ -3526,6 +3537,7 @@ class Game(val homeSeed: Int) {
         val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         opts += "Open the stockpile ($stock)" to { g -> g.dialog = null; g.openChest = HOME_KEY; g.sound(Sfx.CHEST) }
         opts += "Rest here: wake at the Hearth" to { g -> g.spawnX = x + 1.5f; g.spawnY = y.toFloat(); g.spawnZ = z + 0.5f; g.say("You will wake by the Hearth."); g.dialog = null }
+        if (townlife.evening || party.isNotEmpty()) opts += (if (townlife.evening) "Sit down by the fire" else "Sit down for a while") to { g -> g.townlife.sit() }
         if (npcs.any { it.following }) opts += "Send your party home" to { g -> for (n in g.party) g.towns.sendBack(n); g.say("Your party heads home."); g.dialog = null }
         if (npcs.isNotEmpty()) opts += (if (this.folk.on) "Ask your people to stop building on their own" else "Let your people build on their own again") to { g -> g.folk.on = !g.folk.on; g.say(if (g.folk.on) "\"Leave it to us,\" they say." else "They put down their hammers. You'll do the planning."); g.dialog = null }
         if (!worlds.away) opts += "Has anyone seen people out there?" to { g -> g.camps.ask() }
@@ -3669,7 +3681,7 @@ class Game(val homeSeed: Int) {
             val j = buildJobs.peekFirst()!!
             if (!world.ready(j[0], j[2])) break
             buildJobs.pollFirst()
-            if (j.size > 4) buildings.getOrNull(j[4])?.let { b -> b.remaining--; if (b.done) { say("${b.plan.title} is finished."); sound(Sfx.QUEST, b.cx, b.cz); travel.built(b); bump("built_${b.plan.name}"); bump("buildings") } }
+            if (j.size > 4) buildings.getOrNull(j[4])?.let { b -> b.remaining--; if (b.done) { stir++; say("${b.plan.title} is finished."); sound(Sfx.QUEST, b.cx, b.cz); travel.built(b); bump("built_${b.plan.name}"); bump("buildings") } }
             val cur = world.get(j[0], j[1], j[2])
             if (cur == j[3]) continue      // already as it should be: no work, no time
             budget--
@@ -3721,6 +3733,8 @@ class Game(val homeSeed: Int) {
                 continue
             }
             if (m.perch > 0) continue
+            if (m.busy > 0f && !n.following && !raiding) { m.busy -= dt; m.hp = m.maxHp; continue }
+            if (m.rest != 0 && !n.following && m.busy <= 0f) m.rest = 0
             // on the road, each trade helps in its own way
             if (n.following && !dead) {
                 m.skillA -= dt
@@ -3746,10 +3760,12 @@ class Game(val homeSeed: Int) {
                     if (foe.hp <= 0) kill(foe)
                 }
             } else if (n.following && n.wait) {
+                if (m.rest != 0 && dist2(m.x, m.z, n.wx, n.wz) < 4f) { m.hasGoal = false; continue }
                 m.goalR = 0.8f; m.goalX = n.wx; m.goalZ = n.wz; m.hasGoal = dist2(m.x, m.z, n.wx, n.wz) > 2.6f; if (m.distTo(player) < 6f) m.attend = max(m.attend, 0.4f)
             } else if (n.following) {
                 val d = sqrt(dist2(m.x, m.z, player.x, player.z))
                 if ((d > 30f || abs(m.y - player.y) > 12f || m.noWay > 5f && d > 6f) && (player.onGround || player.inWater) && !aloft && sea.layer == 0 && !(sea.near && sea.deepHere > 5)) { val s = Sense.dry(world, m, player.x - cos(camYaw) * 2f, player.y + 0.2f, player.z - sin(camYaw) * 2f); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vz = 0f; m.settle() }
+                if (m.rest != 0) { m.hasGoal = false; continue }
                 // each in a place of their own: somebody you love at your side, the rest spread out behind
                 val dir = if (pace > 1f) atan2(player.vz, player.vx) else m.heel; m.heel = dir; val a = dir + 3.1416f + HEEL[rank % HEEL.size]; val r = if (rank == 0) 1.5f else 2.2f + (rank - 1) / 4 * 1.2f
                 m.goalX = player.x + cos(a) * r; m.goalZ = player.z + sin(a) * r; val gd = dist2(m.x, m.z, m.goalX, m.goalZ)
@@ -4184,7 +4200,13 @@ class Game(val homeSeed: Int) {
 
     // ================================================================= hud
     private fun skyLine(): String? = (voyage.quest() ?: sea.quest())?.let { (t, p) -> t + (p?.let { "  ·  ${sqrt(dist2(mapX, mapZ, it[0], it[1])).toInt()}m ${dirName(it[0] - mapX, it[1] - mapZ)}" } ?: "") }
+    /** For checks that look at the screen after every single step. */
+    var hudNow = false
+    private var hudT = 0f; private var hudKey = 0
     private fun publishHud(dt: Float) {
+        // the screen is only read ten times a second: a little more often than that is plenty
+        hudT -= frameDt; val key = (if (dead) 1 else 0) + (if (started) 2 else 0) + (if (space.active) 4 else 0) + (if (paused) 8 else 0) + (if (underground) 16 else 0) + (if (flying) 32 else 0) + (if (sea.aboard) 64 else 0)
+        if (hudT > 0f && key == hudKey && !hudNow) return; hudT = 0.05f; hudKey = key
         val tm = targetMob ?: rangedMob
         val target = if (sea.aboard && tm == null) "" else tm?.let { wild.label(it) ?: "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
             ?: if (ray.hit) (if (timber.odd(ray.block) && timber.timber(ray.x, ray.y, ray.z, ray.block)) (if (ray.block == B.BASALT) "Burnt tree" else "Watching tree") else B.def(ray.block).name) else if (ray.water && !sea.eyeWet) "Water" else ""

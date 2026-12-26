@@ -213,6 +213,7 @@ class Riders(private val g: Game) {
         val l = party(); if (l.isEmpty()) return; if (l.size == 1 && !l[0].wait) { g.talkTo(body(l[0])); return }
         val o = ArrayList<Pair<String, (Game) -> Unit>>(); val up = g.space.active || way != Way.FOOT
         for (n in l.take(9)) o += (if (g.love.isDear(n)) "♥ " else "") + "${n.first}, ${(g.love.bond(n)?.takeIf { g.love.isDear(n) }?.let { g.love.word(it) }) ?: n.trade.title.lowercase()}" + (if (n.wait) " (waiting)" else "") to { q: Game -> q.talkTo(q.riders.body(n)) }
+        if (!up && !g.townlife.sitting) o += "Sit down here for a while" to { q: Game -> q.townlife.sit() }
         if (!up) { if (l.any { !it.wait }) o += "Wait here, all of you" to { q: Game -> q.dialog = null; for (n in l) if (!n.wait) q.riders.stay(n, false); q.say("They find somewhere to sit.") } }
         if (l.any { it.wait }) o += "Come along, all of you" to { q: Game -> q.dialog = null; for (n in l) n.wait = false; q.say("They get up, and come after you.") }
         o += "Never mind" to { q: Game -> q.dialog = null }
@@ -223,6 +224,7 @@ class Riders(private val g: Game) {
     fun orders(n: Npc): List<Pair<String, (Game) -> Unit>> {
         val o = ArrayList<Pair<String, (Game) -> Unit>>(); if (g.space.active || g.voyage.lifting || g.voyage.landing) return o
         val foot = way == Way.FOOT
+        if (foot && !n.wait && !g.townlife.sitting) o += "Let's sit down for a bit" to { q: Game -> q.townlife.sit() }
         if (n.wait) o += "Come along" to { q: Game -> n.wait = false; q.dialog = null; q.say("${n.first} gets up, and falls in beside you.") } else if (foot) o += "Wait here for me" to { q: Game -> q.riders.stay(n); q.dialog = null }
         if (!foot) return o
         if (g.hasHome && (n.abroad || n.home != 0L)) o += "Settle here, in ${g.townName()}" to { q: Game -> n.home = 0L; n.abroad = false; n.wait = false; n.following = false; n.hutBuilt = true; q.say("${n.name} looks around ${q.townName()}, and puts down their pack."); q.dialog = null }
@@ -280,7 +282,7 @@ class Riders(private val g: Game) {
     }
     private var line: String? = null; private var lineOf: Mob? = null; private var lineT = 0f
     private fun talk(dt: Float) {
-        val s = line; if (s != null) { lineT -= dt; if (lineT <= 0f) { line = null; lineOf?.takeIf { !it.dead }?.let { g.pop(it.x, it.y + 2.1f, it.z, s, 0xFFFFE8C0.toInt()) } } }
+        val s = line; if (s != null) { lineT -= dt; if (lineT <= 0f) { line = null; lineOf?.takeIf { !it.dead }?.let { g.townlife.say(it, s) } } }
         if (was == Way.FOOT || was == Way.STAR || aboard.isEmpty() || g.dialog != null || g.raiding) return
         quiet -= dt; if (quiet > 0f) return; quiet = 45f + g.rnd.nextFloat() * 50f; val m = aboard.filter { it.npc != null && it.perch != INSIDE }.randomOrNull(g.rnd) ?: return
         val t = when (was) {
@@ -291,7 +293,7 @@ class Riders(private val g: Game) {
             Way.WHALE -> listOf("It's warm!", "It's looking at me.", "Do we steer it, or does it steer us?", "It's singing. Feel that?")
             Way.MOUNT -> listOf("It's a tall one, this.", "Does it bite?", "Easy, easy.")
             else -> return }
-        g.pop(m.x, m.y + 2.1f, m.z, t.random(g.rnd), 0xFFFFE8C0.toInt())
+        g.townlife.say(m, t.random(g.rnd))
     }
 
     /** Out between the worlds, with company. */

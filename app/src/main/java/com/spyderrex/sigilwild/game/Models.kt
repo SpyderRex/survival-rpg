@@ -37,9 +37,12 @@ object Models {
     /** While set, everything drawn is a ghost of light in this color (the Aspects). */
     private var ghost = -1L
 
+    private val mixed = FloatArray(3); private val ghostly = FloatArray(3)
     private fun rgb(c: Long, m: Float = 1f): FloatArray {
         val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f
-        return if (hurtT > 0f) floatArrayOf(min(1f, r * m + 0.5f), g * m * 0.5f, b * m * 0.5f) else if (hurtT < -8f) floatArrayOf(min(1f, r * m + 0.09f), g * m * 0.88f, b * m * 0.88f) else floatArrayOf(r * m, g * m, b * m)
+        val o = if (m < 0f) ghostly else mixed; val q = abs(m)
+        if (hurtT > 0f) { o[0] = min(1f, r * q + 0.5f); o[1] = g * q * 0.5f; o[2] = b * q * 0.5f } else if (hurtT < -8f) { o[0] = min(1f, r * q + 0.09f); o[1] = g * q * 0.88f; o[2] = b * q * 0.88f } else { o[0] = r * q; o[1] = g * q; o[2] = b * q }
+        return o
     }
 
     /** A box whose top hangs from a pivot (lx,ly,lz) in body space, swung by `swing` about the side axis. */
@@ -55,7 +58,7 @@ object Models {
         if (roll != 0f) { val cr = cos(roll); val sr = sin(roll); val ny = yy * cr - zz * sr; val nz = yy * sr + zz * cr; yy = ny; zz = nz }
         val c = cos(byaw); val s = sin(byaw)
         val wx = bx + xx * c - zz * s; val wz = bz + xx * s + zz * c
-        val k = if (ghost >= 0L) { val a = rgb(col); val gc = rgb(ghost); floatArrayOf(a[0] * 0.25f + gc[0] * 0.75f, a[1] * 0.25f + gc[1] * 0.75f, a[2] * 0.25f + gc[2] * 0.75f) } else rgb(col)
+        val k = rgb(col); if (ghost >= 0L) { val gc = rgb(ghost, -1f); for (q in 0..2) k[q] = k[q] * 0.25f + gc[q] * 0.75f }
         out.add(wx); out.add(by + yy); out.add(wz); out.add(byaw)
         out.add(hx); out.add(hy); out.add(hz); out.add(swing + pit)
         out.add(k[0]); out.add(k[1]); out.add(k[2]); out.add(light)
@@ -69,8 +72,8 @@ object Models {
         if (g.rail.tunnel) { Fleet.draw(g, camX, camZ, maxDist); return }
         val p = g.player
         if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing && !g.rail.riding && !(g.sea.diving && g.sea.sub.skin == 0)) {
-            val how = g.riders.way; sat = when (how) { Riders.Way.SKIM, Riders.Way.MOUNT, Riders.Way.WHALE -> 1; Riders.Way.BOAT -> 2; else -> 0 }
-            val lift = (if (g.mount != null) 0.92f else 0f) + (if (sat != 0) g.riders.low else 0f)
+            val how = g.riders.way; sat = when (how) { Riders.Way.SKIM, Riders.Way.MOUNT, Riders.Way.WHALE -> 1; Riders.Way.BOAT -> 2; else -> if (g.townlife.sitting) 2 else 0 }
+            val lift = (if (g.mount != null) 0.92f else 0f) + (if (sat != 0) (if (g.townlife.sitting) -0.56f else g.riders.low) else 0f)
             // a dodge is a low, quick tumble
             val low = if (g.dodgeT > 0f) 0.72f else if (g.sneaking) 0.88f else 1f
             val rl = if (g.dodgeT > 0f) (0.3f - g.dodgeT) / 0.3f * 6.283f else 0f
@@ -190,10 +193,11 @@ object Models {
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView || m.perch == Riders.INSIDE && m.hop <= 0f) continue
-            sat = if (m.perch < Riders.BEHIND || m.hop > 0f) 0 else if (m.perch == Riders.BEHIND || m.perch == Riders.OWN) 1 else if (m.perch == Riders.BENCH) 2 else 0
+            val down = m.rest == 2 && m.type == MobType.SURVIVOR && m.perch == 0 && m.vx * m.vx + m.vz * m.vz < 0.1f && !m.dead
+            sat = if (down) 2 else if (m.perch < Riders.BEHIND || m.hop > 0f) 0 else if (m.perch == Riders.BEHIND || m.perch == Riders.OWN) 1 else if (m.perch == Riders.BENCH) 2 else 0
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
             val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * m.build * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
-            begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.perch >= Riders.BEHIND) m.bank else dieRoll, sc)
+            begin(m.x, m.y - (if (down) (if (m.npc?.race == null) 0.56f else 0.3f) else 0f), m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.perch >= Riders.BEHIND) m.bank else dieRoll, sc)
             if (m.fin != null) { val fn = m.fin!!; begin(m.x, m.y, m.z, m.yaw, if (g.sea.layer > 0) 1f else lightAt(g, m.x, min(94f, m.y + 1f), m.z).coerceAtLeast(0.6f), if (fn.giant) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.dead) min(1.6f, m.deathT * 2.4f) else m.bank, fn.len * (if (m.dead) max(0.2f, 1f - m.deathT * 0.5f) else 1f)); SeaModels.draw(m); continue }
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
@@ -373,7 +377,7 @@ object Models {
         }
         // arms
         if (seated && !g.input.attack) { // hands on the bars, on the reins, or on the oars
-            val how = g.riders.way; val row = if (how == Riders.Way.BOAT) sin(System.nanoTime() / 1e9f * 3.4f) * min(0.5f, sp * 0.14f) else 0f; val a = when (how) { Riders.Way.SKIM -> 1.16f; Riders.Way.BOAT -> 0.95f + row; Riders.Way.WHALE -> 0.55f; else -> 0.85f }
+            val how = g.riders.way; val row = if (how == Riders.Way.BOAT) sin(System.nanoTime() / 1e9f * 3.4f) * min(0.5f, sp * 0.14f) else 0f; val a = when (how) { Riders.Way.SKIM -> 1.16f; Riders.Way.BOAT -> 0.95f + row; Riders.Way.WHALE -> 0.55f; Riders.Way.FOOT -> 0.6f; else -> 0.85f }
             limb(0f, 1.38f, -shZ - 0.07f, 0.66f, limbW * 0.8f, limbW * 0.8f, a, torso); limb(0f, 1.38f, shZ + 0.07f, 0.66f, limbW * 0.8f, limbW * 0.8f, a, torso)
         } else {
         limb(0f, 1.38f, -shZ - 0.09f, 0.66f, limbW * 0.8f, limbW * 0.8f, -sw * 0.8f, torso)
