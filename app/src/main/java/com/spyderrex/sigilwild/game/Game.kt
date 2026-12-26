@@ -944,7 +944,7 @@ class Game(val homeSeed: Int) {
     }
 
     /** Trees and roofs between the camera and you fade away inside this radius (none underground). */
-    val seeRadius: Float get() = if (underground || fpView) 0f else (1.7f + camBack * 0.2f + (if (!exposed && camZoom > 0.05f) 1.5f else 0f)).coerceAtMost(9f)
+    val seeRadius: Float get() = if (underground && sea.layer == 0 || fpView) 0f else (1.7f + camBack * 0.2f + (if (!exposed && camZoom > 0.05f) 1.5f else 0f)).coerceAtMost(9f)
     /** Is this block faded out of the view right now? Mirrors the shader, so taps go through what you can't see. */
     fun faded(x: Int, y: Int, z: Int, id: Int): Boolean {
         var rad = seeRadius

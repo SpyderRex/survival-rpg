@@ -62,11 +62,11 @@ internal fun RealmsTab(vm: GameVM, g: Game) {
     val known = w.beasts.filter { it.known }
     if (known.isEmpty()) Text("Old, and very large, and asleep. None of them stirs unless somebody goes to it. Shepherds bring word of where they lie.", color = Bone, fontSize = 13.sp, lineHeight = 17.sp)
     for (b in known) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x55FFC070), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        val up = b.back <= g.day; val d = sqrt(g.dist2(b.x.toFloat(), b.z.toFloat(), g.player.x, g.player.z)).toInt()
+        val up = b.back <= g.day; val d = sqrt(g.dist2(b.x.toFloat(), b.z.toFloat(), g.mapX, g.mapZ)).toInt()
         Column(Modifier.weight(1f)) {
             Text(b.name + (if (b.fallen > 0) "  ·  beaten ${if (b.fallen == 1) "once" else "${b.fallen} times"}" else ""), color = Color(0xFFFFC070), fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFamily = FontFamily.Serif)
             Text(b.about, color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
-            Text(if (up) "Asleep ${d}m ${g.dirName(b.x - g.player.x, b.z - g.player.z)}  ·  bring about ${b.need} fighters" else if (b.fallen > 0) "Gone. Another will come in ${b.back - g.day} ${if (b.back - g.day == 1) "day" else "days"}." else "Stirring. Try again tomorrow.", color = if (up) Gold else Dim, fontSize = 12.sp)
+            Text(if (up) "Asleep ${d}m ${g.dirName(b.x - g.mapX, b.z - g.mapZ)}  ·  bring about ${b.need} fighters" else if (b.fallen > 0) "Gone. Another will come in ${b.back - g.day} ${if (b.back - g.day == 1) "day" else "days"}." else "Stirring. Try again tomorrow.", color = if (up) Gold else Dim, fontSize = 12.sp)
         }
         if (up) { Spacer(Modifier.width(8.dp)); CardButton("Show me", Way) { vm.audio.click(); vm.post { it.guideTo(b.name, b.x + 0.5f, b.z + 0.5f) }; vm.closeMenu() } }
     }
@@ -89,13 +89,13 @@ private fun Mood(v: Int, wide: Int = 150) {
 @Composable
 private fun RealmCard(vm: GameVM, g: Game, q: Realm) {
     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
-    val w = g.realms; val c = Color(0xFF000000 or q.color); val d = sqrt(g.dist2(q.x.toFloat(), q.z.toFloat(), g.player.x, g.player.z)).toInt()
+    val w = g.realms; val c = Color(0xFF000000 or q.color); val d = sqrt(g.dist2(q.x.toFloat(), q.z.toFloat(), g.mapX, g.mapZ)).toInt()
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(if (q.war) Color(0x33802020) else Color(0x22000000), RoundedCornerShape(10.dp)).border(1.dp, c.copy(alpha = 0.7f), RoundedCornerShape(10.dp)).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(14.dp).background(c, RoundedCornerShape(3.dp)))
             Column(Modifier.weight(1f)) {
                 Text(q.name, color = Bone, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = FontFamily.Serif)
-                Text("${q.ruler}  ·  ${q.seat}, ${d}m ${g.dirName(q.x - g.player.x, q.z - g.player.z)}", color = Dim, fontSize = 12.sp)
+                Text("${q.ruler}  ·  ${q.seat}, ${d}m ${g.dirName(q.x - g.mapX, q.z - g.mapZ)}", color = Dim, fontSize = 12.sp)
             }
             Column(horizontalAlignment = Alignment.End) { Text(q.word.replaceFirstChar { it.uppercase() }, color = if (q.war || q.mood <= -15) Foe else if (q.joined || q.mood >= 15) Friend else Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold); if (!q.joined) Mood(q.mood) }
         }

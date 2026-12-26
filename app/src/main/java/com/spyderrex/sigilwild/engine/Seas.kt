@@ -119,7 +119,7 @@ class Seas(private val gen: WorldGen, private val p: Planet?) {
         val l = big.getOrPut(cellKey(gx, gz)) { val out = ArrayList<Basin>(1); if (Noise.hash(gx, gz, 1, seed + 303) < 0.72f) for (q in 0 until 6) {
             val r0 = 330f + Noise.hash(gx, gz, 2 + q * 5, seed + 303) * 250f; val m = r0 * 1.3f + 40f; val x = gx * BIG + m + Noise.hash(gx, gz, 3 + q * 5, seed + 303) * (BIG - 2 * m); val z = gz * BIG + m + Noise.hash(gx, gz, 4 + q * 5, seed + 303) * (BIG - 2 * m)
             val r = min(r0, (min(room(x, z), sqrt(x * x + z * z) - 420f) - Basin.BANK - 12f) / 1.3f); if (r < 235f) continue
-            val b = Basin(x.toInt(), z.toInt(), r, level(), if (r > 300f) Basin.OCEAN else Basin.SEA, seed + gx * 7919 + gz * 104729, near?.name.let { nn -> val q0 = seed + gx * 31 + gz * 77; val kd = if (r > 430f) Basin.OCEAN else Basin.SEA; seaName(q0, kd).let { if (it == nn) seaName(q0 + 1009, kd) else it } }, square)
+            val b = Basin(x.toInt(), z.toInt(), r, level(), if (r > 300f) Basin.OCEAN else Basin.SEA, seed + gx * 7919 + gz * 104729, near?.name.let { nn -> val q0 = seed + gx * 31 + gz * 77; val kd = if (r > 430f) Basin.OCEAN else Basin.SEA; (0..9).map { seaName(q0 + it * 1009, kd) }.firstOrNull { it.substringBeforeLast(' ') != nn?.substringBeforeLast(' ') } ?: seaName(q0, kd) }, square)
             val h = near; if (h != null && dist(h, b) < h.reach + b.reach + 30f) continue
             out += b; break }; out }
         lastBig = Hit(gx, gz, l); return l
@@ -174,9 +174,11 @@ class Seas(private val gen: WorldGen, private val p: Planet?) {
     fun specials(b: Basin): List<SeaSpot> {
         if (b.kind == Basin.LAKE) return emptyList()
         return special.getOrPut((b.x.toLong() shl 32) or (b.z.toLong() and 0xffffffffL)) {
-            val out = ArrayList<SeaSpot>(); val w = if (b.kind == Basin.WIDE) 620f else b.r
+                val out = ArrayList<SeaSpot>(); val w = if (b.kind == Basin.WIDE) 620f else b.r
+            /** Room round it: nothing much higher close by, to be hidden behind. */
+            fun open(s: SeaSpot, far: Int, by: Int): Boolean { for (k in 0 until 8) if (s.deep - (gen.waterLevel(s.x, s.z) - gen.bed(s.x + (cos(k * 0.785f) * far).toInt(), s.z + (sin(k * 0.785f) * far).toInt())) > by) return false; return true }
             fun put(type: Int, k: Int, from: Int, to: Int, apart: Int) { for (q in 0 until 260) { val a = Noise.hash(q, k, type, b.seed + 41) * 6.283f; val d = (if (b.kind == Basin.WIDE) 190f else 0f) + sqrt(Noise.hash(q, k, type + 20, b.seed + 41)) * w; val x = b.x + (cos(a) * d).toInt(); val z = b.z + (sin(a) * d).toInt(); val s = spot(type, x, z, k) ?: continue
-                if (s.deep !in from..to || s.y > (if (s.layer == 0) 90 else 58) || b.kind == Basin.WIDE && leave(x, z) < 0.98f || out.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < apart * apart }) continue; out += s; return } }
+                if (s.deep !in from..to || s.y > (if (s.layer == 0) 90 else 58) || b.kind == Basin.WIDE && leave(x, z) < 0.98f || out.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < apart * apart }) continue; if (q < 200 && !(if (type == SeaSpot.CITY) open(s, 19, 10) && open(s, 33, 18) else open(s, 7, 8))) continue; out += s; return } }
             put(SeaSpot.CITY, 0, if (square) 60 else 58, 128, 0)
             put(SeaSpot.BELL, 0, 8, 26, 90); put(SeaSpot.BELL, 1, 40, 125, 90); put(SeaSpot.BELL, 2, 138, 260, 60); if (out.none { it.type == SeaSpot.BELL && it.k == 2 }) put(SeaSpot.BELL, 2, 70, 260, 60)
             out }
@@ -196,6 +198,6 @@ class Seas(private val gen: WorldGen, private val p: Planet?) {
         const val CELL = 32; const val BIG = 1900; const val LAKES = 520; const val SPOTS = 118
         fun cellKey(x: Int, z: Int) = (x.toLong() shl 32) or (z.toLong() and 0xffffffffL)
         private val who = listOf("Widow's", "Lantern", "Whale", "Glass", "Seven-Fathom", "Sleeping", "Gannet", "Old Mother", "Copper", "Moonless", "Drowned King's", "Patient", "Thistle", "Singing", "Far Lamp", "Silver", "Hollow", "Otter's", "Bellwether", "Saint's", "Long Look", "Ember", "Sorrow's", "Heron", "Blue Door", "Harrow", "Kettle", "Wandering", "Nightjar", "Salt Road", "Winter", "Marrow", "Candle", "Unfinished", "Tinker's", "Pale Horse", "Juniper", "Sixpenny", "Gallant", "Weaver's")
-        fun seaName(s: Int, kind: Int): String { val a = who[Math.floorMod(Noise.hashInt(s, 3, 1, 77), who.size)]; return if (kind == Basin.LAKE) (if (s and 1 == 0) "$a Lake" else "Lake ${listOf("Amity", "Morrow", "Hush", "Verity", "Tarn", "Solace", "Winnow", "Bracken", "Ellery", "Fathom")[Math.floorMod(s / 2, 10)]}") else if (kind == Basin.SEA) "the $a Sea" else "the $a ${if (s and 2 == 0) "Ocean" else "Deep"}" }
+        fun seaName(s: Int, kind: Int): String { val a = who[Math.floorMod(Noise.hashInt(s, 3, 1, 77), who.size)]; return if (kind == Basin.LAKE) (if (s and 1 == 0) "$a Lake" else "Lake ${listOf("Amity", "Morrow", "Hush", "Verity", "Tarn", "Solace", "Winnow", "Bracken", "Ellery", "Fathom", "Perrin", "Isolde", "Quill", "Marigold", "Osric", "Nettle", "Halcyon", "Tansy", "Corbin", "Eventide", "Larch", "Philippa", "Dunnock", "Yarrow", "Temperance", "Oriel", "Sedge", "Clementine", "Merriment", "Vesper")[Math.floorMod(Noise.hashInt(s, 5, 2, 78), 30)]}") else if (kind == Basin.SEA) "the $a Sea" else "the $a ${if (s and 2 == 0) "Ocean" else "Deep"}" }
     }
 }

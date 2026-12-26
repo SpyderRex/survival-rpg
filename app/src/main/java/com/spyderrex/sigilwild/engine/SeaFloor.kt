@@ -68,7 +68,7 @@ class SeaFloor(private val gen: WorldGen, private val p: Planet?) {
             // ---- what grows
             val wood = Noise.fbm(wx / 46f, wz / 46f, 2, s + 2); val reef = Noise.fbm(wx / 52f, wz / 52f, 2, s + 3); val q = Noise.hash(wx, 22, wz, s); val thick = if (patch > 0f) 0.3f else 0.06f
             if (dp < 32) {
-                if (wood > 0.1f && dp > 5) { if (q < 0.15f + (wood - 0.1f) * 0.4f) { val t = min(dp - 1, 4 + (Noise.hash(wx, 23, wz, s) * 24f).toInt()); for (v in 1 until t) put(h + v, B.KELP); put(h + t, B.KELP_TOP) } else if (q > 0.93f) put(h + 1, B.SEAGRASS) }
+                if (wood > 0.1f && dp > 5) { if (q < 0.06f + (wood - 0.1f) * 0.26f) { val t = min(dp - 1, 4 + (Noise.hash(wx, 23, wz, s) * 24f).toInt()); for (v in 1 until t) put(h + v, B.KELP); put(h + t, B.KELP_TOP) } else if (q > 0.93f) put(h + 1, B.SEAGRASS) }
                 else if (reef > 0.06f) { if (q < 0.1f) put(h + 1, B.SEA_FAN) else if (q < 0.17f) put(h + 1, B.ANEMONE) else if (q < 0.24f) put(h + 1, m.reef[(r * 97).toInt() % m.reef.size]) else if (q < 0.27f) { put(h + 1, m.reef[(r * 53).toInt() % m.reef.size]); put(h + 2, m.reef[(r * 53).toInt() % m.reef.size]); put(h + 3, B.SEA_FAN) } else if (q < 0.33f) put(h + 1, B.SEAGRASS) }
                 else if (q < thick) put(h + 1, B.SEAGRASS) else if (q > 0.985f) put(h + 1, B.SEA_FAN)
             } else if (dp < 66) { if (q < 0.035f) put(h + 1, B.SEA_FAN) else if (q < 0.06f) put(h + 1, B.SEA_LILY) else if (q < 0.075f) { put(h + 1, m.stalk); put(h + 2, m.stalk) } else if (q < 0.082f) put(h + 1, B.GLOWWEED) }
@@ -117,9 +117,9 @@ class SeaFloor(private val gen: WorldGen, private val p: Planet?) {
         fun put(a: Int, dy: Int, b: Int, id: Int) = when (turn) { 0 -> raw(a, dy, b, id); 1 -> raw(-b, dy, a, id); 2 -> raw(-a, dy, -b, id); else -> raw(b, dy, -a, id) }
         fun h(a: Int, b: Int, w: Int) = Noise.hash(q.x + a, q.z + b, w, s + 5)
         when (q.type) {
-            SeaSpot.WRECK -> { val L = 9 + n % 4; val old = n / 4 % 3 != 0; val plank = if (kind == WorldKind.HOME || kind == WorldKind.OCEAN) (if (old) B.PLANKS else B.PALE_PLANKS) else if (kind == WorldKind.CLOCKWORK) B.BRASS else B.HULL; val rib = if (plank == B.HULL || plank == B.BRASS) B.HULL else B.TIMBER
+            SeaSpot.WRECK -> { val L = 9 + n % 4; val old = n / 4 % 3 != 0; val plank = if (kind == WorldKind.HOME || kind == WorldKind.OCEAN) B.PLANKS else if (kind == WorldKind.CLOCKWORK) B.BRASS else B.HULL; val rib = if (plank == B.HULL || plank == B.BRASS) B.HULL else B.TIMBER
                 for (a in -L..L) { val w = (3.6f * (1f - (a * a) / (L * L * 1.15f))).coerceAtLeast(0f); val lift = if (a > L - 4) a - L + 4 else 0
-                    for (b in -4..4) { val e = abs(b) - w; if (e > 0.6f) continue; val gone = h(a, b, 1) < 0.2f; if (!gone) put(a, 1 + lift, b, plank); if (e > -0.5f) for (v in 2..4) if (h(a, b, v) > 0.16f + v * 0.05f) put(a, v + lift, b, if (a % 4 == 0) rib else plank) else if (h(a, b, v + 9) < 0.3f) put(a, v + lift, b, B.SEA_FAN) }
+                    for (b in -4..4) { val e = abs(b) - w; if (e > 0.6f) continue; val gone = h(a, b, 1) < 0.2f; if (!gone) put(a, 1 + lift, b, if (old && plank == B.PLANKS && h(a, b, 13) < 0.3f) B.MOSSY else plank); if (e > -0.5f) for (v in 2..4) if (h(a, b, v) > 0.16f + v * 0.05f) put(a, v + lift, b, if (a % 4 == 0) rib else plank) else if (h(a, b, v + 9) < 0.3f) put(a, v + lift, b, B.SEA_FAN) }
                     if (a % 4 == 0 && h(a, 0, 7) > 0.3f) for (b in -2..2) if (abs(b) < w) put(a, 4 + lift, b, rib) }
                 for (v in 2..7 + n % 4) put(-1, v, 0, B.LOG); for (v in 0..5) put(-1 - v, 7 - v / 2, 3 + v / 2, B.LOG); put(L - 5, 2, 0, B.CHEST); put(-L + 3, 2, 1, if (n % 2 == 0) B.URN else B.CHEST); put(2, 2, -1, B.GLOWWEED); put(4, 2, 2, B.ANEMONE) }
             SeaSpot.CLAMS -> { for (k in 0 until 5 + n % 4) { val a = k * 1.1f + n; val r = 2.2f + (k % 3) * 2.1f; val dx = (cos(a) * r).toInt(); val dz = (sin(a) * r).toInt(); raw(dx, 0, dz, m.sand); raw(dx, 1, dz, if (k < 3) B.CLAM else B.SEAGRASS); raw(dx, 2, dz, B.WATER) }; raw(0, 1, 0, B.BRAIN_CORAL); raw(0, 2, 0, B.SEA_FAN) }

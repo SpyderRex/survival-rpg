@@ -113,7 +113,8 @@ class World(val seed: Int, val planet: Planet? = null) {
     }
 
     private fun doGenerate(key: Long) {
-        if (chunks[key]?.generated == true) return
+        // made already, but something from far away took its place in the list for a moment: put it back
+        chunks[key]?.let { if (it.generated) { near.set(slot(it.cx, it.cz), it); return } }
         val c = Chunk(Chunk.keyX(key), Chunk.keyZ(key))
         gen.generate(c)
         edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }

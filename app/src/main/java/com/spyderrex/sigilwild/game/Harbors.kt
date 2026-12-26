@@ -26,7 +26,7 @@ class Ship3 {
     companion object {
         val names = listOf("a ship", "the Gannet", "the Thistledown", "the Evenstar"); val kinds = listOf("", "Cutter", "Paddle steamer", "Aether liner")
         val speeds = floatArrayOf(0f, 11f, 16f, 23f); val lens = floatArrayOf(1f, 5.6f, 8.6f, 12.8f); val needs = intArrayOf(3, 3, 4, 5); val hulls = floatArrayOf(100f, 160f, 320f, 640f); val shot = intArrayOf(0, 26, 55, 110); val turn = floatArrayOf(1f, 1.25f, 0.95f, 0.8f)
-        val seatX = floatArrayOf(0f, -2.4f, 2.5f, 1.6f); val seatY = floatArrayOf(0f, 1.22f, 1.68f, 6.3f); val cam = floatArrayOf(0f, 7f, 11f, 17f)
+        val seatX = floatArrayOf(0f, -1.75f, 2.5f, 2.7f); val seatY = floatArrayOf(0f, 0.73f, 1.0f, 5.52f); val cam = floatArrayOf(0f, 7f, 11f, 17f)
         val costs = listOf(emptyList(), listOf(B.PLANKS to 40, B.LOG to 10, I.CLOTH to 8, I.IRON to 6), listOf(I.STEEL to 20, B.PLANKS to 60, I.BRASS_INGOT to 10, I.COAL to 40), listOf(I.STEEL to 50, I.STAR_METAL to 10, I.CIRCUIT to 5, I.AETHER to 16, I.PGLASS to 16))
         val about = listOf("", "Small, quick to turn, and wet. She carries one brass gun and a very good compass.", "Two great wheels and a tall red funnel. She doesn't care which way the wind is.", "Three decks of lamps, and nothing touching the water that doesn't have to. She'd cross any ocean there is.")
     }
@@ -144,7 +144,7 @@ class Harbors(private val g: Game) {
         if (ship.mark < 3) o += (if (ship.mark == 0) "I'd like a ship" else "Could you build me a bigger ship?") to { _ -> order(ship.mark + 1) }
         if (p.stage < 4) o += "How's the harbor coming along?" to { _ -> grow(p) }
         o += "Is there anything worth seeing out there?" to { _ -> hint(p) }
-        if (ship.mark > 0 && !ship.here) o += "Send for ${ship.name}" to { q -> q.dialog = null; bring(p.wx(26, 6) + 0.5f, p.wz(26, 6) + 0.5f) }
+        if (ship.mark > 0 && !ship.here) o += "Send for ${ship.name}" to { q -> q.dialog = null; bring(p.wx(37, 0) + 0.5f, p.wz(37, 0) + 0.5f) }
         o += "Fair winds" to { q -> q.dialog = null }
         g.dialog = Dialog("${p.name}, harbormaster", "\"${listOf("Tide's in. Tide's always in, somewhere.", "Mind that plank. Mind that one, too.", "I had a letter from the sea this morning. All blots.", "If it's fish you want, you're early. If it's news, you're late.", "They say it's four hundred blocks from the hat to the bottom. I say, who dropped the hat?")[Math.floorMod(g.day + p.id, 5)]}\"\n\n${p.title}." + (if (sb.mark > 0) " ${Craft3.names[sb.mark].replaceFirstChar { it.uppercase() }} is in good order." else "") + "\n\n(Whatever's in the Yard or your town counts here. They'll send a cart.)", o, 0xFF9AD8F0)
     }
@@ -152,13 +152,13 @@ class Harbors(private val g: Game) {
     fun stageFor(m: Int) = m
     fun refit(m: Int) {
         val c = Craft3.costs[m]; val ok = yard >= stageFor(m); val o = ArrayList<Pair<String, (Game) -> Unit>>()
-        if (ok && can(c)) o += (if (m == 1) "Build it" else "Do it") to { q -> q.dialog = null; pay(c); val p = at(floor(g.player.x).toInt(), floor(g.player.z).toInt(), 40); s.build(m, p?.let { it.wx(10, 5) + 0.5f } ?: g.player.x, p?.let { it.wz(10, 5) + 0.5f } ?: g.player.z); g.dialog = Dialog(Craft3.names[m].replaceFirstChar { it.uppercase() }, built(m), listOf("Splendid" to { z: Game -> z.dialog = null }), 0xFF9AF0FF) }; o += back
+        if (ok && can(c)) o += (if (m == 1) "Build it" else "Do it") to { q -> q.dialog = null; pay(c); val p = at(floor(g.player.x).toInt(), floor(g.player.z).toInt(), 40); val a = if ((p?.stage ?: 1) >= 2) 33 else 19; s.build(m, p?.let { it.wx(a, 3) + 0.5f } ?: g.player.x, p?.let { it.wz(a, 3) + 0.5f } ?: g.player.z); g.dialog = Dialog(Craft3.names[m].replaceFirstChar { it.uppercase() }, built(m), listOf("Splendid" to { z: Game -> z.dialog = null }), 0xFF9AF0FF) }; o += back
         g.dialog = Dialog("${Craft3.kinds[m]}: ${Craft3.names[m]}", "Goes down ${Craft3.deeps[m]}. ${listOf("", "One seat, one window, one arm, and a bell to ring for tea.", "Two lamps, a harpoon, sonar that carries, and room to stretch your legs if you haven't many.", "Built to go to the very bottom. It fires things that you'd rather were a long way off when they arrive.")[m]}\n\n${list(c)}" + (if (!ok) "\n\n(This needs a ${Port.forms[stageFor(m)].lowercase()}. Yours is a ${Port.forms[yard.coerceAtLeast(0)].lowercase()}.)" else ""), o, 0xFF9AF0FF)
     }
     private fun built(m: Int) = when (m) { 1 -> "It hangs from the crane like a brass acorn.\n\n\"The Thimble,\" they tell you. \"She'll take you down thirty or so. She won't like it, but she'll take you.\""; 2 -> "They've cut the Thimble in half and put most of a ship in the middle.\n\n\"The Lanternfish. A hundred and thirty, easy. There's a harpoon in the nose. Try not to need it.\""; else -> "Nobody says anything for a moment. She's as long as the shed, and she looks as if she's thinking.\n\n\"The Fathomer,\" says the foreman. \"There isn't a bottom she can't sit on.\"" }
     fun order(m: Int) {
         val c = Ship3.costs[m]; val ok = yard >= stageFor(m); val o = ArrayList<Pair<String, (Game) -> Unit>>()
-        if (ok && can(c)) o += "Lay her down" to { q -> pay(c); val first = ship.mark == 0; ship.mark = m; ship.hull = ship.hullMax; g.bump("ships_built"); g.sound(Sfx.FANFARE); g.gainXp(40 * m); val p = at(floor(g.player.x).toInt(), floor(g.player.z).toInt(), 40); bring(p?.let { it.wx(26, 8) + 0.5f } ?: g.player.x, p?.let { it.wz(26, 8) + 0.5f } ?: g.player.z, true); g.saveRequested = true
+        if (ok && can(c)) o += "Lay her down" to { q -> pay(c); val first = ship.mark == 0; ship.mark = m; ship.hull = ship.hullMax; g.bump("ships_built"); g.sound(Sfx.FANFARE); g.gainXp(40 * m); val p = at(floor(g.player.x).toInt(), floor(g.player.z).toInt(), 40); bring(p?.let { it.wx(37, 0) + 0.5f } ?: g.player.x, p?.let { it.wz(37, 0) + 0.5f } ?: g.player.z, true); g.saveRequested = true
             q.dialog = Dialog(ship.name.replaceFirstChar { it.uppercase() }, "${Ship3.about[m]}\n\nSomebody hands you a bottle. You break it on the third try, and everyone cheers as if it had been the first.\n\n(${if (first) "Board her from the pier, or tap Call ship on any deep shore. Steer with the stick. She'll carry your submersible, too: tap Dive, and you go down from wherever she is." else "She's tied up at the pier."})", listOf("Bless her, and all who sail in her" to { z: Game -> z.dialog = null }), 0xFFE8D8A0) }; o += back
         g.dialog = Dialog("${Ship3.kinds[m]}: ${Ship3.names[m]}", "${Ship3.about[m]}\n\n${list(c)}" + (if (!ok) "\n\n(This needs a ${Port.forms[stageFor(m)].lowercase()}. Yours is a ${Port.forms[yard.coerceAtLeast(0)].lowercase()}.)" else ""), o, 0xFFE8D8A0)
     }
@@ -203,7 +203,7 @@ class Harbors(private val g: Game) {
         v.y += (s.top - v.y) * min(1f, dt * 3f); seat()
     }
     private var foam = 0f; private var netT = 0f; private var far = 0f
-    fun goto(pin: Boolean) { if (auto) { auto = false; return }; val p = if (pin && g.hasPin) null else mine.filter { it.stage > 0 }.minByOrNull { g.dist2(it.cx, it.cz, ship.x, ship.z) }; if (p != null) { to = floatArrayOf(p.wx(34, 0) + 0.5f, p.wz(34, 0) + 0.5f); toName = p.name } else if (g.hasPin) { to = floatArrayOf(g.pinX, g.pinZ); toName = g.pinName } else return; slow = 0f; turnT = 0f; auto = true; g.say("\"${toName.replaceFirstChar { it.uppercase() }} it is.\"") }
+    fun goto(pin: Boolean) { if (auto) { auto = false; return }; val p = if (pin && g.hasPin) null else mine.filter { it.stage > 0 }.minByOrNull { g.dist2(it.cx, it.cz, ship.x, ship.z) }; if (p != null) { to = floatArrayOf(p.wx(44, 0) + 0.5f, p.wz(44, 0) + 0.5f); toName = p.name } else if (g.hasPin) { to = floatArrayOf(g.pinX, g.pinZ); toName = g.pinName } else return; slow = 0f; turnT = 0f; auto = true; g.say("\"${toName.replaceFirstChar { it.uppercase() }} it is.\"") }
     fun drop() { sailing = false; auto = false; ship.speed = 0f; ship.here = false; sails.clear(); shells.clear() }
     fun act(): Game.WorldAct? {
         val v = ship; hail(v.x, v.z, 24f + v.len)?.let { q -> return Game.WorldAct("Hail") { meet(q) } }

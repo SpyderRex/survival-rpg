@@ -95,14 +95,17 @@ class Marine(private val g: Game) {
     private val camDepth get() = max(0f, surface - g.camPos[1])
     /** Is the camera in the water? (What you see through, not where you are.) */
     val eyeWet: Boolean get() { if (g.space.active || g.deep.active) return false; val c = g.camPos; if (layer > 0) return true; val b = g.world.get(floor(c[0]).toInt(), floor(c[1]).toInt(), floor(c[2]).toInt()); return b >= 0 && B.wet[b] }
-    val sight: Float get() { val d = camDepth; val a = clear(); val f = a + (25f - a) * (d / 110f).coerceIn(0f, 1f) + (if (diving && sub.lamps && d > 25f) 5f else 0f); return (if (ink > 0f) f + (6f - f) * min(1f, ink) else f) }
+    val sight: Float get() { val d = camDepth; val a = clear(); val f = a + (31f - a) * (d / 110f).coerceIn(0f, 1f) + (if (diving && sub.lamps && d > 25f) 5f else 0f) + (if (inCity) 12f else 0f); return (if (ink > 0f) f + (6f - f) * min(1f, ink) else f) }
     private val mk = FloatArray(3)
     fun murk(dl: Float): FloatArray {
         val d = camDepth; val w = g.worlds.planet?.water; val day = 0.16f + 0.84f * dl
         val c = when (kind) { WorldKind.HOME, WorldKind.OCEAN -> floatArrayOf(0.07f, 0.4f, 0.56f); WorldKind.EMBER -> floatArrayOf(0.62f, 0.22f, 0.06f); else -> if (w == null) floatArrayOf(0.07f, 0.4f, 0.56f) else floatArrayOf(0.1f + 0.3f * w[0], 0.12f + 0.34f * w[1], 0.14f + 0.42f * w[2]) }
-        val u = water; for (i in 0..2) { val floorK = when (kind) { WorldKind.EMBER -> floatArrayOf(0.2f, 0.05f, 0.015f)[i]; else -> floatArrayOf(0.006f, 0.017f, 0.036f)[i] }; mk[i] = c[i] * day * exp(-u[4 + i] * d * 0.8f) + floorK }
+        val u = water; for (i in 0..2) { val floorK = when (kind) { WorldKind.EMBER -> floatArrayOf(0.2f, 0.05f, 0.015f)[i]; else -> (if (inCity) floatArrayOf(0.008f, 0.05f, 0.075f) else floatArrayOf(0.007f, 0.022f, 0.046f))[i] }; mk[i] = c[i] * day * exp(-u[4 + i] * d * 0.8f) + floorK }
         if (ink > 0f) for (i in 0..2) mk[i] *= 1f - 0.9f * min(1f, ink); return mk
     }
+    private val bel = FloatArray(4)
+    /** What you'd see looking down through deep water from above it: more water, and how sure of that you can be. */
+    fun below(dl: Float): FloatArray { val c = when (kind) { WorldKind.HOME, WorldKind.OCEAN -> floatArrayOf(0.05f, 0.2f, 0.4f); WorldKind.EMBER -> floatArrayOf(0.7f, 0.22f, 0.05f); else -> g.worlds.planet?.water?.let { floatArrayOf(0.05f + 0.16f * it[0], 0.08f + 0.2f * it[1], 0.12f + 0.28f * it[2]) } ?: floatArrayOf(0.05f, 0.2f, 0.4f) }; val k = 0.14f + 0.86f * dl; for (i in 0..2) bel[i] = c[i] * k; bel[3] = if (near && basin != null && !g.deep.active) ((out + 16f) / 30f).coerceIn(0f, 1f) else 0f; return bel }
     private val wat = FloatArray(7)
     /** Where the surface is, whether this is one of the lower stretches, how the light ripples, what glows, and how quickly each color goes. */
     val water: FloatArray get() {
@@ -253,7 +256,7 @@ class Marine(private val g: Game) {
     private val take = BooleanArray(256).also { for (i in intArrayOf(B.KELP, B.KELP_TOP, B.SEAGRASS, B.SEA_FAN, B.ANEMONE, B.GLOWWEED, B.TUBEWORM, B.BRAIN_CORAL, B.FIRE_CORAL, B.BLUE_CORAL, B.SPONGE, B.NODULES, B.CLAM, B.GLOW_CORAL, B.SEA_LILY, B.OLD_BONE, B.STAR_ORE, B.AETHER_ORE, B.IRON_ORE, B.CRYSTAL)) it[i] = true }
     private fun worth(id: Int) = when (id) { B.TIDE_BELL -> 0f; B.HATCH -> 0f; B.CHEST -> 1f; B.TABLET, B.URN -> 2f; B.CLAM -> 4f; B.NODULES, B.STAR_ORE, B.AETHER_ORE, B.CRYSTAL -> 5f; B.TUBEWORM, B.GLOW_CORAL, B.SPONGE, B.IRON_ORE -> 7f; B.KELP, B.KELP_TOP -> 9f; B.SEAGRASS -> 12f; else -> if (take[id]) 8f else -1f }
     private fun reach() {
-        val s = sub; val w = g.world; val cx = floor(s.x + cos(s.yaw) * 2.2f).toInt(); val cz = floor(s.z + sin(s.yaw) * 2.2f).toInt(); val cy = floor(s.y + 0.8f).toInt(); val q = 3 + s.k / 2; var best: IntArray? = null; var bd = 1e9f; var ven: IntArray? = null
+        val s = sub; val w = g.world; val cx = floor(s.x + cos(s.yaw) * 1.4f).toInt(); val cz = floor(s.z + sin(s.yaw) * 1.4f).toInt(); val cy = floor(s.y + 0.8f).toInt(); val q = 4 + s.k / 2; var best: IntArray? = null; var bd = 1e9f; var ven: IntArray? = null
         for (dy in -q - 1..q) for (dz in -q..q) for (dx in -q..q) { val id = w.get(cx + dx, cy + dy, cz + dz); if (id <= 0) continue; if (id == B.SMOKER) ven = intArrayOf(cx + dx, cy + dy, cz + dz); val v = worth(id); if (v < 0f) continue
             if (id == B.CHEST && g.chests[Game.pack(cx + dx, cy + dy, cz + dz)]?.let { c -> (0 until c.size).all { c.counts[it] <= 0 } } == true || id == B.TIDE_BELL && rung(bellAt(cx + dx, cz + dz))) continue
             val d = v * 4f + (dx * dx + dy * dy + dz * dz); if (d < bd) { bd = d; best = intArrayOf(cx + dx, cy + dy, cz + dz, id) } }
