@@ -15,6 +15,36 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
 
     fun zone(x: Int, z: Int): Int { if (p.kind == WorldKind.ORBIT) return Deck.zone(p, x, z); val v = fbm(x.toFloat(), z.toFloat(), 190f, 2, 5); return if (v < -0.1f) 0 else if (v < 0.14f) 1 else 2 }
 
+    /** Where the new green has got to: thick around the places that were mended, thinner the farther out. */
+    private fun lush(x: Int, z: Int): Boolean { var k = 0.12f; for (st in p.sites) if (st.type == Planet.ENGINE || st.type == Planet.GROVE || st.type == Planet.HEART) { val dx = (x - st.x).toFloat(); val dz = (z - st.z).toFloat(); val d = sqrt(dx * dx + dz * dz); if (d < 130f) k = max(k, 1.15f - d / 130f) }; return Noise.perlin(x / 13f, z / 13f, s + 91) * 0.5f + 0.5f < k }
+
+    // ---- what's odd about the land here, besides the kind of world it is
+    private val twist = p.twist
+    private fun bend(x: Int, z: Int, h0: Float): Float { val fx = x.toFloat(); val fz = z.toFloat(); return when (twist) {
+        1 -> { val v = fbm(fx, fz, 70f, 2, 201); if (v > 0.06f) floor((h0 + min(1f, (v - 0.06f) * 9f) * 15f) / 5f) * 5f else h0 }                          // table hills
+        2 -> { val v = abs(fbm(fx, fz, 120f, 2, 202)); if (v < 0.05f) h0 - sm(1f - v / 0.05f) * min(20f, h0 - 12f).coerceAtLeast(0f) else h0 }                 // deep canyons
+        4 -> h0 + max(0f, fbm(fx, fz, 210f, 3, 204)) * 38f                                                                                               // great slow mountains
+        5 -> { var h = h0; val cell = 74; val gx = Math.floorDiv(x, cell); val gz = Math.floorDiv(z, cell); for (dz in -1..1) for (dx in -1..1) { val cx = gx + dx; val cz = gz + dz; if (Noise.hash(cx, cz, 55, s) > 0.5f) continue; val r = 9f + Noise.hash(cx, cz, 56, s) * 15f; val px = cx * cell + Noise.hash(cx, cz, 57, s) * cell; val pz = cz * cell + Noise.hash(cx, cz, 58, s) * cell; val d = sqrt((fx - px) * (fx - px) + (fz - pz) * (fz - pz)) / r; if (d < 1.3f) h += if (d < 1f) (d * d - 1f) * r * 0.4f else r * 0.12f * (1f - (d - 1f) / 0.3f) }; h }      // craters
+        8 -> h0 * 0.35f + max(sea + 3f, 33f) * 0.65f                                                                                                      // flat as a table
+        10 -> h0 + kotlin.math.sin((fx * 0.8f + fz * 0.6f + fbm(fx, fz, 90f, 2, 210) * 26f) / 8f) * 3.4f                                                    // ripples, like a shore
+        else -> h0 } }
+    private fun marvel(c: Chunk) {
+        if (twist == 0 || p.kind == WorldKind.ISLES && twist != 9) return
+        val cell = when (twist) { 3 -> 64; 6 -> 30; 7 -> 26; 9 -> 34; 11 -> 40; else -> return }; val m = 14; val x0 = c.cx * 16; val z0 = c.cz * 16
+        for (gz in Math.floorDiv(z0 - m, cell)..Math.floorDiv(z0 + 15 + m, cell)) for (gx in Math.floorDiv(x0 - m, cell)..Math.floorDiv(x0 + 15 + m, cell)) {
+            if (Noise.hash(gx, gz, 61, s) > 0.62f) continue; val x = gx * cell + Noise.hashInt(gx, gz, 62, s) % cell; val z = gz * cell + Noise.hashInt(gx, gz, 63, s) % cell; if (x * x + z * z < 900 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 16) * (it.r + 16) }) continue
+            val h = height(x, z); val k = Noise.hashInt(gx, gz, 64, s); if (sea > 0 && h <= sea && twist != 9) continue
+            fun put(dx: Int, y: Int, dz: Int, id: Int) { val lx = x + dx - x0; val lz = z + dz - z0; if (lx in 0..15 && lz in 0..15 && y in 1 until Chunk.H - 1) c.setRaw(lx, y, lz, id) }
+            val rock = when (p.kind) { WorldKind.EMBER -> B.BASALT; WorldKind.ICE -> B.ICE; WorldKind.CRYSTAL -> B.SANDSTONE; WorldKind.WATCHER -> B.FLESH; WorldKind.AXIOM -> B.MARBLE; WorldKind.CLOCKWORK -> B.BRASS; else -> B.STONE }
+            when (twist) {
+                3 -> { val r = 7 + k % 6; val ax = k % 2 == 0; for (q in 0..60) { val a = q * 0.05236f; val u = (kotlin.math.cos(a) * r).toInt(); val v = (kotlin.math.sin(a) * r * 1.2f).toInt(); for (e in -1..1) for (w in -1..1) if (ax) put(u + w, h + v, e, rock) else put(e, h + v, u + w, rock) } }       // stone arches
+                6 -> { val t = 14 + k % 18; for (q in 0 until t) { val w = (3.2f * (1f - q / t.toFloat())).toInt(); for (dz in -w..w) for (dx in -w..w) if (dx * dx + dz * dz <= w * w + 1) put(dx + q * (k % 3 - 1) / 9, h + q, dz, rock) } }                                     // needles
+                7 -> { val t = 9 + k % 9; val leaf = if (k % 2 == 0) B.VIOLET_LEAVES else B.BLOSSOM_LEAVES; for (q in 1..t) { val w = if (q < 3) 1 else 0; for (dz in -w..w) for (dx in -w..w) if (abs(dx) + abs(dz) <= 1) put(dx, h + q, dz, B.PALE_LOG) }; val r = 5; for (dy in -1..4) for (dz in -r..r) for (dx in -r..r) { val d = dx * dx + dz * dz + dy * dy * 4; if (d <= 27 && d > 11) put(dx, h + t + dy, dz, leaf) }; for (q in 0..3) { val (ax, az) = D4[q]; for (v in 1..2 + (k + q) % 4) put(ax * 5, h + t - v, az * 5, leaf) } }      // weeping giants
+                9 -> { val y = (if (p.kind == WorldKind.ISLES) 30 else h + 13) + k % 12; val r = 3 + k % 4; for (dy in -r..0) for (dz in -r..r) for (dx in -r..r) { val w = r + dy * 0.8f; if (dx * dx + dz * dz <= w * w) put(dx, y + dy, dz, if (dy == 0) B.GRASS else rock) }; put(0, y + 1, 0, B.BULB); if (k % 3 == 0) put(1, y + 1, 0, B.CRYSTAL) }       // stones that never came down
+                11 -> { val r = 4 + k % 4; for (q in 0..4) { val t = 5 + r - q; for (v in 0 until t) { val lean = (v * v) / 14; put(q * 3 - 6, h + v, r - lean, B.MARBLE); put(q * 3 - 6, h + v, -r + lean, B.MARBLE) } }; for (q in -7..7) put(q, h + 1, 0, B.MARBLE); for (dy in 0..3) for (dz in -2..2) for (dx in 0..4) if (dz * dz + (dy - 1) * (dy - 1) <= 5) put(9 + dx, h + 1 + dy, dz, if (abs(dz) == 1 && dy == 2 && dx == 4) B.AIR else B.MARBLE) }       // somebody's bones
+            } }
+    }
+
     /** The land before anything is set on it. */
     private fun raw(x: Int, z: Int): Float {
         val fx = x.toFloat(); val fz = z.toFloat()
@@ -50,33 +80,33 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     private fun siteLevel(st: Planet.Site): Float = max(raw(st.x, st.z), sea + 2.6f).coerceIn(14f, 62f)
     fun height(x: Int, z: Int): Int {
         if (p.kind == WorldKind.ISLES) return isleTop(x, z); if (p.kind == WorldKind.ORBIT) return Deck.height(p, x, z)
-        var h = raw(x, z).coerceIn(6f, 78f)
+        var h = raw(x, z).coerceIn(6f, 78f); val sites = p.sites; if (twist > 0) h = bend(x, z, h)
         if (p.kind == WorldKind.CLOCKWORK && h < 14f) h = 18f
         // the ground around important places is level, and dry
-        for (st in p.sites) { val dx = (x - st.x).toFloat(); val dz = (z - st.z).toFloat(); val d = sqrt(dx * dx + dz * dz); if (d > st.r + 12f) continue
+        for (st in sites) { val ix = x - st.x; val iz = z - st.z; val lim = st.r + 12; if (ix > lim || ix < -lim || iz > lim || iz < -lim) continue; val dx = ix.toFloat(); val dz = iz.toFloat(); val d = sqrt(dx * dx + dz * dz); if (d > st.r + 12f) continue
             val l = siteLevel(st); h = if (d <= st.r + 1f) l else l + (h - l) * sm((d - st.r - 1f) / 11f) }
         return floor(h).toInt().coerceIn(6, Chunk.H - 10)
     }
     fun waterLevel(x: Int, z: Int): Int = if (sea > 0 && height(x, z) < sea) sea else -1
 
     // ---- floating islands
-    private class Isle(val x: Float, val z: Float, val r: Float, val y: Float, val seed: Int)
+    private class Isle(val x: Float, val z: Float, val r: Float, val y: Float, val seed: Int, val flat: Boolean = false)
     private fun isles(x: Int, z: Int): List<Isle> {
         val out = ArrayList<Isle>(8); val cell = 25; val gx = Math.floorDiv(x, cell); val gz = Math.floorDiv(z, cell)
-        for (st in p.sites) if (abs(st.x - x) < st.r + 8 && abs(st.z - z) < st.r + 8) out += Isle(st.x + 0.5f, st.z + 0.5f, st.r + 4f, 48f, st.x * 31 + st.z)
+        for (st in p.sites) if (abs(st.x - x) < st.r + 8 && abs(st.z - z) < st.r + 8) out += Isle(st.x + 0.5f, st.z + 0.5f, st.r + 4f, 48f, st.x * 31 + st.z, st.type >= Planet.CITY && st.type != Planet.PLAIN)
         for (dz in -1..1) for (dx in -1..1) { val cx = gx + dx; val cz = gz + dz; if (Noise.hash(cx, cz, 21, s) > 0.86f) continue
             val y = 46f + fbm(cx * cell.toFloat(), cz * cell.toFloat(), 120f, 2, 6) * 26f + (Noise.hash(cx, cz, 22, s) - 0.5f) * 5f
             out += Isle(cx * cell + 5 + Noise.hash(cx, cz, 23, s) * 15f, cz * cell + 5 + Noise.hash(cx, cz, 24, s) * 15f, 7f + Noise.hash(cx, cz, 25, s) * 7.5f, y, cx * 73 + cz) }
         return out
     }
-    private fun top(i: Isle, x: Int, z: Int): Int { val d = sqrt((x + 0.5f - i.x) * (x + 0.5f - i.x) + (z + 0.5f - i.z) * (z + 0.5f - i.z)); val r = i.r + Noise.perlin(x / 5f, z / 5f, i.seed + s) * 2.2f; return if (d > r) -1 else floor(i.y + (Noise.perlin(x / 9f, z / 9f, i.seed) * 1.6f)).toInt() }
+    private fun top(i: Isle, x: Int, z: Int): Int { val d = sqrt((x + 0.5f - i.x) * (x + 0.5f - i.x) + (z + 0.5f - i.z) * (z + 0.5f - i.z)); val r = i.r + Noise.perlin(x / 5f, z / 5f, i.seed + s) * 2.2f; return if (d > r) -1 else if (i.flat && d < r - 3f) i.y.toInt() else floor(i.y + (Noise.perlin(x / 9f, z / 9f, i.seed) * 1.6f)).toInt() }
     private fun isleTop(x: Int, z: Int): Int { var b = 6; for (i in isles(x, z)) b = max(b, top(i, x, z)); return b }
 
     // ------------------------------------------------------------------ filling a chunk
     fun generate(c: Chunk) {
         if (p.kind == WorldKind.ORBIT) { Deck.build(c, p); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
-        val hs = IntArray(18 * 18); for (z in -1..16) for (x in -1..16) hs[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
+        val green = p.green; val hs = IntArray(18 * 18); for (z in -1..16) for (x in -1..16) hs[(z + 1) * 18 + x + 1] = height(x0 + x, z0 + z)
         val near = IntArray(256)
         for (z in 0 until 16) for (x in 0 until 16) {
             val wx = x0 + x; val wz = z0 + z; val h = hs[(z + 1) * 18 + x + 1]; val wl = if (sea > 0 && h < sea) sea else -1; near[z * 16 + x] = if (wl > 0) wl else if (sea > 0 && h < sea + 3) sea else -1
@@ -84,15 +114,15 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
             val steep = max(abs(h - hs[(z + 1) * 18 + x]), abs(h - hs[z * 18 + x + 1])); val zn = zone(wx, wz)
             val (top, sub, rock) = ground(wx, wz, h, steep, zn)
             for (y in 0 until Chunk.H) {
-                val id = if (y == 0) B.BEDROCK else if (y > h) (if (y <= wl) liquid(y, wl) else B.AIR) else if (y == h) (if (wl > 0) bed() else top) else if (h - y < 4) sub else rock
+                val id = if (y == 0) B.BEDROCK else if (y > h) (if (y <= wl) liquid(y, wl) else B.AIR) else if (y == h) (if (wl > 0) bed() else if (green && lush(wx, wz)) B.GRASS else top) else if (h - y < 4) sub else rock
                 if (id != B.AIR) c.setRaw(x, y, z, id)
             }
         }
         if (p.kind != WorldKind.ISLES && p.kind != WorldKind.AXIOM) gen.carveCaves(c, hs, near)
         ores(c)
         plants(c, hs)
-        features(c)
-        for (st in p.sites) if (abs(st.x - x0 - 8) < st.r + 14 && abs(st.z - z0 - 8) < st.r + 14) site(c, st)
+        features(c); marvel(c)
+        for (st in p.sites) if (abs(st.x - x0 - 8) < st.r + 14 && abs(st.z - z0 - 8) < st.r + 14) { site(c, st); if (st.type >= Planet.CITY || st.type == Planet.HEART && !p.stones) Cities(c, p, st, height(st.x, st.z)).draw() }
         ruins(c)
     }
 
@@ -114,7 +144,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         c.setRaw(x, 0, z, B.BEDROCK); for (y in 1..2) c.setRaw(x, y, z, B.CLOUD); if (Noise.perlin(wx / 11f, wz / 11f, s + 8) > 0f) c.setRaw(x, 3, z, B.CLOUD)
         for (i in isles(wx, wz)) { val t = top(i, wx, wz); if (t < 0) continue
             val d = sqrt((wx + 0.5f - i.x) * (wx + 0.5f - i.x) + (wz + 0.5f - i.z) * (wz + 0.5f - i.z))
-            val depth = max(2f, (i.r - d) * 1.15f + Noise.perlin(wx / 3f, wz / 3f, i.seed + 3) * 3f)
+            val depth = max(2f, min(24f, (i.r - d) * 1.15f) + Noise.perlin(wx / 3f, wz / 3f, i.seed + 3) * 3f)
             for (y in max(4, (t - depth).toInt())..t) c.setRaw(x, y, z, if (y == t) B.GRASS else if (t - y < 3) B.DIRT else B.STONE) }
     }
 
@@ -128,6 +158,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     private fun plants(c: Chunk, hs: IntArray) {
         for (z in 0 until 16) for (x in 0 until 16) { val h = hs[(z + 1) * 18 + x + 1]; if (h < 4 || h + 1 >= Chunk.H || c.get(x, h + 1, z) != B.AIR) continue
             val t = c.get(x, h, z); val wx = c.cx * 16 + x; val wz = c.cz * 16 + z; val r = Noise.hash(wx, 3, wz, s + 81); val zn = zone(wx, wz)
+            if (t == B.GRASS && p.green && p.kind != WorldKind.OCEAN && p.kind != WorldKind.ISLES) { val q = if (r < 0.2f) B.TALL_GRASS else if (r < 0.23f) B.FLOWER_RED else if (r < 0.26f) B.MOONBLOOM else if (r < 0.28f) B.BULB else -1; if (q >= 0) c.setRaw(x, h + 1, z, q); continue }
             val id = when (p.kind) {
                 WorldKind.DUST -> if (r < 0.004f) B.LOOSE_STONES else if (r < 0.0052f) B.BULB else -1
                 WorldKind.EMBER -> if (t == B.LAVA) -1 else if (r < 0.01f) B.LOOSE_STONES else if (r < 0.014f) B.BULB else if (r < 0.017f) B.PODS else -1
@@ -192,28 +223,11 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         when (st.type) {
             Planet.OBELISK -> { for (dz in -4..4) for (dx in -4..4) { val d = dx * dx + dz * dz; if (d > 18) continue; for (dy in 1..7) put(dx, dy, dz, B.AIR); put(dx, 0, dz, if (d > 10) wall else if ((dx + dz) and 1 == 0) B.OBSIDIAN else B.MARBLE) }
                 put(0, 1, 0, B.OBELISK); for ((ax, az) in D4) { put(ax * 4, 1, az * 4, wall); put(ax * 4, 2, az * 4, B.AETHER_LAMP) } }
-            Planet.HEART -> { for (dz in -9..9) for (dx in -9..9) { val d = sqrt((dx * dx + dz * dz).toFloat()); if (d > 9.3f) continue; for (dy in 1..12) put(dx, dy, dz, B.AIR); put(dx, 0, dz, if (d > 8f) wall else if (d.toInt() % 2 == 0) B.OBSIDIAN else wall)
+            Planet.HEART -> if (p.stones) { for (dz in -9..9) for (dx in -9..9) { val d = sqrt((dx * dx + dz * dz).toFloat()); if (d > 9.3f) continue; for (dy in 1..12) put(dx, dy, dz, B.AIR); put(dx, 0, dz, if (d > 8f) wall else if (d.toInt() % 2 == 0) B.OBSIDIAN else wall)
                     // ribs of a great broken dome
                     if (d > 8f) { val a = kotlin.math.atan2(dz.toFloat(), dx.toFloat()); if (abs(kotlin.math.sin(a * 4)) < 0.34f) for (dy in 1..9) { val inn = (dy * dy) / 14; val k = (d - inn) / d; put((dx * k).toInt(), dy, (dz * k).toInt(), wall) } } }
                 put(0, 1, 0, B.HEART); for ((ax, az) in listOf(1 to 1, -1 to 1, 1 to -1, -1 to -1)) { put(ax * 4, 1, az * 4, wall); put(ax * 4, 2, az * 4, B.AETHER_LAMP) } }
-            Planet.VILLAGE -> village(put, st, p.race ?: Race.SELENAI)
         }
-    }
-
-    /** Six homes around a green, built the way each people builds. */
-    private fun village(put: (Int, Int, Int, Int) -> Unit, st: Planet.Site, race: Race) {
-        val (wall, roof, floorB) = when (race) { Race.SELENAI -> Triple(B.MARBLE, B.CRYSTAL, B.MARBLE); Race.GRUMM -> Triple(B.STONE_BRICK, B.BASALT, B.BASALT); Race.MYCELLE -> Triple(B.STEM, B.CAP_RED, B.MYCEL); Race.COGNI -> Triple(B.STONE_BRICK, B.BRASS, B.POLISHED_STONE); Race.VESHI -> Triple(B.PALE_PLANKS, B.THATCH, B.PALE_PLANKS); Race.LUMEN -> Triple(B.SKYGLASS, B.AETHER_LAMP, B.MARBLE) }
-        val lamp = when (race) { Race.GRUMM -> B.EMBER_VENT; Race.MYCELLE -> B.CAP_BLUE; Race.COGNI, Race.LUMEN -> B.AETHER_LAMP; Race.SELENAI -> B.CRYSTAL; else -> B.LANTERN }
-        for (dz in -16..16) for (dx in -16..16) { val d = dx * dx + dz * dz; if (d > 270) continue; for (dy in 1..8) put(dx, dy, dz, B.AIR); if (d < 12 || (abs(dx) <= 1 || abs(dz) <= 1) && d < 200) put(dx, 0, dz, floorB) }
-        put(0, 1, 0, wall); put(0, 2, 0, wall); put(0, 3, 0, lamp)
-        for (k in 0 until 6) { val a = k * 1.047f + 0.52f; val hx = (kotlin.math.cos(a) * 11.5f).toInt(); val hz = (kotlin.math.sin(a) * 11.5f).toInt(); val round = race != Race.COGNI && race != Race.GRUMM; val rr = 3
-            val fx = if (abs(hx) > abs(hz)) -Integer.signum(hx) else 0; val fz = if (fx == 0) -Integer.signum(hz) else 0
-            for (dz in -rr..rr) for (dx in -rr..rr) { val d = if (round) sqrt((dx * dx + dz * dz).toFloat()) else max(abs(dx), abs(dz)).toFloat(); if (d > rr + 0.3f) continue; val edge = d > rr - 0.75f
-                put(hx + dx, 0, hz + dz, floorB); val door = dx == fx * rr && dz == fz * rr || round && dx * fx + dz * fz >= rr - 1 && (if (fx != 0) dz == 0 else dx == 0)
-                for (dy in 1..3) if (edge && !(door && dy <= 2)) put(hx + dx, dy, hz + dz, if (dy == 2 && (dx == 0 || dz == 0) && !door) B.SKYGLASS else wall)
-                if (race != Race.LUMEN || edge) put(hx + dx, 4, hz + dz, if (race == Race.LUMEN) wall else roof); if (d < rr - 0.9f) put(hx + dx, 5, hz + dz, roof); if (race == Race.VESHI || race == Race.MYCELLE) if (d < rr - 1.9f) put(hx + dx, 6, hz + dz, roof) }
-            put(hx - fx * 2, 1, hz - fz * 2, if (k == 0) B.CHEST else lamp) }
-        for ((ax, az) in D4) { put(ax * 6, 1, az * 6 + ax * 2, B.FENCE); put(ax * 6, 2, az * 6 + ax * 2, lamp) }
     }
 
     /** What else is out there, forever: broken walls with something left behind, one chance in every wide cell. */

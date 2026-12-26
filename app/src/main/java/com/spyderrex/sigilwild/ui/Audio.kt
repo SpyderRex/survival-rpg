@@ -118,6 +118,8 @@ class Audio(private val ctx: Context) {
     private class Playing(val id: String, val p: MediaPlayer) { val level = Levels.tune(id); var v = 0f; var target = 1f; var pace = 0.5f; var set = -1f; var done = false; var since = 0f }
     private var cur: Playing? = null; private val going = ArrayList<Playing>()
     private var mood = Mood.TITLE; private var rest = 0.6f; private var turned = 99f; private var asked: String? = null; private var stale = 0f
+    /** The tune that belongs to this place; and how far into each one you'd got when something interrupted. */
+    private var theme: String? = null; private val left = HashMap<String, Pair<Int, Long>>()
     private val bags = HashMap<Mood, ArrayDeque<String>>(); private val recent = ArrayDeque<String>(); private val broken = HashSet<String>()
 
     private val muLoop = object : Runnable {
@@ -130,24 +132,26 @@ class Audio(private val ctx: Context) {
     }
 
     private fun music(dt: Float) {
-        val g = game; val m = if (g == null || !g.started) Mood.TITLE else g.score.mood
+        // while the land's still loading (a step through a gate, a landing) nothing changes
+        val g = game; val wait = g != null && !g.started && mood != Mood.TITLE; val m = if (wait) mood else if (g == null || !g.started) Mood.TITLE else g.score.mood; val th = if (wait) theme else if (m == Mood.TITLE) null else g?.score?.theme?.takeIf { it !in broken }
         turned += dt
         val c = cur
         // you asked for this one: it's played through, whatever else is going on
         asked?.let { id -> asked = null; begin(id, 0.4f, once = true); listening = id }
         if (listening != null) { if (cur?.done != false) { listening = null; close(); rest = 1.5f } }
         else {
-            if (m != mood) {
-                val sharp = m.fight || mood.fight || m.family == 7 || mood.family == 7 || mood == Mood.TITLE || m == Mood.TITLE || m.family == 6
-                if ((m.family != mood.family || m.family == 6) && (sharp || turned > 18f)) { val calm = mood.fight && !m.fight; fade(if (m.fight) 0.7f else 2.6f); rest = if (m.fight) 0f else if (calm) 5f else 1.6f; mood = m; turned = 0f; stale = 0f }
-                else if (m.family == mood.family) { if (m.fight) { if (c == null || c.id !in m.tunes) { fade(1f); rest = 0f }; mood = m; turned = 0f } else { mood = m; stale = 0f } }
+            if (m != mood || th != theme) {
+                // the same tune, by another name: let it play. Otherwise the old one makes way for the new
+                if (th != null && c != null && c.id == th) { mood = m; theme = th; stale = 0f }
+                else if (m.fight && mood.fight && c != null && c.id in m.tunes) mood = m
+                else { val calm = mood.fight && !m.fight; fade(if (m.fight) 0.8f else if (th == null || theme == null) 2.6f else 4f); rest = if (m.fight) 0f else if (calm) 3f else 1.4f; mood = m; theme = th; turned = 0f; stale = 0f }
             }
             // a tune that belongs to somewhere you've left is allowed to go on for a while
             val now = cur
             if (now != null) {
                 if (now.done) { close(); rest = mood.rest * (0.5f + Random.nextFloat()) }
-                else { now.since += dt; if (mood.fight && now.since > 200f) { fade(2f); rest = 0f } else if (now.id !in mood.tunes) { stale += dt; if (stale > 40f && now.since > 60f) { fade(4f); rest = 2f; stale = 0f } } else stale = 0f }
-            } else if (musicVol > 0.01f) { rest -= dt; if (rest <= 0f) next(mood)?.let { begin(it, if (mood.fight) 0.5f else 1.6f, once = false) } ?: run { rest = 5f } }
+                else { now.since += dt; if (mood.fight && now.since > 200f) { fade(2f); rest = 0f } else if (theme == null && now.id !in mood.tunes) { stale += dt; if (stale > 40f && now.since > 60f) { fade(4f); rest = 2f; stale = 0f } } else stale = 0f }
+            } else if (musicVol > 0.01f) { rest -= dt; if (rest <= 0f) (theme ?: next(mood))?.let { begin(it, if (mood.fight) 0.5f else 1.6f, once = false) } ?: run { rest = 5f } }
         }
         // fading in and out
         // the music steps back a little for a fanfare
@@ -174,15 +178,17 @@ class Audio(private val ctx: Context) {
         if (mp == null) { Log.e("SigilAudio", "can't play $id"); broken += id; rest = 0.5f; return }
         val p = Playing(id, mp); p.pace = 1f / secs; mp.setVolume(0f, 0f); mp.isLooping = !once && mood.fight
         mp.setOnCompletionListener { p.done = true }; mp.setOnErrorListener { _, a, b -> Log.e("SigilAudio", "$id stopped: $a $b"); broken += id; p.done = true; true }
+        // back to where it was, if it was only interrupted
+        if (!once) left.remove(id)?.let { (at, on) -> if (SystemClock.uptimeMillis() - on < 600_000L && at in 4000..(mp.duration - 15_000)) try { mp.seekTo(at) } catch (_: Exception) {} }
         mp.start(); cur = p; playing = id
     }
-    private fun fade(secs: Float) { cur?.let { it.target = 0f; it.pace = 1f / secs; going += it }; cur = null; playing = null }
+    private fun fade(secs: Float) { cur?.let { if (!it.done && !mood.fight) try { left[it.id] = it.p.currentPosition to SystemClock.uptimeMillis() } catch (_: Exception) {}; it.target = 0f; it.pace = 1f / secs; going += it }; cur = null; playing = null }
     private fun close(secs: Float = 0f) { val c = cur ?: return; if (c.done || secs == 0f) { c.p.release(); cur = null; playing = null } else fade(secs) }
 
     /** Plays one tune from the start, for listening to on the Music page; the same one again stops it. */
     fun listen(id: String) { mu.post { if (listening == id) { cur?.done = true } else asked = id } }
     /** This one won't do: on to another. */
-    fun skipNow() { mu.post { if (listening != null) cur?.done = true else if (cur != null) { fade(1f); rest = 0.8f } else rest = 0f } }
+    fun skipNow() { game?.let { g -> if (listening == null && g.score.theme != null) { g.post { it.score.another() }; mu.post { if (cur == null) rest = 0.4f }; return } }; mu.post { if (listening != null) cur?.done = true else if (cur != null) { fade(1f); rest = 0.8f } else rest = 0f } }
 
     // ------------------------------------------------------------------ the phone
     init {

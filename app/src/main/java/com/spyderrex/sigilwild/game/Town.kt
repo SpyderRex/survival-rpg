@@ -140,7 +140,11 @@ enum class Plan(
     SKYISLE("Floating Garden", "Somebody asked whether a hill could be persuaded to let go of the ground. It has a tree, a pond, and a ladder, and it feeds forty.", 13, 13, 24,
         listOf(B.STONE_BRICK to 30, B.DIRT to 40, I.AETHER to 14, I.GLIMMER to 14, B.LADDER to 16), 5),
     ELEVATOR("Sky Elevator", "A cable goes up from here, and doesn't come down. Cars climb it all day to the mines among the falling stars, and send home star metal and starfuel. Needs 30 power.", 11, 11, 13,
-        listOf(B.HULL to 40, I.STEEL to 24, I.STAR_METAL to 10, I.CIRCUIT to 6, B.AETHER_LAMP to 6), 6);
+        listOf(B.HULL to 40, I.STEEL to 24, I.STAR_METAL to 10, I.CIRCUIT to 6, B.AETHER_LAMP to 6), 6),
+    OUTPOST("Field Base", "A palisade, four bunks, a fire and a flag. It can be built anywhere, on any world, far from any Hearth. You'll wake there if you fall, wounds close by its fire, and its guards join any battle on that world.", 9, 9, 7,
+        listOf(B.LOG to 24, B.PLANKS to 24, B.THATCH to 12, I.IRON to 3), 0, 0, false),
+    EMBASSY("Embassy", "A room for every people you've met, and a lamp that reaches between the stars. Speak with any of them from its counter: gifts, trade, alliances and peace.", 11, 9, 9,
+        listOf(B.POLISHED_STONE to 40, B.PLANKS to 24, B.SKYGLASS to 6, I.CLOTH to 4, I.GLIMMER to 6), 3);
 
     /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
     fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
@@ -306,6 +310,18 @@ enum class Plan(
                     // a step back, and trees along the edge of it
                     if (i0 > prev) { val o = prev; for (z in o..W - o) for (x in o..W - o) if (x == o || x == W - o || z == o || z == W - o) { val c = (x == o || x == W - o) && (z == o || z == W - o); put(x, y0, z, if (c) B.LOG else if ((x + z) % 3 == 0) B.LEAVES else B.FENCE); if (c) { put(x, y0 + 1, z, B.LOG); put(x, y0 + 2, z, B.BLOSSOM_LEAVES); put(x, y0 + 3, z, B.BLOSSOM_LEAVES) } } } }
                 box(4, 6, 44, 44, 4, 6, B.BRASS); put(5, 45, 5, B.AETHER_LAMP); for ((x, z) in listOf(2 to 2, 8 to 2, 2 to 8, 8 to 8)) put(x, 44, z, B.AETHER_LAMP)
+            }
+            OUTPOST -> {
+                box(0, W, 0, 6, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if (x == 0 || z == 0 || x == W || z == D) B.DIRT else B.GRAVEL)
+                for (q in 0..W) for ((x, z) in listOf(q to 0, q to D, 0 to q, W to q)) if (!(z == D && x in 3..5)) { put(x, 0, z, B.LOG); put(x, 1, z, B.LOG); if ((x + z) % 2 == 0) put(x, 2, z, B.FENCE) }
+                for (x in listOf(0, W)) for (z in listOf(0, D)) { for (y in 0..3) put(x, y, z, B.LOG); put(x, 4, z, B.LANTERN) }
+                box(1, W - 1, 3, 3, 1, 3, B.THATCH); for (x in listOf(1, 4, 7)) for (y in 0..2) put(x, y, 3, B.FENCE); for (x in listOf(2, 3, 5, 6)) put(x, 0, 1, B.BED); put(1, 0, 1, B.CHEST); put(7, 0, 1, B.BENCH)
+                put(4, 0, 5, B.CAMPFIRE); for (y in 0..5) put(1, y, 6, B.FENCE); for (x in 2..4) for (y in 4..5) put(x, y, 6, if (x == 3) B.PALE_PLANKS else B.BRICK)
+            }
+            EMBASSY -> {
+                box(0, W, -1, -1, 0, D, B.POLISHED_STONE); for (z in 0..D) for (x in 0..W) if ((x + z) % 2 == 0) put(x, -1, z, B.MARBLE); walls(0, 3, B.PLANKS, B.POLISHED_STONE, windows = B.SKYGLASS); box(0, W, 4, 4, 0, D, B.POLISHED_STONE); box(1, W - 1, 5, 5, 1, D - 1, B.ROOF_TILES); box(3, W - 3, 6, 6, 3, D - 3, B.SKYGLASS); put(5, 7, 4, B.AETHER_LAMP)
+                put(5, 0, 3, B.COUNTER); put(4, 0, 3, B.PLANKS); put(6, 0, 3, B.PLANKS); for (x in listOf(1, 3, 7, 9)) { put(x, 0, 1, B.BENCH); put(x, 3, 1, B.LANTERN) }; put(1, 0, 6, B.BOOKSHELF); put(9, 0, 6, B.BOOKSHELF); put(5, 3, 4, B.AETHER_LAMP)
+                for ((k, x) in listOf(0, 3, 7, W).withIndex()) { put(x, 5, D, B.FENCE); put(x, 6, D, B.FENCE); put(x, 7, D, listOf(B.BRICK, B.SKYGLASS, B.CAP_BLUE, B.THATCH)[k]) }
             }
             TURRET -> {
                 box(0, W, 0, 7, 0, D, B.AIR); box(0, W, -1, 4, 0, D, B.STONE_BRICK); put(1, 1, D, B.LANTERN); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 5, z, B.BRASS); put(1, 5, 1, B.BASALT)
@@ -568,7 +584,7 @@ enum class Plan(
     }
     fun footW(rot: Int) = if (rot and 1 == 0) w else d
     fun footD(rot: Int) = if (rot and 1 == 0) d else w
-    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT, STARGATE, SHIELDSPIRE, ALCHEMY, SIGNAL, MUSEUM, STADIUM, WEATHERSPIRE, SKYISLE, ELEVATOR) - STOREHOUSE - WELL } }
+    companion object { val ONCE by lazy { setOf(WELL, STOREHOUSE, CARAVAN, PAD, WAYGATE, SKYPORT, UNDERTRAIN, MAGLEV, SKYDOCK, STARHARBOR, OBSERVATORY, DEEPGATE, ARMORY, SCHOOL, HOMESTEAD, FORGEHALL, ACADEMY, CLOCKTOWER, TOWNHALL, SPIRE, RIDDLEHALL, HOSPITAL, MONUMENT, STARGATE, SHIELDSPIRE, ALCHEMY, SIGNAL, MUSEUM, STADIUM, WEATHERSPIRE, SKYISLE, ELEVATOR, EMBASSY) - STOREHOUSE - WELL } }
 }
 
 class Building(val plan: Plan, val x: Int, val y: Int, val z: Int, val rot: Int) {
@@ -638,10 +654,20 @@ enum class Style(val title: String, val land: String, val good: String, private 
     CINDER("Brick and basalt", "the Ashlands", "coal and embers", mapOf(B.PLANKS to B.BRICK, B.TIMBER to B.BRICK, B.THATCH to B.BASALT, B.ROOF_TILES to B.BASALT, B.STONE_BRICK to B.BASALT), listOf(I.COAL to 10, I.EMBER_GLAND to 1, I.IRON to 2)),
     CAPS("Stems and caps", "the mushroom hollows", "strange suppers", mapOf(B.PLANKS to B.STEM, B.TIMBER to B.STEM, B.THATCH to B.CAP_RED, B.ROOF_TILES to B.CAP_RED), listOf(B.MUSHROOM to 6, I.STEW to 2, I.GLIMMER to 1)),
     BLOSSOM("Marble and cherry", "the Blossom Vale", "cloth and silver", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.STONE_BRICK to B.MARBLE, B.POLISHED_STONE to B.MARBLE, B.THATCH to B.BRICK, B.ROOF_TILES to B.BRICK), listOf(I.CLOTH to 2, I.SILVER to 12, B.MOONBLOOM to 1)),
-    ALIEN("Whatever was to hand", "another world", "things nobody has named yet", emptyMap(), listOf(I.POD_FRUIT to 4, I.GLIMMER to 1));
+    ALIEN("Whatever was to hand", "another world", "things nobody has named yet", emptyMap(), listOf(I.POD_FRUIT to 4, I.GLIMMER to 1)),
+    MOONCUT("Hull plate and glass", "the gray dust", "iron and starglass", mapOf(B.PLANKS to B.HULL, B.TIMBER to B.HULL, B.LOG to B.POLISHED_STONE, B.THATCH to B.POLISHED_STONE, B.ROOF_TILES to B.HULL, B.STONE_BRICK to B.POLISHED_STONE), listOf(I.IRON to 5, I.STARGLASS to 1, I.GLIMMER to 1)),
+    EMBERHOLD("Basalt and brick", "the black rock", "star metal and coal", mapOf(B.PLANKS to B.BASALT, B.TIMBER to B.BRICK, B.LOG to B.OBSIDIAN, B.THATCH to B.BRICK, B.ROOF_TILES to B.BASALT, B.STONE_BRICK to B.BASALT), listOf(I.COAL to 8, I.STAR_METAL to 1, I.IRON to 3)),
+    CHOIR("Marble and crystal", "the singing sands", "crystal and glimmer", mapOf(B.PLANKS to B.SANDSTONE, B.TIMBER to B.MARBLE, B.LOG to B.MARBLE, B.THATCH to B.CRYSTAL, B.ROOF_TILES to B.CRYSTAL, B.STONE_BRICK to B.MARBLE), listOf(I.GLIMMER to 4, B.CRYSTAL to 3, I.STARGLASS to 1)),
+    CAPWOOD("Stems and blue caps", "the great mushroom", "suppers and healing drafts", mapOf(B.PLANKS to B.STEM, B.TIMBER to B.STEM, B.LOG to B.STEM, B.THATCH to B.CAP_BLUE, B.ROOF_TILES to B.CAP_RED), listOf(B.MUSHROOM to 8, I.STEW to 2, I.HEAL_DRAUGHT to 1)),
+    RIMEHALL("Ice and pale wood", "the long ice", "starfuel and furs", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.ICE, B.LOG to B.PALE_LOG, B.THATCH to B.SNOW, B.ROOF_TILES to B.SNOW, B.STONE_BRICK to B.POLISHED_STONE), listOf(I.STARFUEL to 1, I.FUR to 2, I.COOKED_FISH to 3)),
+    REEFSIDE("Coral and whitewash", "the one sea", "fish and pearls", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.CORAL, B.THATCH to B.CORAL, B.ROOF_TILES to B.SKYGLASS, B.STONE_BRICK to B.SANDSTONE), listOf(I.COOKED_FISH to 6, I.STARGLASS to 1, B.SAND to 6)),
+    WINDWARD("Pale boards and blossom", "the high islands", "feathers and cloth", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.PALE_PLANKS, B.LOG to B.PALE_LOG, B.THATCH to B.BLOSSOM_LEAVES, B.ROOF_TILES to B.BLOSSOM_LEAVES), listOf(I.FEATHER to 5, I.CLOTH to 2, I.POD_FRUIT to 3)),
+    BRASSWORK("Brass and cut stone", "the Works", "brass and gears", mapOf(B.PLANKS to B.STONE_BRICK, B.TIMBER to B.POLISHED_STONE, B.LOG to B.BRASS, B.THATCH to B.BRASS, B.ROOF_TILES to B.GEAR), listOf(I.BRASS_INGOT to 3, B.GEAR to 2, I.COAL to 4)),
+    LEMMA("Marble and obsidian", "the endless plain", "exactness", mapOf(B.PLANKS to B.MARBLE, B.TIMBER to B.MARBLE, B.LOG to B.OBSIDIAN, B.THATCH to B.OBSIDIAN, B.ROOF_TILES to B.OBSIDIAN, B.STONE_BRICK to B.MARBLE), listOf(I.GLIMMER to 3, B.MARBLE to 10, B.GLASS to 6)),
+    HUSH("Bark and violet", "the soft hills", "strange fruit", mapOf(B.PLANKS to B.PALE_PLANKS, B.TIMBER to B.STEM, B.LOG to B.PALE_LOG, B.THATCH to B.VIOLET_LEAVES, B.ROOF_TILES to B.VIOLET_LEAVES), listOf(I.POD_FRUIT to 8, I.GLIMMER to 2, I.FIBER to 6));
     fun of(id: Int) = swap[id] ?: id
     companion object {
-        fun at(g: Game, x: Int, z: Int): Style = if (g.worlds.away) ALIEN else when (g.world.gen.biome(x, z)) {
+        fun at(g: Game, x: Int, z: Int): Style = if (g.worlds.away) (when (g.worlds.planet?.kind) { com.spyderrex.sigilwild.engine.WorldKind.DUST -> MOONCUT; com.spyderrex.sigilwild.engine.WorldKind.EMBER -> EMBERHOLD; com.spyderrex.sigilwild.engine.WorldKind.CRYSTAL -> CHOIR; com.spyderrex.sigilwild.engine.WorldKind.FUNGAL -> CAPWOOD; com.spyderrex.sigilwild.engine.WorldKind.ICE -> RIMEHALL; com.spyderrex.sigilwild.engine.WorldKind.OCEAN -> REEFSIDE; com.spyderrex.sigilwild.engine.WorldKind.ISLES -> WINDWARD; com.spyderrex.sigilwild.engine.WorldKind.CLOCKWORK -> BRASSWORK; com.spyderrex.sigilwild.engine.WorldKind.AXIOM -> LEMMA; com.spyderrex.sigilwild.engine.WorldKind.WATCHER -> HUSH; else -> ALIEN }) else when (g.world.gen.biome(x, z)) {
             Biome.FOREST -> LOGS; Biome.DESERT -> SANDSTONE; Biome.TUNDRA -> FROST; Biome.MARSH -> REED; Biome.PEAKS -> STONE; Biome.WEIRDWOOD -> WEIRD; Biome.SHORE -> HARBOR; Biome.ASHLANDS -> CINDER; Biome.FUNGAL -> CAPS; Biome.BLOSSOM -> BLOSSOM; else -> TIMBER }
     }
 }

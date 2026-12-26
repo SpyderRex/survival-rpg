@@ -89,6 +89,8 @@ class Travel(private val g: Game) {
             Plan.MAGLEV, Plan.UNDERTRAIN -> g.rail.stale()
             Plan.STARGATE, Plan.HANGAR, Plan.TURRET, Plan.SHIELDSPIRE -> g.stars.built(b)
             Plan.SHOP -> g.biz.open()
+            Plan.EMBASSY -> { g.bump("embassies"); g.say("The Embassy is open. Go to the counter to speak with anyone you've met, on any world.") }
+            Plan.OUTPOST -> g.tip("outpost", "A Field Base! You'll wake here if you fall, wounds close by its fire, and if there's fighting on this world, four more fighters will come from it.")
             Plan.WINDTOWER, Plan.POWERHOUSE, Plan.LEYWELL, Plan.GOLEMWORKS, Plan.WEATHERSPIRE, Plan.ELEVATOR, Plan.SIGNAL, Plan.SKYISLE -> if (!g.towns.stranger) g.works.built(b)
             Plan.HOMESTEAD -> g.tip("homestead", if (g.love.spouse != null) "Your house is finished! You and ${g.love.spouse!!.first} live here now." else "Your own house! If you marry, this is where you'll live, and where children will grow up.")
             else -> {}

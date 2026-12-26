@@ -1197,7 +1197,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1251,6 +1251,7 @@ private fun JournalMenu(vm: GameVM) {
                 13 -> StarsTab(vm, g)
                 14 -> WorksTab(vm, g)
                 15 -> SpaceTab(vm, g)
+                16 -> PeoplesTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1675,13 +1676,20 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· A better balance of sound: the music is louder, and everything else is quieter and more even. The ding that comes with news of your towns is far softer than it was.
-· Music, and a great deal more of it: about four hours, by more than fifty musicians. Every kind of country has its own, and so do towns, great cities, nights, storms, caves, Sanctums, the Deep, every kind of planet, the stars, fights, great beasts, wars and weddings.
-· Sounds for everything you do. Wood, stone, earth, glass and metal each sound like themselves when you walk on them, cut them, break them and build with them. Spells, blades, guns, doors, trees coming down, ships taking off.
-· Creatures have voices. You can hear what's near, and which side it's on.
-· Places have sounds of their own: birds by day and crickets by night, streams and surf, wind on the heights, crowds, forges, the hum of a station.
-· Settings has a slider for the music, one for sound effects and one for your surroundings. The Music page lists every tune: listen to any of them, and leave out the ones you don't care for.
-· Since 0.26: trees that fall, camps, someone to meet, and building out among the stars.
+· Every other world is different now. There are twelve peoples out there, and their cities are laid out in eleven ways, from rings and grids to canals, terraces and long avenues, built in what each people builds with.
+· Every world has something of its own to do. One wants a sky, one a garden, one wants its lost crew found, one its five lighthouses lit, one wants two old friends to speak to each other. Only a few still have the three obelisks.
+· Some peoples are far behind you. Teach them, and watch their city change around you. Some are far ahead, and can teach you things nobody at home knows. Most will trade, and stand beside you, if you give them reason to.
+· Some aren't friendly at all. Pay them, win them round, or go to war: take their forts, beat their fleet, and then the city.
+· Towns you found on other worlds are built from what that world is made of, and send home what it's rich in every day. A Field Base can be put up anywhere. An Embassy lets you speak with everyone from home.
+· One main theme for your world by day, and another by night. Every city, planet and star has its own, and small fights don't interrupt. The Music page lets you choose your own themes.
+· The skimmer and the airship stay where you sent them, and set you down.
+· Worlds you'd already visited have new cities and new stories. Anything you built there is just as you left it.
+
+OTHER PEOPLES
+Land on a world with a city, walk in, and talk to anyone: they'll take you to whoever's in charge. The Peoples page in your Journal keeps track of everybody.
+Gifts, lessons, trade and help all make them like you better. At 10 they'll trade: goods come to your Yard every morning. At 50 they'll be your allies, with fighters on the ground and in the sky.
+There are seven steps, from Fire-keepers to Star-farers. You can teach a people anything your own towns have already learned, one lesson a day. Bring what the lesson needs. A people on the fifth step or higher may teach you a secret of theirs, for good.
+A city with its gates shut won't talk. You can pay to come in, and make friends slowly. Or you can declare war, and stop whenever you like for some silver. Before a big fight, found a town or a Field Base on that world, make allies, and send for your soldiers at home. If the Realms page says Wars: off, they won't come after what you've taken.
 
 STATIONS, MINES AND SKYHOOKS
 Once you've flown the Wren, open the Journal and choose Space (or tap Build, when you're out there). It shows what could be built at the star you're at, what it takes, and what you have. Tap Build it and your people do the rest. If you're short of something, it goes on your list.
@@ -1772,7 +1780,7 @@ BLACK SHIPS AND OTHER COMPANY
 Sometimes the Shear's black ships find you. Hold Fire: your ship turns toward the nearest one by itself. Or hold Boost and leave. If your hull gives out you come to in quiet orbit; you never lose your ship or your things. Shoot asteroids for iron, star metal and star glass. Stations sell fuel, mend your hull and have news. And if something very large is singing, go and listen.
 
 OTHER WORLDS
-Each world holds a story in three obelisks. They're marked on your map there. Wake all three, bring the World's Heart what it asks for, and face what rises to guard it. When a Heart wakes you gain 8 life for good, a gift that depends on the world, and a World Heart, which starships are built around.
+Each world has something that needs doing, and no two worlds of one sun ask for the same thing. The top of the screen says what's next, and the places that matter are marked on your map there. See it through and you gain 8 life for good, a gift that depends on the world, and a World Heart, which starships are built around. A few of the oldest worlds still have three obelisks to wake, and a Heart that asks for something.
 Some worlds have no air. Your suit holds a few minutes of breath; it fills again near your ship, by your Hearth, and beside glowing Lantern Bulbs. Low gravity lets you leap. Molten rock burns. Fall off a sky island and the clouds put you back.
 Creatures there are like nothing at home, and no two worlds have the same ones. Pod fruit and strange meat are good to eat; cook the meat.
 

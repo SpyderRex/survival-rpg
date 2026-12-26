@@ -250,7 +250,7 @@ private fun NoteLines(g: Game, n: com.spyderrex.sigilwild.game.WorldNote) {
         val hereNow = n.id == g.worlds.id
         val lvl = if (hereNow && g.hasHome) Settlement.level(g) else n.level; val pop = if (hereNow) g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop } else n.pop
         if (lvl >= 0) Text("⌂ ${if (hereNow) g.townName() else n.colony}: a ${Settlement.levels[lvl]}, $pop ${if (pop == 1) "person" else "people"}", color = Color(0xFFFFB070), fontSize = 12.sp)
-        if (n.id != 0L && !Cosmos.isDeck(n.id)) Text(if (n.healed) "❤ Its Heart is awake, and knows you" else "Obelisks awake: ${Integer.bitCount(n.obelisks)} of 3", color = if (n.healed) Color(0xFFFF9AC0) else Bone, fontSize = 12.sp)
+        if (n.id != 0L && !Cosmos.isDeck(n.id)) Cosmos.planet(g.homeSeed, n.id)?.let { p -> for ((k, l) in g.peoples.card(p).withIndex()) Text(l, color = if (l.startsWith("✓")) Color(0xFFFF9AC0) else if (k == 0) Bone else Dim, fontSize = 12.sp, lineHeight = 15.sp) }
         if (!hereNow) { val d = g.day - n.lastDay; Text(if (d <= 0) "You left today" else "$d day${if (d > 1) "s" else ""} since you left", color = Dim, fontSize = 11.sp) }
     }
 }
@@ -310,7 +310,7 @@ private fun StarField(vm: GameVM, g: Game, here: StarSystem) {
                 Text(s.name, color = Gold, fontSize = 18.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold); Text(s.star.title, color = Color(0xFF000000 or s.star.color), fontSize = 13.sp)
                 val dx = s.x - here.x; val dy = s.y - here.y; Text("%.1f light-years away".format(sqrt(dx * dx + dy * dy)), color = Bone, fontSize = 12.sp)
                 if (s.star == StarKind.HOLE) Text("A knot in the sky. Fly into it and you'll come out in ${Cosmos.galaxyName(s.galaxy + 1, g.homeSeed)}.", color = Color(0xFFFFB060), fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 4.dp))
-                Spacer(Modifier.height(4.dp)); for (p in s.planets) Row(verticalAlignment = Alignment.CenterVertically) { Canvas(Modifier.size(18.dp)) { ball(Offset(size.width / 2, size.height / 2), size.width * 0.3f, p, Offset(-10f, -10f)) }; Text(" ${p.name}: ${p.kind.title.lowercase()}" + (p.race?.let { r -> " (${r.folk})" } ?: ""), color = Bone, fontSize = 12.sp, lineHeight = 15.sp) }
+                Spacer(Modifier.height(4.dp)); for (p in s.planets) Row(verticalAlignment = Alignment.CenterVertically) { Canvas(Modifier.size(18.dp)) { ball(Offset(size.width / 2, size.height / 2), size.width * 0.3f, p, Offset(-10f, -10f)) }; Text(" ${p.name}: ${p.kind.title.lowercase()}" + (p.race?.let { r -> " (${r.folk}${if (g.worlds.notes[p.id] == null && p.soc?.stance == com.spyderrex.sigilwild.engine.Stance.HOSTILE) ", unfriendly" else ""})" } ?: ""), color = if (g.worlds.notes[p.id]?.v?.get(com.spyderrex.sigilwild.game.Peoples.WAR) == 1) Color(0xFFFF8A7A) else Bone, fontSize = 12.sp, lineHeight = 15.sp) }
                 s.station?.let { Text("◎ ${it.one} station", color = Sky, fontSize = 12.sp) }
                 for (q in g.frontier.at(s.key)) Text("⌂ ${q.name}: your ${q.form.lowercase()}", color = Color(0xFF9AE8FF), fontSize = 12.sp, lineHeight = 15.sp)
                 if (s.key != here.key) { if (g.space.active) Jump(vm, g, s) else Text(if (g.voyage.tier < 2) "Too far for anything but a starship." else "Lift off first, then jump from space.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -344,7 +344,12 @@ private fun Galaxies(g: Game, here: StarSystem) {
 @Composable
 internal fun WorldStory(g: Game) {
     val p = g.worlds.planet; val t = g.worlds.tale
-    if (p != null && t != null) {
+    if (p != null && g.peoples.errands.on(p)) {
+        val o = g.worlds.objective(); Text("${p.name.uppercase()} · ${p.kind.title.uppercase()}", color = Sky, fontSize = 11.sp); Text(p.goal.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif)
+        Text(g.peoples.errands.intro(p), color = if (o == null) Dim else Bone, fontFamily = FontFamily.Serif, fontSize = 14.sp, lineHeight = 19.sp)
+        Text(if (o == null) "✓ Done. ${g.peoples.errands.after(p)}" else "→ ${o.first}", color = if (o == null) Color(0xFF9AE08A) else Gold, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 4.dp))
+        Spacer(Modifier.height(14.dp))
+    } else if (p != null && t != null) {
         val n = g.worlds.here
         Text("${p.name.uppercase()} · ${p.kind.title.uppercase()}", color = Sky, fontSize = 11.sp); Text(t.title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif)
         for (k in 0..2) Text(if (n.obelisks and (1 shl k) != 0) "\"${t.lines[k]}\"" else "· An obelisk you haven't woken", color = if (n.obelisks and (1 shl k) != 0) Bone else Dim, fontFamily = FontFamily.Serif, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 2.dp))

@@ -2,6 +2,7 @@ package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.engine.Dungeon
+import com.spyderrex.sigilwild.engine.Race
 import com.spyderrex.sigilwild.engine.Sanctum
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -30,7 +31,9 @@ class Realm(val id: Int, val name: String, val short: String, val ruler: String,
 class Beast(val id: Int, val type: MobType, val name: String, val need: Int, val about: String, val warn: String) { @Volatile var x = 0; @Volatile var z = 0; @Volatile var known = false; @Volatile var fallen = 0; @Volatile var back = 0; val placed get() = x != 0 || z != 0 }
 
 /** A battle, while it lasts: how many are still to come on each side, and what happens after. */
-class Field(val title: String, val x: Float, val z: Float, val color: Long, var foes: Int, var allies: Int, val level: Int, val siege: Boolean, val boss: Mob?, val kinds: List<MobType>, val done: (Boolean) -> Unit) { var t = 0f; var gone = 0f; var lost = 0; var sum = 0; var idle = 0f; var stale = 0; val dir = FloatArray(2) }
+class Field(val title: String, val x: Float, val z: Float, val color: Long, var foes: Int, var allies: Int, val level: Int, val siege: Boolean, val boss: Mob?, val kinds: List<MobType>, var done: (Boolean) -> Unit = {}) { var t = 0f; var gone = 0f; var lost = 0; var sum = 0; var idle = 0f; var stale = 0; val dir = FloatArray(2)
+    /** Whose soldiers they are, if they're from another world; or what sort of creature, if they aren't anybody's (and then, who's come to help). */
+    var race: Race? = null; var genome: Genome? = null }
 
 /**
  * The other powers of the land, the Great Beasts, and the battles that come of both. Wars only begin once you've met somebody and
@@ -186,7 +189,7 @@ class Realms(private val g: Game) {
         plan = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; after(m.who, m.name, holds(t, m.n * 5), t)
     }
     /** Does a town keep its gates shut without you? Null: the one you live in. */
-    fun holds(t: Town?, theirs: Int): Boolean { val b = t?.buildings ?: g.buildings; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + b.count { it.plan == Plan.WATCHTOWER } * 14 + g.stars.guard(b) + 12; return r.nextInt(mine + theirs) < mine }
+    fun holds(t: Town?, theirs: Int): Boolean { val b = t?.buildings ?: g.buildings; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + b.count { it.plan == Plan.WATCHTOWER } * 14 + g.stars.guard(b) + (if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.LIVINGWALL)) 60 else 0) + 12; return r.nextInt(mine + theirs) < mine }
     /** A quarter of whatever's in the stockpile, gone over the hill. */
     fun plunder(t: Town?) { val st = t?.stock ?: g.stockpile; for (i in 0 until st.size) if (st.counts[i] > 3) st.counts[i] -= st.counts[i] / 4 }
     /** There's something worse overhead: everyone puts down what they were holding. */
@@ -248,8 +251,8 @@ class Realms(private val g: Game) {
             val ox = if (side == 2 && !f.siege) p.x else if (side == 2) f.x + (r.nextFloat() - 0.5f) * 14f else p.x; val oz = if (side == 2 && !f.siege) p.z else if (side == 2) f.z + (r.nextFloat() - 0.5f) * 14f else p.z; val e = if (side == 2 && f.siege) d * 0.4f else d
             x = ox + cos(a) * e; z = oz + sin(a) * e; if (g.world.ready(floor(x).toInt(), floor(z).toInt()) && Sense.ground(g.world, x, z)) { ok = true; break } }
         if (!ok) return; val y = g.foes.ground(x, z); val bx = floor(x).toInt(); val bz = floor(z).toInt(); for (k in 0..1) g.world.get(bx, floor(y).toInt() + k, bz).let { b -> if (b < 0 || B.solid[b]) return }
-        if (side == 2) { f.foes--; g.mobs.add(Mob(f.kinds.random(r), x, y, z, f.level).also { it.side = 2; it.coat = f.color; it.helm = true; it.raider = true; it.archer = it.type == MobType.SOLDIER && r.nextFloat() < 0.28f; it.aggro = true; it.goalX = p.x; it.goalZ = p.z; it.hasGoal = true }) }
-        else { f.allies--; val q = friends().randomOrNull(r)?.takeIf { r.nextFloat() < 0.4f }; val own = (g.towns.others.flatMap { it.npcs } + g.npcs.filter { !it.following }).filter { n -> g.army.of(n) != null && g.mobs.none { it.npc?.name == n.name } }.randomOrNull(r); val kin = if (g.stars.free > 0 && r.nextFloat() < 0.15f + g.stars.free * 0.06f) g.stars.fronts.filter { g.stars.state(it) == 3 }.mapNotNull { g.stars.race(it) }.randomOrNull(r) else null; val from = if (q == null && kin == null) own else null; val n = Npc(from?.name ?: Npcs.name(r), from?.trade ?: Trade.GUARD, from?.look ?: (r.nextInt(1 shl 20) or (if (kin != null) (kin.ordinal + 1) shl 24 else 0)), 0, 0, false)
+        if (side == 2) { f.foes--; g.mobs.add(Mob(f.kinds.random(r), x, y, z, f.level).also { it.side = 2; it.coat = f.color; it.helm = true; it.raider = true; it.archer = it.type == MobType.SOLDIER && r.nextFloat() < 0.28f; if (f.genome != null) { it.genome = f.genome; it.epithet = f.genome!!.name } else if (it.type != MobType.DRONE) { it.kin = f.race; f.race?.let { q -> it.epithet = "${q.one} soldier" } }; it.aggro = true; it.goalX = p.x; it.goalZ = p.z; it.hasGoal = true }) }
+        else { f.allies--; val q = friends().randomOrNull(r)?.takeIf { !g.worlds.away && r.nextFloat() < 0.4f }; val own = (g.towns.others.flatMap { it.npcs } + g.npcs.filter { !it.following }).filter { n -> g.army.of(n) != null && g.mobs.none { it.npc?.name == n.name } }.randomOrNull(r); val kin = if (g.stars.free > 0 && r.nextFloat() < 0.15f + g.stars.free * 0.06f) g.stars.fronts.filter { g.stars.state(it) == 3 }.mapNotNull { g.stars.race(it) }.randomOrNull(r) else (if (f.genome != null && f.race != null && r.nextFloat() < 0.8f) f.race else if (r.nextFloat() < 0.35f) g.peoples.comrade() else null); val from = if (q == null && kin == null) own else null; val n = Npc(from?.name ?: Npcs.name(r), from?.trade ?: Trade.GUARD, from?.look ?: (r.nextInt(1 shl 20) or (if (kin != null) (kin.ordinal + 1) shl 24 else 0)), 0, 0, false)
             g.mobs.add(Mob(MobType.SURVIVOR, x, y, z).also { it.npc = n; it.side = 1; it.coat = q?.color ?: 0x3E7A4AL; it.helm = true; it.power = 11f + g.level * 1.3f + (if (from != null) g.army.power(from) * 0.8f else (q?.might ?: 60) / 12f); it.hp = 90 + g.level * 6 }) }
     }
     /** Somebody on your side has been hit. */

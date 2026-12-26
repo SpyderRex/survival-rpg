@@ -16,32 +16,15 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Every kind of moment, and the tunes that suit it. Tunes are played in no fixed order, never the same one twice running, with
- * [rest] seconds or so of only wind and birds between them. A change within the same [family] waits for a tune to end;
- * a change of family doesn't.
+ * Every kind of moment. Most of them belong to a place, and a place has one tune of its own (see [Score.theme]), played with [rest]
+ * seconds or so of only wind and birds between; the others choose from their list. A change within the same [family] is gentle.
  */
 enum class Mood(val family: Int, val rest: Float, tunes: String) {
     TITLE(0, 4f, "legend hope"),
-    MEADOW(0, 16f, "grassland downriver pastorale exploring nature grasslands day"),
-    FOREST(0, 16f, "woodlands forestorch exploring sprigs mystics day"),
-    WEIRDWOOD(0, 14f, "winged cathedralwood sneaking dryads"),
-    BLOSSOM(0, 16f, "flora peacevalley sprigs memories"),
-    DESERT(0, 16f, "settlement watchsand caravan"),
-    SNOW(0, 16f, "firstsnow frost snowday frozenjungle"),
-    MARSH(0, 16f, "winds ruinedcity sneaking"),
-    PEAKS(0, 16f, "hope earlydawn grassland"),
-    COAST(0, 14f, "merchants baubles trialsea throughsea"),
-    ASHLAND(0, 16f, "fallenage tragic"),
-    GROVE(0, 14f, "tiki mystery"),
-    NIGHT(0, 20f, "moonlit risingmoon midnight dryads prairienight whispers night"),
-    STORM(0, 14f, "storm bluerain"),
-    CAMPFIRE(0, 10f, "smallfire fireplace peaceful"),
-    HAMLET(1, 14f, "hometown bards quiet3 hotsprings"),
-    TOWN(1, 14f, "towerinn harvest hub sunshine mystictown growing"),
-    CITY(1, 14f, "bazaar magicians university busystreet towntheme"),
-    METROPOLIS(1, 12f, "itemshop nightdrive village2068 busystreet"),
-    EVENING(1, 16f, "wooden calmtheme innocence quiet3"),
-    TAVERN(1, 4f, "feast flutenist towerinn"),
+    WORLD(0, 22f, "exploring grasslands grassland nature pastorale downriver day"),
+    WORLDNIGHT(0, 24f, "whispers midnight moonlit risingmoon night sneaking"),
+    TOWN(1, 14f, "hometown harvest towerinn sunshine hub mystictown growing towntheme bards busystreet university bazaar magicians merchants settlement flora feast peacevalley sprigs village2068 itemshop caravan snowday memories forestorch woodlands baubles flutenist"),
+    TOWNNIGHT(1, 16f, "wooden calmtheme innocence quiet3 fireplace smallfire hotsprings peaceful nightdrive prairienight bluerain watchsand earlydawn winds"),
     CAVES(2, 18f, "cave1 cave3 cave5 intocaves deep"),
     SANCTUM(2, 12f, "darkshrine cathedral eviltemple refraction"),
     DUNGEON(2, 8f, "catacombs ruinedtemple vampire qetzyl labyrinth"),
@@ -49,21 +32,20 @@ enum class Mood(val family: Int, val rest: Float, tunes: String) {
     BATTLE(3, 0f, "battleb medbattle hopebattle komikubattle sultan"),
     BOSS(3, 0f, "epicboss rpgboss pursuit titans"),
     WAR(3, 0f, "armies finalbattle prepare warhorns"),
-    SPACE(4, 6f, "solarsail elevator synthwave4k navigation safespace space"),
-    FARSPACE(4, 6f, "magnificent lostmoon mirage syfy space"),
+    SPACE(4, 8f, "solarsail elevator synthwave4k navigation safespace magnificent space lostmoon mirage syfy frontier"),
     DOGFIGHT(3, 0f, "spaceboss spacebattle assault"),
     STATION(5, 10f, "spacegras strangemoon snowglobe"),
-    DUST(6, 12f, "abandoned barren alone strange"),
-    EMBER(6, 12f, "hiddentemple unexplored tragic"),
-    CRYSTAL(6, 12f, "crystalcave shimmer gem strange"),
-    SPORES(6, 12f, "tiki mystery sevenandeight"),
-    ICE(6, 12f, "frozenveil mevalian"),
-    OCEAN(6, 12f, "oceaneyes underwater2 iridescent"),
-    ISLES(6, 12f, "utopian cinematic silvertower"),
-    CLOCKWORK(6, 10f, "clocktower factory"),
-    AXIOM(6, 12f, "spacearp glades strange"),
-    WATCHER(6, 12f, "wastelands infection witchlair"),
-    FLIGHT(0, 8f, "sunrisewater frontier hope"),
+    DUST(6, 14f, "abandoned barren"), DUSTNIGHT(6, 14f, "alone strange"),
+    EMBER(6, 14f, "hiddentemple unexplored"), EMBERNIGHT(6, 14f, "tragic fallenage"),
+    CRYSTAL(6, 14f, "crystalcave glades"), CRYSTALNIGHT(6, 14f, "shimmer gem"),
+    SPORES(6, 14f, "tiki mystery"), SPORESNIGHT(6, 14f, "sevenandeight dryads"),
+    ICE(6, 14f, "firstsnow frost"), ICENIGHT(6, 14f, "frozenveil mevalian"),
+    OCEAN(6, 14f, "trialsea throughsea"), OCEANNIGHT(6, 14f, "oceaneyes iridescent underwater2"),
+    ISLES(6, 14f, "cinematic sunrisewater"), ISLESNIGHT(6, 14f, "utopian silvertower"),
+    CLOCKWORK(6, 14f, "clocktower mystics"), CLOCKWORKNIGHT(6, 14f, "factory ruinedcity"),
+    AXIOM(6, 14f, "spacearp glades"), AXIOMNIGHT(6, 14f, "strange sevenandeight"),
+    WATCHER(6, 14f, "wastelands winged"), WATCHERNIGHT(6, 14f, "infection witchlair"),
+    ALIENCITY(5, 12f, "frozenjungle cathedralwood storm"),
     ROMANCE(7, 2f, "inlove serenade"),
     WEDDING(7, 0f, "atlast"),
     FALLEN(7, 60f, "passing");
@@ -71,11 +53,11 @@ enum class Mood(val family: Int, val rest: Float, tunes: String) {
     val fight get() = family == 3
     /** Where that is, in words. */
     val place get() = when (this) {
-        TITLE -> "The title"; MEADOW -> "Meadows"; FOREST -> "Forests"; WEIRDWOOD -> "The Weirdwood"; BLOSSOM -> "Blossom hills"; DESERT -> "Deserts"; SNOW -> "Snow and winter"; MARSH -> "Marshes"; PEAKS -> "Mountains"; COAST -> "Shores and boats"
-        ASHLAND -> "The Ashlands"; GROVE -> "Mushroom groves"; NIGHT -> "Night"; STORM -> "Storms"; CAMPFIRE -> "Camps"; HAMLET -> "Small settlements"; TOWN -> "Towns"; CITY -> "Cities"; METROPOLIS -> "Great cities"; EVENING -> "Towns at night"; TAVERN -> "The tavern"
-        CAVES -> "Caves"; SANCTUM -> "Sanctums"; DUNGEON -> "Vaults and dungeons"; DEEP -> "The Deep"; BATTLE -> "Fights"; BOSS -> "Great beasts"; WAR -> "Raids and battlefields"; SPACE -> "Space, near home"; FARSPACE -> "Far stars"; DOGFIGHT -> "Battles in space"; STATION -> "Space stations"
-        DUST -> "Dust worlds"; EMBER -> "Ember worlds"; CRYSTAL -> "Crystal worlds"; SPORES -> "Fungal worlds"; ICE -> "Ice worlds"; OCEAN -> "Ocean worlds"; ISLES -> "Worlds of floating isles"; CLOCKWORK -> "Clockwork worlds"; AXIOM -> "The Axiom"; WATCHER -> "The Watcher"
-        FLIGHT -> "Flying, and trains"; ROMANCE -> "Out together"; WEDDING -> "Weddings"; FALLEN -> "When you fall"
+        TITLE -> "The title"; WORLD -> "Your world, by day"; WORLDNIGHT -> "Your world, by night"; TOWN -> "Towns and cities, by day"; TOWNNIGHT -> "Towns and cities, by night"
+        CAVES -> "Caves"; SANCTUM -> "Sanctums"; DUNGEON -> "Vaults and dungeons"; DEEP -> "The Deep"; BATTLE -> "Battles"; BOSS -> "Great beasts"; WAR -> "Raids and sieges"; SPACE -> "Space: each star has its own"; DOGFIGHT -> "Battles in space"; STATION -> "Space stations"
+        DUST -> "Dust worlds"; EMBER -> "Ember worlds"; CRYSTAL -> "Crystal worlds"; SPORES -> "Fungal worlds"; ICE -> "Ice worlds"; OCEAN -> "Ocean worlds"; ISLES -> "Worlds of floating isles"; CLOCKWORK -> "Clockwork worlds"; AXIOM -> "Axiom worlds"; WATCHER -> "Watching worlds"
+        DUSTNIGHT -> "Dust worlds, by night"; EMBERNIGHT -> "Ember worlds, by night"; CRYSTALNIGHT -> "Crystal worlds, by night"; SPORESNIGHT -> "Fungal worlds, by night"; ICENIGHT -> "Ice worlds, by night"; OCEANNIGHT -> "Ocean worlds, by night"; ISLESNIGHT -> "Floating isles, by night"; CLOCKWORKNIGHT -> "Clockwork worlds, by night"; AXIOMNIGHT -> "Axiom worlds, by night"; WATCHERNIGHT -> "Watching worlds, by night"
+        ALIENCITY -> "Cities of other peoples"; ROMANCE -> "Out together"; WEDDING -> "Weddings"; FALLEN -> "When you fall"
     }
 }
 
@@ -129,11 +111,11 @@ object Foley {
  * each of the sounds of the place should be; it also gives the creatures their voices. The player itself lives with the UI.
  */
 class Score(private val g: Game) {
-    @Volatile var mood = Mood.MEADOW; private set
+    @Volatile var mood = Mood.WORLD; private set
     /** How loud each [Bed] should be, and how fast it should run. */
     val beds = FloatArray(Bed.COUNT); val rates = FloatArray(Bed.COUNT) { 1f }
     private val want = FloatArray(Bed.COUNT)
-    private var look = 0f; private var voiceT = 3f; private var farT = 8f; private var next = Mood.MEADOW; private var held = 0f; private var fightT = 0f; private var calmT = 9f; private var fireT = 0f; private var fire = 0f
+    private var look = 0f; private var voiceT = 3f; private var farT = 8f; private var next = Mood.WORLD; private var held = 0f; private var fightT = 0f; private var calmT = 9f; private var fireT = 0f; private var fire = 0f
     private var wasLift = false; private var bellDay = -1; private var bellsLeft = 0; private var bellT = 0f
     var wetAll = 0f; private set; var wetFar = 0f; private set
 
@@ -147,18 +129,91 @@ class Score(private val g: Game) {
     }
 
     // ------------------------------------------------------------------ the music
+    /** The one tune that belongs to where you are, by day or by night; null where there's a list to choose from instead. */
+    @Volatile var theme: String? = null; private set
+    /** Which places have which tunes: settled the first time you hear them, kept with your game, and yours to change. */
+    private val given = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Tunes you've asked not to hear. */
+    @Volatile var left: Set<String> = emptySet()
+    private class Spot(val key: String, val name: String, val first: List<String>, val pool: List<String>)
+    private var spot: Spot? = null; private var nextKey = ""; private var dark = false
+    private fun words(s: String) = s.split(' ')
+
     /** A new mood has to last a moment before the music believes it, and a fight has to be over for a while. */
     private fun settle(dt: Float) {
-        val f = feel(); if (f != next) { next = f; held = 0f } else held += dt
-        val patience = when { f == mood -> 0f; f.family == 7 || mood.family == 7 -> 0.4f; f == Mood.BOSS || f == Mood.WAR -> 0.7f; f.fight -> if (mood.fight) 3f else 1.2f; mood.fight -> 6f; f.family != mood.family -> 2.2f; else -> 5f }
-        if (f != mood && held >= patience) mood = f
+        if (dark && g.daylight > 0.45f) dark = false else if (!dark && g.daylight < 0.28f) dark = true
+        val f = feel(); val s = place(f); val k = s?.key ?: ""; if (f != next || k != nextKey) { next = f; nextKey = k; held = 0f } else held += dt
+        val same = f == mood && k == (spot?.key ?: "")
+        val patience = when { same -> 0f; f.family == 7 || mood.family == 7 -> 0.4f; f == Mood.BOSS || f == Mood.WAR -> 0.7f; f.fight -> if (mood.fight) 3f else 1.2f; mood.fight -> 5f; f.family == 2 || mood.family == 2 -> 6f; f.family == 4 || mood.family == 4 || f.family == 5 || mood.family == 5 -> 1.5f; else -> 5f }
+        if (!same && held >= patience) { mood = f; spot = s; theme = s?.let { tune(it) } } else if (same && s != null && theme.let { it == null || it in left }) theme = tune(s)
     }
+    /** What this place plays: what it was given, or something nowhere else you know is using. */
+    private fun tune(s: Spot): String {
+        given[s.key]?.let { if (it !in left && Tunes.of(it) != null) return it }
+        val all = (s.first + s.pool).distinct().filter { it !in left && Tunes.of(it) != null }; if (all.isEmpty()) return s.first.first()
+        val used = given.filterKeys { it != s.key }.values; val free = all.filter { it !in used }
+        // everything's in use somewhere: whichever's in use least
+        val t = free.firstOrNull() ?: all.minByOrNull { q -> used.count { it == q } * 100 + Math.floorMod(s.key.hashCode() * 31 + q.hashCode(), 97) }!!
+        given[s.key] = t; return t
+    }
+    /** Try something else here, from now on. */
+    fun another() {
+        val s = spot ?: return; val all = (s.first + s.pool).distinct().filter { it !in left && Tunes.of(it) != null }; if (all.size < 2) return; val now = tune(s); val used = given.values
+        val i = all.indexOf(now); val t = (1 until all.size).map { all[Math.floorMod(i + it, all.size)] }.let { l -> l.firstOrNull { it !in used } ?: l.first() }; given[s.key] = t; theme = t; g.saveRequested = true
+    }
+    /** What you're hearing belongs to here, in words. */
+    val spotName: String? get() = spot?.name
+    fun chosen(key: String): String? = given[key]
+    /** Your own choice, for your own world ("w:d", "w:n") or for wherever you're standing (""). */
+    fun choose(key: String, id: String) { val k = key.ifEmpty { spot?.key ?: return }; given[k] = id; if (spot?.key == k) theme = id; g.saveRequested = true }
+    fun write(o: java.io.DataOutputStream) { o.writeInt(1); val l = given.toList(); o.writeInt(l.size); for ((k, v) in l) { o.writeUTF(k); o.writeUTF(v) } }
+    fun read(i: java.io.DataInputStream) { i.readInt(); given.clear(); repeat(i.readInt()) { val k = i.readUTF(); given[k] = i.readUTF() } }
+
+    private val DAY = words("hometown harvest towerinn sunshine hub mystictown growing towntheme bards busystreet university bazaar magicians merchants settlement flora feast peacevalley sprigs village2068 itemshop caravan snowday memories forestorch woodlands baubles flutenist nature pastorale downriver grasslands")
+    private val DUSK = words("wooden calmtheme innocence quiet3 fireplace smallfire hotsprings peaceful nightdrive prairienight bluerain watchsand earlydawn winds midnight moonlit risingmoon serenade cave1 cave3 cathedralwood dryads")
+    private val FAR = words("unexplored hiddentemple ruinedcity mystics watchsand caravan sunrisewater storm cathedralwood trialsea winged peacevalley frontier winds cinematic abandoned")
+    private val FARDARK = words("strange alone tragic mevalian intocaves infection dryads fallenage refraction oceaneyes sevenandeight darkshrine mirage beyond")
+    private val CITYDAY = words("magicians settlement baubles frozenjungle university mystictown towntheme clocktower bazaar labyrinth caravan spacearp storm mystics harvest cathedral busystreet towerinn merchants sprigs feast village2068")
+    private val CITYDARK = words("snowglobe gem moonlit cathedralwood strangemoon dryads risingmoon shimmer silvertower winds utopian midnight quiet3 spacegras hotsprings nightdrive")
+    private val WARDAY = words("sultan qetzyl prepare armies labyrinth"); private val WARDARK = words("eviltemple witchlair catacombs darkshrine")
+
+    private fun suits(st: Style, night: Boolean): List<String> = words(when (st) {
+        Style.TIMBER -> if (night) "wooden fireplace" else "hometown harvest"; Style.LOGS -> if (night) "smallfire fireplace" else "woodlands forestorch"; Style.SANDSTONE -> if (night) "watchsand" else "settlement caravan bazaar"; Style.FROST, Style.RIMEHALL -> if (night) "calmtheme bluerain" else "snowday sprigs"
+        Style.REED -> if (night) "winds quiet3" else "downriver merchants"; Style.STONE -> if (night) "midnight innocence" else "hub university"; Style.WEIRD, Style.HUSH -> if (night) "dryads risingmoon" else "mystictown magicians"; Style.HARBOR, Style.REEFSIDE -> if (night) "hotsprings peaceful" else "merchants baubles sunshine"
+        Style.CINDER, Style.EMBERHOLD -> if (night) "prairienight" else "growing caravan"; Style.CAPS, Style.CAPWOOD -> if (night) "cathedralwood quiet3" else "magicians mystery"; Style.BLOSSOM, Style.WINDWARD -> if (night) "moonlit peaceful" else "peacevalley flora"; Style.MOONCUT, Style.BRASSWORK -> if (night) "nightdrive bluerain" else "village2068 itemshop"
+        else -> if (night) "innocence calmtheme" else "towntheme busystreet" })
+    private fun town(key: String, name: String, st: Style): Spot = Spot("$key:${if (dark) "n" else "d"}", name + (if (dark) ", by night" else ", by day"), suits(st, dark), if (dark) DUSK else DAY)
+
+    /** Somewhere with a tune of its own? */
+    private fun place(f: Mood): Spot? {
+        val n = if (dark) "n" else "d"; val by = if (dark) ", by night" else ", by day"; val w = g.worlds
+        return when {
+            f == Mood.WORLD || f == Mood.WORLDNIGHT -> Spot("w:$n", "Your world$by", f.tunes, emptyList())
+            f == Mood.TOWN || f == Mood.TOWNNIGHT -> cityHere()
+            f == Mood.ALIENCITY -> { val p = w.planet ?: return null; val s = p.soc ?: return null; val c = alienHere() ?: return null; val foe = s.stance == com.spyderrex.sigilwild.engine.Stance.HOSTILE; val i = Math.floorMod(s.race.ordinal * 5 + c, CITYDAY.size); val a = if (dark) CITYDARK else CITYDAY; val k = i % a.size; Spot("c${p.id}_$c:$n", (if (c == 0) s.city else if (c == 1) s.city2 else "A village of ${p.name}") + by, if (foe && c == 0) (if (dark) WARDARK else WARDAY) else emptyList(), a.drop(k) + a.take(k)) }
+            f == Mood.SPACE -> { val s = g.space.sys; Spot("s${s.key}", "The sky at ${s.name}", if (s.isHome) listOf("solarsail") else emptyList(), f.tunes.drop(1) + words("shimmer gem utopian silvertower")) }
+            f == Mood.STATION -> Spot("d${w.id}", w.planet?.name ?: "The station", f.tunes, words("spacearp itemshop safespace village2068"))
+            f.family == 6 -> Spot("p${w.id}:$n", (w.planet?.name ?: "This world") + by, f.tunes, if (dark) FARDARK else FAR)
+            else -> null
+        }
+    }
+    /** The town you're standing in, if it's big enough to have a tune. A step outside it doesn't lose it. */
+    private fun cityHere(): Spot? {
+        val p = g.player; val slack = if (mood.family == 1) 14f else 0f
+        if (g.hasHome && townHere(slack) >= 0) return town("t${g.worlds.id}_${g.homeX}_${g.homeZ}", g.townName(), g.towns.style)
+        g.towns.hereFree()?.let { return town("t0_${it.town.x}_${it.town.z}", it.town.name, it.town.style) }
+        g.realms.all.firstOrNull { it.town != null && !it.joined && g.dist2(it.x.toFloat(), it.z.toFloat(), p.x, p.z) < sq(46f + slack) }?.let { q -> val a = listOf(if (dark) "hotsprings" else "bazaar", if (dark) "risingmoon" else "magicians", if (dark) "midnight" else "towerinn", if (dark) "cathedralwood" else "sultan"); return Spot("r${q.id}:${if (dark) "n" else "d"}", q.seat + (if (dark) ", by night" else ", by day"), listOf(a[q.id % 4]), if (dark) DUSK else DAY) }
+        return null
+    }
+    /** Which of this world's own cities you're in, or null: 0 the first, 1 the second, and its villages after that. */
+    private fun alienHere(): Int? { val p = g.worlds.planet ?: return null; if (p.soc == null) return null; val q = g.player; val slack = if (mood == Mood.ALIENCITY) 10f else 0f
+        for (s in p.sites) { if (s.type != com.spyderrex.sigilwild.engine.Planet.CITY && s.type != com.spyderrex.sigilwild.engine.Planet.HAMLET) continue; val r = (s.plan?.rad(p.era) ?: s.r) + 5f + slack; if (g.dist2(s.x.toFloat(), s.z.toFloat(), q.x, q.z) < r * r) return if (s.type == com.spyderrex.sigilwild.engine.Planet.CITY) s.k else 2 + s.k }; return null }
 
     private fun feel(): Mood {
         if (!g.started) return if (g.space.active) Mood.SPACE else mood
         if (g.dead) return Mood.FALLEN
         val s = g.space; val p = g.player
-        if (s.active) return if (s.foes.isNotEmpty()) Mood.DOGFIGHT else if (s.sys.isHome) Mood.SPACE else Mood.FARSPACE
+        if (s.active) return if (s.fight.fray != null || s.foes.size >= 4 || s.foes.isNotEmpty() && mood == Mood.DOGFIGHT) Mood.DOGFIGHT else Mood.SPACE
         if (g.love.wedding) return Mood.WEDDING
         fight()?.let { return it }
         if (g.love.date != null) return Mood.ROMANCE
@@ -167,39 +222,29 @@ class Score(private val g: Game) {
         if (g.dungeon != null) return Mood.DUNGEON
         val px = floor(p.x).toInt(); val pz = floor(p.z).toInt()
         if (k == null && p.y < Sanctum.FY + 6 && Sanctum.near(g.seed, px, pz) != null) return Mood.SANCTUM
-        if (g.aloft || g.rail.riding && !g.rail.tunnel) return Mood.FLIGHT
-        if (p.y < g.world.surfaceY(px, pz) - 7) return Mood.CAVES
-        if (k != null) return when (k) { WorldKind.ORBIT -> Mood.STATION; WorldKind.DUST -> Mood.DUST; WorldKind.EMBER -> Mood.EMBER; WorldKind.CRYSTAL -> Mood.CRYSTAL; WorldKind.FUNGAL -> Mood.SPORES; WorldKind.ICE -> Mood.ICE
-            WorldKind.OCEAN -> Mood.OCEAN; WorldKind.ISLES -> Mood.ISLES; WorldKind.CLOCKWORK -> Mood.CLOCKWORK; WorldKind.AXIOM -> Mood.AXIOM; WorldKind.WATCHER -> Mood.WATCHER; else -> Mood.MEADOW }
-        val dark = g.daylight < 0.35f
-        val lv = townHere()
-        if (lv >= 0) {
-            if (near(Plan.TAVERN, 9f)) return Mood.TAVERN
-            return if (dark) Mood.EVENING else when { lv >= 6 -> Mood.METROPOLIS; lv >= 4 -> Mood.CITY; lv >= 3 -> Mood.TOWN; else -> Mood.HAMLET }
-        }
-        if (g.riding != null) return Mood.COAST
-        if (g.camps.all.any { it.state in 1..2 && it.built && g.dist2(it.cx, it.cz, p.x, p.z) < 16f * 16f }) return Mood.CAMPFIRE
-        if (g.weather == Weather.STORM && g.weatherAmt > 0.5f) return Mood.STORM
-        if (dark) return Mood.NIGHT
-        val b = g.landHere()
-        if (g.season == 3 && b in intArrayOf(Biome.PLAINS, Biome.FOREST, Biome.PEAKS, Biome.BLOSSOM)) return Mood.SNOW
-        return when (b) { Biome.FOREST -> Mood.FOREST; Biome.DESERT -> Mood.DESERT; Biome.TUNDRA -> Mood.SNOW; Biome.MARSH -> Mood.MARSH; Biome.PEAKS -> Mood.PEAKS; Biome.WEIRDWOOD -> Mood.WEIRDWOOD; Biome.SHORE -> Mood.COAST
-            Biome.ASHLANDS -> Mood.ASHLAND; Biome.FUNGAL -> Mood.GROVE; Biome.BLOSSOM -> Mood.BLOSSOM; else -> Mood.MEADOW }
+        val up = g.aloft || g.rail.riding && !g.rail.tunnel
+        if (!up && p.y < g.world.surfaceY(px, pz) - 8) return Mood.CAVES
+        if (k == WorldKind.ORBIT) return Mood.STATION
+        if (!up && cityHere() != null) return if (dark) Mood.TOWNNIGHT else Mood.TOWN
+        if (k != null) { if (!up && alienHere() != null) return Mood.ALIENCITY
+            return when (k) { WorldKind.DUST -> if (dark) Mood.DUSTNIGHT else Mood.DUST; WorldKind.EMBER -> if (dark) Mood.EMBERNIGHT else Mood.EMBER; WorldKind.CRYSTAL -> if (dark) Mood.CRYSTALNIGHT else Mood.CRYSTAL; WorldKind.FUNGAL -> if (dark) Mood.SPORESNIGHT else Mood.SPORES; WorldKind.ICE -> if (dark) Mood.ICENIGHT else Mood.ICE
+                WorldKind.OCEAN -> if (dark) Mood.OCEANNIGHT else Mood.OCEAN; WorldKind.ISLES -> if (dark) Mood.ISLESNIGHT else Mood.ISLES; WorldKind.CLOCKWORK -> if (dark) Mood.CLOCKWORKNIGHT else Mood.CLOCKWORK; WorldKind.AXIOM -> if (dark) Mood.AXIOMNIGHT else Mood.AXIOM; WorldKind.WATCHER -> if (dark) Mood.WATCHERNIGHT else Mood.WATCHER; else -> Mood.WORLD } }
+        return if (dark) Mood.WORLDNIGHT else Mood.WORLD
     }
 
-    /** Is this a fight? One stray crawler isn't. */
+    /** Is this a fight worth stopping the music for? Raids, battles and the biggest beasts are; a few crawlers aren't. */
     private fun fight(): Mood? {
-        val p = g.player; var n = 0f; var boss = false
-        for (m in g.mobs) { if (m.dead || !m.type.hostile || !m.aggro || m.side == 1 || m.side == 3) continue; val d = m.distTo(p); if (m.type.boss && d < 60f) boss = true; if (d < 17f) n += if (m.champion) 2.5f else 1f }
-        if (g.raidActive || g.realms.field?.let { g.dist2(it.x, it.z, p.x, p.z) < 90f * 90f } == true) return if (boss) Mood.BOSS else Mood.WAR
-        if (boss) return Mood.BOSS
-        return if (n >= 2f || n >= 1f && mood == Mood.BATTLE) Mood.BATTLE else null
+        val p = g.player; var boss = false
+        for (m in g.mobs) { if (m.dead || !m.type.boss || !m.type.hostile || !m.aggro || m.side == 1 || m.side == 3) continue; if (m.distTo(p) < 60f) boss = true }
+        val f = g.realms.field?.takeIf { g.dist2(it.x, it.z, p.x, p.z) < 90f * 90f }
+        if (g.raidActive || f != null) return if (boss) Mood.BOSS else if (f != null && f.genome != null || f != null && f.foes + g.mobs.count { it.side == 2 } < 9) Mood.BATTLE else Mood.WAR
+        return if (boss) Mood.BOSS else null
     }
 
     /** How big a town you're standing in, or -1. */
-    private fun townHere(): Int {
+    private fun townHere(slack: Float = 0f): Int {
         val p = g.player
-        if (g.hasHome && g.dist2(g.homeX.toFloat(), g.homeZ.toFloat(), p.x, p.z) < sq(min(g.townRadius(), 34f + 11f * Settlement.level(g)))) return Settlement.level(g).coerceAtLeast(0).let { if (it == 0 && g.pop() < 1) -1 else it }
+        if (g.hasHome && g.dist2(g.homeX.toFloat(), g.homeZ.toFloat(), p.x, p.z) < sq(min(g.townRadius(), 34f + 11f * Settlement.level(g)) + slack)) return Settlement.level(g).coerceAtLeast(0).let { if (it == 0 && g.pop() < 1) -1 else it }
         if (g.towns.hereFree() != null) return 2
         return -1
     }

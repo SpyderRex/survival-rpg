@@ -92,7 +92,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             while (true) {
                 delay(100)
-                audio.game = if (screen == Screen.PLAY) game else null
+                audio.game = if (screen == Screen.PLAY) game else null; game?.score?.left = skipTunes
                 val g = game ?: continue
                 hud = g.hud
                 tick++

@@ -108,7 +108,7 @@ class Works(private val g: Game) {
     }
     /** What a place gives in a day, as things stand. */
     fun daily(d: Dig): List<Pair<Int, Int>> {
-        if (d.stage <= 0) return emptyList(); val p = if (d.stage >= 2) power.coerceIn(0.4f, 1f) else 1f; val m = times[d.stage] * d.yield * p * min(1.6f, 1f + golems * 0.03f) * (if (d.share > 0) 0.5f else 1f)
+        if (d.stage <= 0) return emptyList(); val p = if (d.stage >= 2) power.coerceIn(0.4f, 1f) else 1f; val m = (if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.ROCKSONG)) 1.34f else 1f) * times[d.stage] * d.yield * p * min(1.6f, 1f + golems * 0.03f) * (if (d.share > 0) 0.5f else 1f)
         return d.ore.give.map { it.first to max(1, (it.second * m).toInt()) }
     }
     fun makes(id: Int): Int = if (!here) 0 else mine.sumOf { d -> daily(d).filter { it.first == id }.sumOf { it.second } }
@@ -126,7 +126,7 @@ class Works(private val g: Game) {
         val t = System.nanoTime(); if (!now && t - countAt < 1_500_000_000L) return; countAt = t; if (!here) return
         val a = HashMap<Plan, Int>(); for (b in all()) if (b.done) a.merge(b.plan, 1, Int::plus); fun k(p: Plan) = a[p] ?: 0
         val fuel = yard.count(I.COAL) / 8 + yard.count(I.GAS) / 4 + yard.count(I.CRUDE) / 4; fires = min(k(Plan.POWERHOUSE), fuel); golems = k(Plan.GOLEMWORKS) * 4
-        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power } + g.frontier.power()
+        made = k(Plan.WINDTOWER) * 8 + fires * 30 + k(Plan.LEYWELL) * 22 + k(Plan.REACTOR) * 60 + dams.filter { it.done }.sumOf { it.power } + g.frontier.power() + (if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.COLDFIRE)) 40 else 0)
         used = mine.sumOf { intArrayOf(0, 0, 4, 9, 14)[it.stage] } + k(Plan.FACTORY) * 8 + k(Plan.REFINERY) * 6 + k(Plan.ELEVATOR) * 30 + k(Plan.SKYTOWER) + k(Plan.ARCOLOGY) * 4 + k(Plan.MAGLEV) * 3 + k(Plan.UNDERTRAIN) * 2 + k(Plan.GOLEMWORKS) * 4 + k(Plan.WEATHERSPIRE) * 4 + k(Plan.SIGNAL) * 2 + k(Plan.STADIUM) * 2 + k(Plan.HOSPITAL) + k(Plan.SHOP) / 4
         if (made > g.stat("power_made")) g.stats["power_made"] = made
     }

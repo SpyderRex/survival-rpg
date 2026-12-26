@@ -51,7 +51,7 @@ class Folk(private val g: Game) {
     private val skip = HashMap<Long, Int>()
     private fun key(p: Plan) = Game.pack(g.homeX, g.homeY, g.homeZ) * 64 + p.ordinal
     /** Things that dress a town rather than crowd it. */
-    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT, Plan.TURRET, Plan.STARGATE, Plan.SHIELDSPIRE, Plan.WINDTOWER)
+    private val decor = setOf(Plan.PLAZA, Plan.MONUMENT, Plan.LAMP, Plan.SKYLAMP, Plan.PATH, Plan.WALL, Plan.PALISADE, Plan.TENT, Plan.OUTPOST, Plan.PAD, Plan.WAYGATE, Plan.SKYPORT, Plan.TURRET, Plan.STARGATE, Plan.SHIELDSPIRE, Plan.WINDTOWER)
 
     /** What the town wants most right now. */
     fun next(): Plan? {
@@ -76,6 +76,7 @@ class Folk(private val g: Game) {
         if (n(Plan.SHOP) < 1 && lvl >= 2) want += Plan.SHOP; if (n(Plan.SCHOOL) < 1 && pop >= 8) want += Plan.SCHOOL
         if (n(Plan.SHOP) < min(10, pop / 6)) want += Plan.SHOP; if (n(Plan.PARK) < 1 && lvl >= 3) want += Plan.PARK
         for (p in listOf(Plan.OBSERVATORY, Plan.SHRINE, Plan.MARKET, Plan.TOWNHALL, Plan.FORGEHALL, Plan.ACADEMY, Plan.CLOCKTOWER, Plan.SPIRE)) if (n(p) < 1) want += p
+        if (n(Plan.EMBASSY) < 1 && !g.towns.stranger && g.peoples.known().size >= 2 && (g.worlds.away || g.towns.isMain(null))) want += Plan.EMBASSY
         if (n(Plan.SKYLAMP) < 6) want += Plan.SKYLAMP
         if (g.towns.count >= 2 && !g.towns.stranger && !g.worlds.away) { if (n(Plan.MAGLEV) < 1) want += Plan.MAGLEV; if (n(Plan.UNDERTRAIN) < 1) want += Plan.UNDERTRAIN }
         if (n(Plan.LAMP) < 4 + min(20, pop / 3)) want += Plan.LAMP
@@ -137,7 +138,7 @@ class Folk(private val g: Game) {
             if (marks.any { (mx, _, mz) -> mx in x0 - 2..x0 + fw + 1 && mz in z0 - 2..z0 + fd + 1 }) continue
             if (Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) continue
             if (g.voyage.parkedHere && abs(g.voyage.x - cx) < 9 && abs(g.voyage.z - cz) < 9) continue
-            if (g.worlds.planet?.sites?.any { (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < (it.r + 8) * (it.r + 8) } == true) continue
+            if (g.worlds.planet?.sites?.any { val rr = min(it.r, if (it.type == com.spyderrex.sigilwild.engine.Planet.START) 9 else 99) + 8; (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < rr * rr } == true) continue
             return intArrayOf(x0, h0 + 1, z0, rot)
         }
         return null
