@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); intent.getStringExtra("scene")?.let { scene(it) } }
     private fun scene(n: String) {
+        if (n == "nowp") { android.util.Log.i("SigilTest", "NOW ${vm.audio.playing} listening ${vm.audio.listening} mood ${vm.game?.score?.mood} left out ${vm.skipTunes}"); return }
+        if (n == "music") { vm.openMenu(Menu.MUSIC); return }; if (n == "shut") { vm.closeMenu(); return }; if (n == "listen") { vm.audio.listen("bazaar"); return }; if (n == "leaveout") { vm.toggleTune("legend"); return }
         val B = com.spyderrex.sigilwild.engine.B; val I = com.spyderrex.sigilwild.game.I
         if (n == "start") { vm.newGame(); return }
         if (n == "play") { vm.nextIntro(1); return }
