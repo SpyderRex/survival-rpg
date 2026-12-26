@@ -1,0 +1,120 @@
+12-26 17:11:09.137   516  1298 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:15.982   516   885 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:20.029   516  1298 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:21.105   516   890 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:21.615  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 220418(6849KB) AllocSpace objects, 28(1816KB) LOS objects, 15% free, 27MB/32MB, paused 5.965ms,276us total 129.361ms
+12-26 17:11:21.980  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 215688(7356KB) AllocSpace objects, 46(7340KB) LOS objects, 49% free, 22MB/45MB, paused 2.574ms,24us total 165.678ms
+12-26 17:11:36.481   450  3338 D MediaPlayerService: OMX service is not available
+12-26 17:11:39.088  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:11:39.089  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:11:43.188   516   885 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:49.865  3654  4017 I errex.sigilwild: Explicit concurrent copying GC freed 343891(9463KB) AllocSpace objects, 155(6656KB) LOS objects, 50% free, 16MB/32MB, paused 55us,15us total 85.981ms
+12-26 17:11:50.339   516   890 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:11:51.286  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 184919(6492KB) AllocSpace objects, 30(2048KB) LOS objects, 14% free, 27MB/32MB, paused 7.456ms,44us total 287.306ms
+12-26 17:11:51.922  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 174324(5860KB) AllocSpace objects, 141(10192KB) LOS objects, 49% free, 16MB/32MB, paused 1.157ms,13us total 216.207ms
+12-26 17:11:59.514   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:12:02.108  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:12:02.109  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:12:02.861  3654  3662 I errex.sigilwild: Compiler allocated 6121KB to compile void com.spyderrex.sigilwild.game.Game.publishHud(float)
+12-26 17:12:11.015  3654  3662 I errex.sigilwild: Compiler allocated 4313KB to compile void com.spyderrex.sigilwild.game.Strange.people(com.spyderrex.sigilwild.game.Mob, com.spyderrex.sigilwild.engine.Race)
+12-26 17:12:12.438   516   890 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:12:19.048  3654  4017 I errex.sigilwild: Explicit concurrent copying GC freed 412459(10MB) AllocSpace objects, 31(1644KB) LOS objects, 49% free, 16MB/32MB, paused 64us,15us total 110.737ms
+12-26 17:12:19.558   516   890 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:12:20.190  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 198529(6833KB) AllocSpace objects, 13(992KB) LOS objects, 10% free, 28MB/32MB, paused 999us,1.607ms total 155.227ms
+12-26 17:12:20.507  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 178368(5800KB) AllocSpace objects, 32(6300KB) LOS objects, 49% free, 22MB/44MB, paused 3.304ms,13us total 205.729ms
+12-26 17:12:25.708   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:12:26.473  7883  7904 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 17:12:28.300  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:12:28.300  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:12:41.622   516  3115 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:12:48.966  3654  3763 I errex.sigilwild: Explicit concurrent copying GC freed 390201(10MB) AllocSpace objects, 160(7660KB) LOS objects, 49% free, 16MB/32MB, paused 1.530ms,40us total 126.812ms
+12-26 17:12:49.493   516   890 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:12:50.401  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 223389(7570KB) AllocSpace objects, 23(1740KB) LOS objects, 10% free, 29MB/32MB, paused 1.836ms,16us total 325.735ms
+12-26 17:12:53.994   450  3338 D MediaPlayerService: OMX service is not available
+12-26 17:12:54.671  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 177776(5775KB) AllocSpace objects, 146(10MB) LOS objects, 49% free, 16MB/32MB, paused 207us,9us total 127.134ms
+12-26 17:12:56.589  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:12:56.589  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:13:11.581   516  3115 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:13:19.461  3654  3763 I errex.sigilwild: Explicit concurrent copying GC freed 371532(9908KB) AllocSpace objects, 29(1572KB) LOS objects, 49% free, 16MB/32MB, paused 235us,15us total 94.658ms
+12-26 17:13:20.023   516   885 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:13:26.301   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:13:28.890  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:13:28.890  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:13:42.155   516   589 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:13:50.832  3654  4136 I errex.sigilwild: Explicit concurrent copying GC freed 333708(9183KB) AllocSpace objects, 147(6820KB) LOS objects, 49% free, 16MB/32MB, paused 56us,17us total 149.146ms
+12-26 17:13:51.893   516  1738 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:13:52.895  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 204434(6905KB) AllocSpace objects, 25(2060KB) LOS objects, 17% free, 26MB/32MB, paused 209us,26us total 191.575ms
+12-26 17:13:57.281   450  3338 D MediaPlayerService: OMX service is not available
+12-26 17:13:59.866  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:13:59.866  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:14:00.088  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 190943(5986KB) AllocSpace objects, 146(10188KB) LOS objects, 50% free, 16MB/32MB, paused 191us,15us total 128.646ms
+12-26 17:14:13.972   516   589 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:14:21.441  3654  4136 I errex.sigilwild: Explicit concurrent copying GC freed 271612(7164KB) AllocSpace objects, 22(1176KB) LOS objects, 50% free, 16MB/32MB, paused 165us,12us total 81.084ms
+12-26 17:14:21.976   516   589 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:14:22.835  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 271275(9143KB) AllocSpace objects, 17(1328KB) LOS objects, 6% free, 30MB/32MB, paused 159us,331us total 307.414ms
+12-26 17:14:27.281   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:14:27.561  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 143357(4483KB) AllocSpace objects, 62(8940KB) LOS objects, 49% free, 19MB/38MB, paused 2.231ms,13us total 254.108ms
+12-26 17:14:29.865  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:14:29.865  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:14:29.888  3654  3710 W MediaPlayer: mediaplayer went away with unhandled events
+12-26 17:14:44.050   516   589 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:14:48.379  1042  1042 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 1
+12-26 17:14:48.381  1042  1042 D MediaPlayerList: onActiveSessionsChanged: controller: com.google.android.googlequicksearchbox
+12-26 17:14:48.381  1042  1042 D MediaPlayerList: Already have a controller for the player: com.google.android.googlequicksearchbox, updating instead
+12-26 17:14:48.381  1042  1042 D MediaPlayerList: sendMediaUpdate
+12-26 17:14:48.381  1042  1042 I MediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-26 17:14:48.382  1042  1042 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=0, position=0, buffered position=0, speed=0.0, updated=44161, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+12-26 17:14:48.614  1042  1042 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 1
+12-26 17:14:48.619  1042  1042 D MediaPlayerList: onActiveSessionsChanged: controller: com.google.android.googlequicksearchbox
+12-26 17:14:48.619  1042  1042 D MediaPlayerList: Already have a controller for the player: com.google.android.googlequicksearchbox, updating instead
+12-26 17:14:48.630  1042  1042 D MediaPlayerList: sendMediaUpdate
+12-26 17:14:48.630  1042  1042 I MediaPlayerList: sendMediaUpdate: Creating a one item queue for a player with no queue
+12-26 17:14:48.630  1042  1042 D MediaPlayerList: sendMediaUpdate state=PlaybackState {state=0, position=0, buffered position=0, speed=0.0, updated=44161, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}
+12-26 17:14:50.909  3654  3668 I errex.sigilwild: Explicit concurrent copying GC freed 233731(6350KB) AllocSpace objects, 112(3720KB) LOS objects, 49% free, 16MB/32MB, paused 1.450ms,147us total 106.800ms
+12-26 17:14:51.377   516  2013 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:14:56.072   450  3338 D MediaPlayerService: OMX service is not available
+12-26 17:14:58.668  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:14:58.668  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:14:59.915  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 203282(6378KB) AllocSpace objects, 157(9984KB) LOS objects, 49% free, 16MB/32MB, paused 27us,19us total 137.112ms
+12-26 17:15:13.441   516  3069 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:15:21.991  3654  3763 I errex.sigilwild: Explicit concurrent copying GC freed 289795(7635KB) AllocSpace objects, 25(1332KB) LOS objects, 49% free, 16MB/32MB, paused 50us,44us total 78.607ms
+12-26 17:15:22.576   516  3069 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:15:23.409  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 194305(6679KB) AllocSpace objects, 12(900KB) LOS objects, 0% free, 32MB/32MB, paused 73us,120us total 313.698ms
+12-26 17:15:23.517  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 165015(5330KB) AllocSpace objects, 31(6092KB) LOS objects, 49% free, 21MB/43MB, paused 80us,15us total 104.256ms
+12-26 17:15:36.424   450  3338 D MediaPlayerService: OMX service is not available
+12-26 17:15:39.024  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:15:39.024  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:15:44.699   516  2012 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:15:51.395  3654  4020 I errex.sigilwild: Explicit concurrent copying GC freed 310988(8594KB) AllocSpace objects, 156(7660KB) LOS objects, 49% free, 16MB/32MB, paused 4.138ms,17us total 132.760ms
+12-26 17:15:51.854   516  2012 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:15:52.760  3654  3663 W errex.sigilwild: Suspending all threads took: 14.964ms
+12-26 17:15:52.833  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 197756(6798KB) AllocSpace objects, 22(1388KB) LOS objects, 13% free, 28MB/32MB, paused 6.508ms,15.028ms total 388.873ms
+12-26 17:16:03.191   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:16:05.772  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:16:05.772  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:16:13.921   516  1737 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:16:22.716  3654  4020 I errex.sigilwild: Explicit concurrent copying GC freed 312706(8360KB) AllocSpace objects, 32(1796KB) LOS objects, 49% free, 16MB/32MB, paused 61us,17us total 124.132ms
+12-26 17:16:23.189   516  1737 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:16:34.711  3654  3663 I errex.sigilwild: Background concurrent copying GC freed 201405(6249KB) AllocSpace objects, 156(9940KB) LOS objects, 49% free, 16MB/32MB, paused 110us,14us total 132.063ms
+12-26 17:16:35.950   450   450 D MediaPlayerService: OMX service is not available
+12-26 17:16:38.537  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:16:38.537  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:16:45.255   516  2087 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:16:54.752  3654  3825 I errex.sigilwild: Explicit concurrent copying GC freed 202809(5464KB) AllocSpace objects, 20(1072KB) LOS objects, 49% free, 16MB/32MB, paused 569us,16us total 73.319ms
+12-26 17:16:55.271   516  1737 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:16:55.847  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 437427(14MB) AllocSpace objects, 5(324KB) LOS objects, 19% free, 26MB/32MB, paused 46us,363us total 268.700ms
+12-26 17:17:06.124   450   450 D MediaPlayerService: OMX service is not available
+12-26 17:17:08.703  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:17:08.703  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:17:08.733  3654  3710 W MediaPlayer: mediaplayer went away with unhandled events
+12-26 17:17:17.371   516  2012 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:17:24.840  3654  3825 I errex.sigilwild: Explicit concurrent copying GC freed 427176(11MB) AllocSpace objects, 154(6148KB) LOS objects, 49% free, 16MB/32MB, paused 57us,14us total 133.258ms
+12-26 17:17:25.300   516  2280 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:17:26.141  3654  3663 I errex.sigilwild: Background young concurrent copying GC freed 205775(6913KB) AllocSpace objects, 19(1392KB) LOS objects, 6% free, 30MB/32MB, paused 2.866ms,3.701ms total 254.436ms
+12-26 17:17:38.896   450  4412 D MediaPlayerService: OMX service is not available
+12-26 17:17:41.498  3654  3710 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-26 17:17:41.498  3654  3710 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-26 17:17:47.493   516  2012 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:17:58.729  3654  4020 I errex.sigilwild: Explicit concurrent copying GC freed 309007(8145KB) AllocSpace objects, 25(1332KB) LOS objects, 50% free, 16MB/32MB, paused 50us,15us total 96.085ms
+12-26 17:17:59.800   516  2368 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-26 17:18:06.790   516  2280 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000

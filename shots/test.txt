@@ -1,0 +1,389 @@
+12-26 17:05:10.373  3654  3654 I SigilTest: NOW hope listening null mood null left out []
+12-26 17:06:17.292  3654  3757 I SigilTest: at null 0.5,35.0,0.5 mobs 13 natives 0 settling false err null fps 9.999999 mood WORLD exploring playing exploring obj null
+12-26 17:06:25.538  3654  3654 I SigilTest: NOW exploring listening null mood WORLD left out []
+12-26 17:06:26.535  3654  3757 I SigilTest: to Thalla OCEAN RAISE the Unhurried Doorway CANALS era 0
+12-26 17:06:48.542  3654  3757 I SigilTest: at Thalla 3.9960003,45.0,-98.60003 mobs 5 natives 5 settling false err null fps 9.999999 mood OCEAN trialsea playing trialsea obj Teach the Unhurried Doorway (0/3): talk to the Lot-holder
+12-26 17:06:57.678  3654  3757 I SigilTest: taught in 2 ms, era 1
+12-26 17:07:04.770  3654  3757 I SigilTest: at Thalla 3.9960003,45.0,-98.60003 mobs 5 natives 5 settling false err null fps 9.999999 mood OCEAN trialsea playing trialsea obj Teach the Unhurried Doorway (1/3): talk to the Lot-holder
+12-26 17:07:05.939  3654  3757 I SigilTest: taught in 0 ms, era 2
+12-26 17:07:13.092  3654  3757 I SigilTest: at Thalla 3.9960003,45.0,-98.60003 mobs 5 natives 5 settling false err null fps 9.999999 mood ALIENCITY frozenjungle playing frozenjungle obj Teach the Unhurried Doorway (2/3): talk to the Lot-holder
+12-26 17:07:14.144  3654  3757 I SigilTest: taught in 1 ms, era 3
+12-26 17:07:21.278  3654  3757 I SigilTest: at Thalla 3.9960003,45.0,-98.60003 mobs 6 natives 6 settling false err null fps 9.999999 mood ALIENCITY frozenjungle playing frozenjungle obj null
+12-26 17:07:32.151  3654  3757 I SigilTest: to Rustmoon EMBER LEARN the Laughing College TERRACES era 5
+12-26 17:07:54.344  3654  3757 I SigilTest: at Rustmoon 104.991,41.0,68.89994 mobs 14 natives 9 settling false err null fps 11.656133 mood ALIENCITY mystictown playing mystictown obj Satisfy the three masters (0/3): ask the Elder
+12-26 17:08:01.547  3654  3757 I SigilTest: to Glimmermoon CRYSTAL PEACE the Quiet Table STAR era 4
+12-26 17:08:23.633  3654  3757 I SigilTest: at Glimmermoon -4.008198,38.0,-79.18005 mobs 9 natives 9 settling false err null fps 9.999999 mood ALIENCITY magicians playing magicians obj Hear the Keeper, in Naranon
+12-26 17:08:31.154  3654  3757 I SigilTest: to Oroth ISLES LAMPS the Copper Doorway SPIRAL era 3
+12-26 17:08:53.429  3654  3757 I SigilTest: at Oroth 115.9928,52.0,44.71995 mobs 10 natives 8 settling false err null fps 10.073828 mood ALIENCITY feast playing feast obj Light the five lighthouses
+12-26 17:09:00.965  3654  3757 I SigilTest: to Palemoon DUST SKY null null era 0
+12-26 17:09:23.103  3654  3757 I SigilTest: at Palemoon 106.9974,37.0,0.25998265 mobs 8 natives 0 settling false err null fps 9.999999 mood DUST abandoned playing abandoned obj Mend the wind engines (0/4)
+12-26 17:09:30.292  3654  3757 I SigilTest: to Palemoon DUST SKY null null era 0
+12-26 17:09:42.413  3654  3757 I SigilTest: at Palemoon 155.9966,33.0,143.33998 mobs 4 natives 0 settling false err null fps 9.999999 mood DUST abandoned playing abandoned obj Mend the wind engines (0/4)
+12-26 17:09:49.443  3654  3757 I SigilTest: to Merra III FUNGAL WAR the Northern Host RING era 3
+12-26 17:10:11.525  3654  3757 I SigilTest: at Merra III 140.9928,35.086094,-225.28004 mobs 0 natives 0 settling false err null fps 10.214118 mood ALIENCITY sultan playing sultan obj Go to the gates of Narios
+12-26 17:10:22.496  3654  3757 I SigilTest: to Merra III FUNGAL WAR the Northern Host RING era 3
+12-26 17:10:36.675  3654  3757 I SigilTest: at Merra III -48.0036,33.0,-104.64002 mobs 7 natives 0 settling false err null fps 10.184012 mood SPORES tiki playing tiki obj Go to the gates of Narios
+12-26 17:11:01.612  3654  3757 I SigilTest: at Merra III -48.0036,33.0,-104.64002 mobs 10 natives 0 settling false err null fps 10.083282 mood SPORES tiki playing tiki obj Go to the gates of Narios
+12-26 17:11:20.268  3654  3757 I SigilTest: at Merra III -52.5,33.0,-101.5 mobs 4 natives 0 settling false err null fps 10.168114 mood SPORES tiki playing tiki obj Go to the gates of Narios
+12-26 17:11:21.272  3654  3757 I SigilTest: to Solyn OCEAN LEARN the Northern Covenant SPIRAL era 5
+12-26 17:11:43.488  3654  3757 I SigilTest: at Solyn 15.991001,45.0,96.89994 mobs 12 natives 9 settling false err null fps 10.007567 mood OCEAN throughsea playing throughsea obj Satisfy the three masters (0/3): ask the First Smith
+12-26 17:11:50.542  3654  3757 I SigilTest: to Sola CLOCKWORK RAISE the Second College STAR era 1
+12-26 17:12:12.590  3654  3757 I SigilTest: at Sola 64.995,37.0,-81.50003 mobs 7 natives 7 settling false err null fps 15.256005 mood CLOCKWORK clocktower playing clocktower obj Teach the Second College (0/3): talk to the Queen
+12-26 17:12:19.716  3654  3757 I SigilTest: to Kaveune II ICE HUNT the Hundred-Year Academy STAR era 3
+12-26 17:12:41.861  3654  3757 I SigilTest: at Kaveune II 112.9928,37.0,48.71995 mobs 14 natives 8 settling false err null fps 10.061242 mood ALIENCITY bazaar playing bazaar obj Clear the nests (0/4)
+12-26 17:12:49.646  3654  3757 I SigilTest: to Ixcaeen CRYSTAL RAISE the Ninefold Regency TERRACES era 0
+12-26 17:13:11.712  3654  3757 I SigilTest: at Ixcaeen 57.996002,37.0,-82.60003 mobs 7 natives 7 settling false err null fps 13.430737 mood ALIENCITY settlement playing settlement obj Teach the Ninefold Regency (0/3): talk to the Speaker
+12-26 17:13:20.212  3654  3757 I SigilTest: to Rannath FUNGAL LEARN the Early Circle TERRACES era 6
+12-26 17:13:42.317  3654  3757 I SigilTest: at Rannath 112.9904,34.0,-63.040066 mobs 14 natives 9 settling false err null fps 10.017251 mood ALIENCITY caravan playing caravan obj Satisfy the three masters (0/3): ask the Lot-holder
+12-26 17:13:52.231  3654  3757 I SigilTest: to Naon III EMBER HUNT the Lantern Kinfolk CLUSTERS era 2
+12-26 17:14:14.137  3654  3757 I SigilTest: at Naon III 59.9938,32.0,87.61996 mobs 9 natives 8 settling false err null fps 11.0493555 mood ALIENCITY spacearp playing spacearp obj Clear the nests (0/4)
+12-26 17:14:22.242  3654  3757 I SigilTest: to Merra III FUNGAL WAR the Northern Host RING era 3
+12-26 17:14:44.278  3654  3757 I SigilTest: at Merra III 140.9928,35.146633,-225.28004 mobs 1 natives 0 settling false err null fps 10.608034 mood ALIENCITY sultan playing sultan obj Go to the gates of Narios
+12-26 17:14:51.615  3654  3757 I SigilTest: to Belzoris OCEAN GARDEN null null era 0
+12-26 17:15:13.557  3654  3757 I SigilTest: at Belzoris 12.9974,42.0,-78.74002 mobs 3 natives 0 settling false err null fps 14.539481 mood OCEAN unexplored playing unexplored obj Wake the dead groves (0/5)
+12-26 17:15:22.757  3654  3757 I SigilTest: to Ranulus FUNGAL HUNT null null era 0
+12-26 17:15:44.937  3654  3757 I SigilTest: at Ranulus 63.9972,33.188,-96.72002 mobs 0 natives 0 settling false err null fps 10.06737 mood SPORES mystery playing mystery obj Clear the nests (0/4)
+12-26 17:15:52.017  3654  3757 I SigilTest: to Merra II EMBER WRECK the Laughing Circle HEX era 2
+12-26 17:16:14.137  3654  3757 I SigilTest: at Merra II 81.9962,32.0,40.379974 mobs 12 natives 0 settling false err null fps 11.647035 mood EMBER hiddentemple playing hiddentemple obj Find the lost crew (0/4)
+12-26 17:16:23.455  3654  3757 I SigilTest: to Tael III ISLES VAULT null null era 0
+12-26 17:16:45.479  3654  3757 I SigilTest: at Tael III 147.9966,47.0,71.33998 mobs 1 natives 0 settling false err null fps 10.126418 mood ISLES cinematic playing cinematic obj Find the key stones (0/4): a hum, W
+12-26 17:16:55.472  3654  3757 I SigilTest: to Oroth ISLES LAMPS the Copper Doorway SPIRAL era 3
+12-26 17:17:17.612  3654  3757 I SigilTest: at Oroth -61.0022,51.0,44.219986 mobs 8 natives 0 settling false err null fps 10.947999 mood ISLES sunrisewater playing sunrisewater obj Light the five lighthouses
+12-26 17:17:25.461  3654  3757 I SigilTest: to Ixcaeen CRYSTAL RAISE the Ninefold Regency TERRACES era 0
+12-26 17:17:47.707  3654  3757 I SigilTest: at Ixcaeen 57.996002,37.0,-82.60003 mobs 7 natives 7 settling false err null fps 9.999999 mood CRYSTALNIGHT shimmer playing shimmer obj Teach the Ninefold Regency (0/3): talk to the Speaker
+01thalla   Native Heap    26480    26448        0        4    29700    36892    27244     1863
+01thalla        Ashmem     3508     2200        0        0     5380                           
+01thalla          Native Heap:    26448                          29700
+01thalla            TOTAL PSS:    92192            TOTAL RSS:   214404      TOTAL SWAP (KB):        4
+01thalla  3697 u0_a174      10 -10  13G 183M 107M R 31.2   4.6   0:31.63 RenderThread    com.spyderrex.sigilwild
+01thalla  3757 u0_a174      20   0  13G 183M 107M R 18.7   4.6   0:34.28 GLThread 51     com.spyderrex.sigilwild
+01thalla  5562 u0_a174       4 -16  13G 183M 107M S  0.0   4.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+01thalla  5553 u0_a174       4 -16  13G 183M 107M S  0.0   4.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+01thalla  5534 u0_a174      30  10  13G 183M 107M S  0.0   4.6   0:00.15 world           com.spyderrex.sigilwild
+01thalla  5533 u0_a174      30  10  13G 183M 107M S  0.0   4.6   0:00.15 world           com.spyderrex.sigilwild
+01thalla  5532 u0_a174      30  10  13G 183M 107M S  0.0   4.6   0:00.23 world           com.spyderrex.sigilwild
+01thalla  5470 u0_a174       4 -16  13G 183M 107M S  0.0   4.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+01thalla  5445 u0_a174      18  -2  13G 183M 107M S  0.0   4.6   0:00.00 queued-work-loo com.spyderrex.sigilwild
+01thalla  4687 u0_a174       4 -16  13G 183M 107M S  0.0   4.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+01thalla  4561 u0_a174       4 -16  13G 183M 107M S  0.0   4.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+01thalla  4440 u0_a174      20   0  13G 183M 107M S  0.0   4.6   0:00.05 DefaultDispatch com.spyderrex.sigilwild
+03rustmoon   Native Heap    30694    30664        0        0    33888    39060    27567     2464
+03rustmoon        Ashmem     2354      952        0        0     4352                           
+03rustmoon          Native Heap:    30664                          33888
+03rustmoon            TOTAL PSS:    89343            TOTAL RSS:   212576       TOTAL SWAP PSS:        2
+03rustmoon  3697 u0_a174      10 -10  13G 186M 107M R 53.5   4.7   0:53.99 RenderThread    com.spyderrex.sigilwild
+03rustmoon  3757 u0_a174      20   0  13G 186M 107M R 50.0   4.7   0:55.21 GLThread 51     com.spyderrex.sigilwild
+03rustmoon  3662 u0_a174      29   9  13G 186M 107M S  3.5   4.7   0:03.05 Jit thread pool com.spyderrex.sigilwild
+03rustmoon  3654 u0_a174      10 -10  13G 186M 107M S  3.5   4.7   0:04.98 errex.sigilwild com.spyderrex.sigilwild
+03rustmoon  7160 u0_a174       4 -16  13G 186M 107M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+03rustmoon  7126 u0_a174       4 -16  13G 186M 107M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+03rustmoon  6988 u0_a174      30  10  13G 186M 107M S  0.0   4.7   0:00.20 world           com.spyderrex.sigilwild
+03rustmoon  6987 u0_a174      30  10  13G 186M 107M S  0.0   4.7   0:00.11 world           com.spyderrex.sigilwild
+03rustmoon  6989 u0_a174      30  10  13G 186M 107M S  0.0   4.7   0:00.23 world           com.spyderrex.sigilwild
+03rustmoon  5562 u0_a174       4 -16  13G 186M 107M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+03rustmoon  5553 u0_a174       4 -16  13G 186M 107M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+03rustmoon  5445 u0_a174      18  -2  13G 186M 107M S  0.0   4.7   0:00.00 queued-work-loo com.spyderrex.sigilwild
+04glimmer   Native Heap    28426    28396        0        0    31620    39136    27178     2568
+04glimmer        Ashmem     2997     1316        0        0     5308                           
+04glimmer          Native Heap:    28396                          31620
+04glimmer            TOTAL PSS:    82784            TOTAL RSS:   206412       TOTAL SWAP PSS:        2
+04glimmer  3757 u0_a174      20   0  13G 187M 108M R 48.1   4.7   1:09.73 GLThread 51     com.spyderrex.sigilwild
+04glimmer  3697 u0_a174      10 -10  13G 187M 108M R 37.0   4.7   1:06.79 RenderThread    com.spyderrex.sigilwild
+04glimmer  3654 u0_a174      10 -10  13G 187M 108M S  3.7   4.7   0:05.48 errex.sigilwild com.spyderrex.sigilwild
+04glimmer  7258 u0_a174       4 -16  13G 187M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+04glimmer  7256 u0_a174       4 -16  13G 187M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+04glimmer  7244 u0_a174      30  10  13G 187M 108M R  0.0   4.7   0:00.12 world           com.spyderrex.sigilwild
+04glimmer  7243 u0_a174      30  10  13G 187M 108M S  0.0   4.7   0:00.16 world           com.spyderrex.sigilwild
+04glimmer  7242 u0_a174      30  10  13G 187M 108M S  0.0   4.7   0:00.19 world           com.spyderrex.sigilwild
+04glimmer  7160 u0_a174       4 -16  13G 187M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+04glimmer  7126 u0_a174       4 -16  13G 187M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+04glimmer  5562 u0_a174       4 -16  13G 187M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+04glimmer  5445 u0_a174      18  -2  13G 187M 108M S  0.0   4.7   0:00.00 queued-work-loo com.spyderrex.sigilwild
+05oroth   Native Heap    27822    27792        0        0    31016    38240    26208     2549
+05oroth        Ashmem     2288      688        0        0     4488                           
+05oroth          Native Heap:    27792                          31016
+05oroth            TOTAL PSS:    94231            TOTAL RSS:   217852       TOTAL SWAP PSS:        2
+05oroth  3757 u0_a174      20   0  13G 186M 108M R 41.3   4.7   1:24.76 GLThread 51     com.spyderrex.sigilwild
+05oroth  3697 u0_a174      10 -10  13G 186M 108M S 31.0   4.7   1:19.80 RenderThread    com.spyderrex.sigilwild
+05oroth  3778 u0_a174      20   0  13G 186M 108M S  3.4   4.7   0:00.23 binder:3654_5   com.spyderrex.sigilwild
+05oroth  3662 u0_a174      29   9  13G 186M 108M S  3.4   4.7   0:03.70 Jit thread pool com.spyderrex.sigilwild
+05oroth  3654 u0_a174      10 -10  13G 186M 108M S  3.4   4.7   0:06.06 errex.sigilwild com.spyderrex.sigilwild
+05oroth  7319 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.15 world           com.spyderrex.sigilwild
+05oroth  7320 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.24 world           com.spyderrex.sigilwild
+05oroth  7321 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.20 world           com.spyderrex.sigilwild
+05oroth  7258 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+05oroth  7256 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+05oroth  7160 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+05oroth  7126 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine   Native Heap    27054    27024        0        0    30248    38576    25493     3379
+06engine        Ashmem     2767     1028        0        0     5072                           
+06engine          Native Heap:    27024                          30248
+06engine            TOTAL PSS:    74702            TOTAL RSS:   198560       TOTAL SWAP PSS:        2
+06engine  3757 u0_a174      20   0  13G 186M 108M R 51.8   4.7   1:38.58 GLThread 51     com.spyderrex.sigilwild
+06engine  3697 u0_a174      10 -10  13G 186M 108M R 22.2   4.7   1:32.10 RenderThread    com.spyderrex.sigilwild
+06engine  7372 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine  7363 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.12 world           com.spyderrex.sigilwild
+06engine  7362 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.17 world           com.spyderrex.sigilwild
+06engine  7364 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.10 world           com.spyderrex.sigilwild
+06engine  7258 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine  7160 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine  7126 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine  5562 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+06engine  5445 u0_a174      18  -2  13G 186M 108M S  0.0   4.7   0:00.00 queued-work-loo com.spyderrex.sigilwild
+06engine  4561 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower   Native Heap    27442    27412        0        0    30636    38120    25858     2636
+07tower        Ashmem     2467      728        0        0     4772                           
+07tower          Native Heap:    27412                          30636
+07tower            TOTAL PSS:    75097            TOTAL RSS:   199008       TOTAL SWAP PSS:        2
+07tower  3757 u0_a174      20   0  13G 186M 108M R 51.8   4.7   1:47.39 GLThread 51     com.spyderrex.sigilwild
+07tower  3697 u0_a174      10 -10  13G 186M 108M R 37.0   4.7   1:39.65 RenderThread    com.spyderrex.sigilwild
+07tower  7372 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower  7363 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.25 world           com.spyderrex.sigilwild
+07tower  7362 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.33 world           com.spyderrex.sigilwild
+07tower  7364 u0_a174      30  10  13G 186M 108M S  0.0   4.7   0:00.19 world           com.spyderrex.sigilwild
+07tower  7258 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower  7160 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower  7126 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower  5562 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+07tower  5445 u0_a174      18  -2  13G 186M 108M S  0.0   4.7   0:00.00 queued-work-loo com.spyderrex.sigilwild
+07tower  4561 u0_a174       4 -16  13G 186M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+08war   Native Heap    29658    29628        0        0    32852    40280    27326     2965
+08war        Ashmem     2554      900        0        0     4872                           
+08war          Native Heap:    29628                          32852
+08war            TOTAL PSS:    87776            TOTAL RSS:   211896       TOTAL SWAP PSS:        2
+08war  3757 u0_a174      20   0  13G 189M 109M R 51.8   4.8   2:03.03 GLThread 51     com.spyderrex.sigilwild
+08war  3697 u0_a174      10 -10  13G 189M 109M R 44.4   4.8   1:53.76 RenderThread    com.spyderrex.sigilwild
+08war  3710 u0_a174      20   0  13G 189M 109M S  3.7   4.8   0:00.59 sigil-music     com.spyderrex.sigilwild
+08war  3662 u0_a174      29   9  13G 189M 109M S  3.7   4.8   0:04.29 Jit thread pool com.spyderrex.sigilwild
+08war  7615 u0_a174      20   0  13G 189M 109M S  0.0   4.8   0:00.00 SoundPool_12    com.spyderrex.sigilwild
+08war  7503 u0_a174       4 -16  13G 189M 109M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+08war  7501 u0_a174       4 -16  13G 189M 109M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+08war  7500 u0_a174       4 -16  13G 189M 109M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+08war  7485 u0_a174      30  10  13G 189M 109M S  0.0   4.8   0:00.16 world           com.spyderrex.sigilwild
+08war  7484 u0_a174      30  10  13G 189M 109M S  0.0   4.8   0:00.18 world           com.spyderrex.sigilwild
+08war  7486 u0_a174      30  10  13G 189M 109M S  0.0   4.8   0:00.27 world           com.spyderrex.sigilwild
+08war  7372 u0_a174       4 -16  13G 189M 109M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort   Native Heap    28654    28624        0        0    31848    39884    26279     3344
+09fort        Ashmem     2323     1068        0        0     4144                           
+09fort          Native Heap:    28624                          31848
+09fort            TOTAL PSS:    83897            TOTAL RSS:   207584       TOTAL SWAP PSS:        2
+09fort  3757 u0_a174      20   0  13G 188M 108M R 44.4   4.7   2:14.07 GLThread 51     com.spyderrex.sigilwild
+09fort  3697 u0_a174      10 -10  13G 188M 108M R 40.7   4.7   2:03.42 RenderThread    com.spyderrex.sigilwild
+09fort  7646 u0_a174      20   0  13G 188M 108M S  0.0   4.7   0:00.00 SoundPool_13    com.spyderrex.sigilwild
+09fort  7637 u0_a174       4 -16  13G 188M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort  7501 u0_a174       4 -16  13G 188M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort  7500 u0_a174       4 -16  13G 188M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort  7486 u0_a174      30  10  13G 188M 108M S  0.0   4.7   0:00.50 world           com.spyderrex.sigilwild
+09fort  7485 u0_a174      30  10  13G 188M 108M S  0.0   4.7   0:00.31 world           com.spyderrex.sigilwild
+09fort  7484 u0_a174      30  10  13G 188M 108M S  0.0   4.7   0:00.27 world           com.spyderrex.sigilwild
+09fort  7372 u0_a174       4 -16  13G 188M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort  5562 u0_a174       4 -16  13G 188M 108M S  0.0   4.7   0:00.00 AudioTrack      com.spyderrex.sigilwild
+09fort  5445 u0_a174      18  -2  13G 188M 108M S  0.0   4.7   0:00.00 queued-work-loo com.spyderrex.sigilwild
+16kesh   Native Heap    29430    29400        0        0    32624    39664    26046     2510
+16kesh        Ashmem     2028      592        0        0     4016                           
+16kesh          Native Heap:    29400                          32624
+16kesh            TOTAL PSS:    87069            TOTAL RSS:   211060       TOTAL SWAP PSS:        2
+16kesh  3757 u0_a174      20   0  13G 189M 108M R 66.6   4.8   2:47.48 GLThread 51     com.spyderrex.sigilwild
+16kesh  3697 u0_a174      10 -10  13G 189M 108M R 59.2   4.8   2:32.75 RenderThread    com.spyderrex.sigilwild
+16kesh  7775 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+16kesh  7770 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+16kesh  7768 u0_a174      30  10  13G 189M 108M S  0.0   4.8   0:00.16 world           com.spyderrex.sigilwild
+16kesh  7767 u0_a174      30  10  13G 189M 108M S  0.0   4.8   0:00.21 world           com.spyderrex.sigilwild
+16kesh  7769 u0_a174      30  10  13G 189M 108M S  0.0   4.8   0:00.15 world           com.spyderrex.sigilwild
+16kesh  7501 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.01 AudioTrack      com.spyderrex.sigilwild
+16kesh  7500 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+16kesh  5562 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+16kesh  5445 u0_a174      18  -2  13G 189M 108M S  0.0   4.8   0:00.00 queued-work-loo com.spyderrex.sigilwild
+16kesh  4561 u0_a174       4 -16  13G 189M 108M S  0.0   4.8   0:00.00 AudioTrack      com.spyderrex.sigilwild
+17aurel   Native Heap    32390    32360        0        0    35584    42792    28608     2318
+17aurel        Ashmem     3213     1532        0        0     5460                           
+17aurel          Native Heap:    32360                          35584
+17aurel            TOTAL PSS:    88794            TOTAL RSS:   213044       TOTAL SWAP PSS:        2
+17aurel  3757 u0_a174      20   0  13G 192M 110M R 44.8   4.9   3:01.83 GLThread 51     com.spyderrex.sigilwild
+17aurel  3697 u0_a174      10 -10  13G 192M 110M R 37.9   4.9   2:45.98 RenderThread    com.spyderrex.sigilwild
+17aurel  3662 u0_a174      29   9  13G 192M 110M S  3.4   4.9   0:05.34 Jit thread pool com.spyderrex.sigilwild
+17aurel  3654 u0_a174      10 -10  13G 192M 110M R  3.4   4.9   0:09.52 errex.sigilwild com.spyderrex.sigilwild
+17aurel  7826 u0_a174       4 -16  13G 192M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+17aurel  7824 u0_a174       4 -16  13G 192M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+17aurel  7814 u0_a174      30  10  13G 192M 110M S  0.0   4.9   0:00.18 world           com.spyderrex.sigilwild
+17aurel  7816 u0_a174      30  10  13G 192M 110M S  0.0   4.9   0:00.11 world           com.spyderrex.sigilwild
+17aurel  7815 u0_a174      30  10  13G 192M 110M S  0.0   4.9   0:00.13 world           com.spyderrex.sigilwild
+17aurel  7775 u0_a174       4 -16  13G 192M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+17aurel  7770 u0_a174       4 -16  13G 192M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+17aurel  5562 u0_a174       4 -16  13G 192M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+18skarn   Native Heap    34610    34580        0        0    37804    46104    30667     3074
+18skarn        Ashmem     3430     1856        0        0     5572                           
+18skarn          Native Heap:    34580                          37804
+18skarn            TOTAL PSS:    95783            TOTAL RSS:   219928       TOTAL SWAP PSS:        2
+18skarn  3757 u0_a174      20   0  13G 195M 110M R 64.2   4.9   3:16.93 GLThread 51     com.spyderrex.sigilwild
+18skarn  3697 u0_a174      10 -10  13G 195M 110M R 42.8   4.9   2:59.29 RenderThread    com.spyderrex.sigilwild
+18skarn  3763 u0_a174      20   0  13G 195M 110M S  3.5   4.9   0:00.88 binder:3654_4   com.spyderrex.sigilwild
+18skarn  3747 u0_a174       4 -16  13G 195M 110M S  3.5   4.9   0:00.91 HwBinder:3654_1 com.spyderrex.sigilwild
+18skarn  7951 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+18skarn  7950 u0_a174      20   0  13G 195M 110M S  0.0   4.9   0:00.02 SoundDecoder_35 com.spyderrex.sigilwild
+18skarn  7945 u0_a174      20   0  13G 195M 110M S  0.0   4.9   0:00.00 SoundPool_20    com.spyderrex.sigilwild
+18skarn  7869 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+18skarn  7862 u0_a174      30  10  13G 195M 110M R  0.0   4.9   0:00.19 world           com.spyderrex.sigilwild
+18skarn  7864 u0_a174      30  10  13G 195M 110M S  0.0   4.9   0:00.19 world           com.spyderrex.sigilwild
+18skarn  7863 u0_a174      30  10  13G 195M 110M S  0.0   4.9   0:00.16 world           com.spyderrex.sigilwild
+18skarn  7824 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+19threnn   Native Heap    34114    34084        0        0    37308    44880    29700     2967
+19threnn        Ashmem     2709     1080        0        0     4936                           
+19threnn          Native Heap:    34084                          37308
+19threnn            TOTAL PSS:    88582            TOTAL RSS:   212760       TOTAL SWAP PSS:        2
+19threnn  3757 u0_a174      20   0  13G 194M 109M R 62.9   4.9   3:32.78 GLThread 51     com.spyderrex.sigilwild
+19threnn  3697 u0_a174      10 -10  13G 194M 109M R 48.1   4.9   3:13.45 RenderThread    com.spyderrex.sigilwild
+19threnn  3708 u0_a174       4 -16  13G 194M 109M S  3.7   4.9   0:02.99 sigil-sound     com.spyderrex.sigilwild
+19threnn  3654 u0_a174      10 -10  13G 194M 109M S  3.7   4.9   0:10.57 errex.sigilwild com.spyderrex.sigilwild
+19threnn  7970 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+19threnn  7965 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.18 world           com.spyderrex.sigilwild
+19threnn  7966 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.11 world           com.spyderrex.sigilwild
+19threnn  7964 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.15 world           com.spyderrex.sigilwild
+19threnn  7869 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+19threnn  7824 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+19threnn  7775 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+19threnn  5562 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+20mycelle   Native Heap    34866    34836        0        0    38060    45928    30168     3214
+20mycelle        Ashmem     2996     1744        0        0     4816                           
+20mycelle          Native Heap:    34836                          38060
+20mycelle            TOTAL PSS:    93273            TOTAL RSS:   217044       TOTAL SWAP PSS:        2
+20mycelle  3757 u0_a174      20   0  13G 194M 109M R 59.2   4.9   3:48.78 GLThread 51     com.spyderrex.sigilwild
+20mycelle  3697 u0_a174      10 -10  13G 194M 109M R 51.8   4.9   3:27.40 RenderThread    com.spyderrex.sigilwild
+20mycelle  3710 u0_a174      20   0  13G 194M 109M S  7.4   4.9   0:01.07 sigil-music     com.spyderrex.sigilwild
+20mycelle  8048 u0_a174      20   0  13G 194M 109M S  0.0   4.9   0:00.00 SoundPool_22    com.spyderrex.sigilwild
+20mycelle  8030 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+20mycelle  8012 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+20mycelle  8005 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.13 world           com.spyderrex.sigilwild
+20mycelle  8006 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.15 world           com.spyderrex.sigilwild
+20mycelle  8007 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.21 world           com.spyderrex.sigilwild
+20mycelle  7970 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.01 AudioTrack      com.spyderrex.sigilwild
+20mycelle  7775 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+20mycelle  5562 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+21orrin   Native Heap    34362    34332        0        0    37556    45656    29780     3001
+21orrin        Ashmem     3051     1844        0        0     4824                           
+21orrin          Native Heap:    34332                          37556
+21orrin            TOTAL PSS:    86463            TOTAL RSS:   210104       TOTAL SWAP PSS:        2
+21orrin  3697 u0_a174      10 -10  13G 194M 109M R 55.5   4.9   3:41.48 RenderThread    com.spyderrex.sigilwild
+21orrin  3757 u0_a174      20   0  13G 194M 109M R 51.8   4.9   4:04.20 GLThread 51     com.spyderrex.sigilwild
+21orrin  8095 u0_a174      20   0  13G 194M 109M S  0.0   4.9   0:00.00 SoundPool_23    com.spyderrex.sigilwild
+21orrin  8091 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+21orrin  8072 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+21orrin  8065 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+21orrin  8064 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.09 world           com.spyderrex.sigilwild
+21orrin  8063 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.19 world           com.spyderrex.sigilwild
+21orrin  8062 u0_a174      30  10  13G 194M 109M S  0.0   4.9   0:00.16 world           com.spyderrex.sigilwild
+21orrin  7970 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.01 AudioTrack      com.spyderrex.sigilwild
+21orrin  5562 u0_a174       4 -16  13G 194M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+21orrin  5445 u0_a174      18  -2  13G 194M 109M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+22cogni   Native Heap    35753    35680        0        0    38904    47272    30266     3604
+22cogni        Ashmem     3092     1620        0        0     5148                           
+22cogni          Native Heap:    35680                          38904
+22cogni            TOTAL PSS:    90205            TOTAL RSS:   212556       TOTAL SWAP PSS:        2
+22cogni  3757 u0_a174      20   0  13G 195M 109M R 50.0   4.9   4:17.79 GLThread 51     com.spyderrex.sigilwild
+22cogni  3697 u0_a174      10 -10  13G 195M 109M R 42.3   4.9   3:54.36 RenderThread    com.spyderrex.sigilwild
+22cogni  3664 u0_a174      24   4  13G 195M 109M R  3.8   4.9   0:00.11 ReferenceQueueD com.spyderrex.sigilwild
+22cogni  8129 u0_a174       4 -16  13G 195M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+22cogni  8118 u0_a174       4 -16  13G 195M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+22cogni  8115 u0_a174      30  10  13G 195M 109M S  0.0   4.9   0:00.12 world           com.spyderrex.sigilwild
+22cogni  8114 u0_a174      30  10  13G 195M 109M S  0.0   4.9   0:00.26 world           com.spyderrex.sigilwild
+22cogni  8116 u0_a174      30  10  13G 195M 109M S  0.0   4.9   0:00.15 world           com.spyderrex.sigilwild
+22cogni  8072 u0_a174       4 -16  13G 195M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+22cogni  7970 u0_a174       4 -16  13G 195M 109M S  0.0   4.9   0:00.01 AudioTrack      com.spyderrex.sigilwild
+22cogni  5562 u0_a174       4 -16  13G 195M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+22cogni  5445 u0_a174      18  -2  13G 195M 109M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+23grove   Native Heap    34531    34452        0        0    37676    45204    29781     2003
+23grove        Ashmem     3824     2568        0        0     5628                           
+23grove          Native Heap:    34452                          37676
+23grove            TOTAL PSS:    89487            TOTAL RSS:   211392       TOTAL SWAP PSS:        2
+23grove  3757 u0_a174      20   0  13G 195M 110M R 50.0   4.9   4:33.28 GLThread 51     com.spyderrex.sigilwild
+23grove  3697 u0_a174      10 -10  13G 195M 110M S 30.7   4.9   4:08.32 RenderThread    com.spyderrex.sigilwild
+23grove  8197 u0_a174      20   0  13G 195M 110M S  0.0   4.9   0:00.00 SoundPool_26    com.spyderrex.sigilwild
+23grove  8196 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+23grove  8169 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+23grove  8164 u0_a174      30  10  13G 195M 110M S  0.0   4.9   0:00.08 world           com.spyderrex.sigilwild
+23grove  8163 u0_a174      30  10  13G 195M 110M S  0.0   4.9   0:00.19 world           com.spyderrex.sigilwild
+23grove  8162 u0_a174      30  10  13G 195M 110M S  0.0   4.9   0:00.12 world           com.spyderrex.sigilwild
+23grove  8118 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+23grove  7970 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.01 AudioTrack      com.spyderrex.sigilwild
+23grove  5562 u0_a174       4 -16  13G 195M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+23grove  5445 u0_a174      18  -2  13G 195M 110M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+24nest   Native Heap    35434    35360        0        0    38584    47428    30176     3446
+24nest        Ashmem     2064      660        0        0     4004                           
+24nest          Native Heap:    35360                          38584
+24nest            TOTAL PSS:    94975            TOTAL RSS:   217160       TOTAL SWAP PSS:        2
+24nest  3697 u0_a174      10 -10  13G 194M 108M R 53.8   4.9   4:20.68 RenderThread    com.spyderrex.sigilwild
+24nest  3757 u0_a174      20   0  13G 194M 108M R 50.0   4.9   4:47.67 GLThread 51     com.spyderrex.sigilwild
+24nest  8214 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+24nest  8212 u0_a174      30  10  13G 194M 108M S  0.0   4.9   0:00.15 world           com.spyderrex.sigilwild
+24nest  8211 u0_a174      30  10  13G 194M 108M S  0.0   4.9   0:00.22 world           com.spyderrex.sigilwild
+24nest  8213 u0_a174      30  10  13G 194M 108M S  0.0   4.9   0:00.22 world           com.spyderrex.sigilwild
+24nest  8169 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+24nest  8118 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+24nest  7970 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.02 AudioTrack      com.spyderrex.sigilwild
+24nest  5562 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+24nest  5445 u0_a174      18  -2  13G 194M 108M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+24nest  4561 u0_a174       4 -16  13G 194M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+25fallen   Native Heap    34419    34340        0        0    37564    45544    28968     2734
+25fallen        Ashmem     3580     2364        0        0     5344                           
+25fallen          Native Heap:    34340                          37564
+25fallen            TOTAL PSS:    90609            TOTAL RSS:   212536       TOTAL SWAP PSS:        2
+25fallen  3757 u0_a174      20   0  13G 194M 110M R 57.6   4.9   5:02.51 GLThread 51     com.spyderrex.sigilwild
+25fallen  3697 u0_a174      10 -10  13G 194M 110M R 50.0   4.9   4:34.08 RenderThread    com.spyderrex.sigilwild
+25fallen  3662 u0_a174      29   9  13G 194M 110M S  3.8   4.9   0:06.09 Jit thread pool com.spyderrex.sigilwild
+25fallen  8339 u0_a174      20   0  13G 194M 110M S  0.0   4.9   0:00.00 SoundPool_30    com.spyderrex.sigilwild
+25fallen  8320 u0_a174       4 -16  13G 194M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+25fallen  8308 u0_a174       4 -16  13G 194M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+25fallen  8307 u0_a174       4 -16  13G 194M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+25fallen  8297 u0_a174      30  10  13G 194M 110M S  0.0   4.9   0:00.21 world           com.spyderrex.sigilwild
+25fallen  8296 u0_a174      30  10  13G 194M 110M S  0.0   4.9   0:00.11 world           com.spyderrex.sigilwild
+25fallen  8295 u0_a174      30  10  13G 194M 110M S  0.0   4.9   0:00.18 world           com.spyderrex.sigilwild
+25fallen  7970 u0_a174       4 -16  13G 194M 110M S  0.0   4.9   0:00.02 AudioTrack      com.spyderrex.sigilwild
+25fallen  5562 u0_a174       4 -16  13G 194M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+26vault   Native Heap    33567    33488        0        0    36712    43776    27576     2577
+26vault        Ashmem     2947     1364        0        0     5064                           
+26vault          Native Heap:    33488                          36712
+26vault            TOTAL PSS:    85856            TOTAL RSS:   208172       TOTAL SWAP PSS:        2
+26vault  3757 u0_a174      20   0  13G 193M 110M R 46.1   4.9   5:18.46 GLThread 51     com.spyderrex.sigilwild
+26vault  3697 u0_a174      10 -10  13G 193M 110M R 38.4   4.9   4:48.20 RenderThread    com.spyderrex.sigilwild
+26vault  8360 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+26vault  8354 u0_a174      30  10  13G 193M 110M S  0.0   4.9   0:00.14 world           com.spyderrex.sigilwild
+26vault  8355 u0_a174      30  10  13G 193M 110M S  0.0   4.9   0:00.17 world           com.spyderrex.sigilwild
+26vault  8353 u0_a174      30  10  13G 193M 110M S  0.0   4.9   0:00.12 world           com.spyderrex.sigilwild
+26vault  8308 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+26vault  8307 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+26vault  7970 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.02 AudioTrack      com.spyderrex.sigilwild
+26vault  5562 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+26vault  5445 u0_a174      18  -2  13G 193M 110M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+26vault  4561 u0_a174       4 -16  13G 193M 110M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+27light   Native Heap    34096    34016        0        0    37240    44936    28636     2502
+27light        Ashmem     2096      512        0        0     4212                           
+27light          Native Heap:    34016                          37240
+27light            TOTAL PSS:    95933            TOTAL RSS:   218200       TOTAL SWAP PSS:        2
+27light  3697 u0_a174      10 -10  13G 193M 109M R 48.1   4.9   5:00.53 RenderThread    com.spyderrex.sigilwild
+27light  3757 u0_a174      20   0  13G 193M 109M R 44.4   4.9   5:33.72 GLThread 51     com.spyderrex.sigilwild
+27light  8398 u0_a174      30  10  13G 193M 109M S  3.7   4.9   0:00.18 world           com.spyderrex.sigilwild
+27light  3708 u0_a174       4 -16  13G 193M 109M R  3.7   4.9   0:04.60 sigil-sound     com.spyderrex.sigilwild
+27light  8396 u0_a174      30  10  13G 193M 109M S  0.0   4.9   0:00.12 world           com.spyderrex.sigilwild
+27light  8397 u0_a174      30  10  13G 193M 109M S  0.0   4.9   0:00.19 world           com.spyderrex.sigilwild
+27light  8360 u0_a174       4 -16  13G 193M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+27light  8308 u0_a174       4 -16  13G 193M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+27light  8307 u0_a174       4 -16  13G 193M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+27light  7970 u0_a174       4 -16  13G 193M 109M S  0.0   4.9   0:00.02 AudioTrack      com.spyderrex.sigilwild
+27light  5562 u0_a174       4 -16  13G 193M 109M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+27light  5445 u0_a174      18  -2  13G 193M 109M S  0.0   4.9   0:00.00 queued-work-loo com.spyderrex.sigilwild
+28night   Native Heap    34924    34844        0        0    38068    46864    28923     3820
+28night        Ashmem     1475       72        0        0     3412                           
+28night          Native Heap:    34844                          38068
+28night            TOTAL PSS:    88704            TOTAL RSS:   210860       TOTAL SWAP PSS:        2
+28night  3757 u0_a174      20   0  13G 193M 108M R 62.9   4.9   5:50.77 GLThread 51     com.spyderrex.sigilwild
+28night  3697 u0_a174      10 -10  13G 193M 108M R 40.7   4.9   5:15.05 RenderThread    com.spyderrex.sigilwild
+28night  3708 u0_a174       4 -16  13G 193M 108M S  3.7   4.9   0:04.84 sigil-sound     com.spyderrex.sigilwild
+28night  3654 u0_a174      10 -10  13G 193M 108M S  3.7   4.9   0:15.01 errex.sigilwild com.spyderrex.sigilwild
+28night  8455 u0_a174       4 -16  13G 193M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+28night  8449 u0_a174      30  10  13G 193M 108M S  0.0   4.9   0:00.15 world           com.spyderrex.sigilwild
+28night  8450 u0_a174      30  10  13G 193M 108M S  0.0   4.9   0:00.17 world           com.spyderrex.sigilwild
+28night  8448 u0_a174      30  10  13G 193M 108M S  0.0   4.9   0:00.12 world           com.spyderrex.sigilwild
+28night  8360 u0_a174       4 -16  13G 193M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+28night  8307 u0_a174       4 -16  13G 193M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
+28night  7970 u0_a174       4 -16  13G 193M 108M S  0.0   4.9   0:00.02 AudioTrack      com.spyderrex.sigilwild
+28night  5562 u0_a174       4 -16  13G 193M 108M S  0.0   4.9   0:00.00 AudioTrack      com.spyderrex.sigilwild
