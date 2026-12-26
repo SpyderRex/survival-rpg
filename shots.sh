@@ -11,16 +11,11 @@ adb shell cmd statusbar collapse
 sc nowp 3
 sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc sea_set 3; sc clr 5; sc nowp 1
 s() { sc $1 ${3:-10}; shot $2; mem $2; }
-s sea_pack 01pack 4; sc shut 1
-s sea_shore 02shore 22; s sea_swim 03swim 18; sc sea_stop 1
-sc sea_sub_bell 14; sc sea_stop 3; shot 04sub; mem 04sub; sc sea_whale 5; shot 05whale; mem 05whale; sleep 6; shot 05whaleb
-sc sea_sub_city 30; sc sea_stop 3; shot 06city; mem 06city; sc sea_sub_deep 62; sc sea_stop 3; shot 07deep; mem 07deep; sc nowp 1; sc sea_map 5; shot 08map; sc shut 1; sc sea_page 5; shot 09page
-adb shell input swipe 800 600 800 150 400; sleep 2; shot 10page; adb shell input swipe 800 600 800 100 400; sleep 2; shot 11page; adb shell input swipe 800 600 800 100 400; sleep 2; shot 12page; sc shut 1
-sc sea_port 25; sc clr 3; shot 13port; mem 13port; s sea_port_n 14night 14; s sea_desk 15desk 4; sc clr 1
-sc sea_ship_2 16; sc sea_aboard 6; shot 16ship; mem 16ship; sc nowp 1; sc sea_ship_3_n 14; sc sea_aboard 6; shot 17liner
-sc sea_rig_SEAOIL 30; sc clr 2; shot 18rig; mem 18rig; sc sea_rig_FISHERY 20; sc clr 2; shot 19fish
-sc sea_go_OCEAN 30; sc clr 3; shot 20ocean; mem 20ocean; sc sea_sub_bell 14; sc sea_stop 3; shot 21oceansub; mem 21oceansub
-sc sea_go_EMBER 26; sc sea_sub_mid 34; sc sea_stop 3; shot 22ember; mem 22ember; sc sea_go_ICE 26; sc sea_shore 14; shot 23ice; sc sea_sub_bell 14; sc sea_stop 3; shot 24icesub; mem 24icesub
+sc sea_port 28; sc sea_port 12; sc clr 3; shot 01port; mem 01port; s sea_port_n 02night 14; s sea_desk 03desk 4; sc clr 1; sc sea_page 4; adb shell input swipe 800 600 800 150 400; sleep 2; shot 04page; sc shut 1
+sc sea_rig_SEAOIL 40; sc sea_rig_SEAOIL 14; sc clr 2; shot 05rig; mem 05rig; sc sea_rig_FISHERY 26; sc clr 2; shot 06fish; sc sea_rig_SEAMETAL 26; sc clr 2; shot 07metal
+sc sea_ship_1 16; sc sea_aboard 5; shot 08ship; mem 08ship; sc sea_ship_3 14; sc sea_aboard 5; shot 09liner
+sc sea_sub_deep 62; sc sea_stop 3; shot 10deep; mem 10deep; sc sea_map 5; shot 11map; sc shut 1; sc sea_whale 6; shot 12whale
+sc sea_go_OCEAN 30; sc sea_sub_bell 20; sc sea_stop 3; shot 13oceansub; sc sea_sub_city 34; sc sea_stop 3; shot 14oceancity; mem 14oceancity; sc sea_go_FUNGAL 26; sc sea_sub_mid 34; sc sea_stop 3; shot 15fungal; sc sea_go_CRYSTAL 26; sc sea_sub_deep 60; sc sea_stop 3; shot 16crystal; sc help 4; shot 17help
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
