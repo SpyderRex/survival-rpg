@@ -86,6 +86,7 @@ class Love(private val g: Game) {
     val kids = java.util.concurrent.CopyOnWriteArrayList<Kid>()
     fun she(n: Npc) = if (n.race != null) n.look and 1 == 0 else n.name.substringBefore(' ').let { f -> f in women || kids.firstOrNull { it.npc === n }?.girl ?: (f in girls || f in Kin.girls) }
     fun heart(b: Bond) = hearts[Math.floorMod(b.look / 13, hearts.size)]
+    fun bondUp(n: Npc, k: Int) { val b = bondFor(n); b.hearts = k; b.stage = 1 }
     fun bond(n: Npc): Bond? = bonds.firstOrNull { it.look == n.look && it.name == n.name }
     /** The one you're with, if there is one. */
     val dear: Bond? get() = bonds.firstOrNull { it.stage >= SWEET }
