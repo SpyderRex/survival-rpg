@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.spyderrex.sigilwild.game.Bed
 import com.spyderrex.sigilwild.game.Game
+import com.spyderrex.sigilwild.game.Levels
 import com.spyderrex.sigilwild.game.Mood
 import com.spyderrex.sigilwild.game.Sfx
 import com.spyderrex.sigilwild.game.SoundEvent
@@ -42,10 +43,10 @@ class Audio(private val ctx: Context) {
     private val fx = Handler(fxThread.looper)
     private val pool = SoundPool.Builder().setMaxStreams(20).setAudioAttributes(attrs).build()
     /** One sound file: not loaded (0), on its way, or ready. */
-    private class Clip(val res: Int) { var id = 0; var ready = false; var used = 0L; var waiting: SoundEvent? = null; var since = 0L }
+    private class Clip(val res: Int, val level: Float = 1f) { var id = 0; var ready = false; var used = 0L; var waiting: SoundEvent? = null; var since = 0L }
     private class Bank(val clips: List<Clip>) { var last = -1; var playedAt = 0L }
     private fun raw(name: String) = ctx.resources.getIdentifier(name, "raw", ctx.packageName)
-    private val banks: Array<Bank> by lazy { Array(Sfx.names.size) { i -> val l = ArrayList<Clip>(); var k = 1; while (k < 9) { val r = raw("s_" + Sfx.names[i] + "_" + k); if (r == 0) break; l += Clip(r); k++ }; Bank(l) } }
+    private val banks: Array<Bank> by lazy { Array(Sfx.names.size) { i -> val l = ArrayList<Clip>(); var k = 1; while (k < 9) { val r = raw("s_" + Sfx.names[i] + "_" + k); if (r == 0) break; l += Clip(r, Levels.of(i, k - 1)); k++ }; Bank(l) } }
     private val byId = HashMap<Int, Clip>()
     private val bedClips by lazy { Array(Bed.COUNT) { Clip(raw("b_" + Bed.names[it])) } }
     private val bedStream = IntArray(Bed.COUNT); private val bedNow = FloatArray(Bed.COUNT); private val bedSet = FloatArray(Bed.COUNT); private val bedRate = FloatArray(Bed.COUNT) { 1f }
@@ -79,14 +80,14 @@ class Audio(private val ctx: Context) {
     }
     private fun strike(c: Clip, e: SoundEvent) {
         if (e.id == Sfx.FANFARE || e.id == Sfx.VICTORY || e.id == Sfx.LEVEL || e.id == Sfx.QUEST) hushT = SystemClock.uptimeMillis() + 2400
-        val v = (e.vol * sfxVol).coerceIn(0f, 1f); val p = e.pan.coerceIn(-1f, 1f)
-        pool.play(c.id, v * min(1f, 1f - p), v * min(1f, 1f + p), if (v > 0.4f) 3 else 2, 0, e.pitch.coerceIn(0.5f, 2f))
+        val v = (e.vol * sfxVol).coerceIn(0f, 1f) * c.level; val p = e.pan.coerceIn(-1f, 1f)
+        pool.play(c.id, v * min(1f, 1f - p), v * min(1f, 1f + p), if (e.vol > 0.5f) 3 else 2, 0, e.pitch.coerceIn(0.5f, 2f))
     }
 
     /** The sounds of the place: each fades up when it's wanted, and is let go once it has faded away. */
     private fun beds(g: Game?) {
         for (i in 0 until Bed.COUNT) {
-            val want = if (g == null) 0f else (g.score.beds[i] * bedVol).coerceIn(0f, 1f); val d = want - bedNow[i]
+            val want = if (g == null) 0f else (g.score.beds[i] * bedVol).coerceIn(0f, 1f) * Levels.bed[i]; val d = want - bedNow[i]
             bedNow[i] = if (abs(d) < 0.004f) want else bedNow[i] + d.coerceIn(-0.035f, 0.035f)
             val v = bedNow[i]; val c = bedClips[i]
             if (v <= 0.004f) { if (bedStream[i] != 0) { pool.stop(bedStream[i]); bedStream[i] = 0; bedSet[i] = 0f }; continue }
@@ -114,7 +115,7 @@ class Audio(private val ctx: Context) {
     private val muThread = HandlerThread("sigil-music", Process.THREAD_PRIORITY_DEFAULT).also { it.start() }
     private val mu = Handler(muThread.looper)
     private val session by lazy { (ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).generateAudioSessionId().coerceAtLeast(0) }
-    private class Playing(val id: String, val p: MediaPlayer) { var v = 0f; var target = 1f; var pace = 0.5f; var set = -1f; var done = false; var since = 0f }
+    private class Playing(val id: String, val p: MediaPlayer) { val level = Levels.tune(id); var v = 0f; var target = 1f; var pace = 0.5f; var set = -1f; var done = false; var since = 0f }
     private var cur: Playing? = null; private val going = ArrayList<Playing>()
     private var mood = Mood.TITLE; private var rest = 0.6f; private var turned = 99f; private var asked: String? = null; private var stale = 0f
     private val bags = HashMap<Mood, ArrayDeque<String>>(); private val recent = ArrayDeque<String>(); private val broken = HashSet<String>()
@@ -150,8 +151,8 @@ class Audio(private val ctx: Context) {
         }
         // fading in and out
         // the music steps back a little for a fanfare
-        duck += ((if (SystemClock.uptimeMillis() < hushT) 0.4f else 1f) - duck) * min(1f, dt * 4f)
-        fun ease(p: Playing) { if (p.v < p.target) p.v = min(p.target, p.v + dt * p.pace) else if (p.v > p.target) p.v = maxOf(p.target, p.v - dt * p.pace); val s = p.v * p.v * musicVol * duck; if (abs(s - p.set) > 0.003f || s == 0f && p.set != 0f) { p.set = s; p.p.setVolume(s, s) } }
+        duck += ((if (SystemClock.uptimeMillis() < hushT) 0.6f else 1f) - duck) * min(1f, dt * 4f)
+        fun ease(p: Playing) { if (p.v < p.target) p.v = min(p.target, p.v + dt * p.pace) else if (p.v > p.target) p.v = maxOf(p.target, p.v - dt * p.pace); val s = p.v * p.v * Levels.music(musicVol) * p.level * duck; if (abs(s - p.set) > 0.003f || s == 0f && p.set != 0f) { p.set = s; p.p.setVolume(s, s) } }
         cur?.let { ease(it) }
         val it = going.iterator(); while (it.hasNext()) { val p = it.next(); ease(p); if (p.v <= 0f) { p.p.release(); it.remove() } }
     }
