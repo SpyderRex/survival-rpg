@@ -80,7 +80,10 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     private fun siteLevel(st: Planet.Site): Float = max(raw(st.x, st.z), sea + 2.6f).coerceIn(14f, 62f)
     /** How the land lies with its seas in it; [bed] can be far below nothing. */
     fun bed(x: Int, z: Int): Int { val h = height(x, z); if (!gen.seas.any) return h; val b = gen.seas.at(x, z) ?: return h
-        if (b.kind == Basin.WIDE) { val d = sea - h; if (d <= 6) return h; val k = gen.seas.leave(x, z); if (k <= 0f) return h; val v = abs(fbm(x.toFloat(), z.toFloat(), 230f, 2, 77)); val rift = if (v < 0.075f && d > 9) sm((1f - v / 0.075f) * 1.2f) * sm((d - 9f) / 8f) * 150f else 0f; return h - (((d - 6) * 3.9f + rift) * k).toInt() }
+        if (b.kind == Basin.WIDE) { var d = (sea - h).toFloat()
+            // a world as flat as a table is still an ocean underneath
+            if (twist == 8 && d > 1f) { val hf = raw(x, z).coerceIn(6f, 78f) * 0.35f + max(sea + 3f, 33f) * 0.65f; if (abs(hf - h) < 1.05f) d = 1f + (sea - hf - 1f) * 4.9f }
+            if (d <= 6f) return h; val k = gen.seas.leave(x, z); if (k <= 0f) return h; val v = abs(fbm(x.toFloat(), z.toFloat(), 230f, 2, 77)); val rift = if (v < 0.075f && d > 9) sm((1f - v / 0.075f) * 1.2f) * sm((d - 9f) / 8f) * 150f else 0f; return h - (((d - 6) * 3.9f + rift) * k).toInt() }
         val t = b.inside(x, z); if (t <= -Basin.BANK) return h
         if (t > 0f) { val d = b.depth(t, x, z); return if (d <= 0f) b.level + 1 + (-d).toInt() else b.level - max(1, floor(d + 0.5f).toInt()) }
         val k = (-t / Basin.BANK).let { it * it * (3 - 2 * it) }; val e = b.level + 1; return max(e, (e + (h - e) * k + 0.3f).toInt()) }

@@ -1639,7 +1639,7 @@ class Game(val homeSeed: Int) {
             strider()?.let { m -> if (m.distTo(player) < 3f) return WorldAct("Ride") { ride(m) } }
             if (climb.offer()) return WorldAct("Climb\nout") { climb.start() }
         }
-        if (ray.water && (!ray.hit || ray.dist > 0f)) return WorldAct("Drink") {
+        if (ray.water && (!ray.hit || ray.dist > 0f) && !(sea.eyeWet && sea.near && sea.depth(player.y) > 3f)) return WorldAct("Drink") {
             var filled = 0
             for (i in 0 until inv.size) if (inv.counts[i] > 0 && inv.ids[i] == I.SKIN_EMPTY) { filled += inv.counts[i]; inv.ids[i] = I.SKIN_FULL; bump("fill_skin") }
             thirst = min(100f, thirst + 25f); sound(Sfx.DRINK)
@@ -4158,8 +4158,8 @@ class Game(val homeSeed: Int) {
     private fun skyLine(): String? = (voyage.quest() ?: sea.quest())?.let { (t, p) -> t + (p?.let { "  ·  ${sqrt(dist2(mapX, mapZ, it[0], it[1])).toInt()}m ${dirName(it[0] - mapX, it[1] - mapZ)}" } ?: "") }
     private fun publishHud(dt: Float) {
         val tm = targetMob ?: rangedMob
-        val target = tm?.let { wild.label(it) ?: "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
-            ?: if (ray.hit) (if (timber.odd(ray.block) && timber.timber(ray.x, ray.y, ray.z, ray.block)) (if (ray.block == B.BASALT) "Burnt tree" else "Watching tree") else B.def(ray.block).name) else if (ray.water) "Water" else ""
+        val target = if (sea.aboard && tm == null) "" else tm?.let { wild.label(it) ?: "${if (it.champion) "★ " else ""}${it.title}${if (it.level > 0) "  lv ${it.level + 1}" else ""}  ${max(0, it.hp)}/${it.maxHp}" }
+            ?: if (ray.hit) (if (timber.odd(ray.block) && timber.timber(ray.x, ray.y, ray.z, ray.block)) (if (ray.block == B.BASALT) "Burnt tree" else "Watching tree") else B.def(ray.block).name) else if (ray.water && !sea.eyeWet) "Water" else ""
         val t = time
         val hours = ((t * 24 + 6) % 24); val hh = hours.toInt(); val mm = ((hours - hh) * 60).toInt()
         val place = (if (sea.layer > 0 || sea.aboard || player.inWater && sea.near) sea.basin?.name?.replaceFirstChar { it.uppercase() } else null) ?: deep.floor?.let { "The Deep, floor ${it.depth}" } ?: worlds.placeName() ?: Sanctum.near(seed, floor(mapX).toInt(), floor(mapZ).toInt())?.let { if (player.y < Sanctum.FY + 8) "Sanctum, tier ${it.tier + 1}" else null }

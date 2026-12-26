@@ -183,7 +183,7 @@ class Seas(private val gen: WorldGen, private val p: Planet?) {
                 // nowhere as flat as it should be? then the flattest there is
                 val h = max(high(s, 5), high(s, 9) - 3); if (h <= 6) { out += s; return }; if (h < bh) { bh = h; best = s } }; best?.let { out += it } }
             put(SeaSpot.CITY, 0, if (square) 60 else 58, 128, 0)
-            put(SeaSpot.BELL, 0, 8, 26, 90); put(SeaSpot.BELL, 1, 40, 125, 90); put(SeaSpot.BELL, 2, 138, 260, 60); if (out.none { it.type == SeaSpot.BELL && it.k == 2 }) put(SeaSpot.BELL, 2, 70, 260, 60)
+            put(SeaSpot.BELL, 0, 8, 26, 90); if (out.none { it.type == SeaSpot.BELL }) put(SeaSpot.BELL, 0, 7, 30, 50); if (out.none { it.type == SeaSpot.BELL }) put(SeaSpot.BELL, 0, 7, 46, 40); put(SeaSpot.BELL, 1, 40, 125, 90); put(SeaSpot.BELL, 2, 138, 260, 60); if (out.none { it.type == SeaSpot.BELL && it.k == 2 }) put(SeaSpot.BELL, 2, 70, 260, 60)
             out }
     }
     /** Everything worth finding in a sea's cell, or within so far of a place. */
