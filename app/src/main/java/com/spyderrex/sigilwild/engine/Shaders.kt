@@ -207,6 +207,34 @@ void main(){
 }
 """
 
+    /** A soft dark patch on the ground. It's bent with the land it lies on. */
+    val SHADE_VS = """
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 iPos;    // xyz, turn
+layout(location = 2) in vec4 iExt;    // half length, half width, how dark
+uniform mat4 uViewProj;
+uniform float uWarp;
+out vec2 vUV;
+out float vA;
+void main(){
+  float c = cos(iPos.w); float s = sin(iPos.w); vec2 q = aCorner * iExt.xy;
+  vec3 p = iPos.xyz + vec3(q.x * c - q.y * s, 0.0, q.x * s + q.y * c);
+  p.y += 0.6 * sin(p.x * 0.37 * 1.3 + p.z * 0.37 * 1.9) * 0.05 * uWarp;
+  vUV = aCorner; vA = iExt.z;
+  gl_Position = uViewProj * vec4(p, 1.0);
+}
+"""
+    val SHADE_FS = """
+in vec2 vUV;
+in float vA;
+out vec4 fragColor;
+void main(){
+  float d = dot(vUV, vUV);
+  if (d > 1.0) discard;
+  float a = 1.0 - d;
+  fragColor = vec4(0.035, 0.03, 0.075, vA * a * (0.55 + 0.45 * a) * 1.35);
+}
+"""
     val PART_VS = """
 layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec4 iPos;    // xyz, size

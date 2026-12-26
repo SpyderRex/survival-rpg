@@ -148,15 +148,15 @@ class Wild(private val g: Game) {
         val p = g.player
         landT = if (p.onGround && !p.inWater && g.riding == null && g.mount == null && !g.aloft && !g.rail.riding) landT + dt else 0f
         if (slowTick <= 0f) { slowTick = 1f; second() }
-        var shoulder = 0; var seat = 0
-        for (m in g.mobs) if (!m.dead && m.npc?.following == true && aboard(m, seat, dt)) seat++
+        var shoulder = 0
+        g.riders.step(dt); g.together.step(dt)
         for (m in g.mobs) {
             if (m.dead || m === g.mount || !m.tame) continue
             m.petCd -= dt
             if (m.herd) { hurtBy(m, dt); continue }
             val d2p = g.dist2(m.x, m.z, p.x, p.z)
+            if (m.perch != 1 && g.riders.pet(m, dt)) continue
             if (m.type == MobType.CAT) { if (shoulders(m, d2p, shoulder, dt)) { shoulder++; purr(m, d2p, dt); continue } }
-            else if (m.type != MobType.STRIDER && !m.sitting && aboard(m, seat, dt)) { seat++; continue }
             // never lose them: they catch up when left far behind, or when there's no way across
             if (!m.sitting && !(m.type == MobType.STRIDER && g.underground)) catchUp(m, d2p)
             m.hasGoal = false
@@ -178,33 +178,19 @@ class Wild(private val g: Game) {
         m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle()
     }
 
-    /** People and hounds climb into the boat with you. True while they're aboard. */
-    private fun aboard(m: Mob, seat: Int, dt: Float): Boolean {
-        val b = g.riding; val p = g.player; val d2 = g.dist2(m.x, m.z, p.x, p.z)
-        // beside you as you push off, or left far behind
-        if (b == null || seat > 1 || !(m.perch > 1 || d2 < 100f || d2 > 900f)) {
-            if (m.perch > 1) { m.perch = 0; val s = Sense.dry(g.world, m, p.x, p.y, p.z); m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vy = 0f; m.settle() }
-            return false
-        }
-        if (m.perch == 0) { m.perch = 2 + seat; start(m) }
-        val f = if (seat == 0) -0.72f else 0.8f
-        ride(m, b.x + cos(b.yaw) * f, b.y - 0.1f, b.z + sin(b.yaw) * f, b.yaw, dt)
-        return true
-    }
-
     /** Cats and water don't mix: when you swim, sail or ride, yours sits on your shoulder. True while it's up there. */
     private fun shoulders(m: Mob, d2p: Float, n: Int, dt: Float): Boolean {
-        val p = g.player; val up = p.inWater || g.riding != null || g.mount != null
-        if (m.perch == 0) { if (!up || m.sitting || d2p > (if (g.riding != null) 81f else 12.5f) || abs(m.y - p.y) > 4f || g.delve.climbing || g.climb.on) return false; hop(m) }
+        val p = g.player; val up = p.inWater || g.riding != null || g.mount != null || g.skim.flying
+        if (m.perch == 0) { if (!up || m.sitting || d2p > (if (g.riding != null || g.skim.flying) 81f else 12.5f) || abs(m.y - p.y) > 4f || g.delve.climbing || g.climb.on) return false; hop(m) }
         else if (landT > 0.45f) {
             val s = Sense.dry(g.world, m, p.x + cos(p.yaw + 1.6f) * 1.1f, p.y, p.z + sin(p.yaw + 1.6f) * 1.1f)
             m.perch = 0; m.x = s[0]; m.y = s[1]; m.z = s[2]; m.vx = 0f; m.vy = 0f; m.vz = 0f; m.settle(); return false
         }
-        val c = cos(p.yaw); val s = sin(p.yaw); val side = if (n % 2 == 0) 0.27f else -0.27f
-        if (g.mount != null) ride(m, p.x - c * (0.42f + n * 0.3f), p.y + 1.42f, p.z - s * (0.42f + n * 0.3f), p.yaw, dt)
+        val c = cos(p.yaw); val s = sin(p.yaw); val side = if (n % 2 == 0) 0.27f else -0.27f; val low = if (g.mount != null) 0.92f + g.riders.low else if (g.skim.flying || g.riding != null) g.riders.low else 0f
+        if (g.mount != null && !g.riders.pillion) ride(m, p.x - c * (0.42f + n * 0.3f), p.y + 1.42f, p.z - s * (0.42f + n * 0.3f), p.yaw, dt)
         else {
             // never under water, even if you are
-            var y = p.y + 1.4f; if (p.headInWater) { val t = g.waterTop(p.x, p.z, p.y + 2f); if (!t.isNaN() && t - 0.08f > y) y = t - 0.08f }
+            var y = p.y + 1.4f + low; if (p.headInWater) { val t = g.waterTop(p.x, p.z, p.y + 2f); if (!t.isNaN() && t - 0.08f > y) y = t - 0.08f }
             ride(m, p.x - s * side - c * 0.04f, y, p.z + c * side - s * 0.04f, p.yaw, dt)
         }
         return true

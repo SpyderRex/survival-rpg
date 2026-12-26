@@ -255,7 +255,8 @@ private fun PlayLayer(vm: GameVM) {
                     }
                 } while (ev.changes.any { it.pressed })
                 // a quick tap that didn't drag: act on whatever was tapped
-                if (!pinched && moved <= 14f && vm.tapToAct) {
+                if (!pinched && moved <= 14f && vm.bare) vm.bare = false
+                else if (!pinched && moved <= 14f && vm.tapToAct) {
                     val nx = last.x / size.width * 2f - 1f; val ny = 1f - last.y / size.height * 2f
                     vm.post { it.tap(nx, ny) }
                 }
@@ -265,12 +266,13 @@ private fun PlayLayer(vm: GameVM) {
             Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) { Text("The land is being woven around you...", color = Dim, fontFamily = FontFamily.Serif) }
             return@Box
         }
+        if (vm.bare && !hud.dead) { BareHint(); return@Box }
         Pops(g)
         if (vm.showCross) Crosshair(hud)
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(hud, Modifier); QuestChip(vm, hud) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(vm, hud, Modifier); QuestChip(vm, hud) }
             QuestTracker(vm, hud)
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
@@ -330,6 +332,13 @@ private fun PlayLayer(vm: GameVM) {
     }
 }
 
+/** Said once, and then out of the way. */
+@Composable
+internal fun BoxScope.BareHint() {
+    var on by remember { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(2200); on = false }
+    if (on) Text("Drag to look, pinch to zoom. Tap to bring everything back.", color = Bone, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp).background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 5.dp))
+}
+
 @Composable
 private fun BoxScope.Crosshair(h: Hud) {
     Canvas(Modifier.align(Alignment.Center).size(36.dp)) {
@@ -365,7 +374,7 @@ internal fun Mini(label: String, v: Float, col: Color) {
 }
 
 @Composable
-private fun Bars(h: Hud, modifier: Modifier) {
+private fun Bars(vm: GameVM, h: Hud, modifier: Modifier) {
     Column(modifier.background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Bar("LIFE", h.hp.toFloat(), h.maxHp.toFloat(), Color(0xFFD9473F))
         Bar("WILL", h.mana.toFloat(), h.maxMana.toFloat(), Violet)
@@ -379,7 +388,7 @@ private fun Bars(h: Hud, modifier: Modifier) {
         if (h.shield > 0) Text("SHIELD ${h.shield}", color = Aether, fontSize = 10.sp)
         if (h.breath >= 0f) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Mini("BREATH", h.breath * 100f, Color(0xFF5AC8E8)); Text(if (h.breath < 0.25f) "Back to the ship!" else "no air here", color = if (h.breath < 0.25f) Color(0xFFFF8A7A) else Dim, fontSize = 10.sp) }
         if (h.underwater) Text("AIR " + "●".repeat((h.air * 1.0f).toInt().coerceIn(0, 10)), color = Aether, fontSize = 10.sp)
-        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  "), color = Color(0xFF9AE08A), fontSize = 10.sp)
+        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  ") + "  ▸", color = Color(0xFF9AE08A), fontSize = 11.sp, modifier = Modifier.clickable { vm.audio.click(); vm.post { it.riders.dialog() } }.padding(vertical = 3.dp))
     }
 }
 
@@ -1214,7 +1223,7 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1270,6 +1279,7 @@ private fun JournalMenu(vm: GameVM) {
                 15 -> SpaceTab(vm, g)
                 16 -> PeoplesTab(vm, g)
                 17 -> SeaTab(vm, g)
+                18 -> ColoniesTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1685,6 +1695,7 @@ private fun SettingsMenu(vm: GameVM) {
                     Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
                 }
                 Spacer(Modifier.height(6.dp))
+                if (vm.game != null) { OutlinedButton(onClick = { vm.closeMenu(); vm.bare = true }, modifier = Modifier.fillMaxWidth()) { Text("Hide everything, to take a picture", color = Bone) }; Spacer(Modifier.height(6.dp)) }
                 OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.toTitle() }, modifier = Modifier.fillMaxWidth()) { Text("Save and quit to title", color = Bone) }
@@ -1694,14 +1705,31 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· There are deep lakes and seas now, on your world and on others, and some worlds are nearly all ocean. The deepest water goes down more than two hundred paces, and it's darker, stranger and livelier all the way.
-· You'll need something to go down in. The Thimble is a brass submersible for one, made at a workbench. A harbor can rebuild it twice, to go as deep as there is.
-· Your people build harbors: a jetty first, then a light, a shipyard and a great harbor. Harbors build ships: a cutter, a steamer and a liner. Take the wheel, or let her sail herself.
-· Fishing grounds, oil platforms, gas platforms and works on the sea floor all send what they bring up to the Yard.
-· Fishing boats, traders, tankers, black sails and one ship that isn't quite there are out on the water. Hail them, or run.
-· Every sea has its own creatures, wrecks and ruins, and somewhere three bells. The biggest whale down there might come to know you.
-· None of the new water comes near anything you've built, dug or marked. If there was a town, a road or a hut in the way, the sea is somewhere else.
-· The Sea page in the Journal shows your nearest sea, and guides you to it.
+· Whoever's with you rides along. On the skimmer, the one you love (or whoever's first) sits behind you and holds on, your hound rides in a sidecar, your cat takes your shoulder, and anyone else flies beside you. They climb into the rowboat, stand on the decks of airships and ships, and come along in submersibles, on trains, on a Strider's back and up to the stars.
+· They come to other worlds with you, and walk about there with you. From anywhere, you can send them home, and they'll get there.
+· Tap their names, under your health, to talk to them, ask them to wait, or sit down together for a while.
+· The first time you go somewhere with the one you love is worth stopping for. The Family page keeps a list of where you've been together.
+· You can settle other worlds. Take settlers aboard your ship and set them down, or send a colony ship from home. Found a colony, or open a trading post in somebody else's city. They grow by themselves, send goods to the Yard, write you letters, and when you visit, the town is really there.
+· In the evening your townspeople sit round the Hearth and tell stories. Sit down with them. By day they stop to talk, and say good morning.
+· Everything has a soft shadow under it now, so you can see how high you're flying.
+· Worlds carry on while you're up in space, even the one you've just left.
+· Towns are lighter work for your phone, especially big ones.
+· Settings has a button to hide everything on the screen, for taking pictures.
+
+COMPANIONS, WHEREVER YOU GO
+Tap somebody who lives in your town and choose Come with me. Two can come, or three once you have a town, as well as the one you love and a squad of soldiers. Get into anything and they get in too. Get out, and they climb down beside you.
+Wait here for me leaves them where they are until you say Come along. If you leave the world, they run for the ship.
+On another world, Go home to... sends them back to the town they came from. It takes them a day or so. Settle here makes them one of that town's people.
+Out in space, tap With you to talk to whoever's aboard. If you've asked somebody out, being up among the stars counts.
+
+COLONIES AND TRADING POSTS
+Open the Journal and choose Colonies.
+To take people yourself: board your ship at one of your towns, choose Take settlers aboard, and lift off. Fly up to a world and tap Send settlers down. Or land first, find a place you like, and choose Found a settlement here from the ship's menu.
+To send a ship from home: pick a world on the Colonies page, or on the star map, and tap Send people. They need planks, bread and star fuel, and it takes them a day or more to get there.
+Somebody speaks for each one. A forager brings more people, a cook keeps spirits up, a mason builds faster, a guard keeps them safe, a smith or a hunter brings in more, and a mystic gets on with the neighbors. One of the friends who's with you can take the job.
+A colony sends home whatever its world is rich in. A trading post, in a city that isn't yours, earns silver and goodwill. Send them the things they could use and they'll grow sooner. You can also choose what they put first: growing, working or standing guard.
+They'll write to you now and then. How you answer matters.
+Towns you've founded yourself on other worlds are on the page too.
 
 THE SEA
 Open the Journal and choose Sea, then Show me. Swim with the stick, hold Dive to go down and Jump to come up. Your breath shows under your health. A Diving Helmet lets you stay down much longer, and a Deep Suit lets you go deeper.

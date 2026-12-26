@@ -48,7 +48,7 @@ class Space(private val g: Game) {
     val rocks = CopyOnWriteArrayList<Rock>(); val foes = CopyOnWriteArrayList<Foe>(); val shots = CopyOnWriteArrayList<Shot>(); val loot = CopyOnWriteArrayList<Float3>()
     val dust = CopyOnWriteArrayList<Particle>()
     @Volatile var warpT = 0f; private var warpTo: LongArray? = null; private var knot = false
-    var clock = 0f; val fight = Dogfight(g, this); val wing get() = fight.wing; private var calmT = 0f; private var hitT = 0f; private var near: Orb? = null; private var humT = 0f
+    var clock = 0f; val fight = Dogfight(g, this); val wing get() = fight.wing; private var calmT = 0f; private var hitT = 0f; var near: Orb? = null; private var humT = 0f
     @Volatile var labels: List<SpaceLabel> = emptyList()
     /** Where the camera hangs, trailing a little behind your turns. */
     var camYaw = 0f; var camPitch = 0f
@@ -56,7 +56,10 @@ class Space(private val g: Game) {
     val v get() = g.voyage
 
     // ------------------------------------------------------------------ arriving
-    fun enter(from: Long) {
+    /** The day you left the ground, if you haven't touched it since: life goes on down there without you. */
+    fun left(): Int? = g.stats.remove("up_day")?.let { it - 1 }?.takeIf { it >= 0 }
+    fun enter(from: Long) { if (g.stat("up_day") == 0) g.stats["up_day"] = g.day + 1
+
         g.realms.quit()
         sys = Cosmos.system(g.homeSeed, Cosmos.galaxyOf(from), Cosmos.sxOf(from), Cosmos.syOf(from))!!
         build(); val b = bodies.firstOrNull { it.planet?.id == from } ?: bodies.firstOrNull { it.post?.kind == Berth.STATION && it.post.deck == from } ?: bodies.first()
@@ -218,7 +221,10 @@ class Space(private val g: Game) {
             else -> null
         }
     }
-    fun land(p: Planet) { active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else g.started = false; v.arrive(); g.sound(Sfx.THRUST, pitch = 0.7f); g.bump("landings") }
+    fun land(p: Planet) { active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; val same = p.id == g.worlds.id; if (!same) g.worlds.go(p.id) else again(); v.arrive(); g.sound(Sfx.THRUST, pitch = 0.7f); g.bump("landings") }
+
+    /** Down again where you started from. The days you spent up here were days down there as well. */
+    private fun again() { g.started = false; val d = g.day - (left() ?: g.day); val laid = g.colonies.arrive(); if (d >= 1 && !laid && g.hasHome) { g.folk.whileAway(d, g.worlds.here); g.towns.dawn(d); if (!g.worlds.away) g.works.dawn(d); g.sea.port.dawn(d) }; g.worlds.here.lastDay = g.day }
 
     /** Onto the deck of a station of yours. */
     fun board(p: Post) { val id = p.deck; active = false; fight.clear(); labels = emptyList(); g.dialog = null; g.input.jump = false; g.input.attack = false; g.input.sink = false; if (id != g.worlds.id) g.worlds.go(id) else g.started = false; v.arrive(); g.sound(Sfx.SCI_DOOR); g.bump("boarded")

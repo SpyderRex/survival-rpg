@@ -84,7 +84,7 @@ private class GpuChunk(val key: Long) {
 }
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
-    private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog
+    private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog; private var shadeP: Prog? = null
     private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog; private lateinit var rainP: Prog
     private var rainIds = 0; private var rainVbo = 0; private var rainStamp = -1; private var firstLoad = 0
     private var nebTex = 0; private var nebKey = 0L
@@ -98,7 +98,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     private var vw = 1; private var vh = 1
     private val chunks = HashMap<Long, GpuChunk>()
     private var lastGame: Game? = null
-    private val inst = FloatList(); private val parts = FloatList()
+    private val inst = FloatList(); private val parts = FloatList(); private val shades = FloatList(512); private var shadeVbo = 0
     private var scratch: ByteBuffer = ByteBuffer.allocateDirect(1 shl 20).order(ByteOrder.nativeOrder())
     private var fscratch: FloatBuffer = ByteBuffer.allocateDirect(1 shl 18).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var last = 0L; private var fpsT = 0f; private var fpsN = 0
@@ -114,6 +114,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null
         try {
             chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
+            shadeP = try { Prog(Shaders.SHADE_VS, Shaders.SHADE_FS) } catch (e: Exception) { Log.e("Sigilwild", "shade", e); null }
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
             lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
             alienP = Prog(Shaders.SKY_VS, Shaders.ALIEN_SKY_FS); spaceP = Prog(Shaders.SKY_VS, Shaders.SPACE_FS); worldP = Prog(Shaders.CARD_VS, Shaders.WORLD_FS)
@@ -151,7 +152,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             0f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 0f,
             0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 0f, 1f, 1f)
         lineVbo = buf(); upload(lineVbo, L, L.size)
-        instVbo = buf(); partVbo = buf()
+        instVbo = buf(); partVbo = buf(); shadeVbo = buf()
         rainIds = buf(); upload(rainIds, FloatArray(18) { it.toFloat() }, 18); rainVbo = buf(); rainStamp = -1
         last = System.nanoTime()
     }
@@ -290,7 +291,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
                 so.add(com.spyderrex.sigilwild.game.SignScreen(fx, fy, text, color, a, (9f / cw).coerceIn(0.78f, 1.1f), plaque))
             }
             for (s in g.signs.list) if (s.a > 0.03f) sign(s.x, s.y, s.z, s.text, s.color, s.a, true)
-            for (m in g.signs.people()) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
+            for (m in g.signs.people()) if (g.townlife.speech.none { it.who === m }) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
+            for (s in g.townlife.speech) if (!(s.who.perch == Riders.INSIDE)) sign(s.who.x, s.who.y + (if (s.who.rest == 2) 1.75f else 2.25f), s.who.z, s.text, 0xFFFFF0D0.toInt(), s.a, false)
             for (n in g.wild.notes()) sign(n.x, n.y, n.z, n.text, n.color, n.a, false)
             g.signScreen = so
         }
@@ -395,6 +397,15 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glDrawArraysInstanced(GL_TRIANGLES, 0, 36, inst.n / 16)
             off(6)
         }
+        // what they stand on is a little darker for it
+        shadeP?.let { sp -> com.spyderrex.sigilwild.game.Shades.build(g, shades, cp[0], cp[2]); if (shades.n > 0 && !tun) {
+            sp.use(); sp.m4("uViewProj", vp); sp.f("uWarp", if (settings.soft) 1f else 0f)
+            glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-3f, -3f)
+            upload(shadeVbo, shades.a, shades.n, GL_STREAM_DRAW)
+            glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0)
+            glBindBuffer(GL_ARRAY_BUFFER, shadeVbo); fa(1, 4, 8, 0, 1); fa(2, 4, 8, 4, 1)
+            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, shades.n / 8); off(3)
+            glDisable(GL_POLYGON_OFFSET_FILL); glDepthMask(true); glDisable(GL_BLEND) } }
         // selection outline
         if (g.ray.hit && g.targetMob == null && !g.dead) {
             lineP.use(); lineP.m4("uViewProj", vp); lineP.v3("uOffset", g.ray.x.toFloat(), g.ray.y.toFloat(), g.ray.z.toFloat()); lineP.v3("uScale", 1f, 1f, 1f)

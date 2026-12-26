@@ -114,6 +114,12 @@ object Quests {
             { it.stat("fly") }, listOf(I.GLIMMER to 8), 16),
         QuestDef("Deeper Still", "The guardians below remember every name but yours. Teach them.", "Reach floor 15 of the Deep", 15,
             { it.stat("deep_best") }, listOf(I.ECHO to 4, I.AETHER to 8), 30),
+        QuestDef("Not Alone Out There", "It's a very large sky to look at by yourself. Ask somebody to come with you, and board your ship. Whoever's with you comes along.", "Land on another world with somebody at your side", 1,
+            { minOf(1, it.stat("crew_world")) }, listOf(I.STAR_JAM to 4, I.STARFUEL to 4), 24),
+        QuestDef("A Light on Another World", "There are people in your towns who look up at night, and don't look down again for a while. They'd go, if somebody showed them how.", "Found a colony or a trading post on another world", 1,
+            { minOf(1, it.stat("colonies")) }, listOf(I.CIRCUIT to 2, I.STAR_METAL to 6), 30),
+        QuestDef("More Than One Sky", "One lamp out there is a long way from the next one. Three lamps are a road.", "Have people of yours on three other worlds", 3,
+            { it.colonies.list.count { c -> c.due == 0 } }, listOf(I.WORLD_HEART to 1, I.AETHER to 12), 40),
     )
 
     const val FINALE = "The Loom goes on weaving, and so do you. The land is endless; so are its Sanctums, and every one deepens your Sigils. Build, wander, and remember."

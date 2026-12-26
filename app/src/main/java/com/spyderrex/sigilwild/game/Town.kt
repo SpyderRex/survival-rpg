@@ -611,7 +611,7 @@ object Settlement {
     }
     fun wants(g: Game, level: Int): List<Want> {
         val pop = g.pop()
-        fun n(p: Plan) = g.buildings.count { it.plan == p && it.done }
+        val c = g.census(); fun n(p: Plan) = c.done[p.ordinal]
         fun one(t: String, p: Plan) = Want(t, n(p), 1, p)
         val homes = n(Plan.CABIN) + n(Plan.HOUSE) + n(Plan.TALLHOUSE) + n(Plan.HOMESTEAD) + n(Plan.SKYTOWER) + n(Plan.ARCOLOGY)
         return when (level) {
@@ -635,9 +635,10 @@ object Settlement {
 
     fun level(g: Game): Int {
         if (!g.hasHome) return -1
+        val c = g.census(); if (c.level >= 0) return c.level
         var l = 0
         while (l < MAX && wants(g, l + 1).all { it.ok }) l++
-        return max(l, min(MAX, g.towns.best))
+        return max(l, min(MAX, g.towns.best)).also { c.level = it }
     }
 }
 

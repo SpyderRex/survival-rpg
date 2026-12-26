@@ -53,6 +53,8 @@ internal fun FamilyTab(vm: GameVM, g: Game) {
         if (l.expecting) Text("Someone is on the way.", color = Rose, fontSize = 13.sp)
         for (k in l.kids) KidRow(vm, g, k)
     }
+    for (q0 in l.friends()) { val m = g.together.with(q0.name); if (m.isNotEmpty()) { Title("WHERE YOU AND ${q0.first.uppercase()} HAVE BEEN TOGETHER"); for (q in m.sortedByDescending { it.day }) Text("♥ ${q.title}  ·  day ${q.day}", color = Rose, fontSize = 13.sp, lineHeight = 17.sp) } }
+    if (d != null) { if (g.together.with(d.name).isEmpty()) Text("Take ${d.first} with you: Come with me, or Come out with me. On the skimmer, out to sea, up to the stars. The first time you do a thing together is worth stopping for.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp)) }
     val fr = l.friends().filter { it !== d }
     if (fr.isNotEmpty()) { Title("PEOPLE YOU'RE GETTING TO KNOW"); for (b in fr.take(8)) BondCard(vm, g, b, false) }
     val pr = l.prospects()

@@ -120,9 +120,10 @@ class Voyage(private val g: Game) {
         if (inPack > 0 && fuel < tank) opts += "Fill the tanks (+${min(inPack, tank - fuel)})" to { _ -> val k = min(inPack, tank - fuel); g.inv.remove(I.STARFUEL, k); fuel += k; g.sound(Sfx.POUR); shipDialog() }
         opts += "Open the hold" to { _ -> g.dialog = null; g.openChest = Game.HOLD_KEY; g.sound(Sfx.CHEST) }
         opts += "Look at the star map" to { _ -> g.dialog = null; g.wantStars = true }
+        opts += g.colonies.aboardShip()
         if (g.isNight) opts += "Sleep aboard until morning" to { _ -> g.dialog = null; g.time = 0.02f; g.day++; g.hp = min(g.maxHp.toFloat(), g.hp + 40f); g.say("You sleep to the small sounds of the ship. Morning comes.") }
         opts += "Step away" to { _ -> g.dialog = null }
-        g.dialog = Dialog(shipName.replaceFirstChar { it.uppercase() }, "Star fuel: $fuel of $tank\nHull: ${hull.toInt()} of ${hullMax.toInt()}" + (if (range > 0) "\nReach: ${"%.1f".format(range)} light-years" else "\nReach: the worlds of your own sun") + "\n\nFood aboard: ${g.inv.count(I.STAR_JAM) + g.inv.count(I.STEW) + g.inv.count(I.BREAD) + g.inv.count(I.COOKED_MEAT)} meals. Waterskins: ${g.inv.count(I.SKIN_FULL)}." + (if (g.party.isNotEmpty()) "\nCrew: ${g.party.joinToString(", ") { it.name }}." else ""), opts, 0xFFFFE8A0)
+        g.dialog = Dialog(shipName.replaceFirstChar { it.uppercase() }, "Star fuel: $fuel of $tank\nHull: ${hull.toInt()} of ${hullMax.toInt()}" + (if (range > 0) "\nReach: ${"%.1f".format(range)} light-years" else "\nReach: the worlds of your own sun") + "\n\nFood aboard: ${g.inv.count(I.STAR_JAM) + g.inv.count(I.STEW) + g.inv.count(I.BREAD) + g.inv.count(I.COOKED_MEAT)} meals. Waterskins: ${g.inv.count(I.SKIN_FULL)}." + (if (g.party.isNotEmpty()) "\nWith you: ${g.party.joinToString(", ") { it.name }}." else "") + (if (g.colonies.aboard.isNotEmpty()) "\nSettlers aboard: ${g.colonies.aboard.size} of ${g.colonies.room}." else ""), opts, 0xFFFFE8A0)
     }
     fun launch() { g.dialog = null; fuel--; lifting = true; liftT = 0f; g.leaveMount(); g.cancelAct(); g.bump("launches"); g.sound(Sfx.LAUNCH); if (g.deep.active) g.deep.leave(true) }
 

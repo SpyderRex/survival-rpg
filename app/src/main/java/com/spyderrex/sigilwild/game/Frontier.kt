@@ -112,7 +112,7 @@ class Frontier(private val g: Game) {
     /** What can be laid hands on from where you are: what you carry, the hold, the Yard, and at home the stockpiles too. */
     fun have(id: Int) = g.inv.count(id) + g.voyage.hold.count(id) + g.works.yard.count(id) + (if (!g.worlds.away && g.hasHome) g.stockpile.count(id) + g.towns.others.sumOf { it.stock.count(id) } else 0)
     fun can(c: List<Pair<Int, Int>>) = c.all { have(it.first) >= it.second }
-    private fun pay(c: List<Pair<Int, Int>>): Boolean {
+    fun pay(c: List<Pair<Int, Int>>): Boolean {
         if (!can(c)) return false; val from = ArrayList<Inventory>(); from += g.works.yard; if (!g.worlds.away && g.hasHome) { from += g.stockpile; for (t in g.towns.others) from += t.stock }; from += g.voyage.hold; from += g.inv
         for ((id, n) in c) { var k = n; for (i in from) { val q = min(k, i.count(id)); if (q > 0) { i.remove(id, q); k -= q }; if (k <= 0) break } }; g.needs.stale(); return true
     }
@@ -211,6 +211,8 @@ class Frontier(private val g: Game) {
             Triple("They met somebody going the other way. Neither side could understand a word, so they had lunch.", I.STAR_JAM, 4), Triple("Whales. Forty of them. The surveyor has written three pages about it, and only the first is legible.", I.STARFUEL, 4)).random(r)
         if (id != 0) g.works.put(id, n); val line = "${if (fleet[1] > 0) "A surveyor" else "The observatory"} has charted ${s.name}: ${s.star.title.lowercase()}, ${s.planets.size} worlds. $t" + (if (id != 0) " ($n ${I.name(id)}, to the Yard.)" else ""); g.kin.tell(line); if (g.space.active || aboard != null) g.say(line)
     }
+    /** Somebody has given you a map with a star on it. */
+    fun charted(w: Long) { val s = fresh(Cosmos.pack(Cosmos.galaxyOf(w), Cosmos.sxOf(w), Cosmos.syOf(w), 0), 1, 7); if (s == null) { g.say("It's a drawing of a house, with a star next to it. It's a nice drawing."); return }; g.stats["sys_${s.key}"] = 1; g.bump("charted"); g.say("${s.name} is on your star map now: ${s.star.title.lowercase()}, ${s.planets.size} ${if (s.planets.size == 1) "world" else "worlds"}.") }
     /** A star near this one that nobody of yours has been to. */
     private fun fresh(from: Long, near: Int, far: Int): StarSystem? { val gx = Cosmos.galaxyOf(from); val sx = Cosmos.sxOf(from); val sy = Cosmos.syOf(from); for (d in near..far) { val l = ArrayList<StarSystem>(); for (y in -d..d) for (x in -d..d) if (max(abs(x), abs(y)) == d) Cosmos.system(g.homeSeed, gx, sx + x, sy + y)?.let { if (!it.isHome && g.stat("sys_${it.key}") == 0) l += it }; if (l.isNotEmpty()) return l.random(r) }; return null }
 
@@ -337,7 +339,7 @@ class Frontier(private val g: Game) {
         if (g.day > last) { val n = min(20, g.day - last); last = g.day; if (open || posts.isNotEmpty()) repeat(n) { dawn() } }
         val on = aboard; if (on != null) crowd(on)
         val quiet = g.dialog == null && g.reading == null && !g.dead
-        if (quiet && (g.space.active && g.space.foes.isEmpty() && g.space.warpT <= 0f || on != null && g.player.onGround)) news()?.let { g.dialog = it; return }
+        if (quiet && (g.space.active && g.space.foes.isEmpty() && g.space.warpT <= 0f || on != null && g.player.onGround)) (news() ?: g.colonies.news())?.let { g.dialog = it; return }
         val j = job ?: return; if (!quiet) return
         val fin = when (j.kind) { CHART -> g.space.active && g.space.sys.key == j.key && g.space.warpT <= 0f; HAUL, LOST -> false; else -> progress(j).let { it.first >= it.second } }; if (fin && g.space.foes.isEmpty()) paid(j)
     }

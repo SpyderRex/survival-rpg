@@ -149,7 +149,7 @@ class Folk(private val g: Game) {
         val (x0, y0, z0, rot) = s; val fw = p.footW(rot); val fd = p.footD(rot); val set = ::lay
         for (dz in 0 until fd) for (dx in 0 until fw) { val h = groundAt(x0 + dx, z0 + dz); for (y in h + 1 until y0) set(x0 + dx, y, z0 + dz, B.DIRT); for (y in y0..y0 + (if (p == Plan.PAD) 14 else p.h + 5)) set(x0 + dx, y, z0 + dz, B.AIR) }
         for (b in p.blocks(rot, g.towns.style).sortedBy { it[1] }) set(x0 + b[0], y0 + b[1], z0 + b[2], b[3])
-        val b = Building(p, x0, y0, z0, rot); g.buildings.add(b); if (!g.towns.stranger) { g.bump("built_${p.name}"); g.bump("buildings") }; if (!g.towns.stranger) g.travel.built(b)
+        val b = Building(p, x0, y0, z0, rot); g.buildings.add(b); g.stir++; if (!g.towns.stranger) { g.bump("built_${p.name}"); g.bump("buildings") }; if (!g.towns.stranger) g.travel.built(b)
         return b
     }
     /** One block, whether or not that stretch of land is awake. */
@@ -157,6 +157,7 @@ class Folk(private val g: Game) {
         if (y !in 1 until Chunk.H) return
         if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.set(x, y, z, id) } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { ConcurrentHashMap() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
         val k = Game.pack(x, y, z); if (B.light[id] > 0) g.lights.add(k) else g.lights.remove(k)
+        val p = g.player; if (B.solid[id] && y < p.y + 1.9f && y + 1f > p.y && kotlin.math.abs(x + 0.5f - p.x) < 1f && kotlin.math.abs(z + 0.5f - p.z) < 1f) g.inWay = true
     }
 
     // ------------------------------------------------------------------ while you were away
@@ -197,7 +198,7 @@ class Folk(private val g: Game) {
         if (!g.towns.stranger) repeat(4) { g.biz.open(true) }
         return Lived(built, came, lvl0, Settlement.level(g))
     }
-    private fun newcomer(): Npc { val race = g.worlds.planet?.race; val n = if (race != null && g.rnd.nextFloat() < 0.6f) g.worlds.native(race, g.rnd) else if (g.worlds.away && g.rnd.nextFloat() < 0.3f) g.worlds.native(Race.entries.random(g.rnd), g.rnd) else Npcs.make(g.rnd); n.recruited = true; n.hutBuilt = true; n.wantN = 0; return n }
+    fun newcomer(): Npc { val race = g.worlds.planet?.race; val n = if (race != null && g.rnd.nextFloat() < 0.6f) g.worlds.native(race, g.rnd) else if (g.worlds.away && g.rnd.nextFloat() < 0.3f) g.worlds.native(Race.entries.random(g.rnd), g.rnd) else Npcs.make(g.rnd); n.recruited = true; n.hutBuilt = true; n.wantN = 0; return n }
 
     /** At dawn, word comes from the places you've settled on other worlds. */
     fun dawn() {

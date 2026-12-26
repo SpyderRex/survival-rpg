@@ -26,12 +26,23 @@ object Models {
     internal var light = 1f; private var hurtT = 0f; private var roll = 0f; private var scale = 1f
     internal lateinit var out: FloatList
     private var armyOf: Army? = null; private var loveOf: Love? = null
+    /** How whoever's being drawn is sitting: 0 they aren't, 1 astride, 2 on a bench with their legs out in front. */
+    private var sat = 0
+    /** One bent leg, on whichever side `z` is. */
+    private fun knee(z: Float, w: Float, col: Long, boot: Long) {
+        val q = if (z < 0f) -1f else 1f
+        if (sat == 1) { limb(0f, 0.78f, z + q * 0.05f, 0.42f, w, w * 0.95f, 1.15f, col); limb(0.38f, 0.63f, z + q * 0.08f, 0.38f, w * 0.85f, w * 0.85f, -0.12f, col); box(0.37f, 0.24f, z + q * 0.08f, 0.13f, 0.055f, 0.1f, 0f, boot) }
+        else { limb(0f, 0.78f, z, 0.42f, w, w * 0.95f, 1.42f, col); limb(0.4f, 0.74f, z, 0.38f, w * 0.85f, w * 0.85f, 0.9f, col); box(0.74f, 0.52f, z, 0.06f, 0.12f, 0.1f, 0.25f, boot) }
+    }
     /** While set, everything drawn is a ghost of light in this color (the Aspects). */
     private var ghost = -1L
 
+    private val mixed = FloatArray(3); private val ghostly = FloatArray(3)
     private fun rgb(c: Long, m: Float = 1f): FloatArray {
         val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f
-        return if (hurtT > 0f) floatArrayOf(min(1f, r * m + 0.5f), g * m * 0.5f, b * m * 0.5f) else if (hurtT < -8f) floatArrayOf(min(1f, r * m + 0.09f), g * m * 0.88f, b * m * 0.88f) else floatArrayOf(r * m, g * m, b * m)
+        val o = if (m < 0f) ghostly else mixed; val q = abs(m)
+        if (hurtT > 0f) { o[0] = min(1f, r * q + 0.5f); o[1] = g * q * 0.5f; o[2] = b * q * 0.5f } else if (hurtT < -8f) { o[0] = min(1f, r * q + 0.09f); o[1] = g * q * 0.88f; o[2] = b * q * 0.88f } else { o[0] = r * q; o[1] = g * q; o[2] = b * q }
+        return o
     }
 
     /** A box whose top hangs from a pivot (lx,ly,lz) in body space, swung by `swing` about the side axis. */
@@ -47,7 +58,7 @@ object Models {
         if (roll != 0f) { val cr = cos(roll); val sr = sin(roll); val ny = yy * cr - zz * sr; val nz = yy * sr + zz * cr; yy = ny; zz = nz }
         val c = cos(byaw); val s = sin(byaw)
         val wx = bx + xx * c - zz * s; val wz = bz + xx * s + zz * c
-        val k = if (ghost >= 0L) { val a = rgb(col); val gc = rgb(ghost); floatArrayOf(a[0] * 0.25f + gc[0] * 0.75f, a[1] * 0.25f + gc[1] * 0.75f, a[2] * 0.25f + gc[2] * 0.75f) } else rgb(col)
+        val k = rgb(col); if (ghost >= 0L) { val gc = rgb(ghost, -1f); for (q in 0..2) k[q] = k[q] * 0.25f + gc[q] * 0.75f }
         out.add(wx); out.add(by + yy); out.add(wz); out.add(byaw)
         out.add(hx); out.add(hy); out.add(hz); out.add(swing + pit)
         out.add(k[0]); out.add(k[1]); out.add(k[2]); out.add(light)
@@ -61,13 +72,14 @@ object Models {
         if (g.rail.tunnel) { Fleet.draw(g, camX, camZ, maxDist); return }
         val p = g.player
         if (!g.fpView && !g.dead && !g.voyage.lifting && !g.voyage.landing && !g.rail.riding && !(g.sea.diving && g.sea.sub.skin == 0)) {
-            val lift = if (g.mount != null) 0.92f else 0f
+            val how = g.riders.way; sat = when (how) { Riders.Way.SKIM, Riders.Way.MOUNT, Riders.Way.WHALE -> 1; Riders.Way.BOAT -> 2; else -> if (g.townlife.sitting) 2 else 0 }
+            val lift = (if (g.mount != null) 0.92f else 0f) + (if (sat != 0) (if (g.townlife.sitting) -0.56f else g.riders.low) else 0f)
             // a dodge is a low, quick tumble
             val low = if (g.dodgeT > 0f) 0.72f else if (g.sneaking) 0.88f else 1f
             val rl = if (g.dodgeT > 0f) (0.3f - g.dodgeT) / 0.3f * 6.283f else 0f
             val pv = if (rl != 0f) 0.62f else 0f      // turn about the waist, not the feet
-            begin(p.x + pv * sin(rl) * sin(p.yaw), p.y + lift + pv * (1f - cos(rl)), p.z - pv * sin(rl) * cos(p.yaw), p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, rl, low)
-            player(g)
+            begin(p.x + pv * sin(rl) * sin(p.yaw), p.y + lift + pv * (1f - cos(rl)), p.z - pv * sin(rl) * cos(p.yaw), p.yaw, lightAt(g, p.x, p.y + 1f, p.z), 0f, if (how == Riders.Way.SKIM) g.skim.bank else rl, low)
+            player(g); sat = 0
             if (g.burst.shield > 0f) { val t = System.nanoTime() / 1e9f; val wl = light; light = 1f; for (k in 0 until 6) { val a = t * 1.6f + k * 1.047f; box(cos(a) * 0.75f, 0.9f + sin(t * 2f + k) * 0.35f, sin(a) * 0.75f, 0.05f, 0.16f, 0.05f, a, 0xCFEFFFL, 0.8f) }; light = wl }
             // from high up, a bright marker shows where you are
             if (g.camZoom > 0.5f) {
@@ -88,6 +100,7 @@ object Models {
         g.climb.let { c -> if (c.on && c.roped) { val h = c.rope[1] - (p.y - 1.4f); if (h > 0.5f) { begin(c.rope[0], p.y - 1.4f + h / 2f, c.rope[2], p.yaw, max(0.35f, lightAt(g, p.x, p.y + 1f, p.z)), 0f, 0f, 1f); box(0.24f, 0f, 0f, 0.035f, h / 2f, 0.035f, 0f, 0xC8A870L); box(0.24f, h / 2f, 0f, 0.09f, 0.09f, 0.3f, 0f, 0x8A8E98L); for (k in 0 until min(14, (h / 1.2f).toInt())) box(0.24f, h / 2f - 0.8f - k * 1.2f, 0f, 0.06f, 0.05f, 0.06f, 0f, 0x9A7A48L) } } }
         // pillars of light over the place you're heading for, and over your Hearth
         fun beam(x: Float, z: Float, col: Long, w: Float) {
+            if (g.plain) return
             // the map's idea of where that is, and where it really is from down here
             val rx = x + p.x - g.mapX; val rz = z + p.z - g.mapZ; val dx = rx - camX; val dz = rz - camZ
             val d2 = dx * dx + dz * dz
@@ -167,7 +180,7 @@ object Models {
             val col = if (g.actKind == Game.Act.STRIKE && am != null && am.type.hostile) 0xFF6A5AL else 0x5AE0F0L
             box(0f, 0f, 0f, 0.13f, 0.13f, 0.13f, 0.785f, col, 1f)
         }
-        g.towns.main()?.let { h -> if (!(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
+        g.towns.main()?.let { h -> if (g.dist2(h.cx, h.cz, g.player.x, g.player.z) > 13f * 13f && !(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
@@ -180,10 +193,12 @@ object Models {
         Strange.ships(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
-            if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView) continue
+            if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView || m.perch == Riders.INSIDE && m.hop <= 0f) continue
+            val down = m.rest == 2 && m.type == MobType.SURVIVOR && m.perch == 0 && m.vx * m.vx + m.vz * m.vz < 0.1f && !m.dead
+            sat = if (down) 2 else if (m.perch < Riders.BEHIND || m.hop > 0f) 0 else if (m.perch == Riders.BEHIND || m.perch == Riders.OWN) 1 else if (m.perch == Riders.BENCH) 2 else 0
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
             val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * m.build * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
-            begin(m.x, m.y, m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), dieRoll, sc)
+            begin(m.x, m.y - (if (down) (if (m.npc?.race == null) 0.56f else 0.3f) else 0f), m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.perch >= Riders.BEHIND) m.bank else dieRoll, sc)
             if (m.fin != null) { val fn = m.fin!!; begin(m.x, m.y, m.z, m.yaw, if (g.sea.layer > 0) 1f else lightAt(g, m.x, min(94f, m.y + 1f), m.z).coerceAtLeast(0.6f), if (fn.giant) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.dead) min(1.6f, m.deathT * 2.4f) else m.bank, fn.len * (if (m.dead) max(0.2f, 1f - m.deathT * 0.5f) else 1f)); SeaModels.draw(m); continue }
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
@@ -338,16 +353,20 @@ object Models {
         val limbW = when (h.body) { 2 -> 0.115f; 1, 3 -> 0.085f; else -> 0.1f }
         val hipZ = when (h.body) { 1 -> 0.25f; 2 -> 0.28f; 3 -> 0.2f; else -> 0.25f }
         // legs
+        val seated = sat != 0
+        if (seated) { knee(-legZ, limbW, trousers, boots); knee(legZ, limbW, trousers, boots) } else {
         limb(0f, 0.78f, -legZ, 0.78f, limbW, limbW, sw, trousers)
         limb(0f, 0.78f, legZ, 0.78f, limbW, limbW, -sw, trousers)
         box(sin(sw) * 0.35f, 0.06f, -legZ, 0.13f, 0.06f, 0.11f, 0f, boots)
         box(-sin(sw) * 0.35f, 0.06f, legZ, 0.13f, 0.06f, 0.11f, 0f, boots)
+        }
         // body
         box(0f, 1.1f, 0f, shX, 0.32f, shZ, 0f, torso)
         if (h.body == 1) box(0.1f, 1.2f, 0f, 0.06f, 0.08f, shZ * 0.75f, 0f, shadeL(torso, 1.06f))
         box(0f, 0.84f, 0f, shX + 0.01f, 0.05f, hipZ, 0f, cl.accent)                // belt
         // cloak flows behind
-        box(-shX - 0.05f, 1.02f, 0f, 0.04f, 0.42f, shZ + 0.03f, -min(0.5f, sp * 0.08f), cloak)
+        if (seated) box(-shX - 0.05f, 1.2f, 0f, 0.04f, 0.24f, shZ + 0.02f, if (g.riders.pillion) 0f else -min(0.6f, sp * 0.05f), cloak)
+        else box(-shX - 0.05f, 1.02f, 0f, 0.04f, 0.42f, shZ + 0.03f, -min(0.5f, sp * 0.08f), cloak)
         // a mark of the calling on the shoulder
         when (cl) {
             Calling.THORNWARDEN -> { box(0f, 1.44f, -shZ - 0.02f, 0.12f, 0.05f, 0.08f, 0f, 0x4A7A2AL); box(0f, 1.44f, shZ + 0.02f, 0.12f, 0.05f, 0.08f, 0f, 0x4A7A2AL); box(0.02f, 1.52f, -shZ, 0.02f, 0.06f, 0.02f, 0.4f, 0x8AB040L) }
@@ -358,8 +377,13 @@ object Models {
             Calling.TIDECALLER -> { box(0f, 1.44f, shZ + 0.02f, 0.1f, 0.05f, 0.08f, 0f, 0x6AE0E0L); box(0.08f, 1.36f, shZ + 0.04f, 0.03f, 0.06f, 0.03f, 0.3f, 0xE8D0B0L) }
         }
         // arms
+        if (seated && !g.input.attack) { // hands on the bars, on the reins, or on the oars
+            val how = g.riders.way; val row = if (how == Riders.Way.BOAT) sin(System.nanoTime() / 1e9f * 3.4f) * min(0.5f, sp * 0.14f) else 0f; val a = when (how) { Riders.Way.SKIM -> 1.16f; Riders.Way.BOAT -> 0.95f + row; Riders.Way.WHALE -> 0.55f; Riders.Way.FOOT -> 0.6f; else -> 0.85f }
+            limb(0f, 1.38f, -shZ - 0.07f, 0.66f, limbW * 0.8f, limbW * 0.8f, a, torso); limb(0f, 1.38f, shZ + 0.07f, 0.66f, limbW * 0.8f, limbW * 0.8f, a, torso)
+        } else {
         limb(0f, 1.38f, -shZ - 0.09f, 0.66f, limbW * 0.8f, limbW * 0.8f, -sw * 0.8f, torso)
         limb(0f, 1.38f, shZ + 0.09f, 0.66f, limbW * 0.8f, limbW * 0.8f, sw * 0.8f - atk - (if (g.input.attack) 0.6f else 0f), torso)
+        }
         // head
         box(0.02f, 1.62f, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
         val eyeC = Looks.eyes[h.eye.coerceIn(0, Looks.eyes.size - 1)]
@@ -382,9 +406,9 @@ object Models {
             if (head == I.AETHER_CIRCLET) { box(0f, 1.74f, 0f, 0.205f, 0.03f, 0.205f, 0f, hc, glow); box(-0.03f, 1.79f, 0f, 0.19f, 0.05f, 0.2f, 0f, hairC) }
             else { box(-0.02f, 1.74f, 0f, 0.215f, 0.13f, 0.22f, 0f, hc); box(-0.02f, 1.88f, 0f, 0.19f, 0.03f, 0.2f, 0f, hc); if (head == I.IRON_HELM || head == I.STEEL_HELM) box(0.21f, 1.7f, 0f, 0.01f, 0.08f, 0.02f, 0f, 0x6A6A70L) }
         }
-        // shield on the left forearm
+        // shield on the left forearm, or on your back when your hands are full
         val sh = g.equip[Slot.SHIELD]
-        if (sh != 0) {
+        if (sh != 0 && !seated) {
             val sc = I.def(sh).color and 0xFFFFFF
             val a = -sw * 0.8f
             val ax = 0.5f * sin(a); val ay = 1.38f - 0.5f * cos(a)
@@ -396,6 +420,7 @@ object Models {
         if (g.shownTool != 0 && (g.input.attack || g.actKind == Game.Act.STRIKE)) held = g.shownTool
         val hdk = I.def(held).kind
         if (held == 0 || (hdk != Kind.TOOL && held != B.TORCH && held != B.LANTERN && I.def(held).slot != Slot.WEAPON)) held = g.weaponId().takeIf { it != 0 } ?: held
+        if (seated && !g.input.attack) held = 0
         if (held != 0 && I.def(held).slot == Slot.WEAPON) {
             val d = I.def(held)
             val col = d.color and 0xFFFFFF
@@ -465,7 +490,7 @@ object Models {
         if (!k.flying || k.landing) for (i in 0 until 9) { box(0.9f, 0.1f - i * 0.5f, 1.2f, 0.26f, 0.03f, 0.03f, 0f, wood); box(0.66f, -0.15f - i * 0.5f, 1.2f, 0.02f, 0.25f, 0.02f, 0f, 0xD8C8A0L); box(1.14f, -0.15f - i * 0.5f, 1.2f, 0.02f, 0.25f, 0.02f, 0f, 0xD8C8A0L) }
     }
 
-    private fun boat() {
+    internal fun boat() {
         val wood = 0x7A5634L; val dark = 0x4E3622L
         box(0f, 0.06f, 0f, 1.0f, 0.06f, 0.42f, 0f, dark)                      // hull floor
         box(0f, 0.24f, 0.44f, 0.95f, 0.18f, 0.05f, 0f, wood)                  // sides
@@ -545,16 +570,22 @@ object Models {
         val trousers = if (m.type == MobType.PILGRIM) cloth else longArrayOf(0x3A3028L, 0x2A2A30L, 0x4A3A2AL)[(look / 7) % 3]
         val tall = if (m.type == MobType.PILGRIM) 1.08f else 1f
         val she = m.type == MobType.SURVIVOR && m.npc?.let { loveOf?.she(it) } == true
+        if (sat != 0) { knee(-0.12f, 0.1f, trousers, 0x2A2018L); knee(0.12f, 0.1f, trousers, 0x2A2018L) } else {
         limb(0f, 0.78f * tall, -0.12f, 0.78f * tall, 0.1f, 0.1f, sw, trousers)
-        limb(0f, 0.78f * tall, 0.12f, 0.78f * tall, 0.1f, 0.1f, -sw, trousers)
+        limb(0f, 0.78f * tall, 0.12f, 0.78f * tall, 0.1f, 0.1f, -sw, trousers) }
         if (she) { // a narrower waist, and a skirt or a long coat for most
             box(0f, 1.24f, 0f, 0.13f, 0.19f, 0.215f, 0f, cloth); box(0f, 0.98f, 0f, 0.12f, 0.1f, 0.18f, 0f, longArrayOf(0xC8A860L, 0x3A2A20L, 0xB8483AL)[(look / 11) % 3])
             box(0f, 0.84f, 0f, 0.135f, 0.08f, 0.205f, 0f, trousers)
-            if ((look / 5) % 3 != 0) { box(0f, 0.78f, 0f, 0.16f, 0.13f, 0.22f, 0f, cloth); box(0f, 0.6f, 0f, 0.19f, 0.09f, 0.25f, 0f, cloth) }
+            if (sat != 0) { if ((look / 5) % 3 != 0) box(0.17f, 0.76f, 0f, 0.24f, 0.11f, 0.25f, 0.12f, cloth) }
+            else if ((look / 5) % 3 != 0) { box(0f, 0.78f, 0f, 0.16f, 0.13f, 0.22f, 0f, cloth); box(0f, 0.6f, 0f, 0.19f, 0.09f, 0.25f, 0f, cloth) }
         } else box(0f, 1.1f * tall, 0f, 0.14f, 0.32f * tall, 0.24f, 0f, cloth)
         if (m.type == MobType.PILGRIM) box(0f, 0.6f, 0f, 0.16f, 0.5f, 0.26f, 0f, cloth)     // the robe's skirt
+        if (sat != 0) { // round your waist; on the bars of their own; or in their lap
+            val a = if (m.perch == Riders.BEHIND) 1.42f else if (m.perch == Riders.OWN) 1.16f else 0.62f; val z = if (m.perch == Riders.BENCH) 0.3f else 0.28f; limb(0f, 1.38f, -z, 0.62f, 0.075f, 0.075f, a, cloth); limb(0f, 1.38f, z, 0.62f, 0.075f, 0.075f, a, cloth)
+            for (q in intArrayOf(-1, 1)) box(0.64f * sin(a), 1.38f - 0.64f * cos(a), z * q, 0.055f, 0.055f, 0.055f, 0f, skin)
+        } else {
         limb(0f, 1.38f * tall, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, cloth)
-        limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth)
+        limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth) }
         val hy = 1.62f * tall
         box(0.02f, hy, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
         box(0.21f, hy + 0.04f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, if (m.type == MobType.CUTTER) 0xE04A3AL else 0x1A1A20L, if (m.type == MobType.CUTTER) 0.8f else 0f)
@@ -582,10 +613,10 @@ object Models {
                     val steel = if (arms.rank >= 3) 0xE0C060L else if (arms.rank >= 1) 0xB8C0C8L else 0x8A8E94L
                     if (arms.ids[2] != 0) { box(-0.01f, hy + 0.13f, 0f, 0.215f, 0.11f, 0.215f, 0f, steel); box(0f, hy + 0.27f, 0f, 0.12f, 0.05f, 0.03f, 0f, 0xB8483AL) }
                     if (arms.ids[1] != 0) { box(0f, 1.14f, 0f, 0.165f, 0.27f, 0.262f, 0f, steel); box(0.17f, 1.12f, 0f, 0.01f, 0.2f, 0.1f, 0f, 0x2F6E9CL) }
-                    val b = -sw * 0.8f - 0.35f; if (arms.ids[3] != 0) box(0.66f * sin(b) + 0.12f, 1.38f - 0.6f * cos(b), -0.4f, 0.24f, 0.28f, 0.035f, 0f, 0x2F6E9CL)
+                    val b = -sw * 0.8f - 0.35f; if (arms.ids[3] != 0 && sat == 0) box(0.66f * sin(b) + 0.12f, 1.38f - 0.6f * cos(b), -0.4f, 0.24f, 0.28f, 0.035f, 0f, 0x2F6E9CL)
                     val a = sw * 0.8f - reach - 0.4f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a)
-                    if (arms.ids[0] != 0) { val c = I.def(arms.ids[0]).color and 0xFFFFFF; when (I.def(arms.ids[0]).wclass) { WClass.SPEAR -> box(hx + 0.08f, hyy + 0.25f, 0.33f, 0.022f, 0.85f, 0.022f, 0f, 0x8A6438L).also { box(hx + 0.08f, hyy + 1.15f, 0.33f, 0.02f, 0.12f, 0.05f, 0f, c) }; WClass.BOW -> { box(hx + 0.1f, hyy + 0.05f, 0.33f, 0.02f, 0.34f, 0.02f, 0f, 0x8A6438L); box(hx + 0.02f, hyy + 0.05f, 0.33f, 0.006f, 0.3f, 0.006f, 0f, 0xE8E4DCL) }; WClass.AXE, WClass.MACE -> { box(hx + 0.1f, hyy + 0.18f, 0.33f, 0.022f, 0.36f, 0.022f, a - 0.6f, 0x8A6438L); box(hx + 0.28f, hyy + 0.42f, 0.33f, 0.11f, 0.09f, 0.05f, a - 0.6f, c) }; else -> box(hx + 0.12f, hyy + 0.18f, 0.33f, 0.02f, 0.34f, 0.045f, a - 0.6f, c) } }
-                } else if (m.npc?.following == true) { val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a); box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.04f, a - 0.6f, 0xD8D0C8L) }
+                    if (arms.ids[0] != 0 && sat == 0) { val c = I.def(arms.ids[0]).color and 0xFFFFFF; when (I.def(arms.ids[0]).wclass) { WClass.SPEAR -> box(hx + 0.08f, hyy + 0.25f, 0.33f, 0.022f, 0.85f, 0.022f, 0f, 0x8A6438L).also { box(hx + 0.08f, hyy + 1.15f, 0.33f, 0.02f, 0.12f, 0.05f, 0f, c) }; WClass.BOW -> { box(hx + 0.1f, hyy + 0.05f, 0.33f, 0.02f, 0.34f, 0.02f, 0f, 0x8A6438L); box(hx + 0.02f, hyy + 0.05f, 0.33f, 0.006f, 0.3f, 0.006f, 0f, 0xE8E4DCL) }; WClass.AXE, WClass.MACE -> { box(hx + 0.1f, hyy + 0.18f, 0.33f, 0.022f, 0.36f, 0.022f, a - 0.6f, 0x8A6438L); box(hx + 0.28f, hyy + 0.42f, 0.33f, 0.11f, 0.09f, 0.05f, a - 0.6f, c) }; else -> box(hx + 0.12f, hyy + 0.18f, 0.33f, 0.02f, 0.34f, 0.045f, a - 0.6f, c) } }
+                } else if (m.npc?.following == true && m.perch == 0 && !m.npc!!.wait) { val a = sw * 0.8f - reach - 0.5f; val hx = 0.66f * sin(a); val hyy = 1.38f - 0.66f * cos(a); box(hx + 0.1f, hyy + 0.15f, 0.33f, 0.02f, 0.3f, 0.04f, a - 0.6f, 0xD8D0C8L) }
             }
         }
     }

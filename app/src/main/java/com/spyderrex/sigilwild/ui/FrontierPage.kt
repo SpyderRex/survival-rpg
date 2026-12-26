@@ -63,7 +63,7 @@ private fun Takes(g: Game, c: List<Pair<Int, Int>>) {
 
 /** A name you can change by typing over it. */
 @Composable
-private fun Named(vm: GameVM, name: String, col: Color, save: (Game, String) -> Unit) {
+internal fun Named(vm: GameVM, name: String, col: Color, save: (Game, String) -> Unit) {
     var edit by remember(name) { mutableStateOf(name) }; val focus = LocalFocusManager.current
     fun keep() { val v = edit; if (v.isNotBlank() && v.trim() != name) { vm.audio.click(); vm.post { save(it, v) } }; focus.clearFocus() }
     BasicTextField(value = edit, onValueChange = { edit = it.take(20) }, singleLine = true, cursorBrush = SolidColor(Gold), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { keep() }),

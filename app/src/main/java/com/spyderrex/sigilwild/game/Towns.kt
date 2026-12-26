@@ -159,7 +159,7 @@ class Towns(private val g: Game) {
         tidy()
         others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
         checkRealm()
-        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() ?: g.frontier.news() ?: g.peoples.news() }
+        news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() ?: g.frontier.news() ?: g.peoples.news() ?: g.colonies.news() }
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */
@@ -169,6 +169,12 @@ class Towns(private val g: Game) {
         val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }
         for (b in r.built) t.built.merge(b, 1, Int::plus); t.came += r.came.map { it.name }
         if (t.level > lv) g.say("Word from ${t.name}: it's ${article(Settlement.levels[t.level])} now, ${t.pop} strong.")
+    }
+
+    /** A whole stretch of a town's life at once, with so many people on their way to it. */
+    fun lived(t: Town, days: Int, guests: Int) {
+        val run = { val r = g.folk.simulate(min(days, 40), guests); var left = guests - r.came.size; while (left-- > 0) g.npcs.add(g.folk.newcomer()) }
+        if (g.hasHome && g.homeX == t.x && g.homeZ == t.z) { run(); g.clearJobs(); g.townMoved() } else within(t) { run() }
     }
 
     // ------------------------------------------------------------------ a new one
@@ -198,8 +204,8 @@ class Towns(private val g: Game) {
         g.dialog = Dialog("A place for a new town", "You're in ${st.land}. A town here would be built in ${st.title.lowercase()}, and it would be known for ${st.good}.\n\nIt will have its own people, its own stockpile and its own streets. ${g.townName()} carries on without you, and you can come and go between them. Settlers bring a wagon of supplies from home.", opts, 0xFFFF9A40)
     }
     /** Who'd go: a few of each trade, and never so many that home stands empty. */
-    private fun settlers(k: Int): List<Npc> {
-        val home = g.npcs.filter { !it.following && it.home == 0L && !g.love.isDear(it) }.sortedBy { if (it.mate == null) 1 else 0 }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
+    fun settlers(k: Int): List<Npc> {
+        val home = g.npcs.filter { !it.following && it.home == 0L && !g.love.isDear(it) && !g.love.spoken(it) && !it.small && g.army.of(it) == null && it.name != "Ixa" }.sortedBy { if (it.mate == null) 1 else 0 }; val n = min(k, max(0, home.size - 2)); if (n == 0) return emptyList()
         val out = ArrayList<Npc>(); val by = home.groupBy { it.trade }.mapValues { it.value.toMutableList() }; val order = listOf(Trade.FORAGER, Trade.MASON, Trade.HUNTER, Trade.COOK, Trade.SMITH, Trade.GUARD, Trade.MYSTIC)
         while (out.size < n) for (t in order) { if (out.size >= n) break; by[t]?.removeLastOrNull()?.let { out += it } }
         return out
@@ -224,7 +230,7 @@ class Towns(private val g: Game) {
 
     /** Someone who was traveling with you, and belongs to another town: they set off home. */
     fun homeOf(n: Npc) = others.firstOrNull { it.key == n.home }?.name
-    fun sendBack(n: Npc) { n.following = false; val t = others.firstOrNull { it.key == n.home }; if (t == null) { n.home = 0L; return }; g.npcs.remove(n); g.mobs.removeAll { it.npc === n }; n.home = 0L; t.npcs.add(n); t.pop++; g.say("${n.name.substringBefore(' ')} sets off for ${t.name}.") }
+    fun sendBack(n: Npc) { n.wait = false; if (g.riders.abroad(n)) { g.riders.goHome(n); return }; n.following = false; val t = others.firstOrNull { it.key == n.home }; if (t == null) { n.home = 0L; return }; g.npcs.remove(n); g.mobs.removeAll { it.npc === n }; n.home = 0L; t.npcs.add(n); t.pop++; g.say("${n.name.substringBefore(' ')} sets off for ${t.name}.") }
 
     // ------------------------------------------------------------------ towns that were here before you
     class Trouble(val short: String, val hint: String, val ask: String, val item: Int, val n: Int, val thanks: String)

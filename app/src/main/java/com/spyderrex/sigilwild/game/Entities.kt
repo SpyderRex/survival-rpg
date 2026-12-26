@@ -172,6 +172,10 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
     /** Riding along: on your shoulder (1) or in the boat (2 and up). */
     var perch = 0
+    /** Staying where they are for a while (1 standing, 2 sitting), and facing where; and too busy, for so long, to be sent anywhere else. */
+    var rest = 0; var restYaw = 0f; var busy = 0f
+    /** Which way you were going when they last fell in beside you. */
+    var heel = 0f
     /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
     var hop = 0f; var hopX = 0f; var hopY = 0f; var hopZ = 0f
     var young = false
@@ -463,14 +467,16 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             purpose = true
             if (gd > goalR) {
                 var a = toward(w, goalX, goalZ, dt); if (a.isNaN() && type.hostile) a = atan2(gz, gx)
-                if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (gd > 6f) speed *= 1.5f }
+                if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (npc?.following == true) speed *= if (gd > 11f) 2.6f else if (gd > 4.5f) 2f else 1.25f else if (gd > 6f) speed *= 1.5f }
             } else { wantX = 0f; wantZ = 0f; noWay = 0f; lost = 0; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
         }
         if (attend > 0f) attend -= dt
-        if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
+        val still = rest != 0 && !hasGoal && !inWater
+        if (still && (rest == 2 || attend <= 0f)) { wantX = 0f; wantZ = 0f; yaw = restYaw }
+        else if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
         val wetFeet = (inWater || climbT > 0f) && wade != Wade.LOVES && !(wade == Wade.SHALLOWS && onGround) && !(wade == Wade.SWIM && (aggro || hasGoal && (wantX != 0f || wantZ != 0f))) && !(type.hostile && aggro) && !(npc?.following == true && p.inWater)
         if (wetFeet) { val a = ashore(w, dt); wantX = cos(a); wantZ = sin(a); sip = null; purpose = true }
-        else if (wantX == 0f && wantZ == 0f && face.isNaN() && !aggro && !(type.person && (hasGoal || attend > 0f || dist < 3.5f))) {
+        else if (!still && wantX == 0f && wantZ == 0f && face.isNaN() && !aggro && !(type.person && (hasGoal || attend > 0f || dist < 3.5f))) {
             wanderT -= dt
             val sp0 = sip
             if (sipT > 0f) { sipT -= dt; sp0?.let { yaw = it[2] }; if (sipT <= 0f) { sip = null; wanderT = 0f } }
