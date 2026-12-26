@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         if (n == "play") { vm.nextIntro(1); return }
         val g = vm.game ?: return
         if (n == "warn") { android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen} menu ${vm.menu}"); return }
+        if (com.spyderrex.sigilwild.ui.demo29(vm, g, n)) return
         if (com.spyderrex.sigilwild.ui.demo28(vm, g, n)) return
         vm.closeMenu(); vm.closeChest()
         when (n) {

@@ -9,13 +9,18 @@ mem() { adb shell dumpsys meminfo com.spyderrex.sigilwild | grep -E "TOTAL PSS|T
 adb shell am start -n $A; sleep 12
 adb shell cmd statusbar collapse
 sc nowp 3
-sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc pset 2; sc clr 8; sc nowp 1
-go() { sc $1 ${3:-22}; sc clr 5; shot $2; mem $2; }
-go in_4_city 01thalla; sc teach 7; sc clr 1; sc teach 7; sc clr 1; sc teach 7; sc clr 9; shot 02thalla3
-go in_2_city 03rustmoon; go in_3_city 04glimmer; go in_5_city 05oroth; go in_1_engine 06engine; go in_1_heart 07tower 12
-go in_WAR_city 08war; go in_here_fort 09fort 14; sc folkA 4; shot 10folkA; sc folkB 4; shot 11folkB; sc army6 4; shot 12army; sc clr 1; sc base 5; shot 13base; sc embassy 5; shot 14embassy; sc embdlg 3; shot 15embdlg; sc clr 1
-go in_KESH_city 16kesh; go in_AUREL_city 17aurel; go in_SKARN_city 18skarn; go in_THRENN_city 19threnn; go in_MYCELLE_city 20mycelle; go in_ORRIN_city 21orrin; go in_COGNI_city 22cogni
-go in_GARDEN_grove 23grove; go in_HUNT_nest 24nest; go in_WRECK_fallen 25fallen; go in_VAULT_vault 26vault; go in_LAMPS_light 27light; go in_THRENN_city_n 28night; sc smap2 4; shot 29map; sc shut 1
+sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc sea_set 3; sc clr 5; sc nowp 1
+s() { sc $1 ${3:-10}; shot $2; mem $2; }
+s sea_pack 01pack 4; sc shut 1
+s sea_shore 02shore 22; s sea_swim 03swim 18; sc sea_stop 1
+sc sea_sub_bell 14; sc sea_stop 3; shot 04sub; mem 04sub; sc sea_whale 5; shot 05whale; mem 05whale; sleep 6; shot 05whaleb
+sc sea_sub_city 30; sc sea_stop 3; shot 06city; mem 06city; sc sea_sub_deep 62; sc sea_stop 3; shot 07deep; mem 07deep; sc nowp 1; sc sea_map 5; shot 08map; sc shut 1; sc sea_page 5; shot 09page
+adb shell input swipe 800 600 800 150 400; sleep 2; shot 10page; adb shell input swipe 800 600 800 100 400; sleep 2; shot 11page; adb shell input swipe 800 600 800 100 400; sleep 2; shot 12page; sc shut 1
+sc sea_port 25; sc clr 3; shot 13port; mem 13port; s sea_port_n 14night 14; s sea_desk 15desk 4; sc clr 1
+sc sea_ship_2 16; sc sea_aboard 6; shot 16ship; mem 16ship; sc nowp 1; sc sea_ship_3_n 14; sc sea_aboard 6; shot 17liner
+sc sea_rig_SEAOIL 30; sc clr 2; shot 18rig; mem 18rig; sc sea_rig_FISHERY 20; sc clr 2; shot 19fish
+sc sea_go_OCEAN 30; sc clr 3; shot 20ocean; mem 20ocean; sc sea_sub_bell 14; sc sea_stop 3; shot 21oceansub; mem 21oceansub
+sc sea_go_EMBER 26; sc sea_sub_mid 34; sc sea_stop 3; shot 22ember; mem 22ember; sc sea_go_ICE 26; sc sea_shore 14; shot 23ice; sc sea_sub_bell 14; sc sea_stop 3; shot 24icesub; mem 24icesub
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
