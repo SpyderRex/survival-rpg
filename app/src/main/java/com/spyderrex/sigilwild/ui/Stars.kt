@@ -89,6 +89,7 @@ internal fun SpaceLayer(vm: GameVM, g: Game, h: Hud, s: SpaceHud) {
         Box(Modifier.fillMaxSize().pointerInput(g) {
             awaitEachGesture { awaitFirstDown(); do { val ev = awaitPointerEvent(); val c = ev.changes.firstOrNull { it.pressed }; if (c != null) { val d = c.positionChange(); if (d != Offset.Zero) { g.input.look(d.x, d.y); c.consume() } } } while (ev.changes.any { it.pressed }) }
         })
+        if (vm.bare) { Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.bare = false } }) { BareHint() }; return@BoxWithConstraints }
         if (!s.warping) for (l in g.space.labels) { if (s.foes > 0 && !l.aimed) continue
             val x = w * l.fx; val y = ht * l.fy; val col = Color(l.color)
             Column(Modifier.offset(x = x - 60.dp, y = y - 34.dp).width(120.dp).clickable { vm.audio.click(); vm.post { it.space.aim(l.body) } }, horizontalAlignment = Alignment.CenterHorizontally) {

@@ -4200,6 +4200,8 @@ class Game(val homeSeed: Int) {
 
     // ================================================================= hud
     private fun skyLine(): String? = (voyage.quest() ?: sea.quest())?.let { (t, p) -> t + (p?.let { "  ·  ${sqrt(dist2(mapX, mapZ, it[0], it[1])).toInt()}m ${dirName(it[0] - mapX, it[1] - mapZ)}" } ?: "") }
+    /** Nothing but the world, for a picture: no beams, no words over anything. */
+    @Volatile var plain = false
     /** For checks that look at the screen after every single step. */
     var hudNow = false
     private var hudT = 0f; private var hudKey = 0

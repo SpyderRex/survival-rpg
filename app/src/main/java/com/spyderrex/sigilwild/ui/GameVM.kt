@@ -100,7 +100,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 if (g.wantStars) { g.wantStars = false; openMenu(Menu.STARS) }
                 if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
-                g.tipsOn = tipsOn
+                g.tipsOn = tipsOn; g.plain = bare
                 if (g.openChest != Long.MIN_VALUE && !chestOpen) { if (g.openBox() == null) g.openChest = Long.MIN_VALUE else { chestOpen = true; g.paused = true } }
                 g.reading?.let { reading = it; g.remember(it, true); g.reading = null; g.paused = true }
                 val d = g.dialog
@@ -209,6 +209,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         audio.ui(when (m) { Menu.MAP, Menu.STARS -> Sfx.MAP; Menu.JOURNAL, Menu.HELP -> Sfx.PAGE; Menu.SPELLS -> Sfx.BOOK; else -> Sfx.MENU_OPEN }) }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
+    /** Nothing on the screen but the world, for taking a picture. A tap brings it all back. */
+    var bare by mutableStateOf(false)
     /** Which of the small cards beside your stats is opened out to be read in full: "quest", "camp", "goal", or none. */
     var unfolded by mutableStateOf<String?>(null)
     /** Pack page: 0 what you carry, 1 what's in your chests; and what you're looking for there. */

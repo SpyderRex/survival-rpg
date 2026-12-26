@@ -255,7 +255,8 @@ private fun PlayLayer(vm: GameVM) {
                     }
                 } while (ev.changes.any { it.pressed })
                 // a quick tap that didn't drag: act on whatever was tapped
-                if (!pinched && moved <= 14f && vm.tapToAct) {
+                if (!pinched && moved <= 14f && vm.bare) vm.bare = false
+                else if (!pinched && moved <= 14f && vm.tapToAct) {
                     val nx = last.x / size.width * 2f - 1f; val ny = 1f - last.y / size.height * 2f
                     vm.post { it.tap(nx, ny) }
                 }
@@ -265,6 +266,7 @@ private fun PlayLayer(vm: GameVM) {
             Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) { Text("The land is being woven around you...", color = Dim, fontFamily = FontFamily.Serif) }
             return@Box
         }
+        if (vm.bare && !hud.dead) { BareHint(); return@Box }
         Pops(g)
         if (vm.showCross) Crosshair(hud)
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
@@ -328,6 +330,13 @@ private fun PlayLayer(vm: GameVM) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
     }
+}
+
+/** Said once, and then out of the way. */
+@Composable
+internal fun BoxScope.BareHint() {
+    var on by remember { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(2200); on = false }
+    if (on) Text("Drag to look, pinch to zoom. Tap to bring everything back.", color = Bone, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp).background(Glass, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 5.dp))
 }
 
 @Composable
@@ -1686,6 +1695,7 @@ private fun SettingsMenu(vm: GameVM) {
                     Switch(checked = vm.softStyle, onCheckedChange = { vm.changeSoft(it) })
                 }
                 Spacer(Modifier.height(6.dp))
+                if (vm.game != null) { OutlinedButton(onClick = { vm.closeMenu(); vm.bare = true }, modifier = Modifier.fillMaxWidth()) { Text("Hide everything, to take a picture", color = Bone) }; Spacer(Modifier.height(6.dp)) }
                 OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.toTitle() }, modifier = Modifier.fillMaxWidth()) { Text("Save and quit to title", color = Bone) }

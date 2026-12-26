@@ -100,6 +100,7 @@ object Models {
         g.climb.let { c -> if (c.on && c.roped) { val h = c.rope[1] - (p.y - 1.4f); if (h > 0.5f) { begin(c.rope[0], p.y - 1.4f + h / 2f, c.rope[2], p.yaw, max(0.35f, lightAt(g, p.x, p.y + 1f, p.z)), 0f, 0f, 1f); box(0.24f, 0f, 0f, 0.035f, h / 2f, 0.035f, 0f, 0xC8A870L); box(0.24f, h / 2f, 0f, 0.09f, 0.09f, 0.3f, 0f, 0x8A8E98L); for (k in 0 until min(14, (h / 1.2f).toInt())) box(0.24f, h / 2f - 0.8f - k * 1.2f, 0f, 0.06f, 0.05f, 0.06f, 0f, 0x9A7A48L) } } }
         // pillars of light over the place you're heading for, and over your Hearth
         fun beam(x: Float, z: Float, col: Long, w: Float) {
+            if (g.plain) return
             // the map's idea of where that is, and where it really is from down here
             val rx = x + p.x - g.mapX; val rz = z + p.z - g.mapZ; val dx = rx - camX; val dz = rz - camZ
             val d2 = dx * dx + dz * dz
@@ -179,7 +180,7 @@ object Models {
             val col = if (g.actKind == Game.Act.STRIKE && am != null && am.type.hostile) 0xFF6A5AL else 0x5AE0F0L
             box(0f, 0f, 0f, 0.13f, 0.13f, 0.13f, 0.785f, col, 1f)
         }
-        g.towns.main()?.let { h -> if (!(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
+        g.towns.main()?.let { h -> if (g.dist2(h.cx, h.cz, g.player.x, g.player.z) > 13f * 13f && !(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue
