@@ -61,15 +61,19 @@ class Riders(private val g: Game) {
     @Volatile var sidecar = false; private set
 
     private val aboard = ArrayList<Mob>(); private val downTo = java.util.IdentityHashMap<Mob, FloatArray>()
-    private var was = Way.FOOT; private var petN = 0; private var clock = 0f; private var carN = 0
+    private var was = Way.FOOT; private var petN = 0; private var clock = 0f; private var whoT = 0f; private var carN = 0
     /** Is there somebody holding on behind you? */
     val pillion get() = aboard.isNotEmpty() && (was == Way.SKIM || was == Way.MOUNT)
 
-    private fun rank(m: Mob): Int { val n = m.npc ?: return 9; return if (g.love.isDear(n) || g.love.date === n) 0 else if (g.army.of(n) == null) 1 else 2 }
+    /** Who sits nearest: the one you love, then whoever you're getting to know, then friends, then soldiers. */
+    private fun rank(n: Npc): Float { if (g.love.isDear(n) || g.love.date === n) return 0f; val h = g.love.bond(n)?.hearts ?: 0; return if (h > 0) 1f - h / 200f else if (g.army.of(n) == null) 2f else 3f }
+    /** The one who walks at your side. */
+    @Volatile var closest: Npc? = null; private set
 
     // ------------------------------------------------------------------ every moment
     fun step(dt: Float) {
-        clock += dt; val w = way; petN = 0; sidecar = carN > 0 && w == Way.SKIM; carN = 0
+        clock += dt; whoT -= dt; if (whoT <= 0f) { whoT = 0.5f; closest = g.npcs.filter { it.following && !it.wait }.minByOrNull { rank(it) }?.takeIf { rank(it) < 2f } }
+        val w = way; petN = 0; sidecar = carN > 0 && w == Way.SKIM; carN = 0
         if (w != was) { change(w); was = w }
         if (w == Way.FOOT) aboard.clear()
         else {
@@ -87,7 +91,7 @@ class Riders(private val g: Game) {
     }
     private fun change(w: Way) {
         for (m in g.mobs) if (!m.dead && m.npc?.following == true && m.npc?.wait != true && m !in aboard) aboard += m
-        aboard.sortBy { rank(it) }
+        aboard.sortBy { m -> m.npc?.let { rank(it) } ?: 9f }
         if (w != Way.SKIM) for (q in wings) if (q.going < 0f) q.going = 0f
         if (w == Way.SKIM || w == Way.AIRSHIP || w == Way.SHIP) said(w)
         if (w == Way.STAR && !g.space.active) for (n in g.npcs) if (n.wait) { n.wait = false; if (!g.voyage.landing) g.say("${n.first} sees the lamps come on, and runs for the ship.") }
@@ -206,7 +210,7 @@ class Riders(private val g: Game) {
     val low: Float get() = when (was) { Way.SKIM -> -0.24f; Way.MOUNT -> -0.2f; Way.BOAT -> 0.33f - HIP; Way.WHALE -> -0.52f; else -> 0f }
 
     // ------------------------------------------------------------------ stay here; come along; go home
-    fun party(): List<Npc> = g.npcs.filter { it.following }.sortedBy { n -> if (g.love.isDear(n)) 0 else if (g.army.of(n) == null) 1 else 2 }
+    fun party(): List<Npc> = g.npcs.filter { it.following }.sortedBy { rank(it) }
     fun body(n: Npc): Mob = g.mobs.firstOrNull { it.npc === n && !it.dead } ?: Mob(MobType.SURVIVOR, g.player.x, g.player.y, g.player.z).also { it.npc = n }
     /** Everyone who's with you, and what you'd like them to do. */
     fun dialog() {
@@ -265,8 +269,9 @@ class Riders(private val g: Game) {
             if (o != null) { o.npcs.add(n); o.pop++ } else { g.npcs.add(n); if (!g.hasHome && g.worlds.away) n.following = true }
             if (!quiet) g.say("${n.first} is home.") }
     }
-    private var tick = 0f
     private fun orders() {
+        // from before anybody was asked where they were from: whoever's out here with you came from home
+        if (g.stat("riders_v") == 0) { g.stats["riders_v"] = 1; if (g.worlds.away) for (n in g.npcs) if (n.following && !n.abroad) { n.abroad = true; n.world = 0L; n.seat = 0L } }
         if (travelers.isNotEmpty() && g.started && !g.space.active) arrivals(false)
         val f = found; if (f != null && g.started && !g.voyage.landing && g.dialog == null && g.reading == null && g.player.onGround) { found = null; g.dialog = Dialog("You came back", "Somebody's running. You know that run.\n\n$f ${if (" and " in f) "have" else "has"} been here since you left: there wasn't anywhere to go home to. There's a neat little camp, and a very long tally of days on a very flat stone.\n\n\"We weren't worried,\" says somebody. \"We were a bit worried.\"", listOf("Come on. Let's go" to { q: Game -> q.dialog = null }), 0xFF7AD86A) }
     }
@@ -275,7 +280,7 @@ class Riders(private val g: Game) {
     private var quiet = 14f; private var lastKind = -1
     private fun someone(): Npc? = aboard.filter { it.npc != null && !it.npc!!.small }.randomOrNull(g.rnd)?.npc
     private fun said(w: Way) {
-        val m = aboard.firstOrNull() ?: return; val n = m.npc ?: return; val dear = g.love.isDear(n) || g.love.date === n; val she = g.love.she(n)
+        val m = aboard.firstOrNull() ?: return; val n = m.npc ?: return; val dear = rank(n) < 0.97f; val she = g.love.she(n)
         if (g.stat("ride_${w.name}") == 0 || dear && g.stat("ride2_${w.name}") != n.look) { g.stats["ride_${w.name}"] = 1; if (dear) g.stats["ride2_${w.name}"] = n.look
             g.say(when (w) { Way.SKIM -> if (dear) "${n.first} climbs on behind you, takes hold of your coat, and then thinks better of it and takes hold of you." else "${n.first} climbs on behind you, and finds something to hold on to."; Way.AIRSHIP -> "${n.first} goes straight to the rail, and leans out much too far."; else -> "${n.first} finds the best place on the deck, and stands there as if ${if (she) "she" else "he"} built it." }) }
         else if (g.rnd.nextFloat() < 0.5f) { val t = if (w == Way.SKIM) (if (dear) listOf("Holding on!", "Go on, then!", "Faster!", "Don't you dare. Do.") else listOf("Ready!", "Not too fast.", "Mind the trees!", "Go!")) else listOf("Lovely day for it.", "Where to?", "I'll keep a lookout.", "Mind the birds."); line = t.random(g.rnd); lineOf = m; lineT = 0.8f }
@@ -301,7 +306,7 @@ class Riders(private val g: Game) {
     fun adrift(dt: Float) {
         was = Way.STAR; val l = g.npcs.filter { it.following && !it.small }; if (l.isEmpty()) return
         val s = g.space; if (s.foes.isNotEmpty() || s.warpT > 0f || g.dialog != null || g.reading != null) { seen = 0f; return }
-        seen += dt; if (seen > 5f) l.firstOrNull { g.love.isDear(it) }?.let { if (g.together.space(it)) return }
+        seen += dt; if (seen > 5f) g.together.who()?.let { if (g.together.space(it)) return }
         g.love.adrift(dt)
         aloneT -= dt; if (aloneT > 0f) return; aloneT = 70f + g.rnd.nextFloat() * 80f; val n = l.random(g.rnd); val b = s.near ?: s.target; val p = b?.planet
         val t = if (p != null && g.rnd.nextFloat() < 0.6f) when (p.kind) {

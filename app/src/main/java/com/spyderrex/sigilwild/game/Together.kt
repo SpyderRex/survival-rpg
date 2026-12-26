@@ -41,10 +41,12 @@ class Together(private val g: Game) {
     /** Up among the stars for the first time. True if there was something to say about it. */
     fun space(n: Npc): Boolean { if (!once(n, "space", "Up between the worlds")) return false; scene(n, "You and ${n.first}", first[Math.floorMod(n.look / 13, first.size)], 10); return true }
 
+    /** Whoever you're with, if there's something between you, or on the way to being. */
+    fun who(): Npc? = g.riders.party().firstOrNull { n -> !n.wait && !n.small && (g.love.isDear(n) || g.love.dear == null && g.love.may(n) && (g.love.bond(n)?.let { it.stage >= Love.FRIEND || it.hearts >= 8 } == true)) }
     private var tick = 0f; private var there = 0f; private var where = ""
     fun step(dt: Float) {
         tick -= dt; if (tick > 0f) return; tick = 0.5f
-        val b = g.love.dear ?: return; val n = g.love.npc(b)?.takeIf { it.following && !it.wait } ?: return
+        val n = who() ?: return; val sweet = g.love.isDear(n)
         if (g.dialog != null || g.reading != null || g.dead || g.raiding || g.realms.field != null || !g.started) { there = 0f; return }
         val m = g.mobs.firstOrNull { it.npc === n && !it.dead } ?: return; val p = g.player; val w = g.riders.way
         if (w == Riders.Way.FOOT && (m.distTo(p) > 9f || !p.onGround) || g.mobs.any { it.type.hostile && it.aggro && !it.dead && it.distTo(p) < 24f }) { there = 0f; return }
@@ -67,7 +69,7 @@ class Together(private val g: Game) {
             "whale" -> if (once(n, now, "On a whale")) scene(n, "You and ${n.first}", "\"We're on a whale,\" says {n}.\n\n\"Yes.\"\n\n\"No, but we're on a whale.\"\n\nThere isn't really anything to add to that. {n} lies down flat, with {his} ear against it, and stays there a long time, listening to it think.", 10)
             "colony" -> if (once(n, now, "${g.townName()}, your town on ${pl!!.name}")) scene(n, "You and ${n.first}", "There's a bench outside the first house, and somebody very small is sitting on it who has never lived anywhere else.\n\n\"Are you from the old place?\" they ask {n}.\n\n\"I suppose I am,\" says {n}, and looks round at you, and you can see {him} trying it on, the idea that the two of you are from somewhere. \"It's a good old place.\"\n\n\"Is it true it's green?\"\n\n{He} sits down on the bench. This is going to take a while.", 12)
             "folk" -> { val e = g.worlds.planet!!; if (once(n, now, "The city on ${e.name}")) scene(n, "You and ${n.first}", "Somebody who isn't remotely a person, and is very obviously a person, gives {n} a cup of something. {n} gives them half a sandwich. Everybody looks at what they've got.\n\n\"Cheers,\" says {n}." + (if (h == 0) "\n\nAnd then, a good while later, on a wall, looking up at the wrong stars: \"I used to lie on the roof and look at this one. This exact one. I'd think, there's somebody up there, and they're looking back.\" {He} wipes {his} face on {his} sleeve. \"There was. There was all along.\"\n\n(This was {n}'s dream.)" else ""), if (h == 0) 24 else 10) }
-            else -> { val e = pl!!; val t = worlds[e.kind] ?: return; if (once(n, now, "${e.name}, ${g.towns.article(e.kind.title.lowercase())}")) {
+            else -> { val e = pl!!; val t0 = worlds[e.kind] ?: return; val t = if (sweet) t0 else t0.replace("{He} kisses you, and there's a good deal of it left over.", "{He} looks at you for the whole of the next one.").replace("standing there holding hands", "standing there, not quite holding hands").replace("and puts it in yours", "and doesn't seem to know where to put it. You've got a hand. You offer it").replace("{n} gets inside your coat with you, though it was never made for two, and from in there you both listen", "You hold your coat open on one side, and after a moment {n} gets in under it, and you both listen"); if (once(n, now, "${e.name}, ${g.towns.article(e.kind.title.lowercase())}")) {
                 val far = memories.count { it.who == n.name && it.key.startsWith("w_") } == 5 && h == 2
                 scene(n, "You and ${n.first}", t + (if (far) "\n\nLater you find {him} with the map. It's covered on both sides, and up the margins, and there's a bit of somebody's shirt sewn on to the bottom, and that's full too.\n\n\"I ran out,\" says {n}. \"I ran right out of map.\" {He}'s never looked so happy. \"Hold the lamp. I'll draw the next bit.\"\n\n(This was {n}'s dream.)" else ""), if (far) 24 else 9) } }
         }

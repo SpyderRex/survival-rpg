@@ -555,6 +555,7 @@ class Game(val homeSeed: Int) {
         player.x = sp[0] + 0.5f; player.y = sp[1].toFloat() + 0.5f; player.z = sp[2] + 0.5f
         spawnX = player.x; spawnY = player.y; spawnZ = player.z
         stats["peoples"] = 1; com.spyderrex.sigilwild.engine.Cosmos.remember(emptySet())
+        sea.settle(false)      // the seas here are where they'll always be, whatever gets built beside them
         // face the home sanctum's stair
         val s = Sanctum.of(seed, 0, 0)!!
         camYaw = atan2((s.shaftZ0 + 2.5f) - player.z, (s.shaftX0 + 2.5f) - player.x)
@@ -3706,7 +3707,7 @@ class Game(val homeSeed: Int) {
         for (n in npcs) {
             if (!tick && n.absent) continue
             val m = mobs.firstOrNull { it.npc === n && !it.dead }
-            val rank = if (n.following && !n.wait) (if (love.isDear(n) || love.date === n) 0 else beside++) else 0
+            val rank = if (n.following && !n.wait) (if (riders.closest === n) 0 else beside++) else 0
             n.absent = m == null
             if (m != null && tick && crowd > CROWD - 3 && npcs.size > CROWD && !n.following && !love.close(n) && (m.distTo(player) > 46f || m.distTo(player) > 24f && rnd.nextFloat() < 0.01f)) { mobs.remove(m); n.absent = true; crowd--; continue }
             if (m == null) {

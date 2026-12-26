@@ -1705,14 +1705,31 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· There are deep lakes and seas now, on your world and on others, and some worlds are nearly all ocean. The deepest water goes down more than two hundred paces, and it's darker, stranger and livelier all the way.
-· You'll need something to go down in. The Thimble is a brass submersible for one, made at a workbench. A harbor can rebuild it twice, to go as deep as there is.
-· Your people build harbors: a jetty first, then a light, a shipyard and a great harbor. Harbors build ships: a cutter, a steamer and a liner. Take the wheel, or let her sail herself.
-· Fishing grounds, oil platforms, gas platforms and works on the sea floor all send what they bring up to the Yard.
-· Fishing boats, traders, tankers, black sails and one ship that isn't quite there are out on the water. Hail them, or run.
-· Every sea has its own creatures, wrecks and ruins, and somewhere three bells. The biggest whale down there might come to know you.
-· None of the new water comes near anything you've built, dug or marked. If there was a town, a road or a hut in the way, the sea is somewhere else.
-· The Sea page in the Journal shows your nearest sea, and guides you to it.
+· Whoever's with you rides along. On the skimmer, the one you love (or whoever's first) sits behind you and holds on, your hound rides in a sidecar, your cat takes your shoulder, and anyone else flies beside you. They climb into the rowboat, stand on the decks of airships and ships, and come along in submersibles, on trains, on a Strider's back and up to the stars.
+· They come to other worlds with you, and walk about there with you. From anywhere, you can send them home, and they'll get there.
+· Tap their names, under your health, to talk to them, ask them to wait, or sit down together for a while.
+· The first time you go somewhere with the one you love is worth stopping for. The Family page keeps a list of where you've been together.
+· You can settle other worlds. Take settlers aboard your ship and set them down, or send a colony ship from home. Found a colony, or open a trading post in somebody else's city. They grow by themselves, send goods to the Yard, write you letters, and when you visit, the town is really there.
+· In the evening your townspeople sit round the Hearth and tell stories. Sit down with them. By day they stop to talk, and say good morning.
+· Everything has a soft shadow under it now, so you can see how high you're flying.
+· Worlds carry on while you're up in space, even the one you've just left.
+· Towns are lighter work for your phone, especially big ones.
+· Settings has a button to hide everything on the screen, for taking pictures.
+
+COMPANIONS, WHEREVER YOU GO
+Tap somebody who lives in your town and choose Come with me. Two can come, or three once you have a town, as well as the one you love and a squad of soldiers. Get into anything and they get in too. Get out, and they climb down beside you.
+Wait here for me leaves them where they are until you say Come along. If you leave the world, they run for the ship.
+On another world, Go home to... sends them back to the town they came from. It takes them a day or so. Settle here makes them one of that town's people.
+Out in space, tap With you to talk to whoever's aboard. If you've asked somebody out, being up among the stars counts.
+
+COLONIES AND TRADING POSTS
+Open the Journal and choose Colonies.
+To take people yourself: board your ship at one of your towns, choose Take settlers aboard, and lift off. Fly up to a world and tap Send settlers down. Or land first, find a place you like, and choose Found a settlement here from the ship's menu.
+To send a ship from home: pick a world on the Colonies page, or on the star map, and tap Send people. They need planks, bread and star fuel, and it takes them a day or more to get there.
+Somebody speaks for each one. A forager brings more people, a cook keeps spirits up, a mason builds faster, a guard keeps them safe, a smith or a hunter brings in more, and a mystic gets on with the neighbors. One of the friends who's with you can take the job.
+A colony sends home whatever its world is rich in. A trading post, in a city that isn't yours, earns silver and goodwill. Send them the things they could use and they'll grow sooner. You can also choose what they put first: growing, working or standing guard.
+They'll write to you now and then. How you answer matters.
+Towns you've founded yourself on other worlds are on the page too.
 
 THE SEA
 Open the Journal and choose Sea, then Show me. Swim with the stick, hold Dive to go down and Jump to come up. Your breath shows under your health. A Diving Helmet lets you stay down much longer, and a Deep Suit lets you go deeper.
