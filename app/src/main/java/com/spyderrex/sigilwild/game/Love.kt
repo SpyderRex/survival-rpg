@@ -113,6 +113,8 @@ class Love(private val g: Game) {
     private fun say(s: String, b: Bond) = say(s, b.first, sheIs(b))
     fun sheIs(b: Bond) = b.name.substringBefore(' ') in women
     fun word(b: Bond) = if (b.stage == WED) "your " + (if (sheIs(b)) "wife" else "husband") else stages[b.stage]
+    /** Something lovely has happened to the two of you. */
+    fun warm(n: Npc, k: Int) { val b = bond(n) ?: return; add(b, k); body(n)?.let { hearts(it, 14) } }
     private fun add(b: Bond, k: Int) {
         val was = b.hearts; b.hearts = (b.hearts + k).coerceIn(0, 100)
         if (b.stage == 0 && b.hearts >= 20) { b.stage = FRIEND; g.say("You and ${b.first} are friends."); g.sound(Sfx.HEARTS) }
@@ -141,12 +143,13 @@ class Love(private val g: Game) {
     private var seek: Npc? = null; private var seekT = 0f
     /** Takes you to somebody, wherever they've got to, and keeps up with them. */
     fun find(n: Npc) {
-        val f = n.name.substringBefore(' '); if (g.worlds.away && n !in g.npcs) { g.say("$f is at home, on your own world."); return }
-        if (n.following) { g.say("$f is right behind you."); return }
+        val f = n.name.substringBefore(' '); if (n.following && !n.wait) { g.say("$f is right ${if (g.space.active) "here, aboard" else "behind you"}."); return }
+        if (n.wait) { g.guideTo(f, n.wx, n.wz); return }
+        if (g.worlds.away && n !in g.npcs) { g.say("$f is at home, on your own world."); return }
         seek = n; seekT = 0f; val t = g.towns.others.firstOrNull { n in it.npcs }; val m = body(n)
         if (m != null) g.guideTo(f, m.x, m.z) else if (t != null) g.guideTo("$f, in ${t.name}", t.cx, t.cz) else g.guideTo("$f, in ${g.townName()}", g.homeX + 0.5f, g.homeZ + 0.5f)
     }
-    fun find(b: Bond) { val n = npc(b); if (n == null) g.say("${b.first} isn't on this world.") else find(n) }
+    fun find(b: Bond) { val n = npc(b); if (n == null) g.say("${b.first} " + (g.riders.traveling(b.name, b.look)?.let { g.riders.wayOf(it) } ?: "isn't on this world") + ".") else find(n) }
     private fun body(n: Npc) = g.mobs.firstOrNull { it.npc === n && !it.dead }
     private fun seeking() {
         val n = seek ?: return; val f = n.name.substringBefore(' '); if (!g.hasPin || !g.pinName.startsWith(f)) { seek = null; return }
@@ -253,22 +256,28 @@ class Love(private val g: Game) {
     private fun stopDate() { val n = with; if (n != null && !before) { if (n.home != 0L) g.towns.sendBack(n) else n.following = false }; out2 = null; with = null }
     /** What kind of place this is, for two people with nothing else to do: an index into [spots], or -1. */
     fun place(want: Int): Int {
+        if (g.space.active) return if (want == 3) 3 else 0
         val p = g.player; val x = floor(p.x).toInt(); val z = floor(p.z).toInt(); val ok = HashSet<Int>()
         g.frontier.aboard?.let { ok += 0; if (it.has(Fitting.INN)) ok += 4; if (it.has(Fitting.GARDEN)) ok += 2 }; if (g.rail.riding) ok += 4; if (g.aloft && (g.craft.y - g.world.surfaceY(x, z) > 9f)) ok += 3
         if (g.underground || g.deep.active) return -1
         val open = g.world.surfaceY(x, z) <= p.y + 1f; if (g.isNight && open && g.weatherAmt < 0.4f) ok += 0
         if (p.y > 62f && open) ok += 3
         val bio = g.landHere(); if (bio == Biome.BLOSSOM) ok += 2; if (bio == Biome.FOREST && !g.atCamp()) ok += 5
+        // other worlds have their own ideas about gardens, and forests
+        when (g.worlds.planet?.kind) { com.spyderrex.sigilwild.engine.WorldKind.FUNGAL, com.spyderrex.sigilwild.engine.WorldKind.WATCHER -> ok += 5; com.spyderrex.sigilwild.engine.WorldKind.CRYSTAL -> ok += 2; com.spyderrex.sigilwild.engine.WorldKind.ISLES -> { ok += 3; ok += 2 }; com.spyderrex.sigilwild.engine.WorldKind.DUST -> ok += 0; else -> {} }
+        if (g.sea.sailing) ok += 1
         val here = g.buildingAt(x, z)?.plan ?: g.buildings.firstOrNull { g.dist2(it.cx, it.cz, p.x, p.z) < 49f && (it.plan == Plan.TAVERN || it.plan == Plan.PARK) }?.plan
         if (here == Plan.TAVERN) ok += 4; if (here == Plan.PARK) ok += 2; if (here == Plan.CLOCKTOWER || here == Plan.OBSERVATORY && p.y > (g.homeY + 5)) ok += 3
         for (dz in -4..4 step 2) for (dx in -4..4 step 2) if (g.world.waterY(x + dx, z + dz) > 0 && g.world.waterY(x + dx * 2, z + dz * 2) > 0) { ok += 1; break }
         return if (want in ok) want else ok.firstOrNull() ?: -1
     }
     private var placeT = 0f; private var at = -1
+    /** Out together, a very long way out. */
+    fun adrift(dt: Float) { if (out2 != null && with != null) dating(dt) }
     private fun dating(dt: Float) {
         val b = out2 ?: return; val n = with ?: return
         if (!n.following || g.dead || n !in g.npcs) { stopDate(); return }
-        val m = g.mobs.firstOrNull { it.npc === n && !it.dead }; val moving = g.aloft || g.rail.riding; val near = moving || m != null && m.distTo(g.player) < 6f
+        val m = g.mobs.firstOrNull { it.npc === n && !it.dead }; val moving = g.riders.way != Riders.Way.FOOT; val near = moving || m != null && m.distTo(g.player) < 6f
         placeT -= dt; if (placeT <= 0f) { placeT = 0.5f; at = place(heart(b).spot) }
         val calm = moving || sqrt(g.player.vx * g.player.vx + g.player.vz * g.player.vz) < 0.6f
         still = if (at >= 0 && near && calm && g.dialog == null) still + dt else 0f

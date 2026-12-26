@@ -172,6 +172,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var tame = false; var sitting = false; var petName = ""; var petCd = 0f
     /** Riding along: on your shoulder (1) or in the boat (2 and up). */
     var perch = 0
+    /** Which way you were going when they last fell in beside you. */
+    var heel = 0f
     /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
     var hop = 0f; var hopX = 0f; var hopY = 0f; var hopZ = 0f
     var young = false
@@ -463,7 +465,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             purpose = true
             if (gd > goalR) {
                 var a = toward(w, goalX, goalZ, dt); if (a.isNaN() && type.hostile) a = atan2(gz, gx)
-                if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (gd > 6f) speed *= 1.5f }
+                if (a.isNaN()) { wantX = 0f; wantZ = 0f } else { wantX = cos(a); wantZ = sin(a); sure = path != null; if (npc?.following == true) speed *= if (gd > 11f) 2.6f else if (gd > 4.5f) 2f else 1.25f else if (gd > 6f) speed *= 1.5f }
             } else { wantX = 0f; wantZ = 0f; noWay = 0f; lost = 0; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
         }
         if (attend > 0f) attend -= dt

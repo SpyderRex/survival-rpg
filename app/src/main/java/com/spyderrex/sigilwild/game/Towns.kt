@@ -224,7 +224,7 @@ class Towns(private val g: Game) {
 
     /** Someone who was traveling with you, and belongs to another town: they set off home. */
     fun homeOf(n: Npc) = others.firstOrNull { it.key == n.home }?.name
-    fun sendBack(n: Npc) { n.following = false; val t = others.firstOrNull { it.key == n.home }; if (t == null) { n.home = 0L; return }; g.npcs.remove(n); g.mobs.removeAll { it.npc === n }; n.home = 0L; t.npcs.add(n); t.pop++; g.say("${n.name.substringBefore(' ')} sets off for ${t.name}.") }
+    fun sendBack(n: Npc) { n.wait = false; if (g.riders.abroad(n)) { g.riders.goHome(n); return }; n.following = false; val t = others.firstOrNull { it.key == n.home }; if (t == null) { n.home = 0L; return }; g.npcs.remove(n); g.mobs.removeAll { it.npc === n }; n.home = 0L; t.npcs.add(n); t.pop++; g.say("${n.name.substringBefore(' ')} sets off for ${t.name}.") }
 
     // ------------------------------------------------------------------ towns that were here before you
     class Trouble(val short: String, val hint: String, val ask: String, val item: Int, val n: Int, val thanks: String)

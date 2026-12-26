@@ -12,8 +12,8 @@ import kotlin.math.sqrt
 
 /** What you can fly here: the great slow ship, and the quick little one. */
 enum class Craft(val pre: String, val title: String, val speed: Float, val push: Float, val turn: Float, val climb: Float, val clear: Float, val rest: Float, val seat: Float, val seatY: Float, val cam: Float, val eye: Float) {
-    AIRSHIP("ship", "airship", 15f, 1.6f, 2f, 9f, 3f, 4.6f, -1.6f, 0.62f, 13f, 2.6f),
-    SKIMMER("skim", "skimmer", 27f, 2.3f, 3.6f, 13f, 2.2f, 0.55f, -0.15f, 0.2f, 5.5f, 0.9f),
+    AIRSHIP("ship", "airship", 15f, 1.6f, 2f, 9f, 3f, 4.6f, -1.6f, 0.47f, 13f, 2.6f),
+    SKIMMER("skim", "skimmer", 27f, 2.3f, 3.6f, 13f, 2.2f, 0.55f, -0.05f, 0.2f, 5.5f, 0.9f),
 }
 
 /**
@@ -102,7 +102,7 @@ class Sky(private val g: Game, val kind: Craft = Craft.AIRSHIP) {
     }
 
     /** The highest solid thing in a column (roofs and treetops count). */
-    private fun top(px: Float, pz: Float): Float {
+    fun top(px: Float, pz: Float): Float {
         val bx = floor(px).toInt(); val bz = floor(pz).toInt()
         for (yy in Chunk.H - 1 downTo 1) { val id = g.world.get(bx, yy, bz); if (id < 0) return -1f; if (id != B.AIR && (B.solid[id] || id == B.WATER || id == B.LEAVES)) return yy + 1f }
         return 1f

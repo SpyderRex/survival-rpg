@@ -41,6 +41,9 @@ class Npc(
     var small = false; var homegrown = false
     /** Indoors, or in another part of town, when last looked for. */
     var absent = false
+    /** With you, but told to stay where they are; and far from home: the world they're from, and the town there. */
+    var wait = false; var wx = 0f; var wy = 0f; var wz = 0f
+    var abroad = false; var world = 0L; var seat = 0L
 }
 
 /** Dialogue shown in the talk window: a title, words, and choices. Choices run on the game thread. */

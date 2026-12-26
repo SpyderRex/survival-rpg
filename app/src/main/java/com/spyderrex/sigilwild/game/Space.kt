@@ -48,7 +48,7 @@ class Space(private val g: Game) {
     val rocks = CopyOnWriteArrayList<Rock>(); val foes = CopyOnWriteArrayList<Foe>(); val shots = CopyOnWriteArrayList<Shot>(); val loot = CopyOnWriteArrayList<Float3>()
     val dust = CopyOnWriteArrayList<Particle>()
     @Volatile var warpT = 0f; private var warpTo: LongArray? = null; private var knot = false
-    var clock = 0f; val fight = Dogfight(g, this); val wing get() = fight.wing; private var calmT = 0f; private var hitT = 0f; private var near: Orb? = null; private var humT = 0f
+    var clock = 0f; val fight = Dogfight(g, this); val wing get() = fight.wing; private var calmT = 0f; private var hitT = 0f; var near: Orb? = null; private var humT = 0f
     @Volatile var labels: List<SpaceLabel> = emptyList()
     /** Where the camera hangs, trailing a little behind your turns. */
     var camYaw = 0f; var camPitch = 0f

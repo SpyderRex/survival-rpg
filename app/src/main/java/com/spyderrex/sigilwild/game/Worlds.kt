@@ -83,7 +83,7 @@ class Worlds(private val g: Game) {
         g.realms.quit(); noteDown(); g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
-        g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet()); for (n in crew) n.home = 0L
+        g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet())
         file(id)?.let { try { stash(it) } catch (e: Exception) { g.say("(${e.javaClass.simpleName})") } }
         clear()
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))
@@ -91,7 +91,7 @@ class Worlds(private val g: Game) {
         if (back) try { restore(f!!) } catch (e: Exception) { clear() }
         g.sea.settle(back); g.peoples.arrive()
         g.npcs.addAll(crew); for (m in pets) { m.x = g.player.x; m.z = g.player.z; m.perch = 0; m.settle(); g.mobs.add(m) }
-        g.kin.relink(); val n = here
+        g.riders.landed(crew); g.kin.relink(); val n = here
         if (!back) { val sp = g.world.gen.spawnPoint(); g.player.x = sp[0] + 0.5f; g.player.y = sp[1] + 0.1f; g.player.z = sp[2] + 0.5f; g.spawnX = g.player.x; g.spawnY = g.player.y; g.spawnZ = g.player.z }
         g.started = false; g.graceT = max(g.graceT, 5f)
         if (back && g.hasHome) { val d = g.day - n.lastDay; if (d >= 1) { g.folk.whileAway(d, n); g.towns.dawn(d); if (!away) g.works.dawn(d); g.sea.port.dawn(d) } }

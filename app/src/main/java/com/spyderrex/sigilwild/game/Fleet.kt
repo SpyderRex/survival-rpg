@@ -28,8 +28,9 @@ object Fleet {
         if (g.rail.tunnel) { under(g); return }
         val k = g.skim
         if (k.built) { val dx = k.x - camX; val dz = k.z - camZ; if (dx * dx + dz * dz < (far + 6f) * (far + 6f)) { val up = sin(k.bob * 2.2f) * 0.05f + (if (k.flying) 0f else 0.02f); fly(k.x, k.y + up, k.z, k.yaw, 0f, k.bank, max(0.4f, Models.lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 1f); skimmer(coat(g), k.speed)
-            // somebody holding on behind you
-            val o = g.love.date; if (k.flying && o != null) { fly(k.x - cos(k.yaw) * 0.72f, k.y + up + 0.12f, k.z - sin(k.yaw) * 0.72f, k.yaw, 0f, k.bank, max(0.4f, Models.lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 1f); rider(longArrayOf(0x4A5A6AL, 0x6A5A3AL, 0x3A5A4AL, 0x6A3A3AL, 0x5A5A5AL, 0x4A3A6AL)[o.look % 6], longArrayOf(0x2A1E14L, 0x6A4A2AL, 0xC8A860L, 0x1A1A1AL, 0x8A8A8AL, 0x8A3A1AL)[(o.look / 3) % 6]) } } }
+            if (g.riders.sidecar && k.flying) sidecar(coat(g)) } }
+        for (q in g.riders.wings) { if (g.dist2(q.x, q.z, camX, camZ) > (far + 6f) * (far + 6f)) continue; fly(q.x, q.y + sin(q.bob * 2.2f) * 0.05f, q.z, q.yaw, 0f, q.bank, max(0.4f, Models.lightAt(g, q.x, min(94f, q.y + 1f), q.z)), 1f); skimmer(paints[q.paint % paints.size], q.speed) }
+        for (q in g.riders.tows) { fly(q.x, q.y - 0.18f + sin(q.bob * 2f) * 0.03f, q.z, q.yaw, 0f, sin(q.bob * 1.3f) * 0.04f, Models.lightAt(g, q.x, q.y + 0.5f, q.z), 1f); Models.boat() }
         g.love.cradle()?.let { c -> if (g.dist2(c[0], c[2], camX, camZ) < 40f * 40f) { val t = now(); begin(c[0], c[1], c[2], 0.4f, max(0.35f, Models.lightAt(g, c[0], c[1] + 0.5f, c[2])), 0f, sin(t * 1.3f) * 0.07f, 1f); val wood = 0x8A5E34L
             box(0f, 0.2f, 0f, 0.42f, 0.05f, 0.24f, 0f, wood); for (q in intArrayOf(-1, 1)) { box(0f, 0.36f, 0.24f * q, 0.42f, 0.13f, 0.03f, 0f, wood); box(0.42f * q, 0.4f, 0f, 0.03f, 0.2f, 0.24f, 0f, 0x6E4826L); box(0.3f * q, 0.07f, 0f, 0.05f, 0.05f, 0.32f, 0f, 0x6E4826L) }
             box(-0.05f, 0.33f, 0f, 0.33f, 0.07f, 0.19f, 0f, 0xE8DCC0L); if (c[3] > 0f) { box(-0.08f, 0.42f, 0f, 0.24f, 0.06f, 0.15f, 0f, 0xF2B4CCL); box(0.24f, 0.46f, 0f, 0.09f, 0.08f, 0.09f, 0f, 0xD8A880L); box(0.2f, 0.52f, 0f, 0.08f, 0.04f, 0.08f, 0f, 0x4A3020L) } else lit { for (k in 0 until 6) box(-0.25f + k * 0.1f, 0.43f, sin(k * 1.9f) * 0.05f, 0.05f, 0.02f, 0.02f, k * 0.7f, if (k % 2 == 0) 0xFFE8B0L else 0xFF9AB8L, 0.9f) } } }
@@ -45,8 +46,16 @@ object Fleet {
         box(0f, 0.12f, 0f, 1.15f, 0.07f, 0.36f, 0f, paint); box(1.42f, 0.2f, 0f, 0.38f, 0.05f, 0.24f, 0.22f, paint); box(0f, 0.2f, 0f, 0.85f, 0.03f, 0.26f, 0f, dark)
         for (s in intArrayOf(-1, 1)) { box(-0.35f, 0.12f, 0.58f * s, 0.62f, 0.1f, 0.1f, 0f, brass); box(-0.1f, 0.12f, 0.46f * s, 0.1f, 0.03f, 0.1f, 0f, dark) }
         box(-1.2f, 0.42f, 0f, 0.26f, 0.3f, 0.035f, -0.45f, paint)
+        // a long saddle, with room for two
+        box(-0.32f, 0.38f, 0f, 0.6f, 0.17f, 0.12f, 0f, paint); box(-0.3f, 0.57f, 0f, 0.62f, 0.05f, 0.16f, 0f, 0x4A2E22L); box(-0.93f, 0.66f, 0f, 0.05f, 0.09f, 0.15f, -0.3f, 0x4A2E22L)
         if (!small) { box(0.62f, 0.62f, 0f, 0.035f, 0.44f, 0.035f, 0.18f, dark); box(0.55f, 1.04f, 0f, 0.035f, 0.035f, 0.34f, 0f, brass); box(0.98f, 0.62f, 0f, 0.025f, 0.32f, 0.27f, 0.5f, 0xBFE6F2L, 0.25f) }
         lit { val p = 0.8f + sin(t * 9f) * 0.12f + min(0.2f, speed * 0.01f); box(0f, 0.02f, 0f, 0.95f, 0.025f, 0.22f, 0f, AETHER, p); for (s in intArrayOf(-1, 1)) box(-1.02f, 0.12f, 0.58f * s, 0.06f + min(0.5f, speed * 0.018f), 0.07f, 0.07f, 0f, AETHER, 1f); box(1.72f, 0.22f, 0f, 0.05f, 0.05f, 0.12f, 0f, 0xFFE8B0L, 1f) }
+    }
+    /** For a hound with opinions about the wind. */
+    private fun sidecar(paint: Long) {
+        box(-0.2f, 0.12f, 0.98f, 0.62f, 0.07f, 0.28f, 0f, paint); for (s in intArrayOf(-1, 1)) box(-0.2f, 0.27f, 0.98f + 0.27f * s, 0.62f, 0.11f, 0.03f, 0f, paint); box(-0.84f, 0.3f, 0.98f, 0.04f, 0.16f, 0.28f, 0f, paint)
+        box(0.5f, 0.24f, 0.98f, 0.18f, 0.1f, 0.22f, 0.3f, paint); box(-0.2f, 0.4f, 1.26f, 0.62f, 0.02f, 0.04f, 0f, 0xC89A38L); for (x in floatArrayOf(-0.6f, 0.2f)) box(x, 0.16f, 0.6f, 0.05f, 0.03f, 0.2f, 0f, 0x2A3038L)
+        lit { box(-0.2f, 0.03f, 0.98f, 0.5f, 0.02f, 0.16f, 0f, AETHER, 0.8f) }
     }
     private fun rider(coat: Long, hair: Long) { limb(0.05f, 0.62f, 0.1f, 0.42f, 0.08f, 0.08f, 0.1f, 0x3A3A44L); limb(-0.05f, 0.62f, -0.1f, 0.42f, 0.08f, 0.08f, -0.1f, 0x3A3A44L); box(0.02f, 0.88f, 0f, 0.13f, 0.28f, 0.19f, -0.12f, coat); limb(0.1f, 1.08f, 0.22f, 0.46f, 0.055f, 0.055f, 1.1f, coat); limb(0.1f, 1.08f, -0.22f, 0.46f, 0.055f, 0.055f, 1.1f, coat); box(0.08f, 1.32f, 0f, 0.14f, 0.15f, 0.14f, 0f, 0xD8A880L); box(0.03f, 1.42f, 0f, 0.16f, 0.09f, 0.16f, 0f, hair); box(-0.32f, 1.1f, 0f, 0.26f, 0.03f, 0.07f, 0.25f, 0xC8503AL) }
 
