@@ -1917,7 +1917,7 @@ class Game(val homeSeed: Int) {
                 val k = pack(x, y, z)
                 val dgn = com.spyderrex.sigilwild.engine.Dungeon.at(seed, x, z, world.gen)
                 if (dgn != null && dgn.bossChest().let { it.first == x && it.second == y && it.third == z } && dgn.key !in bossesDown) { say("The chest is bound shut. Its guardian still stands."); return }
-                if (dgn != null && k !in opened || deep.active && k !in opened) { if (mimic(x, y, z, k)) return }
+                if (dgn != null && k !in opened && dgn.bossChest().let { it.first != x || it.third != z } || deep.active && k !in opened) { if (mimic(x, y, z, k)) return }
                 chestAt(x, y, z)
                 tip("chest", "Tap a stack to move it into your pack, or tap Take all. Things you take flash gold in your pack.")
                 openChest = k
