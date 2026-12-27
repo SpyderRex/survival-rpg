@@ -118,10 +118,10 @@ class Arcana(private val g: Game) {
     /** An altar shows you three, and you take one. */
     fun altar(deep: Int) {
         val u = Sigil.all.filter { !knows(it) }; val l = (u.filter { it.where == Where.ALTAR && it.tier <= 1 + deep }.shuffled(r) + u.filter { it.where == Where.ALTAR }.shuffled(r) + u.filter { it.tier <= 3 && it.where != Where.ALTAR }.shuffled(r)).distinct().take(3)
-        val o = ArrayList<Pair<String, (Game) -> Unit>>(); for (s in l) o += "${s.title}: ${s.spell} (${s.school.title})" to { z: Game -> z.dialog = null; z.arcana.learn(s) }
+        val o = ArrayList<Pair<String, (Game) -> Unit>>(); for (s in l) o += "${s.title} (${s.school.title}): ${s.spell}. ${s.desc}" to { z: Game -> z.dialog = null; z.arcana.learn(s) }
         val b = slots.filter { it >= 0 }.map { Sigil.all[it] }.filter { rank(it) < TOP }.sortedByDescending { rank(it) }.firstOrNull(); if (b != null) o += "None of them. Make ${b.title} stronger (rank ${rank(b)} to ${rank(b) + 1})" to { z: Game -> z.dialog = null; z.arcana.deepen(b, 1) }
         if (o.isEmpty()) { rune(); return }
-        g.dialog = Dialog(if (l.size > 1) "The altar shows you ${if (l.size == 3) "three" else "two"}" else "The altar", (if (l.isEmpty()) "It has nothing left to show you that you don't know." else "They hang over the stone, turning. You can only take one. The rest will turn up on some other altar.") + l.joinToString("") { "\n\n${it.title.uppercase()}  ·  ${it.school.title}\n${it.spell}. ${it.desc}" }, o, 0xFFD8B0FF, must = true)
+        g.dialog = Dialog(if (l.size > 1) "The altar shows you ${if (l.size == 3) "three" else "two"}" else "The altar", (if (l.isEmpty()) "It has nothing left to show you that you don't know." else "They hang over the stone, turning. You can only take one. The rest will turn up on some other altar.") + "\n\n(Your Spellbook shows every sigil there is, and where each one is waiting.)", o, 0xFFD8B0FF, must = true)
         if (r.nextFloat() < 0.35f) later += (clock + 0.5f) to { rune("There was something else, in a crack in the altar.") }
     }
     /** What a Mystic in one of your towns can show you today. */
