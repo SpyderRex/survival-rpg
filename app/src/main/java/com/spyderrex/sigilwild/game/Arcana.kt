@@ -176,7 +176,7 @@ class Arcana(private val g: Game) {
         for (m in g.mobs) { if (m.dead || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) continue; val dx = m.x - e[0]; val dy = m.y + m.height * 0.55f - e[1]; val dz = m.z - e[2]; val d = sqrt(dx * dx + dy * dy + dz * dz); if (d > range + m.halfW || d < 0.05f) continue
             // side to side it has to be about right; up and down, it's forgiven a good deal
             val flat = sqrt(dx * dx + dz * dz).coerceAtLeast(0.05f); var side = atan2(dz, dx) - atan2(g.camDir[2], g.camDir[0]); while (side > PI) side -= 2 * PI.toFloat(); while (side < -PI) side += 2 * PI.toFloat(); val up = atan2(dy, flat) - atan2(g.camDir[1], sqrt(g.camDir[0] * g.camDir[0] + g.camDir[2] * g.camDir[2]).coerceAtLeast(0.001f))
-            val s1 = max(0f, abs(side) - m.halfW / flat); val u1 = max(0f, abs(up) - m.height * 0.5f / d); val w = if (foe(m)) wide else 0.07f; if (s1 > w || u1 > (if (foe(m)) 0.62f else 0.08f)) continue; if (!clear(e[0], e[1], e[2], m)) continue; val s = s1 * 16f + u1 * 4f + d * 0.14f; if (s < bs) { bs = s; best = m } }
+            val s1 = max(0f, abs(side) - m.halfW / flat); val u1 = max(0f, abs(up) - m.height * 0.5f / d); val w = if (foe(m)) wide else 0.07f; if (s1 > w || u1 > (if (foe(m)) 0.62f else 0.08f)) continue; if (!clear(e[0], e[1], e[2], m)) continue; val s = s1 * 16f + u1 * 4f + d * 0.14f - if (m.id == last && System.nanoTime() - lastAt < 5_000_000_000L) 1.8f else 0f; if (s < bs) { bs = s; best = m } }
         return best
     }
     private fun nearest(x: Float, z: Float, range: Float, y: Float = p.y, not: Set<Int>? = null) = foes(x, z, range, y).filter { not == null || it.id !in not }.minByOrNull { g.dist2(it.x, it.z, x, z) }
@@ -210,7 +210,10 @@ class Arcana(private val g: Game) {
     private fun hexOf(m: Mob) = m.hex ?: Hex().also { m.hex = it }
     private fun bigOne(m: Mob) = m.type.boss || g.foes.moves(m)
     /** One spell, landing on one thing. */
+    private var last = -1; private var lastAt = 0L       // who you hit last: they move about now, and a second spell should find the same one
+    fun struck(m: Mob) { last = m.id; lastAt = System.nanoTime() }
     fun hurt(m: Mob, base: Float, c: Cast, school: School = c.s.school, status: Boolean = true, quiet: Boolean = false) {
+        struck(m)
         if (m.dead || m.hid || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) return; val h = hexOf(m); var d = base * (0.92f + r.nextFloat() * 0.16f)
         if (node(school, 0)) d *= 1.15f; val wk = Weak.mul(m.type, school.elem); d *= wk; d *= g.foes.soften(m, true); if (m.type == MobType.WARDEN && school != School.THREAD && school != School.STONE) d *= 0.8f
         if (h.frozen > 0f && node(School.FROST, 3)) d *= 1.5f; if (h.curse > 0f) d *= 1.2f; if (buffs[WILD] > 0f) d *= 1.25f

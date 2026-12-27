@@ -1353,6 +1353,7 @@ class Game(val homeSeed: Int) {
     /** One blow (or arrow, or bolt) landing on a creature. */
     fun strike(m: Mob, base: Float, src: Int, main: Boolean) {
         if (m.tame || m.hid) return      // never your own
+        arcana.struck(m)
         var dmg = base
         val skill = when { WClass.isBlade(src) -> Skill.BLADES; WClass.isHeavy(src) -> Skill.HEAVY; src == WClass.BOW || src == WClass.GUN -> Skill.ARCHERY; src == WClass.WAND || src < 0 -> Skill.SORCERY; else -> null }
         val lv = if (skill != null) skillLv(skill) else 0
