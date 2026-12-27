@@ -216,6 +216,8 @@ class Roads(private val g: Game) {
     }
     /** So many days of road-building at once. */
     fun dawn(days: Int = 1) { if (inline) overnight(days * 400) else owed = min(4000, owed + days * 400) }
+    /** The same, with nobody there to be in the way of. */
+    fun pass() { overnight(400) }
     /** Paces still to be laid of what was done while nobody was looking: a few at a time, so that morning doesn't arrive all at once. */
     private var owed = 0
     private fun overnight(n: Int) { var left = n; for (r in all) while (left > 0 && !r.done && g.dist2(r.x(r.laid).toFloat(), r.z(r.laid).toFloat(), g.player.x, g.player.z) > 70f * 70f) { pave(r, r.laid); r.laid++; left--; if (r.done) finished(r) } }

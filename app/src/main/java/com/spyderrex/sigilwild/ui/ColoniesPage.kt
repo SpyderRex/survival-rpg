@@ -59,6 +59,10 @@ internal fun ColoniesTab(vm: GameVM, g: Game) {
     }
     val inc = c.income(); if (inc.isNotEmpty()) Text("Every day, to the Yard:  " + inc.joinToString(", ") { "${it.second} ${I.name(it.first)}" } + ".", color = Leafy, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
     if (c.list.isNotEmpty()) { Heading("YOUR PEOPLE OUT THERE  ·  ${c.people()} ON ${c.list.size} ${if (c.list.size == 1) "WORLD" else "WORLDS"}"); for (q in c.list) ColonyCard(vm, g, q) }
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (c.going) "People and supplies go out from home by themselves, whenever a colony has room or is short of something." else "Nobody goes out, and nothing's sent, unless you say so.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp))
+        CardButton(if (c.going) "● By themselves" else "○ Only when I ask", if (c.going) Leafy else Dim) { vm.audio.click(); vm.post { it.colonies.going = !it.colonies.going; it.saveRequested = true } }
+    }
     if (g.riders.travelers.isNotEmpty()) { Heading("GONE HOME BY THEMSELVES"); for (t in g.riders.travelers) Text("${t.npc.first} ${g.riders.wayOf(t)}.", color = Bone, fontSize = 13.sp) }
     // ---- where next
     Heading("FOUND ANOTHER")

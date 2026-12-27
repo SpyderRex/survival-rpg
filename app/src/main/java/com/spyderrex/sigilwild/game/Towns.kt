@@ -165,8 +165,10 @@ class Towns(private val g: Game) {
         if (!g.worlds.away) freeStep()
     }
     /** Good news, when your hands are free to hear it. */
-    private fun calm(f: () -> Dialog?) { if (g.dialog == null && !g.tutor.on && !g.skim.onWay && g.love.date == null && g.planMode == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
-    fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && g.rnd.nextFloat() < 0.5f) rumor() }
+    private fun calm(f: () -> Dialog?) { if (g.meanwhile.hold > 0f) { g.meanwhile.hold -= 0.6f; return }; if (g.dialog == null && !g.tutor.on && !g.skim.onWay && g.love.date == null && g.planMode == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it; g.meanwhile.hold = 6f } }
+    fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && !g.meanwhile.on && g.rnd.nextFloat() < 0.5f) rumor() }
+    /** Everything that's owed to every town, at once. */
+    fun settleAll() { for (t in others) if (t.owed > 0) { val d = t.owed; t.owed = 0; live(t, d) } }
     private fun live(t: Town, days: Int) {
         val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }; if (t.last >= 0f) t.last = g.day + g.time
         for (b in r.built) t.built.merge(b, 1, Int::plus); t.came += r.came.map { it.name }
@@ -437,7 +439,7 @@ class Towns(private val g: Game) {
         Aim("Lines of Light", "Two towns joined by train: a Maglev Station in each, or an Undertrain Station in each.", 1, listOf(I.SILVER to 400, I.STEEL to 10), 100, Guide.Goal.Ask { q -> val p = if (Plan.MAGLEV.open(q)) Plan.MAGLEV else Plan.UNDERTRAIN; Guide.pair(q, p, { t -> (t?.buildings ?: q.buildings).any { it.plan == p && it.done } }) { t -> p.open(q, t?.level ?: Settlement.level(q)) } }) { q -> if (listOf(Plan.MAGLEV, Plan.UNDERTRAIN).any { p -> q.towns.others.count { t -> t.buildings.any { it.plan == p && it.done } } + (if (q.buildings.any { it.plan == p && it.done }) 1 else 0) >= 2 }) 1 else 0 },
         Aim("A Going Concern", "Five shops open for business, across all your towns.", 5, listOf(I.SILVER to 250, I.HONEYCAKE to 4), 60, Guide.Goal.Ask { q -> if (Settlement.level(q) < Plan.SHOP.minLevel) Guide.step(q, Guide.Goal.Settle(Plan.SHOP.minLevel)) else Guide.step(q, Guide.Goal.Build(Plan.SHOP)) }) { q -> (listOf<Town?>(null) + q.towns.others).sumOf { t -> q.biz.of(t).size } },
         Aim("One Realm", "Three free towns have asked to join you.", 3, listOf(I.ECHO to 4, I.AETHER to 8), 120, Guide.Goal.Neighbor) { it.stat("towns_joined") },
-        Aim("Under Other Skies", "A village of yours on another world.", 1, listOf(I.STAR_METAL to 10, I.STARGLASS to 6), 120, Guide.Goal.Text("Take a Hearthstone in your ship, place it on another world, and bring people to live there.")) { g -> g.worlds.notes.values.count { it.id != 0L && it.level >= 2 } },
+        Aim("Under Other Skies", "Five of your people living on another world, with a roof over them.", 1, listOf(I.STAR_METAL to 10, I.STARGLASS to 6), 120, Guide.Goal.Ask { q -> q.colonies.toward() }) { q -> q.colonies.settled() },
         Aim("Three Crowns", "Three Aether Cities.", 3, listOf(I.SILVER to 1500, I.ECHO to 8, I.STAR_METAL to 12), 250, Guide.Goal.Raise(5)) { it.towns.atLeast(5) },
         Aim("All Roads", "Two of your towns joined by a road. Your people lay it themselves, once two of your towns are villages or bigger.", 1, listOf(I.SILVER to 300, I.HONEYCAKE to 4), 80, Guide.Goal.Text("Your people lay roads between your towns by themselves: one town has to be a Town, and the other at least a Village. The Cities page shows how far along they are.")) { it.stat("roads_built") },
         Aim("Nobody Has to Dig", "Three mines, mills or quarries, worked by your own people.", 3, listOf(I.SILVER to 200, I.CHARGE to 12), 60, Guide.Goal.Text("Once your home is a village, your people look for what's in the ground and dig it up by themselves. The Works page in the Journal shows what they've found, and you can pay to have things started sooner.")) { it.stat("works_open") },
@@ -485,7 +487,7 @@ class Towns(private val g: Game) {
         val (_, a) = aim() ?: return "Realm: a feast when ${crown()} people live in your towns (${allPeople()} so far)"
         // what it asks for next, in the town that still needs it
         val say = if (a.goal is Guide.Goal.Road && yards() == 1) (if (!yard() || others.isEmpty()) null else others.firstOrNull { !it.yard })?.let { "${townNameNow()} has its Caravan Yard. Build the second one in ${it.name}, or another town of yours." } else null
-        return "Realm: ${a.title}. ${say ?: a.text} (${min(a.progress(g), a.target)}/${a.target})"
+        return "Realm: ${a.title}. ${say ?: if (a.title == "Under Other Skies") g.colonies.toward().text else a.text} (${min(a.progress(g), a.target)}/${a.target})"
     }
     private fun townNameNow() = g.townName()
     private var realmT = 0

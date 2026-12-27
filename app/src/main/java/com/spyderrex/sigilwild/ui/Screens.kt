@@ -185,7 +185,7 @@ fun App(vm: GameVM) {
             }
         }
         if (vm.loading) Box(Modifier.fillMaxSize().background(Color(0xDD000000)).blockTouches(), contentAlignment = Alignment.Center) {
-            Text("The Loom weaves a world...", color = Dim, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp)
+            Text(vm.catching.ifEmpty { "The Loom weaves a world..." }, color = Dim, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp)
         }
     }
 }
@@ -1548,7 +1548,7 @@ private fun BuildMenu(vm: GameVM) {
             Text("Choose a plan, then tap the ground (or aim): a green outline means it fits. Materials come from your pack, the Hearth stockpile and your chests in camp. Your people raise it block by block.", color = Dim, fontSize = 11.sp)
             Text("Looking for a chest, bed, workbench or other furniture? Those are made in Craft → Building. Tap here.", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp).clickable { vm.craftTab = 5; vm.craftSearch = ""; vm.openMenu(Menu.CRAFT) })
             LazyColumn(Modifier.fillMaxSize()) {
-                items(com.spyderrex.sigilwild.game.Plan.entries.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
+                items(com.spyderrex.sigilwild.game.Plan.entries.filter { p0 -> p0 != com.spyderrex.sigilwild.game.Plan.GATHERWORKS || g.worlds.away }.filter { bq.isEmpty() || it.title.lowercase().contains(bq) || it.desc.lowercase().contains(bq) }.sortedBy { if (it == vm.buildFocus) 0 else 1 }) { p ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val unlocked = p.open(g, lvl); val built = if (p.once) g.buildings.count { it.plan == p } else 0
                     val afford = g.canAfford(p.cost)
@@ -1634,7 +1634,12 @@ private fun SettingsMenu(vm: GameVM) {
                     Text("Difficulty (this world)", color = Bone)
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (d in 0..3) OutlinedButton(onClick = { vm.changeDifficulty(d) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (g.difficulty == d) Gold else Bone, fontSize = 10.sp) } }
                     Spacer(Modifier.height(4.dp)); Levels(g.difficulty)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("While the game is closed, life goes on", color = Bone)
+                    val away = g.meanwhile.pace.also { vm.tick }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (k in com.spyderrex.sigilwild.game.Meanwhile.ORDER) OutlinedButton(onClick = { vm.audio.click(); g.meanwhile.pace = k; g.saveRequested = true; vm.saveNow() }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(com.spyderrex.sigilwild.game.Meanwhile.NAMES[k], color = if (away == k) Gold else Bone, fontSize = 10.sp) } }
+                    Text(com.spyderrex.sigilwild.game.Meanwhile.SAYS[away] + (if (away == 3) "" else " Nothing bad ever happens in it: no raids, no hunger, nothing lost."), color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                    Spacer(Modifier.height(8.dp))
                 }
                 Text("Camera", color = Bone)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

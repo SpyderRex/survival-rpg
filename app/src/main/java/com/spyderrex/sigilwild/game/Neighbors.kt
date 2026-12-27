@@ -36,6 +36,7 @@ class Neighbors(private val g: Game) {
         if (!friendly(p) || g.raiding) { return }
         if (new) dawn(p); if (g.atCamp() && !g.underground) { visit(p); first(p) }
     }
+    fun pass() { last = g.day; val p = g.worlds.planet ?: return; if (g.hasHome && !Cosmos.isDeck(p.id) && friendly(p)) dawn(p) }
     private fun visitors() = g.mobs.filter { it.quarry == TAG && !it.dead }
     /** They wander over during the day, and home again at dusk. */
     private fun visit(p: Planet) {

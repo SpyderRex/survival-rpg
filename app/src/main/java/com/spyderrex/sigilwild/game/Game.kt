@@ -339,7 +339,7 @@ class Game(val homeSeed: Int) {
             explored.add(exploredKey(px + dx, py, pz + dz))
         }
     }
-    fun tip(key: String, text: String) { if (tipsOn && !tutor.on && tipsShown.add(key)) { if (fighting) say(text) else tipNow = text } }
+    fun tip(key: String, text: String) { if (meanwhile.on) return; if (tipsOn && !tutor.on && tipsShown.add(key)) { if (fighting) say(text) else tipNow = text } }
     /** Something's coming at you: this is no time for a card in the middle of the screen. */
     @Volatile var fighting = false; private set
     private var foughtT = 0f
@@ -422,6 +422,7 @@ class Game(val homeSeed: Int) {
 
     fun pop(x: Float, y: Float, z: Float, text: String, color: Int) { pops.add(Pop(x, y, z, text, color)); while (pops.size > 24) pops.removeAt(0) }
     fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f, loud: Float = 1f) {
+        if (meanwhile.on) return
         val d = sqrt(dist2(x, z, player.x, player.z))
         val v = (1f - d / 28f).coerceIn(0f, 1f) * loud
         // off to one side of you, it's in that ear
@@ -507,6 +508,10 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
+    /** What goes on while the game is shut. */
+    val meanwhile = Meanwhile(this)
+    /** Carts on the road between your towns. */
+    val envoys = Envoys(this)
     val falls = Falls(this); val hazards = Hazards(this); val nightfolk = Nightfolk(this); val guardians = Guardians(this); val nights = Nights(this); val trials = Trials(this)
     val rule get() = Difficulty.of(difficulty)
     val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val ships = Skyships(this); val neighbors = Neighbors(this); val townlife = Townlife(this); val biz = Business(this); val rail = Rail(this)
@@ -591,7 +596,7 @@ class Game(val homeSeed: Int) {
     private fun clock(): String { val h = (time * 24 + 6) % 24; return "%02d:%02d".format(h.toInt(), ((h - h.toInt()) * 60).toInt()) }
     fun remember(t: String, read: Boolean = false) { if (t.isBlank() || log.peekLast()?.text == t) return; log.addLast(Line(day, clock(), t, read)); if (++logN > 160) { log.pollFirst(); logN-- } }
     var hush = false
-    fun say(t: String) { if (hush && t.startsWith("+")) return; if (!t.startsWith("+")) remember(t)
+    fun say(t: String) { if (meanwhile.on) { meanwhile.hear(t); return }; if (hush && t.startsWith("+")) return; if (!t.startsWith("+")) remember(t)
          messages.add(Message(t, System.currentTimeMillis())); while (messages.size > 6) messages.removeAt(0) }
 
     val daylight: Float get() { val s = sin((time * 2 * PI).toFloat()); return ((s + 0.12f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } }
@@ -795,7 +800,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt); arcana.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); neighbors.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); envoys.step(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); neighbors.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt); falls.step(dt); nights.step(dt); trials.step(dt)
         worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1169,6 +1174,7 @@ class Game(val homeSeed: Int) {
     }
 
     fun gainXp(n1: Int) {
+        if (meanwhile.on) { meanwhile.learn(n1); return }
         val n0 = if (n1 > 0) (n1 * wits.lift * rule.xp + rnd.nextFloat() * 0.5f).toInt().coerceAtLeast(n1) else n1
         val n = if (buildings.any { it.plan == Plan.ACADEMY && it.done }) (n0 * 1.25f).toInt().coerceAtLeast(n0) else n0
         xp += n
@@ -1863,7 +1869,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("arcana", arcana::write, arcana::read), Triple("falls", falls::write, falls::read), Triple("trials", trials::write, trials::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("envoys", envoys::write, envoys::read), Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("arcana", arcana::write, arcana::read), Triple("falls", falls::write, falls::read), Triple("trials", trials::write, trials::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -2202,7 +2208,7 @@ class Game(val homeSeed: Int) {
             if (id == B.HEARTH && (hasHome && x == homeX && z == homeZ || towns.others.any { it.x == x && it.z == z })) continue
             out.add(Place(markName(id), markIcon(id), x + 0.5f, z + 0.5f, 0xFFE8D2A0, PlaceKind.STATION, k))
         }
-        camps.markers(out); falls.places(out); trials.places(out)
+        camps.markers(out); envoys.markers(out); falls.places(out); trials.places(out)
         if (events.known() && events.kind != Events.BOUNTY) out.add(Place(events.title(), "✉", events.x + 0.5f, events.z + 0.5f, 0xFFFFD070, PlaceKind.MARK, -1L))
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
         out.addAll(worlds.markers()); out.addAll(stars.markers())
@@ -3582,6 +3588,7 @@ class Game(val homeSeed: Int) {
         if (m.little != null) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z, 1.4f); kin.talk(m); return }
         love.kid(n)?.let { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z); love.kidTalk(m, it); return }
         if (camps.going(m)) { sound(Sfx.TALK, m.x, m.z); say("\"We'll see you there!\""); return }
+        if (m.quarry == Envoys.TAG) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z); envoys.talk(m, n); return }
         if (camps.child(n)) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z, 1.4f); camps.childTalk(n); return }
         n.talks++; tutor.talkedTo(m)
         sound(Sfx.TALK, m.x, m.z)
@@ -3868,6 +3875,10 @@ class Game(val homeSeed: Int) {
         }
     }
 
+    /** A morning that came and went while the game was shut: everything but the work of the town in hand, which is done several days at a time. */
+    internal fun overnight() {
+        towns.dawn(); army.dawn(); love.dawn(); biz.dawn(); realms.dawn(); if (!worlds.away) { works.pass(); roads.pass() }; if (hasHome) wild.dawn(); sea.port.dawn(1)
+    }
     /** Each dawn, your people leave their work in the stockpile. */
     private fun dailyWork() {
         towns.dawn(); army.dawn(); love.dawn(); biz.dawn(); wits.dawn(); realms.dawn()
@@ -3913,9 +3924,9 @@ class Game(val homeSeed: Int) {
     // ================================================================= building plans
     private fun workplace(n: Npc): Building? {
         val want = when (n.trade) {
-            Trade.FORAGER, Trade.HUNTER -> listOf(Plan.FARM)
+            Trade.FORAGER, Trade.HUNTER -> if (worlds.away) listOf(Plan.GATHERWORKS, Plan.FARM) else listOf(Plan.FARM)
             Trade.COOK -> listOf(Plan.TAVERN, Plan.FARM)
-            Trade.SMITH, Trade.MASON -> listOf(Plan.WORKSHOP)
+            Trade.SMITH, Trade.MASON -> if (worlds.away) listOf(Plan.WORKSHOP, Plan.GATHERWORKS) else listOf(Plan.WORKSHOP)
             Trade.MYSTIC -> listOf(Plan.SHRINE)
             Trade.GUARD -> listOf(Plan.WATCHTOWER, Plan.WALL)
         }
@@ -4034,6 +4045,8 @@ class Game(val homeSeed: Int) {
         if (n(Plan.SHRINE) > 0) st.add(I.GLIMMER, 1)
         repeat(n(Plan.GLASSHOUSE)) { st.add(I.WHEAT, 22); st.add(I.DUSKBERRY, 8); st.add(B.FLOWER_RED, 2) }
         repeat(n(Plan.REACTOR)) { st.add(I.AETHER, 3); st.add(I.BRASS_INGOT, 2) }
+        // whatever's native to this world, and to no other: some by hand from the first day, and a good deal more once there's a drill
+        worlds.planet?.let { p -> if (!towns.stranger && !com.spyderrex.sigilwild.engine.Cosmos.isDeck(p.id)) for ((id, k) in frontier.lodeOf(p.kind)) st.add(id, k + k * 2 * n(Plan.GATHERWORKS)) }
         if (lvl >= 1) for ((id, k) in towns.style.gives) st.add(id, k + k * (lvl - 1) / 3)
         // markets bring in silver every day, and a clocktower keeps the traders coming; so do wagons from your other towns
         val clock = if (n(Plan.CLOCKTOWER) > 0) 2 else 1; val markets = n(Plan.MARKET); var s = if (markets > 0) (pop() * 2 + markets * 8) * clock else 0

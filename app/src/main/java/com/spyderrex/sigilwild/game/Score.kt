@@ -369,7 +369,7 @@ class Score(private val g: Game) {
     private class Soon(var t: Float, val id: Int, val pitch: Float, val vol: Float)
     private val soon = ArrayList<Soon>()
     /** Something to be heard in a moment. */
-    fun later(t: Float, id: Int, pitch: Float = 1f, vol: Float = 0.8f) { if (soon.size < 24) soon += Soon(t, id, pitch, vol) }
+    fun later(t: Float, id: Int, pitch: Float = 1f, vol: Float = 0.8f) { if (soon.size < 24 && !g.meanwhile.on) soon += Soon(t, id, pitch, vol) }
 
     /** A town with a Shrine or a Town Hall rings its bell at dawn and at noon. */
     private fun bells(dt: Float) {

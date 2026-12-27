@@ -76,6 +76,7 @@ class Trials(private val g: Game) {
     private val r get() = g.rnd
     private val p get() = g.player
     val open get() = kind != NONE
+    fun holdOff(n: Int) { if (open) day += n }
     fun best() = g.stat("trial_best")
 
     private fun about(k: Int) = when (k) {

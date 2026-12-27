@@ -107,6 +107,8 @@ class Folk(private val g: Game) {
         if (n(Plan.PASTURE) < 1 && pop >= 3) want += Plan.PASTURE
         if (n(Plan.LAMP) < 2) want += Plan.LAMP
         if (n(Plan.CARAVAN) < 1 && pop >= 3 && g.towns.count >= 2 && !g.towns.stranger) want += Plan.CARAVAN
+        // what this world has that no other has
+        if (g.worlds.away && !g.towns.stranger && lvl >= 1 && n(Plan.GATHERWORKS) < 1 + lvl / 2) want += Plan.GATHERWORKS
         if (n(Plan.WORKSHOP) < 1) want += Plan.WORKSHOP; if (n(Plan.STOREHOUSE) < 1) want += Plan.STOREHOUSE
         if (n(Plan.WATCHTOWER) < (if (lvl >= 3) 3 else 1)) want += Plan.WATCHTOWER; if (n(Plan.TAVERN) < 1) want += Plan.TAVERN
         if (n(Plan.ARMORY) < 1 && pop >= 6) want += Plan.ARMORY
@@ -246,7 +248,8 @@ class Folk(private val g: Game) {
                 val free = g.housing() - g.pop(); val lvl = Settlement.level(g)
                 repeat(min(free, if (lvl >= 5) 2 else 1)) { if (due > 0 || g.rnd.nextFloat() < (if (lvl >= 1) 0.55f else 0.25f) * thin(g.pop()) && g.npcs.isNotEmpty()) { if (due > 0) due--; val n = newcomer(); g.npcs.add(n); came += n; g.bump("recruit") } }
             }
-            if (on && built.size < 14 && focus != STORES) { effort = min(store(), effort + workers() * PER_DAY * eager() * g.neighbors.help); var guard = 0
+            // a great city takes its time when nobody's there to see it: there has to be something left to do together
+            if (on && built.size < 14 && focus != STORES) { effort = min(store(), effort + workers() * PER_DAY * eager() * g.neighbors.help * (if (g.meanwhile.on && Settlement.level(g) >= 4) 0.4f else 1f)); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
             if (!asleep) g.roads.grow()
         }

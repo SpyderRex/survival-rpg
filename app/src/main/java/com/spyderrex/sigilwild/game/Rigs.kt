@@ -1,5 +1,6 @@
 package com.spyderrex.sigilwild.game
 
+import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.game.Models.begin
 import com.spyderrex.sigilwild.game.Models.box
 import com.spyderrex.sigilwild.game.Models.fly
@@ -30,7 +31,9 @@ object Rigs {
     private fun flame(x: Float, y: Float, z: Float, t: Float, s: Float, blue: Boolean = false) = lit { begin(x, y, z, t * 2f, 1f, 0f, 0f, s); val f = sin(t * 13f) * 0.1f; box(0f, 0.25f, 0f, 0.26f, 0.3f + f, 0.26f, 0f, if (blue) 0x4A8AFFL else 0xFF7A20L, 1f); box(0.05f, 0.55f + f, 0f, 0.17f, 0.34f, 0.17f, 0.2f, if (blue) 0x8AC8FFL else 0xFFB040L, 1f); box(0f, 0.95f + f, 0.03f, 0.08f, 0.26f, 0.08f, -0.2f, if (blue) 0xE0F4FFL else 0xFFE890L, 1f) }
 
     fun draw(g: Game, camX: Float, camZ: Float, far: Float) {
-        if (g.worlds.away || g.deep.active || g.underground || g.space.active) return; val w = g.works; val t = now(); shine = 0.3f + 0.78f * g.daylight; val lim = (far + 22f) * (far + 22f)
+        if (g.deep.active || g.underground || g.space.active) return; val w = g.works; val t = now(); shine = 0.3f + 0.78f * g.daylight; val lim = (far + 22f) * (far + 22f)
+        for (e in g.envoys.all) g.envoys.cart(e)?.let { c -> if (g.dist2(c[0], c[2], camX, camZ) < lim) handcart(c, t, if (e.state == 2) e.got else emptyList()) }
+        if (g.worlds.away) { for (l in listOf(g.buildings) + g.towns.others.map { it.buildings }) for (b in l) if (b.plan == Plan.GATHERWORKS && b.done && g.dist2(b.cx, b.cz, camX, camZ) < lim) drill(g, b, t); return }
         for (d in w.digs) { if (g.dist2(d.cx, d.cz, camX, camZ) > lim) continue; if (d.laid <= 0) { if (d.stage == 0) sign(g, d, t); continue }; rig(g, d, t) }
         for (d in w.dams) if (d.laid && g.dist2(d.cx, d.cz, camX, camZ) < lim) dam(d, t)
         fun town(l: List<Building>) { for (b in l) if (b.done && b.plan.ordinal > Plan.SHIELDSPIRE.ordinal && g.dist2(b.cx, b.cz, camX, camZ) < lim) works(g, b, t) }
@@ -180,6 +183,23 @@ object Rigs {
             for (k in 0 until min(4, 1 + d.stage)) { val u = (t * 3.4f + k * 71f) % (m * 2f); val back = u > m; val s = (if (back) m * 2f - u else u) + 2f; val i = s.toInt().coerceIn(2, r.laid - 3); if (g.dist2(r.x(i).toFloat(), r.z(i).toFloat(), camX, camZ) > far * far) continue; val e = if (back) -1f else 1f; val yaw = atan2((r.z(i + 2) - r.z(i - 2)) * e, (r.x(i + 2) - r.x(i - 2)) * e); val f = s - i; val x = r.x(i) + (r.x(i + 1) - r.x(i)) * f + 0.5f - sin(yaw) * 0.55f; val z = r.z(i) + (r.z(i + 1) - r.z(i)) * f + 0.5f + cos(yaw) * 0.55f; if (g.dist2(x, z, g.player.x, g.player.z) < 5f) continue; val h = (r.h(i - 1) + r.h(i) + r.h(i + 1)) / 3f + 1f; truck(x, h, z, yaw, t, d, back, d.stage) }
             if (d.stage >= 2) { var px = 0f; var py = 0f; var pz = 0f; var had = false; var i = 12; while (i < r.laid - 3) { val dx = (r.x(i + 2) - r.x(i - 2)).toFloat(); val dz = (r.z(i + 2) - r.z(i - 2)).toFloat(); val l = max(0.1f, sqrt(dx * dx + dz * dz)); val x = r.x(i) + 0.5f + dz / l * 3.6f; val z = r.z(i) + 0.5f - dx / l * 3.6f; val near = g.dist2(x, z, camX, camZ) < (far + 10f) * (far + 10f); val y = r.h(i) + 1f
                 if (near) { at(x, y, z, atan2(dz, dx)); box(0f, 2.6f, 0f, 0.09f, 3.4f, 0.09f, 0f, 0x5A4430L); box(0f, 5.6f, 0f, 0.06f, 0.06f, 0.95f, 0f, 0x5A4430L); for (q in intArrayOf(-1, 1)) box(0f, 5.76f, 0.8f * q, 0.06f, 0.12f, 0.06f, 0f, 0x9AD8D0L); if (had) beam(px, py + 5.75f, pz, x, y + 5.75f, z, 0.025f, 0x202020L) }; had = near; px = x; py = y; pz = z; i += 22 } } }
+    }
+    private val hues = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    /** Roughly the color of something, for a heap of it seen from the other side of the road. */
+    private fun tint(id: Int): Long = hues.getOrPut(id) { when (id) { B.PLANKS -> 0xB08850L; B.LOG -> 0x7A5230L; B.COBBLE, B.STONE_BRICK -> 0x8C8A86L; B.GLASS, B.SKYGLASS -> 0xA8D8E8L; B.ROOF_TILES -> 0xA04A3AL; I.BREAD -> 0xC08840L; I.IRON, I.STEEL -> 0xA8B0BCL; I.COAL -> 0x2A2A30L; I.CLOTH -> 0xD8D0C0L; I.BRASS_INGOT -> BRASS; I.AETHER -> GLOW; I.STAR_METAL -> 0x7A8AE0L; I.STARFUEL -> 0xFFB050L; I.GLIMMER, B.CRYSTAL -> 0xC8A8FFL; B.MUSHROOM -> 0xC04A6AL; I.COOKED_FISH -> 0x8AB0C8L; I.GAS -> 0xC8E8A0L; B.MARBLE -> 0xE8E8ECL; I.CIRCUIT -> 0x4AC87AL; else -> 0xB8A888L } }
+    /** Two wheels, two handles, and whatever they were given. */
+    private fun handcart(c: FloatArray, t: Float, load: List<Pair<Int, Int>>) {
+        at(c[0], c[1], c[2], c[3]); box(-0.15f, 0.66f, 0f, 0.82f, 0.06f, 0.5f, 0f, WOOD); for (q in intArrayOf(-1, 1)) { box(-0.15f, 0.86f, 0.48f * q, 0.82f, 0.18f, 0.05f, 0f, 0x9C7446L); box(1.05f, 0.76f, 0.3f * q, 0.5f, 0.04f, 0.04f, 0f, 0x6A4A28L); for (k in 0..3) box(-0.2f, 0.45f, 0.58f * q, 0.44f, 0.05f, 0.05f, t * 2.6f * (if (load.isEmpty()) 1f else 0.8f) + k * 0.785f, 0x5A4028L); for (k in 0..7) { val a = t * 2.6f + k * 0.785f; box(-0.2f + cos(a) * 0.42f, 0.45f + sin(a) * 0.42f, 0.58f * q, 0.05f, 0.17f, 0.05f, a, 0x3A2A1AL) } }
+        box(-0.95f, 0.86f, 0f, 0.05f, 0.18f, 0.5f, 0f, 0x9C7446L)
+        for ((k, g) in load.take(4).withIndex()) { val x = -0.62f + (k % 2) * 0.72f; val z = if (k < 2) -0.22f else 0.22f; val h = 0.16f + min(0.3f, g.second * 0.004f); box(x, 0.74f + h, z, 0.3f, h, 0.19f, 0f, tint(g.first)) }
+        if (load.isEmpty()) box(-0.5f, 0.8f, 0.1f, 0.2f, 0.09f, 0.16f, 0f, 0xB8A070L)
+    }
+    /** The drill of a Gathering Works, going down for whatever this world is made of. */
+    private fun drill(g: Game, b: Building, t: Float) {
+        val (rx, rz) = turn(4.5f, 3.5f, b); val x = b.x + rx; val z = b.z + rz; val y = b.y.toFloat(); val bob = sin(t * 1.3f) * 0.35f
+        for (k in 0 until 5) { val q = 0.62f - k * 0.1f; at(x, y - 0.4f - k * 0.34f + bob, z, t * 5f + k * 0.7f); box(0f, 0f, 0f, q, 0.12f, q * 0.35f, 0f, if (k % 2 == 0) STEEL else BRASS) }
+        lit { for (k in 0 until 6) { val u = (t * 0.7f + k / 6f) % 1f; val a = k * 2.1f + t * 0.4f; at(x + cos(a) * (0.5f + u * 1.4f), y - 0.6f + u * 1.9f - u * u * 1.5f, z + sin(a) * (0.5f + u * 1.4f), a); val s = 0.1f * (1f - u * 0.6f); box(0f, 0f, 0f, s, s, s, 0f, tint(g.frontier.lodeOf(g.worlds.planet?.kind ?: return)[0].first), 0.8f) } }
+        val (cx, cz) = turn(4.5f, 7f, b); val u = (t * 0.5f) % 1f; at(b.x + cx, y + 2.2f - u * 0.5f, b.z + cz + (u - 0.5f) * 1.2f, 0f); box(0f, 0f, 0f, 0.16f, 0.14f, 0.16f, 0f, tint(g.frontier.lodeOf(g.worlds.planet?.kind ?: return)[0].first), 0.3f)
     }
     private fun truck(x: Float, y: Float, z: Float, yaw: Float, t: Float, d: Dig, full: Boolean, s: Int) {
         at(x, y, z, yaw); if (s < 2) { box(-0.2f, 0.75f, 0f, 0.8f, 0.3f, 0.5f, 0f, WOOD); if (full) box(-0.2f, 1.1f, 0f, 0.68f, 0.16f, 0.4f, 0f, d.ore.color); for (q in intArrayOf(-1, 1)) for (p in intArrayOf(-1, 1)) box(-0.2f + 0.5f * p, 0.38f, 0.56f * q, 0.32f, 0.32f, 0.05f, t * 3f, DARK); return }

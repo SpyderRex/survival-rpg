@@ -117,18 +117,21 @@ class StarWar(private val g: Game) {
             val d = Dialog("The Severance", "It arrives without any hurry at all.\n\nIt's as long as a town. It hangs in the evening sky a hand's width from the big sun, and it has turned its front toward you, and every black ship that got away from every world you've freed is going home to it like bees.\n\nThe radio clears its throat. It's the Grumm.\n\n\"We are coming,\" they say. \"All of us. Everyone. Do not start without us.\"\n\n(The Shear's flagship is waiting near home. Lift off when you're ready. Put out its shield lamps first.)", listOf(ok), 0xFFFF8A9A); if (g.worlds.away || g.space.active) g.dialog = d else letters += d }
     }
     private var today = -1
+    fun pass() { today = g.day; dawn() }
+    fun holdOff(n: Int) { landing = landing?.let { Landing(it.name, it.key, it.day + n, it.n) }; quarrel = quarrel?.let { q -> Quarrel(q.a, q.b, q.day + n).also { it.side = q.side } }; for (k in listOf("sw_next", "sw_words")) if (g.stat(k) > 0) g.bump(k, n) }
     private fun dawn() {
         val lvl = g.stat("town_level"); val home = !g.worlds.away && g.hasHome
         g.stats["hangars"] = if (home) all().count { it.plan == Plan.HANGAR && it.done } else g.stat("hangars")
         if (home && all().any { it.plan == Plan.STARGATE && it.done }) opened()
-        if (stage == 0) { if (home && lvl >= 3 && g.voyage.stage >= 3 && g.stat("launches") > 0) begin(); return }
+        val still = g.meanwhile.on
+        if (stage == 0) { if (still) return; if (home && lvl >= 3 && g.voyage.stage >= 3 && g.stat("launches") > 0) begin(); return }
         // another world goes quiet
-        if (stage == 1 && g.day % 3 == 0) fronts.firstOrNull { state(it) == 0 }?.let { f -> set(f, 1); g.kin.tell("${name(f)} has gone quiet."); val d = Dialog("${name(f)} has gone quiet", "${f.quiet}\n\n(The Shear holds ${name(f)}: a fleet above it, and a spire below.)", listOf(ok), 0xFFFF8A9A); if (home) letters += d else g.say("${name(f)} has gone quiet."); g.space.refresh() }
+        if (stage == 1 && !still && g.day % 3 == 0) fronts.firstOrNull { state(it) == 0 }?.let { f -> set(f, 1); g.kin.tell("${name(f)} has gone quiet."); val d = Dialog("${name(f)} has gone quiet", "${f.quiet}\n\n(The Shear holds ${name(f)}: a fleet above it, and a spire below.)", listOf(ok), 0xFFFF8A9A); if (home) letters += d else g.say("${name(f)} has gone quiet."); g.space.refresh() }
         if (!home) return
         // what the free worlds send
         if (gated) { val n = free + g.worlds.notes.values.count { it.id != 0L && it.level >= 0 && frontAt(it.id)?.let { f -> state(f) == 3 } != true }; if (n > 0) { g.stockpile.add(I.SILVER, 30 * n); g.stockpile.add(if (g.day % 2 == 0) I.STAR_METAL else I.STARGLASS, max(1, n / 2)) } }
         // and what the Shear sends
-        val peril = g.realms.peril && g.difficulty > 0
+        val peril = g.realms.peril && g.difficulty > 0 && !still
         if (peril && landing == null && g.realms.coming == null && lvl >= 4 && g.day >= g.stat("sw_next") && (stage < 3 || r.nextFloat() < 0.4f)) {
             g.stats["sw_next"] = g.day + (if (stage == 3) 12 else 7); val t = (g.towns.others.map { it.name to it.key } + (g.townName() to 0L)).random(r); val n = 9 + free * 2 + lvl; landing = Landing(t.first, t.second, g.day, n)
             letters += Dialog("Lights over ${t.first}", "They were there at breakfast, high up: a row of red ones, and they aren't blinking.\n\n\"Barges,\" says the woman from the Observatory, who hasn't been to bed. \"$n troopers, I make it. They'll be down by dusk.\"\n\n(Be in ${t.first} at dusk, and fight beside its people. Or lift off, and stop them before they land. If you do neither, the town will hold them or it won't: Lamp Cannons help.)", listOf("We'll be ready" to { z: Game -> z.dialog = null }, "Call the banners" to { z: Game -> z.dialog = null; z.realms.call() }), 0xFFFF8A9A); g.kin.tell("The Shear is coming down on ${t.first}."); g.say("The Shear is coming down on ${t.first} at dusk: $n troopers."); g.space.refresh() }

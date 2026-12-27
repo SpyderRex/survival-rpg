@@ -106,7 +106,7 @@ class Works(private val g: Game) {
         if (n <= 0) return; for (i in 0 until yard.size) if (yard.ids[i] == id && yard.counts[i] > 0) { yard.counts[i] += n; return }
         for (i in 0 until yard.size) if (yard.counts[i] <= 0) { yard.ids[i] = id; yard.counts[i] = n; yard.meta[i] = 0; yard.wear[i] = 0; return }
     }
-    private fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
+    internal fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
     /** Can you get at it from where you are? */
     val open get() = (here && g.atCamp() || g.frontier.stores) && (0 until yard.size).any { yard.counts[it] > 0 }
     fun fetch(id: Int) {
@@ -263,6 +263,9 @@ class Works(private val g: Game) {
     fun clearOf(x: Int, z: Int): Boolean { for (d in digs) if (d.stage > 0 && d.ore != Ore.RIVER) { val q = d.ore.reach(d.stage); val dx = d.x - x; val dz = d.z - z; if (dx * dx + dz * dz < q * q) return true }; return flooded(x, z) }
 
     // ------------------------------------------------------------------ a morning's work
+    /** A day that went by while the game was shut: the digging and the building, and none of the quarrels. */
+    fun pass() { if (!g.hasHome && g.towns.others.isEmpty()) return; count(true); produce(); if (here) { prospect(); grow(1f) } }
+    fun holdOff(n: Int) { raid = raid?.let { Raid(it.dig, it.realm, it.n, it.day + n) }; quiet += n }
     fun dawn(days: Int = 1) {
         if (!g.hasHome && g.towns.others.isEmpty()) return
         val k = min(days, 40)

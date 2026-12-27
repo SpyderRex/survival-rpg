@@ -175,6 +175,8 @@ class Skyships(private val g: Game) {
         g.dialog = Dialog("Out of the Yard", "Everything your mines, mills and ships have brought in. Whatever you choose goes to ${townOn(w)}.", o, 0xFFE0B060)
     }
     fun ask(w: Long, goods: List<Pair<Int, Int>>, yard: Boolean) { g.dialog = null; asks += Ask(w, goods); g.bump("asks"); g.sound(Sfx.COINS); val s = dispatch(); g.say(if (s != null) "${cap(s.name)} has your list, and is loading. ${townOn(w)} will have it ${inTime(s.until - now)}." else "Your list has gone up on the board at home. The next ship out will take it."); g.saveRequested = true }
+    /** A crate that nobody had to ask for. False if there's one on its way there already. */
+    fun supply(w: Long, goods: List<Pair<Int, Int>>): Boolean { if (all.any { it.kind == ShipKind.HAULER && it.state in 1..2 && it.to == w } || asks.any { it.world == w }) return false; val q = all.firstOrNull { it.kind == ShipKind.HAULER && it.state == 0 && it.world == 0L && !it.hired } ?: lend(ShipKind.HAULER, 0L); q.goods = goods; depart(q, w, leg(0L, w)); return true }
     /** Finds a ship for whatever's been asked for, and borrows one if there isn't one. */
     private fun dispatch(): Skyship? {
         val a = asks.firstOrNull() ?: return null; val q = all.firstOrNull { it.kind == ShipKind.HAULER && it.state == 0 && it.world == 0L && !it.hired } ?: lend(ShipKind.HAULER, 0L)
@@ -202,7 +204,7 @@ class Skyships(private val g: Game) {
             q.goods = load(q, to); q.to = to; q.state = 1; q.since = t; q.until = t + leg(q.world, to) }
         1 -> { q.state = 2; q.since = t; q.until = t + 0.08f; g.stats["fed_${q.to}"] = g.day; g.bump("supply_runs"); val c = g.colonies.at(q.to); deliver(q, q.to, q.goods)
             if (c != null) { c.heart = min(100f, c.heart + 3f); c.grown += 0.4f; val p = Cosmos.planet(g.homeSeed, q.to); if (p?.soc != null && !g.peoples.shut(p) && q.trips % 3 == 0) g.peoples.feel(p, 1) }
-            q.goods = back(q.to); if (!q.hired && !q.late && g.difficulty > 0 && q.trips > 2 && letters.isEmpty() && t > now - 0.3f && g.day >= g.stat("ship_quiet") && r.nextFloat() < 0.05f) overdue(q) }
+            q.goods = back(q.to); if (!g.meanwhile.on && !q.hired && !q.late && g.difficulty > 0 && q.trips > 2 && letters.isEmpty() && t > now - 0.3f && g.day >= g.stat("ship_quiet") && r.nextFloat() < 0.05f) overdue(q) }
         2 -> { q.state = 3; q.since = t; q.until = t + leg(q.to, q.world) }
         else -> { deliver(q, q.world, q.goods); home(q, t, 0.22f) }
     } }
@@ -410,6 +412,11 @@ class Skyships(private val g: Game) {
         for (q in all) if (now >= q.until) advance(q)
         if (asks.isNotEmpty() && all.none { it.kind == ShipKind.HAULER && it.state == 0 && it.world == 0L && !it.hired && it.until < now + 0.02f }) dispatch()
         unpack()
+    }
+    /** A quarter of a day, while the game was shut. */
+    fun pass(morning: Boolean) {
+        if (!open) return; if (morning) { last = g.day; if (!g.space.active && !g.deep.active) look(); dawn() }
+        for (s in slips) if (s.order >= 0 && now >= s.ready) launch(s, ShipKind.entries[s.order]); for (q in all) if (now >= q.until) advance(q); if (asks.isNotEmpty()) dispatch()
     }
     private fun dawn() { if (!able || all.size >= 48) return; for (s in slips) { val n = at(s).size; if (s.order >= 0 || s.pads.isEmpty() || n >= cap(s) || all.count { !it.hired } >= 32) continue; s.work += 1f + (s.level - 4) * 0.2f; if (s.work >= LAID + n * 1.5f) launch(s, fancies(s)) } }
     /** One line about what's next. */
