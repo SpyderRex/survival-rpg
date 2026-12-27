@@ -13,7 +13,7 @@ sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
 sc ng_set 6; sc ng_bare_1 1; sc ng_look_62_60_-12 5; shot 01night; sc ng_look_44_190_4 4; shot 02evening; sc ng_haz 1.2; shot 03haz; sc ng_fight_82 5; shot 04gallow; sc ng_fight_83 5; shot 05winter; sc ng_fight_81 7; shot 06sandmaw; sc ng_fight_80_night 4; shot 07hunts; sc ng_fight_66_night 4; shot 08troll
 sc ng_deep_20 12; shot 09deep; sc ng_hall 5; shot 10hall; sc ng_deep_25 10; sc ng_hall 5; shot 11self; sc ng_deep_12 9; shot 12deep; sc ng_up 8; mem fight
-sc sea_set 14; sc sea_sub_bell 9; sc sea_stop 2; shot 13sub; sc sea_sub_deep 9; sc sea_stop 2; shot 14subdeep; sc sea_ship_2 8; shot 15ship
+sc sea_set 14; sc sea_ship_2 8; shot 12ship; sc sea_sub_bell 9; sc sea_stop 2; shot 13sub; sc sea_sub_deep 9; sc sea_stop 2; shot 14subdeep
 sc sea_go_FUNGAL 18; shot 16fungal; sc sea_go_EMBER 18; shot 17ember; sc sh_set 16; sc sh_space 9; shot 18space; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
