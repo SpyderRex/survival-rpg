@@ -22,6 +22,10 @@ class Chunk(val cx: Int, val cz: Int) {
     @Volatile var meshing = false
     /** Bumped when light from a neighbor may have changed. */
     @Volatile var lightDirty = 0
+    /** When a quiet change here is due to be drawn (nanoseconds), or never. */
+    @Volatile var due = Long.MAX_VALUE
+    /** Which version of it is on the map. */
+    @Volatile var mapped = -1
 
     fun get(x: Int, y: Int, z: Int): Int = if (y < 0 || y >= H) (if (y < 0) B.BEDROCK else B.AIR) else blocks[idx(x, y, z)].toInt() and 255
 

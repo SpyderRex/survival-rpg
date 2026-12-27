@@ -176,6 +176,7 @@ fun App(vm: GameVM) {
         vm.board?.let { PuzzleOverlay(vm, it) }
         vm.dialog?.let { DialogOverlay(vm, it) }
         vm.reading?.let { ReadingOverlay(vm, it) }
+        TutorLayer(vm)
         vm.crashReport?.let { CrashCard(vm, it) }
         vm.toast?.let { msg ->
             LaunchedEffect(msg) { delay(2500); vm.toast = null }
@@ -276,8 +277,8 @@ private fun PlayLayer(vm: GameVM) {
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Cover("bars") { Bars(vm, hud, Modifier) }; Cover("chip") { QuestChip(vm, hud) } }
-            Cover("tracker") { Column { QuestTracker(vm, hud) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Cover("bars") { Bars(vm, hud, Modifier) }; if (!g.tutor.on || g.tutor.card == null) Cover("chip") { QuestChip(vm, hud) } }
+            if (!g.tutor.on || g.tutor.card == null) Cover("tracker") { Column { QuestTracker(vm, hud) } }
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
         vm.unfolded?.let { Unfolded(vm, hud, it, Modifier.align(Alignment.TopStart).zIndex(5f).statusBarsPadding()) }
@@ -305,7 +306,7 @@ private fun PlayLayer(vm: GameVM) {
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = if (vm.quickOpen) 92.dp else 62.dp))
         hud.sea?.let { SeaGauge(it, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (hud.areaText != null || hud.bossName != null) 84.dp else 34.dp)) }
-        if (!hud.riding) Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp))
+        if (!hud.riding) Stick(g, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 26.dp, bottom = 22.dp).size(150.dp).mark("stick"))
         if (hud.planTitle == null && !hud.riding && (hud.sea == null || hud.sea.kind == 0)) QuickAccess(vm, g, hud, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 192.dp, bottom = 6.dp))
         hud.planTitle?.let { pt -> PlanBar(vm, hud, pt, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 10.dp)) }
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (hud.bossName != null) 58.dp else 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -480,7 +481,7 @@ private fun TopButtons(vm: GameVM, h: Hud, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((label, m) in listOf("Pack" to Menu.PACK, "Craft" to Menu.CRAFT, "Build" to Menu.BUILD, "Hero" to Menu.HERO, "Spells" to Menu.SPELLS, "Quests" to Menu.JOURNAL, "☰" to Menu.SETTINGS)) {
             Box {
-                Text(label, color = Bone, fontSize = 12.sp, modifier = Modifier.background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); if (m == Menu.CRAFT) vm.craftStation = -1; vm.openMenu(m) }.padding(horizontal = 8.dp, vertical = 7.dp))
+                Text(label, color = Bone, fontSize = 12.sp, modifier = Modifier.mark(when (m) { Menu.PACK -> "pack"; Menu.CRAFT -> "craft"; Menu.BUILD -> "build"; Menu.HERO -> "hero"; Menu.SPELLS -> "spells"; Menu.JOURNAL -> "quests"; else -> "menu" }).background(Glass, RoundedCornerShape(8.dp)).border(1.dp, Color(0x44E8C46A), RoundedCornerShape(8.dp)).clickable { vm.audio.click(); if (m == Menu.CRAFT) vm.craftStation = -1; vm.openMenu(m) }.padding(horizontal = 8.dp, vertical = 7.dp))
                 if (m == Menu.HERO && h.skillUps > vm.seenSkillUps) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(10.dp).background(Gold, CircleShape))
             }
         }
@@ -662,10 +663,10 @@ internal fun HoldButton(label: String, size: Int, color: Color, modifier: Modifi
 private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     // everything fans out around Strike, within a thumb's reach. dx, dy: center, measured from the bottom right corner
     Box(modifier.size(250.dp, 206.dp)) {
-        @Composable fun at(dx: Int, dy: Int, size: Int, content: @Composable () -> Unit) = Box(Modifier.align(Alignment.BottomEnd).offset(x = -(dx - size / 2).dp, y = -(dy - size / 2).dp).size(size.dp)) { content() }
-        at(44, 44, 88) { HoldButton(h.attackLabel, 88, Color(0xFF8A3A2A), onDown = { g.input.attack = true }, onUp = { g.input.attack = false }) }
+        @Composable fun at(dx: Int, dy: Int, size: Int, key: String = "", content: @Composable () -> Unit) = Box(Modifier.align(Alignment.BottomEnd).offset(x = -(dx - size / 2).dp, y = -(dy - size / 2).dp).size(size.dp).mark(key)) { content() }
+        at(44, 44, 88, "strike") { HoldButton(h.attackLabel, 88, Color(0xFF8A3A2A), onDown = { g.input.attack = true }, onUp = { g.input.attack = false }) }
         // the world's button: talk, open, climb, board. It never touches what you carry, and it's quiet when there's nothing there
-        at(120, 104, 64) {
+        at(120, 104, 64, "use") {
             val use = h.useLabel
             if (use != null) HoldButton(use, 64, Color(0xFF4A8A3A), onDown = { g.input.taps.add("use") })
             else Box(Modifier.fillMaxSize().border(1.dp, Color(0x22FFFFFF), CircleShape).pointerInput(Unit) { detectTapGestures { } })      // a late tap lands here, not on the world behind it
@@ -689,11 +690,11 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             h.autopilot?.let { ap -> Box(Modifier.align(Alignment.TopEnd).padding(top = 20.dp)) { CardButton(ap, if (ap.startsWith("Flying")) Color(0xFF7AE07A) else Gold) { vm.audio.click(); vm.post { it.craft.auto = !it.craft.auto; it.craft.landing = false } } } }
             return@Box
         }
-        at(138, 34, 64) { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
+        at(138, 34, 64, "jump") { HoldButton("Jump", 64, Color(0xFF3A5A7A), onDown = { g.input.jump = true }, onUp = { g.input.jump = false }) }
         if (sea != null) at(188, 92, 58) { HoldButton("Dive", 58, Color(0xFF1E4A7A), onDown = { g.input.sink = true }, onUp = { g.input.sink = false }) }
-        else at(188, 92, 54) { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
+        else at(188, 92, 54, "dodge") { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
         // what's in your hand has a button of its own, only while you hold something
-        h.item?.let { hand -> at(206, 32, 60) { HandButton(vm, g, hand) } }
+        h.item?.let { hand -> at(206, 32, 60, "hand") { HandButton(vm, g, hand) } }
         h.spell?.let { sp ->
             val col = Color(sp.color)
             at(48, 134, 60) { HoldButton(sp.title, 60, col.copy(red = col.red * 0.6f, green = col.green * 0.6f, blue = col.blue * 0.6f), small = true, onDown = { g.input.taps.add("cast") })
@@ -732,7 +733,7 @@ private fun QuickAccess(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var touched by remember { mutableIntStateOf(0) }
     if (!vm.quickOpen) {
-        Row(modifier.background(Glass, RoundedCornerShape(12.dp)).border(1.dp, Color(0x66E8C46A), RoundedCornerShape(12.dp)).clickable { vm.audio.click(); vm.quickOpen = true; touched++ }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier.mark("quick").background(Glass, RoundedCornerShape(12.dp)).border(1.dp, Color(0x66E8C46A), RoundedCornerShape(12.dp)).clickable { vm.audio.click(); vm.quickOpen = true; touched++ }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("▴ Quick", color = Gold, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold)
         }
         return
@@ -745,7 +746,7 @@ private fun QuickAccess(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
             if (!vm.quickPinned) Text("▾ Close", color = Bone, fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.clickable { vm.audio.click(); vm.quickOpen = false }.padding(horizontal = 8.dp, vertical = 5.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (i in 0 until 8) Slot(vm, g.inv, i, 44, selected = h.item != null && h.selected == i) {
+            for (i in 0 until 8) Box(Modifier.mark("q$i")) { Slot(vm, g.inv, i, 44, selected = h.item != null && h.selected == i) {
                 touched++
                 if (g.inv.counts[i] > 0) {
                     vm.audio.click()
@@ -754,7 +755,7 @@ private fun QuickAccess(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
                     // something to hold: the tray gets out of the way so you can use it
                     if (!stay && !vm.quickPinned) vm.quickOpen = false
                 } else vm.openMenu(Menu.PACK)
-            }
+            } }
         }
     }
 }
@@ -828,7 +829,7 @@ internal fun FullPanel(title: String, onClose: () -> Unit, head: (@Composable an
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = if (head == null) Modifier.weight(1f) else Modifier.padding(end = 14.dp))
             head?.invoke(this)
-            TextButton(onClick = onClose) { Text("Close", fontSize = 16.sp) }
+            TextButton(onClick = onClose, modifier = Modifier.mark("close")) { Text("Close", fontSize = 16.sp) }
         }
         content()
     }
@@ -1011,7 +1012,7 @@ private fun CraftList(vm: GameVM, g: Game, modifier: Modifier, tab: Int) {
                         }
                         if (chain != null) Text("Makes ${chain.before()} first, from what you have", color = Color(0xFF9AE08A), fontSize = 11.sp)
                     }
-                    Button(onClick = { doCraft(1) }, enabled = ok || chain != null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
+                    Button(onClick = { doCraft(1) }, enabled = ok || chain != null, modifier = Modifier.mark(if (r.out == g.tutor.want) "make" else ""), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Craft", fontSize = 12.sp) }
                     Spacer(Modifier.width(4.dp))
                     if (chain == null && !ok && r.inputs.any { (id, n) -> g.craftHave(id) < n }) ListButton(vm, g, "make|${r.out}", I.name(r.out))
                     else OutlinedButton(onClick = { doCraft(5) }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("×5", fontSize = 12.sp, color = Bone) }
@@ -1507,7 +1508,7 @@ private fun PlanBar(vm: GameVM, h: Hud, title: String, modifier: Modifier) {
         Text(h.planWhy, color = if (h.planOk) Color(0xFF9AE08A) else Color(0xFFE0A0A0), fontSize = 12.sp, lineHeight = 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { vm.post { it.planRot = (it.planRot + 1) % 4 } }) { Text("Rotate", color = Bone) }
-            Button(onClick = { vm.post { it.placePlan() } }, enabled = h.planOk) { Text("Build here") }
+            Button(onClick = { vm.post { it.placePlan() } }, enabled = h.planOk, modifier = Modifier.mark("here")) { Text("Build here") }
             TextButton(onClick = { vm.post { it.planMode = null } }) { Text("Cancel", color = Color(0xFFD08080)) }
         }
     }
@@ -1598,7 +1599,7 @@ private fun BuildMenu(vm: GameVM) {
                             if (!unlocked) Text("Unlocks when your home becomes a ${com.spyderrex.sigilwild.game.Settlement.levels[p.minLevel]}.", color = Gold, fontSize = 11.sp)
                         }
                         if (!afford || g.needs.has("plan|${p.ordinal}")) { ListButton(vm, g, "plan|${p.ordinal}", p.title); Spacer(Modifier.width(6.dp)) }
-                        Button(onClick = { vm.post { it.planMode = p; it.planRot = 0 }; vm.closeMenu() }, enabled = unlocked) { Text("Plan") }
+                        Button(onClick = { vm.post { it.planMode = p; it.planRot = 0 }; vm.closeMenu() }, enabled = unlocked, modifier = Modifier.mark(if (p == g.tutor.plan) "plan" else "")) { Text("Plan") }
                     }
                 }
             }
@@ -1678,6 +1679,7 @@ private fun SettingsMenu(vm: GameVM) {
                 }
                 Text("Camera distance", color = Bone); Slider(value = vm.camDist, onValueChange = { vm.changeCamDist(it) }, valueRange = 2.5f..7f)
                 Spacer(Modifier.height(10.dp))
+                LessonSettings(vm)
                 Button(onClick = { vm.save(); vm.toast = "Saved." }, modifier = Modifier.fillMaxWidth()) { Text("Save now") }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.post { it.unstuck() }; vm.closeMenu() }, modifier = Modifier.fillMaxWidth()) { Text("I'm stuck: take me home" + (if (g == null || g.towns.others.isEmpty()) "" else g.towns.main()?.let { " to ${it.name}" } ?: ""), color = Bone) }
@@ -1719,6 +1721,10 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· People who come to live at a Hearth get straight to work. They put a roof up within the first minute, then a well, then something to eat, and they fell trees, dig stone and cut grass in between. You'll see them hammering, and carrying things home on their shoulders. The stockpile fills up with what they bring.
+· You can say what you'd like done first. Tap a Hearth, and choose What should everybody work on?
+· It should run more smoothly. The worst of the freezing came from saving, and from redrawing the land each time somebody laid a brick, and both are much lighter now.
+· New games can start with lessons. A small light called Glim goes with you and shows you how everything works, while you play. They're in Settings too, under Lessons.
 · There's room for four games. On the title page, tap Your games, and new ones. Each has its own world and its own towns, and nothing you do in one changes another. The game you had is in the first slot.
 · The title page has the whole story of the world in it, what sort of game this is, and a short guide to playing.
 · Your cities build ships of their own. A Town lays out a landing pad, a City raises a Star Harbor beside it, and before long there's a ship. The Ships page in the Journal shows all of them. You can see them come down, unload and lift off again, and meet them out in space.
@@ -1728,6 +1734,12 @@ const val HELP = """NEW IN THIS VERSION
 · Arks take people to live on new worlds. They'll come and ask you first, unless you tell them they needn't.
 · You can ride along with any ship that's going somewhere. Walk up to it on its landing pad, and tap Hail ship.
 · Where somebody lives already, and doesn't mind you, they come over to see what you're building. They visit, help with the work, bring things to market, and move in.
+
+A TOWN AT WORK
+Every town of yours starts working as soon as there's somebody in it. A new one goes up quickly: the first roof as soon as people come, then a well, a farm and enough beds. It slows down as it fills in. Bigger towns build bigger things.
+What people carry home goes into the stockpile, and brings the next building closer. Each town only fells a few trees a day.
+If you'd like to be in charge, tap the Hearth and choose What should everybody work on? You can ask for homes, for food and water, for workshops and walls, or for them to fill the stockpile and leave the building to you. Anything you plan yourself from the Build menu, they'll come and help with. You can also ask them to stop building altogether.
+They go on with it while you're away. At night, and in a downpour, they go indoors, if there's a bed for everybody.
 
 SHIPS OF YOUR CITIES
 Once you have a starship of your own, your cities will want some too. Each needs a Landing Pad and a Star Harbor. Your people build both by themselves, or you can, from the Build menu. A City looks after one ship, and bigger cities look after more, up to five. They build them for nothing, a few days each. On the Ships page you can also pay to have one sooner, and choose what sort.
@@ -2073,11 +2085,11 @@ private fun ChestOverlay(vm: GameVM) {
             Text("   Drag to move. Tap to see what it is.", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
             val wanted = remember(vm.tick / 5, g.openChest) { g.needs.wantedFrom(c).sumOf { it.second } }
             if (wanted > 0) { Button(onClick = { vm.audio.click(); selO = -1; vm.post { p -> p.openBox()?.let { b -> p.needs.takeWanted(b) } } }) { Text("Take what I need ($wanted)") }; Spacer(Modifier.width(6.dp)) }
-            OutlinedButton(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestStoreAll() } }) { Text("Store all", color = Bone) }
+            OutlinedButton(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestStoreAll() } }, modifier = Modifier.mark("store")) { Text("Store all", color = Bone) }
             Spacer(Modifier.width(6.dp))
             val any = (0 until c.size).any { c.counts[it] > 0 }
             Button(onClick = { vm.audio.click(); selO = -1; vm.post { it.chestTakeAll() } }, enabled = any) { Text(if (any) "Take all" else "Empty") }
-            TextButton(onClick = { vm.closeChest() }) { Text("Close", fontSize = 16.sp) }
+            TextButton(onClick = { vm.closeChest() }, modifier = Modifier.mark("close")) { Text("Close", fontSize = 16.sp) }
         }
         DragLayer(vm, st) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -2143,7 +2155,7 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
             // the last choice is the way out, and it never leaves the screen, however long the list above it is
             @Composable fun choice(i: Int) {
                 val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("(")
-                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!d.must) Text("✕", color = Bone, fontSize = 18.sp, modifier = Modifier.align(Alignment.End).background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.leaveDialog() }.padding(horizontal = 13.dp, vertical = 5.dp))

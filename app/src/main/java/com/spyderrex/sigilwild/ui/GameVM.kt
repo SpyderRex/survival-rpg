@@ -117,6 +117,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 hud = g.hud
                 tick++
                 if (g.openCraft) { g.openCraft = false; craftTab = 0; craftStation = g.craftStation; g.craftStation = -1; craftItemFocus = g.craftFocus; g.craftFocus = 0; openMenu(Menu.CRAFT) }
+                val u = g.tutor; if (u.on) { u.taps = tapToAct
+                    u.ui = if (screen != Screen.PLAY || reading != null) "READ" else if (board != null) "PUZZLE" else if (dialog != null) "DIALOG" else if (chestOpen) "CHEST" else if (menu != Menu.NONE) menu.name else "PLAY"
+                    if (u.want != 0 && menu == Menu.CRAFT && craftItemFocus != u.want) { craftItemFocus = u.want; craftTab = 0 }; u.plan?.let { if (menu == Menu.BUILD && buildFocus != it) buildFocus = it } }
                 if (g.wantStars) { g.wantStars = false; openMenu(Menu.STARS) }
                 if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
@@ -126,7 +129,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val d = g.dialog
                 val bd = g.wits.board; if (bd !== board) { board = bd; g.paused = bd != null || g.dialog != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (d !== dialog) { dialog = d; g.paused = d != null || bd != null || menu != Menu.NONE || chestOpen || reading != null }
-                if (g.saveRequested) { g.saveRequested = false; save() }
+                // one thing after another worth remembering: they can share a page
+                if (g.saveRequested && System.currentTimeMillis() - savedAt > 12_000L) { g.saveRequested = false; save() }
             }
         }
     }
@@ -201,7 +205,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun nextIntro(pages: Int) {
-        if (introPage < pages - 1) introPage++ else { screen = Screen.PLAY; game?.let { it.introSeen = true; it.paused = false; it.worlds.forgetAll() }; save() }
+        if (introPage < pages - 1) introPage++ else { screen = Screen.PLAY; game?.let { it.introSeen = true; it.paused = false; it.worlds.forgetAll(); it.tutor.offer() }; save() }
     }
 
     fun toTitle() {
@@ -213,8 +217,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         hasSave = anySave(); slotsRead++
     }
 
+    private var savedAt = 0L
     fun save() {
-        val g = game ?: return
+        val g = game ?: return; savedAt = System.currentTimeMillis()
         val to = g.saveBase ?: Slots.file(dir, slot); val before = writing
         writing = viewModelScope.launch(Dispatchers.IO) {
             before?.join()

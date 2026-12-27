@@ -7,6 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -163,6 +164,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var stun = 0f; var tele = 0f; var act = 0; var dashT = 0f; var dashA = 0f; var leap = 0f; var orbit = 0f; var mark = 0; var calls = 0; var shots = 0; var tramT = 0f
     /** Someone who has noticed you want to talk stands still for a moment. */
     var attend = 0f
+    /** How long you've been looking at them without a word. After a while they get on with what they were doing, and stop noticing for a bit (below zero). */
+    var heed = 0f
     var goalX = 0f; var goalZ = 0f; var hasGoal = false; var goalR = 1.6f; var allyCd = 0f
     var barkT = 0f
     var raider = false; var archer = false; var quarry = 0L
@@ -174,6 +177,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var perch = 0
     /** Staying where they are for a while (1 standing, 2 sitting), and facing where; and too busy, for so long, to be sent anywhere else. */
     var rest = 0; var restYaw = 0f; var busy = 0f
+    /** What they've got in their hand (a hammer, an axe, a pick, a hoe), and what's on their shoulder (wood, stone, a bundle). */
+    var tool = 0; var load = 0
     /** Which way you were going when they last fell in beside you. */
     var heel = 0f
     /** The leap up onto your shoulder: 1 as it starts, 0 when it lands. */
@@ -471,6 +476,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             } else { wantX = 0f; wantZ = 0f; noWay = 0f; lost = 0; path = null; if (inWater || climbT > 0f) hasGoal = false }      // there, but wet: out you come
         }
         if (attend > 0f) attend -= dt
+        if (heed < 0f) heed = min(0f, heed + dt) else if (attend <= 0f && heed > 0f) heed = max(0f, heed - dt)
         val still = rest != 0 && !hasGoal && !inWater
         if (still && (rest == 2 || attend <= 0f)) { wantX = 0f; wantZ = 0f; yaw = restYaw }
         else if (type.person && (attend > 0f || !hasGoal) && (if (attend > 0f) 6.5f else 3.5f) > dist) { wantX = 0f; wantZ = 0f; yaw = atan2(dz, dx) }   // stop and face you when you come close
@@ -504,7 +510,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         dip += ((if (low) 1f else 0f) - dip) * (dt * 5f).coerceAtMost(1f)
         allyCd -= dt; barkT -= dt
         // hollows burn away in sunlight on the surface
-        if (type == MobType.HOLLOW && !champion && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
+        if (type == MobType.HOLLOW && quarry != Tutor.SMOKE && !champion && daylight > 0.6f && y >= w.surfaceY(floor(x).toInt(), floor(z).toInt())) { hp -= (dt * 12).toInt().coerceAtLeast(if (rnd.nextFloat() < dt * 12) 1 else 0) ; if (hp <= 0) dead = true }
         return dealt
     }
 }

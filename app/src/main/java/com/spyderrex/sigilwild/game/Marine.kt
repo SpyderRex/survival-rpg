@@ -452,7 +452,7 @@ class Marine(private val g: Game) {
     /** Where there's sea now, the map you'd already drawn says so. */
     private fun recolor(w: com.spyderrex.sigilwild.engine.World) {
         val go = { try { val seas = w.gen.seas; val col = g.blockColors[B.WATER]; for ((k, c) in g.mapColors) { val x0 = Chunk.keyX(k) * 16; val z0 = Chunk.keyZ(k) * 16; if (abs(x0) > 29000 || abs(z0) > 29000) continue; val b = seas.at(x0 + 8, z0 + 8) ?: continue; if (b.inside(x0 + 8, z0 + 8) < -Basin.BANK) continue; val n = c.copyOf(); var any = false
-            for (z in 0 until 16) for (x in 0 until 16) { val wl = w.gen.waterLevel(x0 + x, z0 + z); if (wl > 0) { n[z * 16 + x] = tint(col, wl - w.gen.bed(x0 + x, z0 + z)); any = true } }; if (any) g.mapColors[k] = n } } catch (_: Exception) {} }
+            for (z in 0 until 16) for (x in 0 until 16) { val wl = w.gen.waterLevel(x0 + x, z0 + z); if (wl > 0) { n[z * 16 + x] = tint(col, wl - w.gen.bed(x0 + x, z0 + z)); any = true } }; if (any) { g.mapColors[k] = n; g.mapStamp++ } } } catch (_: Exception) {} }
         if (g.roads.inline) go() else Thread({ go() }, "charts").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
     /** The deeper, the darker, on a map. */

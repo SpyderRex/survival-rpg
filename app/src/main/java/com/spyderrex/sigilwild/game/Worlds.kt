@@ -115,7 +115,7 @@ class Worlds(private val g: Game) {
 
     private fun clear() {
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
-        g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear()
+        g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear(); g.mapStamp++
         g.mobs.clear(); g.drops.clear(); g.projectiles.clear(); g.particles.clear(); g.glows.clear(); g.clearJobs(); g.mount = null; g.planMode = null; g.openChest = Long.MIN_VALUE; g.cancelAct()
         g.sky.built = false; g.sky.flying = false; g.skim.drop(); g.rail.stop(); for (k in g.stats.keys) if (k.startsWith("ship") || k.startsWith("ev_")) g.stats.remove(k)
         g.dungeon = null; g.weather = Weather.CLEAR; g.weatherAmt = 0f; g.blessT = 0f; g.wardT = 0f

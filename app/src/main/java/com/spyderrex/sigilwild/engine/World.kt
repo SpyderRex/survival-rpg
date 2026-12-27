@@ -77,6 +77,14 @@ class World(val seed: Int, val planet: Planet? = null) {
     /** True if the column is generated (physics treats unloaded ground as solid). */
     fun ready(x: Int, z: Int): Boolean = chunkAt(x, z)?.generated == true
 
+    /**
+     * Set while somebody other than you is changing things: builders, road menders, doors swinging to. Nobody needs to see each block
+     * the moment it lands, and drawing the land afresh is the dearest thing there is, so what they do is gathered up and drawn together.
+     */
+    @Volatile var calm = false
+    inline fun <T> quietly(f: () -> T): T { val was = calm; calm = true; try { return f() } finally { calm = was } }
+    private fun hold(c: Chunk, ms: Long) { val t = System.nanoTime() + ms * 1_000_000L; if (t < c.due) c.due = t }
+
     fun set(x: Int, y: Int, z: Int, id: Int): Boolean {
         if (y < 1 || y >= Chunk.H) return false
         val c = chunkAt(x, z) ?: return false
@@ -88,7 +96,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         c.recomputeHeight(lx, lz)
         edits.getOrPut(c.cx.toLong() shl 32 or (c.cz.toLong() and 0xffffffffL)) { ConcurrentHashMap() }[Chunk.idx(lx, y, lz)] = id.toByte()
         c.version++
-        requestMesh(c, true)
+        val quiet = calm; if (quiet) hold(c, 450L) else requestMesh(c, true)
         // neighbors: faces on the border, and light reaching across
         val lightChange = B.light[old] > 0 || B.light[id] > 0 || B.opaque[old] != B.opaque[id]
         val reach = if (lightChange) 15 else 1
@@ -99,7 +107,9 @@ class World(val seed: Int, val planet: Planet? = null) {
             if (!near || !nearZ) continue
             val n = chunk(c.cx + dx, c.cz + dz) ?: continue
             n.version++
-            requestMesh(n, true)
+            // a face on the border shows at once; light from further off can take its time
+            val face = (dx == 0 || dx == -1 && lx == 0 || dx == 1 && lx == 15) && (dz == 0 || dz == -1 && lz == 0 || dz == 1 && lz == 15)
+            if (quiet) hold(n, if (face) 450L else 2200L) else if (face) requestMesh(n, true) else hold(n, 160L)
         }
         return true
     }
@@ -147,6 +157,7 @@ class World(val seed: Int, val planet: Planet? = null) {
     private fun doMesh(key: Long) {
         val c = chunks[key] ?: return
         if (!c.generated) return
+        c.due = Long.MAX_VALUE
         val v = c.version
         val stamp = v * 1000 + (c.lightDirty and 0xff)
         if (c.meshedVersion == stamp) return
@@ -184,7 +195,7 @@ class World(val seed: Int, val planet: Planet? = null) {
             }
             if (dx * dx + dz * dz > r * r + 1) continue
             val stamp = c.version * 1000 + (c.lightDirty and 0xff)
-            if (c.meshedVersion != stamp && surrounded(cx, cz)) {
+            if (c.meshedVersion != stamp && (c.due == Long.MAX_VALUE || c.meshedVersion < 0 || System.nanoTime() >= c.due) && surrounded(cx, cz)) {
                 val id = jobId(key, true)
                 if (pending.add(id)) pool.execute(Job(key, true, false))
             }

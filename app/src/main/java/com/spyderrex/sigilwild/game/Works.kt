@@ -144,6 +144,8 @@ class Works(private val g: Game) {
     private var tick = 4f; private var tries = 0; private val placed = HashMap<Long, Int>()
     private fun flat(ore: Ore, x: Int, z: Int): FloatArray? {
         val gen = g.world.gen; fun d(a: Float, b: Float) = g.dist2(a, b, x.toFloat(), z.toFloat())
+        // the quick questions first
+        if (ore == Ore.RIVER) { if (gen.waterLevel(x, z) <= 0) return null } else { val h = gen.height(x, z); if (h < 34 || h > 74 || gen.waterLevel(x, z) > 0) return null }
         if (g.hasHome && d(g.homeX.toFloat(), g.homeZ.toFloat()) < 195f * 195f || g.towns.others.any { d(it.cx, it.cz) < 175f * 175f } || g.towns.free.values.any { d(it.town.cx, it.town.cz) < 110f * 110f } || g.realms.all.any { it.placed && d(it.x.toFloat(), it.z.toFloat()) < 125f * 125f } || g.realms.beasts.any { it.placed && d(it.x.toFloat(), it.z.toFloat()) < 75f * 75f } || digs.any { d(it.cx, it.cz) < 95f * 95f } || dams.any { d(it.cx, it.cz) < 80f * 80f }) return null
         if (Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) return null
         if (ore == Ore.RIVER) {
@@ -151,7 +153,7 @@ class Works(private val g: Game) {
             var ba = 0f; var bl = 0; for (k in 0 until 12) { val a = k * 0.2618f; var l = 0; for (s in intArrayOf(-1, 1)) { var q = 4; while (q < 26 && (-3..3 step 3).all { o -> gen.waterLevel((x + cos(a) * q * s - sin(a) * o).roundToInt(), (z + sin(a) * q * s + cos(a) * o).roundToInt()) == wl }) { q += 2; l += 2 } }; if (l > bl) { bl = l; ba = a } }
             return if (bl < 10) null else floatArrayOf(wl.toFloat(), ba) }
         val h = gen.height(x, z); if (h < 34 || h > 74 || gen.waterLevel(x, z) > 0) return null; val R = if (ore.pit) 18 else 11; val most = if (ore.pit) 6 else 3; var bad = 0
-        for (dz in -R..R step 3) for (dx in -R..R step 3) { if (dx * dx + dz * dz > R * R) continue; val wl = gen.waterLevel(x + dx, z + dz); val q = gen.height(x + dx, z + dz); if (wl > 0 || q <= Chunk.SEA) return null; if (abs(q - h) > most) bad++; if (g.roads.on(x + dx, z + dz) || g.folk.touched(x + dx, z + dz, q + 1)) return null }
+        for (dz in -R..R step 3) for (dx in -R..R step 3) { if (dx * dx + dz * dz > R * R) continue; val wl = gen.waterLevel(x + dx, z + dz); val q = gen.height(x + dx, z + dz); if (wl > 0 || q <= Chunk.SEA) return null; if (abs(q - h) > most && ++bad > (if (ore.pit) 14 else 4)) return null; if (g.roads.on(x + dx, z + dz) || g.folk.touched(x + dx, z + dz, q + 1)) return null }
         return if (bad > (if (ore.pit) 14 else 4)) null else floatArrayOf(h.toFloat(), 0f)
     }
     private fun lay(ore: Ore, x: Int, z: Int, s: FloatArray): Dig { val id = (digs.maxOfOrNull { it.id } ?: 0) + 1; val n = names[ore.ordinal].size; val have = digs.count { it.ore == ore }; return Dig(id, ore, x, z, r.nextInt(3), s[0].toInt(), s[1], have / n * n + (have % n + g.homeSeed.mod(n)) % n).also { digs.add(it) } }
@@ -404,7 +406,7 @@ class Works(private val g: Game) {
             for (d in digs) { val q = g.dist2(d.cx, d.cz, p.x, p.z); if (!d.known && q < 40f * 40f && !g.underground && !g.flying) { found(d, if (d.owner >= 2) "${realm(d)?.name ?: "Somebody"} is digging here for" else "${d.ore.sign} You've found"); if (d.owner == 0) g.pop(d.cx, d.y + 3f, d.cz, d.name, 0xFFFFE0A0.toInt()) }; if (q < 60f * 60f) people(d, q) else if (q < 160f * 160f) g.mobs.removeAll { it.npc?.town == -d.key } }
  }
         grew += dt; if (grew > 4f) { grow(grew / (g.dayLength * g.dayMul())); roads(); grew = 0f; if (digs.size > 3 && digs.none { it.known }) prospect() }
-        tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.12f else 6f }
+        tick -= dt; if (tick <= 0f) { tick = if (level >= 1 && settle()) 0.2f else 6f }
         hum -= dt; if (hum <= 0f) { hum = 2.6f + g.rnd.nextFloat() * 2f; digs.filter { it.stage >= 2 }.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }?.takeIf { g.dist2(it.cx, it.cz, g.player.x, g.player.z) < 38f * 38f && !g.underground }?.let { g.sound(intArrayOf(Sfx.DRILL, Sfx.STEAM, Sfx.HAMMER, Sfx.MINE)[g.rnd.nextInt(4)], it.cx, it.cz, 0.55f + it.ore.ordinal * 0.03f) } }
     }
     @Volatile private var busyDam = false

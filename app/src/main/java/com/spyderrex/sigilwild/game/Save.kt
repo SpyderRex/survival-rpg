@@ -14,10 +14,28 @@ object Save {
     private const val MAGIC = 0x53494757  // "SIGW"
     private const val VERSION = 14
 
-    fun write(g: Game, file: File) = synchronized(g.saveLock) { writeAll(g, file) }
-    private fun writeAll(g: Game, file: File) {
+    /**
+     * The game goes on while this happens. Everything small is copied out at once, while nothing can change; the land, which is most of it,
+     * is written afterwards, and nobody has to stand still for it.
+     */
+    fun write(g: Game, file: File) = synchronized(g.fileLock) {
+        val first = java.io.ByteArrayOutputStream(1 shl 16); val last = java.io.ByteArrayOutputStream(1 shl 17)
+        val land = synchronized(g.saveLock) { DataOutputStream(first).use { before(g, it) }; DataOutputStream(last).use { after(g, it) }; g.world.edits }
         val tmp = File(file.path + ".tmp")
         DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o ->
+            first.writeTo(o)
+            val all = land.entries.toList(); o.writeInt(all.size); var at = IntArray(512); var id = ByteArray(512)
+            for ((key, m) in all) {
+                // counted as they're copied: somebody may be building here this very moment
+                var n = 0; for ((i, b) in m) { if (n == at.size) { at = at.copyOf(n * 2); id = id.copyOf(n * 2) }; at[n] = i; id[n] = b; n++ }
+                o.writeLong(key); o.writeInt(n); for (k in 0 until n) { o.writeInt(at[k]); o.writeByte(id[k].toInt()) }
+            }
+            last.writeTo(o)
+        }
+        writeMap(g, File(file.path + ".map"))
+        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+    }
+    private fun before(g: Game, o: DataOutputStream) {
             o.writeInt(MAGIC); o.writeInt(VERSION); o.writeInt(g.homeSeed)
             o.writeFloat(g.time); o.writeInt(g.day)
             // on a train, you're as good as home: nobody should wake up hanging in the air
@@ -36,12 +54,9 @@ object Save {
             val ch = g.chests.filterKeys { it != Game.HOLD_KEY }; o.writeInt(ch.size); for ((k, inv) in ch) { o.writeLong(k); writeInv(o, inv) }
             o.writeInt(g.lights.size); for (k in g.lights) o.writeLong(k)
             o.writeInt(g.biomesSeen.size); for (b in g.biomesSeen) o.writeInt(b)
-            val edits = g.world.edits
-            o.writeInt(edits.size)
-            for ((key, m) in edits) {
-                o.writeLong(key); o.writeInt(m.size)
-                for ((i, b) in m) { o.writeInt(i); o.writeByte(b.toInt()) }
-            }
+    }
+    // (between the two comes the land)
+    private fun after(g: Game, o: DataOutputStream) {
             // v2: quests and counters
             o.writeInt(g.questIndex); o.writeInt(g.taskDay); o.writeInt(g.tasksDone)
             g.sky.store(); g.skim.store()
@@ -88,9 +103,6 @@ object Save {
             g.towns.write(o)
             // v14: everything newer keeps a page of its own, so that nothing after it is ever lost
             val pages = g.pages(); o.writeInt(pages.size); for ((nm, w, _) in pages) { val b = java.io.ByteArrayOutputStream(); DataOutputStream(b).use { w(it) }; o.writeUTF(nm); o.writeInt(b.size()); o.write(b.toByteArray()) }
-        }
-        writeMap(g, File(file.path + ".map"))
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
 
     private fun writeInv(o: DataOutputStream, inv: Inventory) {
@@ -120,6 +132,8 @@ object Save {
 
     /** The explored map, kept beside the save: 16-bit color per column, gzipped. */
     private fun writeMap(g: Game, f: File) {
+        // nothing new seen since last time: it's as it was
+        val stamp = g.mapStamp; if (g.mapWritten == stamp && f.exists() && g.mapFile == f.path) return
         try {
             val tmp = File(f.path + ".tmp")
             DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp), 1 shl 16))).use { o ->
@@ -131,6 +145,7 @@ object Save {
                 }
             }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            g.mapWritten = stamp; g.mapFile = f.path
         } catch (_: Exception) {}
     }
 

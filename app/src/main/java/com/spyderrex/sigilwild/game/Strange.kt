@@ -21,6 +21,11 @@ object Strange {
     private fun shade(c: Long, k: Float): Long = part(c, 16, k) or part(c, 8, k) or part(c, 0, k)
     private inline fun lit(f: () -> Unit) { val l = light; light = 1f; f(); light = l }
 
+    /** The spark that shows you how it's done. */
+    fun glim(g: Game) { val u = g.tutor; if (!u.seen) return; val t = now(); val k = 1f + 0.18f * sin(t * 5f)
+        lit { fly(u.x, u.y, u.z, t * 1.7f, 0f, 0f, 1f, 1f); box(0f, 0f, 0f, 0.075f * k, 0.075f * k, 0.075f * k, 0.785f, 0xFFF6D8L, 1f); box(0f, 0f, 0f, 0.115f, 0.03f, 0.115f, t * 2f, 0xFFD27AL, 1f)
+            for (q in 0..2) { val a = t * 3.1f + q * 2.09f; box(cos(a) * 0.2f, sin(a * 1.3f) * 0.09f, sin(a) * 0.2f, 0.024f, 0.024f, 0.024f, a, 0xFFC04AL, 1f) } } }
+
     // ------------------------------------------------------------------ ships
     /** The ship on the ground (or on its way up or down), and the one that fell. */
     fun ships(g: Game, camX: Float, camZ: Float, maxDist: Float) {
