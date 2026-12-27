@@ -1723,6 +1723,7 @@ const val HELP = """NEW IN THIS VERSION
 · The first time you go somewhere with the one you love is worth stopping for. The Family page keeps a list of where you've been together.
 · You can settle other worlds. Take settlers aboard your ship and set them down, or send a colony ship from home. Found a colony, or open a trading post in somebody else's city. They grow by themselves, send goods to the Yard, write you letters, and when you visit, the town is really there.
 · In the evening your townspeople sit round the Hearth and tell stories. Sit down with them. By day they stop to talk, and say good morning.
+· People can be sent to any town of yours on another world, or sent for from there. Tap your Hearth on that world and choose Send for people from home, or use the Colonies page.
 · Camps of survivors come to you. Light a Hearth within 220 paces of a camp and whoever's there sees the smoke, packs up, and walks to your new town. You can watch them coming on the map. Bigger towns are seen from farther away.
 · Everything has a soft shadow under it now, so you can see how high you're flying.
 · Worlds carry on while you're up in space, even the one you've just left.
