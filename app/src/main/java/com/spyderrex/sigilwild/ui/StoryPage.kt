@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun StoryMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().background(Color(0xFF0B0E12)))
     FullPanel("Sigilwild", onClose = { vm.closeMenu() }) {
         Row { for ((i, n) in listOf("The game", "The story", "How to play", "Everything, in detail").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp, modifier = Modifier.clickable { vm.audio.click(); tab = i }.padding(horizontal = 12.dp, vertical = 9.dp)) }
         val sc = rememberScrollState(); LaunchedEffect(tab) { sc.scrollTo(0) }
@@ -204,7 +205,7 @@ Hold the phone sideways. The game teaches you as you go, and a card at the top l
 · Get wood: Tap a tree. Every kind falls the same way, and gives you logs.
 · Make a Workbench: Open Craft. Logs make planks, planks make sticks and a Workbench. Put it down and tap it.
 · Make tools: An axe, a pickaxe, a sword. Loose stones and sticks are lying about everywhere.
-· Eat and drink: Berries are safe. Tap water to drink it. Cook meat before you eat it.
+· Eat and drink: Berries are safe. Look down at water, and the green button says Drink. Cook meat before you eat it.
 · Be ready for dark: Torches and a campfire keep Hollows off. A Lean-to Tent, from the Build menu, gives you somewhere to sleep until morning.
 · If you aren't sure what's next: Look at the card at the top left, and tap Show me. A blue line leads the way.
 
