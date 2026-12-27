@@ -137,7 +137,7 @@ enum class Weft(val title: String, val how: String, val desc: String, val color:
     STEAM("Steam", "Frost on something burning", "A great hiss. Nobody near it can see what they're doing.", 0xFFE8F0F0),
     WILDFIRE("Wildfire", "Flame on something poisoned", "It goes off like a firework.", 0xFFFFD050),
     WITHER("Wither", "Shadow on something poisoned", "All the poison at once, and what it takes comes to you.", 0xFFB070D0),
-    TWILIGHT("Twilight", "Light on something cursed, or Shadow on something dazzled", "They can't both be there. Nearly twice the harm.", 0xFFFFC0F0),
+    TWILIGHT("Twilight", "Light on something cursed, or Shadow on something dazzled", "They can't both be there. A great deal more harm.", 0xFFFFC0F0),
     OVERGROW("Overgrow", "Life on something chilled or shocked", "Roots come up, and hold it where it is.", 0xFF90E070),
     MAGNET("Lodestone", "Stone on something shocked", "Everyone near it is dragged in, and knocked down.", 0xFFE0C080),
     UNRAVEL("Unravel", "Anything on something frayed", "A third more harm, and some of your will comes back.", 0xFFFF90D0),
