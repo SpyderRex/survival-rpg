@@ -2,8 +2,9 @@ package com.spyderrex.sigilwild.engine
 
 /** GLSL ES 3.00 shaders. Kept simple and cheap for entry-level phones. */
 object Shaders {
-    const val ES_HEADER = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision mediump sampler2D;\n"
+    const val ES_HEADER = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision mediump sampler2D;\nprecision mediump sampler2DArray;\n"
 
+    /** The light everything is seen by. Worked out at the corners of things, not at every dot: a small phone has far fewer corners than dots. */
     private const val LIGHT = """
 uniform float uDaylight;
 uniform vec3 uSunLight;      // color of full sky light right now
@@ -14,9 +15,12 @@ uniform vec4 uDyn[4];        // xyz, radius
 uniform vec4 uDynCol[4];
 uniform int uDynCount;
 uniform float uBright;
-uniform float uCutY;        // cutaway height (underground, zoomed out)
 uniform vec4 uSea;          // the sea's surface here, is it one of the lower stretches, how bright its ripples are, how it glows of its own accord
 uniform vec3 uSeaK;         // how quickly the light goes, going down: red first, then green, then blue
+uniform vec3 uKey;          // toward the sun, or at night the moon
+uniform vec3 uSunAt;        // toward the sun itself
+uniform vec3 uHaze;         // what the air looks like, looking toward it
+uniform vec3 uAir;          // how sunny it is, how much the clouds' shadows show, and the time
 
 vec3 dynLight(vec3 wp){
   vec3 acc = vec3(0.0);
@@ -28,14 +32,22 @@ vec3 dynLight(vec3 wp){
   }
   return acc;
 }
-vec3 fogged(vec3 c, vec3 wp){
-  float d = length(wp - uCam);
-  float f = smoothstep(uFog.x, uFog.y, d);
-  return mix(c, uFogCol, f);
+vec4 fogAt(vec3 wp){
+  vec3 v = wp - uCam; float d = max(length(v), 0.001);
+  float s = max(dot(v / d, uSunAt), 0.0); s *= s; s *= s;       // to the fourth
+  float s2 = s * s; float s4 = s2 * s2;
+  return vec4(uFogCol + uHaze * (s * 0.16 + s4 * s4 * 0.55), smoothstep(uFog.x, uFog.y, d));
+}
+// the shadows of clouds, going over the land
+float clouded(vec3 p){
+  if (uAir.y <= 0.0) return 1.0;
+  vec2 q = p.xz * 0.023 + vec2(uAir.z * 0.036, uAir.z * 0.013);
+  float n = sin(q.x + 1.7 * sin(q.y * 0.8 + 1.3)) * sin(q.y * 1.3 + 1.4 * sin(q.x * 0.7));
+  return 1.0 - uAir.y * smoothstep(0.05, 0.6, n);
 }
 """
 
-    val CHUNK_VS = """
+    val CHUNK_VS = LIGHT + """
 layout(location = 0) in uvec4 aPos;
 layout(location = 1) in uvec4 aInfo;
 uniform mat4 uViewProj;
@@ -51,17 +63,13 @@ uniform vec3 uWaterTint;
 uniform vec3 uLeafTint2;
 uniform float uWet;         // how rain-soaked the open ground is
 uniform vec3 uEye;
-out float vWet;
-out float vDeep;
 uniform vec3 uSeaTint;
-out float vFade;
-out vec3 vTint;
-out float vSnowK;
-out vec2 vUV;
-out float vShade;
-out float vSky;
-out float vBlk;
+out vec3 vUV;               // where on the tile, and which tile
+out vec3 vA;                // what the tile's color is multiplied by
+out vec3 vB;                // and what's laid over it
+out vec4 vFog;
 out vec3 vWP;
+out vec3 vK;                // how it fades when it's in the way, how much the water ripples over it, and is it water
 void main(){
   vec3 p = (vec3(aPos.xyz) - 64.0) / 16.0 + uChunk;
   // soft style: a slow, gentle warp of space so no line in the world is perfectly straight
@@ -73,90 +81,138 @@ void main(){
   uint du = (aPos.w >> 8u) & 15u; uint dv = aPos.w >> 12u;     // how much of the tile this face shows, in sixteenths (0: all of it)
   uint corner = aInfo.x & 3u;
   uint nrm = (aInfo.x >> 2u) & 7u;
-  vFade = float(aInfo.x >> 5u);      // 0 land, 1 fades when in the way, 2 only when right in the way (trunks)
+  float fade = float(aInfo.x >> 5u);      // 0 land, 1 fades when in the way, 2 only when right in the way (trunks)
   vec2 cuv = corner == 0u ? vec2(0.0, 1.0) : corner == 1u ? vec2(1.0, 1.0) : corner == 2u ? vec2(1.0, 0.0) : vec2(0.0, 0.0);
   if (du > 0u) cuv.x *= float(du) / 16.0;
   if (dv > 0u) cuv.y *= float(dv) / 16.0;
-  // plants sway at the top
+  bool leafy = tile == 8u || tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u;
+  // plants sway at the top, and leaves stir
   if (nrm == 6u && corner >= 2u) { p.x += sin(uTime * 1.7 + p.x * 0.9 + p.z * 0.7) * 0.06; p.z += cos(uTime * 1.3 + p.x * 0.6) * 0.05; }
+  else if (leafy) { p.x += sin(uTime * 1.1 + p.x * 0.7 + p.z * 0.9 + p.y * 0.5) * 0.035; p.z += cos(uTime * 0.9 + p.x * 0.8 + p.y * 0.6) * 0.03; }
   // water surface breathes
-  if (tile == 5u && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
-  float tx = float(tile % 16u); float ty = float(tile / 16u);
-  vUV = (vec2(tx, ty) + 0.02 + cuv * 0.96) / vec2(16.0, 16.0);
-  float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : (nrm == 0u || nrm == 1u) ? 0.8 : nrm == 6u ? 0.92 : 0.68;
+  bool water = tile == 5u;
+  if (water && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
+  vUV = vec3(cuv, float(tile)); vWP = p;
+  float skyIn = float(aInfo.z & 15u) / 15.0;
+  float deep = float(aInfo.z >> 4u) * 2.0;
+  float blk = float(aInfo.w) / 15.0;
+  // which way it faces: the sun picks out one side of everything and leaves the other cool
+  vec3 N = nrm == 0u ? vec3(1.0, 0.0, 0.0) : nrm == 1u ? vec3(-1.0, 0.0, 0.0) : nrm == 2u ? vec3(0.0, 1.0, 0.0) : nrm == 3u ? vec3(0.0, -1.0, 0.0) : nrm == 4u ? vec3(0.0, 0.0, 1.0) : nrm == 5u ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 0.6, 0.0);
+  float nd = max(dot(N, uKey), 0.0);
+  float open = skyIn * uAir.x;
+  float sh = nrm == 2u ? 1.0 : nrm == 3u ? 0.55 : nrm < 2u ? 0.8 : nrm == 6u ? 0.92 : 0.68;
+  float lit = nrm == 2u ? 0.9 + 0.13 * uKey.y : nrm == 3u ? 0.55 : nrm == 6u ? 0.94 : 0.64 + 0.42 * nd;
+  sh = mix(sh, lit, open);
+  vec3 tone = mix(vec3(1.0), mix(vec3(0.90, 0.96, 1.12), vec3(1.07, 1.01, 0.91), min(nd * 1.35, 1.0)), open * 0.85);
   float ao = 0.42 + 0.58 * float(aInfo.y) / 3.0;
-  vShade = sh * ao;
-  vSky = float(aInfo.z & 15u) / 15.0;
-  vDeep = float(aInfo.z >> 4u) * 2.0;
-  vBlk = float(aInfo.w) / 15.0;
-  vWP = p;
+  vec3 sun = uSunLight * skyIn * skyIn * tone * mix(1.0, clouded(p), step(0.8, skyIn));
+  // under water the sun goes out a little at a time, and near the top it ripples
+  float dp = uSea.y > 0.5 ? max(uSea.x - p.y, 0.0) : deep;
+  float ripple = 0.0;
+  if (dp > 0.0) { sun *= exp(-uSeaK * dp); if (dp < 22.0) ripple = uSea.z * (1.0 - dp / 22.0) * skyIn; sun += uSea.w * vec3(0.9, 0.35, 0.12); }
+  vec3 torch = mix(vec3(1.0, 0.76, 0.48), vec3(0.5, 1.08, 1.0), clamp(dp / 34.0, 0.0, 0.85)) * pow(blk, 1.35) * (1.15 + min(dp, 60.0) * 0.012);
+  vec3 L = (max(sun, torch) + vec3(0.07, 0.072, 0.09) + dynLight(p)) * sh * ao * uBright;
   // rain darkens what lies open to the sky, and makes it shine a little where you look along it
-  vWet = 0.0;
-  if (uWet > 0.0 && tile != 5u && vDeep < 0.5) { vec3 e = normalize(uEye - p); float open = smoothstep(0.86, 1.0, vSky); vWet = uWet * open * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); }
+  float shine = 0.0;
+  if (uWet > 0.0 && !water && deep < 0.5) { vec3 e = normalize(uEye - p); float wet = uWet * smoothstep(0.86, 1.0, skyIn) * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); L *= 1.0 - 0.26 * min(wet, 1.0); shine = max(wet - 1.0, 0.0) * 0.16; }
   // seasons: leaves turn and grass browns; winter lays snow on open grass
-  vTint = vec3(1.0); vSnowK = 0.0;
-  if (tile == 8u) vTint = uLeafTint;
-  else if (tile == 0u || tile == 43u || tile == 1u) { vTint = uGrassTint; if (tile == 0u && nrm == 2u) vSnowK = uSnow * vSky; }
+  vec3 tint = vec3(1.0); float snow = 0.0;
+  if (tile == 8u) tint = uLeafTint;
+  else if (tile == 0u || tile == 43u || tile == 1u) { tint = uGrassTint; if (tile == 0u && nrm == 2u) snow = uSnow * skyIn; }
   // every other world washes its own colors over stone, soil, sea and leaf
-  else if (tile == 3u || tile == 10u || tile == 13u || tile == 12u || tile == 70u || tile == 139u || tile == 87u || tile == 88u) vTint = uRockTint;
-  else if (tile == 2u || tile == 4u || tile == 61u || tile == 126u || tile == 134u || tile == 135u || tile == 86u || tile == 15u || tile == 17u) vTint = uSoilTint;
-  else if (tile == 5u) vTint = uWaterTint;
-  else if (tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u) vTint = uLeafTint2;
-  if (tile >= 144u && tile <= 161u && tile != 155u && tile != 157u && tile != 159u) vTint = uSeaTint;
+  else if (tile == 3u || tile == 10u || tile == 13u || tile == 12u || tile == 70u || tile == 139u || tile == 87u || tile == 88u) tint = uRockTint;
+  else if (tile == 2u || tile == 4u || tile == 61u || tile == 126u || tile == 134u || tile == 135u || tile == 86u || tile == 15u || tile == 17u) tint = uSoilTint;
+  else if (water) tint = uWaterTint;
+  else if (leafy) tint = uLeafTint2;
+  if (tile >= 144u && tile <= 161u && tile != 155u && tile != 157u && tile != 159u) tint = uSeaTint;
+  // no two stretches of ground are quite the same shade
+  if (nrm == 2u && fade < 0.5 && !water) tint *= 1.0 + 0.05 * sin(p.x * 0.31 + 1.7 * sin(p.z * 0.19)) * sin(p.z * 0.27 + sin(p.x * 0.13));
+  vA = tint * (1.0 - snow) * L; vB = vec3(0.92, 0.94, 0.98) * snow * L + uFogCol * shine;
+  // sun coming through the leaves
+  if (leafy || nrm == 6u) vA *= 1.0 + 0.22 * open * pow(max(dot(normalize(p - uCam), uSunAt), 0.0), 3.0);
+  vFog = fogAt(p);
+  vK = vec3(fade, ripple, water && nrm == 2u ? 1.0 : 0.0);
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """
 
-    val CHUNK_FS = LIGHT + """
-uniform sampler2D uAtlas;
-uniform float uTrans;
-in vec2 vUV;
-in float vShade;
-in float vSky;
-in float vBlk;
-in vec3 vWP;
-in vec3 vTint;
-in float vSnowK;
-in float vFade;
-in float vWet;
-in float vDeep;
+    private const val GROUND = """
+uniform sampler2DArray uAtlas;
 uniform highp float uTime;
+in highp vec3 vUV;
+in mediump vec3 vA;
+in mediump vec3 vB;
+in mediump vec4 vFog;
+in highp vec3 vWP;
+in mediump vec3 vK;
+out mediump vec4 fragColor;
+// light through moving water, on whatever's under it
+mediump float rippled(){ highp vec2 q = vWP.xz * 0.9 + vec2(uTime * 0.35, -uTime * 0.27); mediump float r = abs(sin(q.x + sin(q.y * 1.3 + uTime * 0.6)) + sin(q.y * 1.1 + sin(q.x * 0.9 - uTime * 0.5))); r = max(1.0 - r, 0.0); return 1.0 + vK.y * r * r * r; }
+"""
+    /** Plain land: nothing see-through about it, so the phone can skip whatever is hidden behind it. */
+    val SOLID_FS = GROUND + """
+void main(){
+  mediump vec3 c = texture(uAtlas, vUV).rgb * vA + vB;
+  if (vK.y > 0.01) c *= rippled();
+  fragColor = vec4(mix(c, vFog.rgb, vFog.a), 1.0);
+}
+"""
+    /** Leaves, plants, walls and roofs: full of holes, and they get out of your way. */
+    val CHUNK_FS = GROUND + """
+uniform vec3 uCam;
 uniform vec4 uSee;          // the player's chest, and how wide to clear the view around it
-out vec4 fragColor;
+uniform float uCutY;        // cutaway height (underground, zoomed out)
 void main(){
   if (vWP.y > uCutY) discard;
   // trees, plants and roofs between the camera and you melt away, so you can always see yourself
-  if (vFade > 0.5 && uSee.w > 0.0 && vWP.y > uSee.y - 1.2) {
+  if (vK.x > 0.5 && uSee.w > 0.0 && vWP.y > uSee.y - 1.2) {
     vec3 a = uSee.xyz - uCam; float L = max(length(a), 0.01); vec3 dir = a / L;
     vec3 v = vWP - uCam; float along = dot(v, dir);
     float keep = 1.0;
-    if (along < L - 0.6) { float R = (vFade > 1.5 ? 0.9 : uSee.w) * (0.6 + 0.4 * clamp(along / L, 0.0, 1.0)); keep = smoothstep(R * 0.75, R, length(v - dir * along)); }
+    if (along < L - 0.6) { float R = (vK.x > 1.5 ? 0.9 : uSee.w) * (0.6 + 0.4 * clamp(along / L, 0.0, 1.0)); keep = smoothstep(R * 0.75, R, length(v - dir * along)); }
     keep = min(keep, smoothstep(1.3, 2.4, length(v)));
     if (keep < 0.999 && keep <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   }
-  vec4 t = texture(uAtlas, vUV);
-  if (uTrans < 0.5 && t.a < 0.5) discard;
-  t.rgb = mix(t.rgb * vTint, vec3(0.92, 0.94, 0.98), vSnowK);
-  float s = vSky * vSky;
-  vec3 sky = uSunLight * s;
-  // under water the sun goes out a little at a time, and near the top it ripples
-  float dp = uSea.y > 0.5 ? max(uSea.x - vWP.y, 0.0) : vDeep;
-  if (dp > 0.0) {
-    sky *= exp(-uSeaK * dp);
-    if (dp < 22.0 && uSea.z > 0.0) { vec2 q = vWP.xz * 0.9 + vec2(uTime * 0.35, -uTime * 0.27); float r = abs(sin(q.x + sin(q.y * 1.3 + uTime * 0.6)) + sin(q.y * 1.1 + sin(q.x * 0.9 - uTime * 0.5))); sky *= 1.0 + uSea.z * (1.0 - dp / 22.0) * pow(max(1.0 - r, 0.0), 3.0); }
-    sky += uSea.w * vec3(0.9, 0.35, 0.12);
+  mediump vec4 t = texture(uAtlas, vUV);
+  if (t.a < 0.5) discard;
+  mediump vec3 c = t.rgb * vA + vB;
+  if (vK.y > 0.01) c *= rippled();
+  fragColor = vec4(mix(c, vFog.rgb, vFog.a), 1.0);
+}
+"""
+    /** Water, ice and glass. Water looks back at the sky: more of it the lower you look, and the sun comes off it in pieces. */
+    val WATER_FS = GROUND + """
+uniform vec3 uCam;
+uniform vec3 uSunAt;
+uniform vec3 uZen;
+uniform vec3 uHor;
+uniform vec3 uGlint;
+uniform float uCutY;
+void main(){
+  if (vWP.y > uCutY) discard;
+  mediump vec4 t = texture(uAtlas, vUV);
+  mediump vec3 c = t.rgb * vA + vB; mediump float a = t.a;
+  if (vK.z > 0.5) {
+    highp vec3 e = uCam - vWP; highp float d = length(e); e /= d;
+    if (e.y > 0.0) {
+      highp vec2 q = vWP.xz; mediump float far = 1.0 / (1.0 + d * 0.05);
+      mediump vec2 w = vec2(cos(q.x * 1.9 + uTime * 1.25) + cos(q.x * 0.7 - q.y * 1.3 + uTime * 0.9) + 0.6 * cos(q.x * 3.7 + q.y * 2.9 - uTime * 2.1), cos(q.y * 1.7 - uTime * 1.1) + cos(q.y * 0.8 + q.x * 1.1 + uTime * 0.7) + 0.6 * cos(q.y * 4.1 - q.x * 2.3 + uTime * 1.9));
+      highp vec3 n = normalize(vec3(w.x * 0.075 * far, 1.0, w.y * 0.075 * far));
+      mediump float f = 1.0 - max(dot(n, e), 0.0); f *= f; f = 0.03 + 0.97 * f * f;
+      highp vec3 r = reflect(-e, n); mediump float up = smoothstep(-0.02, 0.55, r.y);
+      mediump vec3 sky = mix(uHor, uZen, up);
+      c = mix(c, sky, f * 0.78);
+      highp float s = max(dot(r, uSunAt), 0.0); s *= s; s *= s; s *= s; s *= s; s *= s; s *= s;
+      c += uGlint * (s * 1.5 + smoothstep(0.93, 1.0, r.y) * 0.02);
+      a = clamp(a + f * 0.6 + s, 0.0, 0.97);
+    }
   }
-  float b = pow(vBlk, 1.35);
-  vec3 torch = mix(vec3(1.0, 0.76, 0.48), vec3(0.5, 1.08, 1.0), clamp(dp / 34.0, 0.0, 0.85)) * b * (1.15 + min(dp, 60.0) * 0.012);
-  vec3 L = max(sky, torch) + vec3(0.07, 0.072, 0.09) + dynLight(vWP);
-  vec3 c = t.rgb * L * vShade * uBright;
-  if (vWet > 0.0) c = c * (1.0 - 0.26 * min(vWet, 1.0)) + uFogCol * max(vWet - 1.0, 0.0) * 0.11;
-  fragColor = vec4(fogged(c, vWP), uTrans > 0.5 ? t.a : 1.0);
+  fragColor = vec4(mix(c, vFog.rgb, vFog.a), a);
 }
 """
 
     /** Boxes for creatures and the player. */
-    val BOX_VS = """
+    val BOX_VS = LIGHT + """
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNrm;
 layout(location = 2) in vec4 iPos;    // center, yaw
@@ -164,11 +220,10 @@ layout(location = 3) in vec4 iHalf;   // half size, swing
 layout(location = 4) in vec4 iCol;    // rgb, light
 layout(location = 5) in vec4 iExt;    // emissive, roll, scale, unused
 uniform mat4 uViewProj;
-out vec3 vCol;
-out vec3 vN;
-out float vLight;
-out float vEmis;
-out vec3 vWP;
+uniform vec3 uSunDir;
+uniform float uCutY;
+out vec3 vC;
+out vec4 vFog;
 void main(){
   vec3 v = aPos * iHalf.xyz * iExt.z;
   vec3 n = aNrm;
@@ -179,31 +234,74 @@ void main(){
   v = vec3(v.x, v.y * cr - v.z * sr, v.y * sr + v.z * cr);
   n = vec3(n.x, n.y * cr - n.z * sr, n.y * sr + n.z * cr);
   float c = cos(iPos.w), s = sin(iPos.w);
-  vec3 w = vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
-  vN = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
-  vWP = iPos.xyz + w;
-  vCol = iCol.rgb; vLight = iCol.a; vEmis = iExt.x;
-  gl_Position = uViewProj * vec4(vWP, 1.0);
+  vec3 w = iPos.xyz + vec3(v.x * c - v.z * s, v.y, v.x * s + v.z * c);
+  n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+  // every box is a little rounded: lit from the sun's side, cool from the other, with a thread of light round the edge
+  float nd = max(dot(n, uSunDir), 0.0);
+  vec3 tone = mix(vec3(1.0), mix(vec3(0.90, 0.95, 1.12), vec3(1.08, 1.02, 0.92), min(nd * 1.3, 1.0)), 0.75);
+  float side = (0.60 + 0.42 * nd) * (0.86 + 0.20 * n.y);
+  float top = max(max(uSunLight.r, uSunLight.g), max(uSunLight.b, 0.05));
+  vec3 L = vec3(iCol.a) * mix(vec3(1.0), uSunLight / top, 0.5) * tone + vec3(0.04) + dynLight(w);
+  vec3 e = normalize(uCam - w); float rim = 1.0 - max(dot(n, e), 0.0); rim = rim * rim * rim;
+  vec3 k = iCol.rgb * L * side * uBright + (iCol.rgb * 0.5 + 0.12) * L * rim * 0.26;
+  vC = mix(k, iCol.rgb * 1.4, iExt.x);
+  vFog = fogAt(w);
+  gl_Position = iPos.y > uCutY + 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(w, 1.0);
 }
 """
 
-    val BOX_FS = LIGHT + """
-uniform vec3 uSunDir;
-in vec3 vCol;
-in vec3 vN;
-in float vLight;
-in float vEmis;
-in vec3 vWP;
+    val BOX_FS = """
+in mediump vec3 vC;
+in mediump vec4 vFog;
+out mediump vec4 fragColor;
+void main(){ fragColor = vec4(mix(vC, vFog.rgb, vFog.a), 1.0); }
+"""
+
+    /** Danger, marked on the ground: it fills, and when it's full, that's when it lands. */
+    val MARK_VS = """
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 iPos;    // xyz, turn
+layout(location = 2) in vec4 iExt;    // half length, half width, which shape, how full
+layout(location = 3) in vec4 iCol;
+uniform mat4 uViewProj;
+out vec2 vUV;
+out vec4 vCol;
+out vec3 vS;
+void main(){
+  float c = cos(iPos.w); float s = sin(iPos.w); vec2 q = aCorner * iExt.xy;
+  vUV = aCorner; vCol = iCol; vS = vec3(iExt.z, iExt.w, iExt.x / max(iExt.y, 0.01));
+  gl_Position = uViewProj * vec4(iPos.xyz + vec3(q.x * c - q.y * s, 0.0, q.x * s + q.y * c), 1.0);
+}
+"""
+    val MARK_FS = """
+uniform float uTime;
+uniform float uFaint;
+in vec2 vUV;
+in vec4 vCol;
+in vec3 vS;
 out vec4 fragColor;
 void main(){
-  if (vWP.y > uCutY + 0.5) discard;
-  vec3 n = normalize(vN);
-  float dir = 0.62 + 0.38 * max(dot(n, uSunDir), 0.0);
-  float side = n.y > 0.5 ? 1.0 : n.y < -0.5 ? 0.6 : (abs(n.x) > abs(n.z) ? 0.82 : 0.7);
-  vec3 L = vec3(vLight) * mix(vec3(1.0), uSunLight / max(max(uSunLight.r, uSunLight.g), max(uSunLight.b, 0.05)), 0.5) + vec3(0.04) + dynLight(vWP);
-  vec3 c = vCol * L * side * dir * uBright;
-  c = mix(c, vCol * 1.4, vEmis);
-  fragColor = vec4(fogged(c, vWP), 1.0);
+  float a; float hot = 0.0; float d = length(vUV); float k = min(vS.y, 1.0);
+  if (vS.x < 0.5) {            // a burst
+    if (d > 1.0) discard;
+    float edge = smoothstep(0.84, 0.93, d) * (1.0 - smoothstep(0.96, 1.0, d));
+    float fill = 1.0 - smoothstep(k - 0.05, k, d);
+    a = 0.13 + 0.30 * fill + 0.75 * edge; hot = smoothstep(0.82, 1.0, k);
+  } else if (vS.x < 1.5) {     // a ring, rolling out
+    if (d > 1.0) discard;
+    float at = max(vS.y - 1.0, 0.0);
+    if (vS.y < 1.0) { a = 0.10 + 0.5 * smoothstep(0.05, 0.0, abs(d - 0.16 * k)) + 0.35 * smoothstep(0.03, 0.0, abs(d - 0.98)) + 0.12 * k; }
+    else { float w = d - at; a = smoothstep(0.075, 0.0, abs(w)) * 0.95 + (w < 0.0 ? 0.25 * smoothstep(-0.3, 0.0, w) : 0.0); hot = 0.4; }
+  } else if (vS.x < 2.5) {     // a line
+    float u = vUV.x * 0.5 + 0.5; float ex = 1.0 - abs(vUV.y); float ey = min(u, 1.0 - u) * 2.0 * vS.z;
+    float edge = 1.0 - smoothstep(0.06, 0.16, min(ex, ey));
+    a = 0.14 + 0.32 * (1.0 - smoothstep(k - 0.04, k, u)) + 0.6 * edge; hot = smoothstep(0.82, 1.0, k);
+  } else {                     // a pool
+    float g = atan(vUV.y, vUV.x); float r = 0.86 + 0.07 * sin(g * 5.0 + uTime * 1.3) + 0.05 * sin(g * 9.0 - uTime * 1.9);
+    if (d > r) discard;
+    a = (0.34 + 0.3 * smoothstep(r - 0.16, r, d) + 0.10 * sin(d * 14.0 - uTime * 3.0)) * k;
+  }
+  fragColor = vec4(mix(vCol.rgb, vec3(1.0, 0.96, 0.86), hot * 0.45), clamp(a, 0.0, 1.0) * vCol.a * uFaint);
 }
 """
 
@@ -244,20 +342,23 @@ uniform vec3 uRight;
 uniform vec3 uUp;
 out vec4 vCol;
 out vec2 vUV;
+out float vSoft;
 void main(){
-  vec3 p = iPos.xyz + (uRight * aCorner.x + uUp * aCorner.y) * iPos.w;
-  vCol = iCol; vUV = aCorner;
+  vec3 p = iPos.xyz + (uRight * aCorner.x + uUp * aCorner.y) * abs(iPos.w);
+  vCol = iCol; vUV = aCorner; vSoft = iPos.w < 0.0 ? 1.0 : 0.0;
   gl_Position = uViewProj * vec4(p, 1.0);
 }
 """
     val PART_FS = """
-in vec4 vCol;
-in vec2 vUV;
-out vec4 fragColor;
+in mediump vec4 vCol;
+in mediump vec2 vUV;
+in mediump float vSoft;
+out mediump vec4 fragColor;
 void main(){
-  float d = max(abs(vUV.x), abs(vUV.y));
-  if (d > 1.0) discard;
-  fragColor = vCol;
+  if (vSoft < 0.5) { fragColor = vCol; return; }
+  mediump float d = 1.0 - dot(vUV, vUV);
+  if (d <= 0.0) discard;
+  mediump float core = d * d; fragColor = vec4(mix(vCol.rgb, vec3(1.0), core * core * core * 0.55), vCol.a * core);
 }
 """
 
@@ -326,6 +427,8 @@ uniform vec3 uSunDir;
 uniform float uDaylight;
 uniform float uTime;
 uniform vec4 uBow;      // the middle of the rainbow, and how bright it is
+uniform sampler2D uNoise;
+uniform vec4 uCloud;    // how much of the sky they cover, how gray they are, and how far the wind has taken them
 in vec2 vP;
 out vec4 fragColor;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -417,6 +520,22 @@ void main(){
   float sd2 = dot(d, s2);
   c += vec3(0.4, 0.65, 1.0) * pow(max(sd2, 0.0), 300.0) * 0.45 * sunUp;
   if (sd2 > 0.99955) c = vec3(0.92, 0.97, 1.0);
+  c += vec3(1.0, 0.45, 0.25) * pow(max(sd, 0.0), 4.0) * 0.16 * sunUp * (1.0 - smoothstep(0.0, 0.5, up));
+  // clouds: a painted sheet a long way up, bright on the sun's side
+  if (d.y > 0.01 && uCloud.x > 0.01) {
+    vec2 q = d.xz / (d.y + 0.17);
+    float n = texture(uNoise, q * 0.105 + uCloud.zw).r * 0.60 + texture(uNoise, q * 0.29 + uCloud.zw * 1.7).r * 0.29 + texture(uNoise, q * 0.77 - uCloud.zw).r * 0.11;
+    float at = 1.0 - uCloud.x;
+    float cov = smoothstep(at, at + 0.2, n) * smoothstep(0.01, 0.15, d.y);
+    if (cov > 0.0) {
+      float n2 = texture(uNoise, (q + uSunDir.xz * 0.55) * 0.105 + uCloud.zw).r;
+      float lit = clamp(0.62 + (n - n2) * 1.9 - (n - at) * 0.55, 0.15, 1.0);
+      vec3 dayc = mix(vec3(0.62, 0.66, 0.78), vec3(1.06, 1.03, 0.99), lit) * mix(1.0, 0.56, uCloud.y);
+      dayc = mix(dayc, uHorizon * 1.15 + vec3(0.12, 0.03, 0.0) * lit, clamp(1.0 - uDaylight * 1.15, 0.0, 1.0) * 0.8 + 0.12);
+      dayc += vec3(1.0, 0.5, 0.28) * pow(max(sd, 0.0), 5.0) * 0.5 * sunUp * (1.0 - uCloud.y);
+      c = mix(c, dayc * (0.22 + 0.78 * smoothstep(0.0, 0.6, uDaylight)) + vec3(0.02, 0.022, 0.035), cov * 0.92);
+    }
+  }
   if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y));      // deep water has only more of itself behind it
   fragColor = vec4(c, 1.0);
 }
@@ -681,24 +800,54 @@ layout(location = 0) in vec2 aPos;
 out vec2 vUV;
 void main(){ vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
 """
+    /** Only what's bright, small and soft: the start of the glow. */
+    val BRIGHT_FS = """
+uniform sampler2D uTex;
+uniform vec2 uStep;
+in vec2 vUV;
+out mediump vec4 fragColor;
+void main(){
+  mediump vec3 c = (texture(uTex, vUV + uStep * vec2(-1.0, -1.0)).rgb + texture(uTex, vUV + uStep * vec2(1.0, -1.0)).rgb + texture(uTex, vUV + uStep * vec2(-1.0, 1.0)).rgb + texture(uTex, vUV + uStep * vec2(1.0, 1.0)).rgb) * 0.25;
+  mediump float l = max(c.r, max(c.g, c.b)); mediump float k = smoothstep(0.70, 1.0, l);
+  fragColor = vec4(c * k, 1.0);
+}
+"""
+    val BLUR_FS = """
+uniform sampler2D uTex;
+uniform vec2 uStep;
+in vec2 vUV;
+out mediump vec4 fragColor;
+void main(){
+  mediump vec3 c = texture(uTex, vUV).rgb * 0.29;
+  c += (texture(uTex, vUV + uStep * 1.4).rgb + texture(uTex, vUV - uStep * 1.4).rgb) * 0.25;
+  c += (texture(uTex, vUV + uStep * 3.3).rgb + texture(uTex, vUV - uStep * 3.3).rgb) * 0.105;
+  fragColor = vec4(c, 1.0);
+}
+"""
     val BLIT_FS = """
 uniform sampler2D uTex;
+uniform sampler2D uGlowTex;
+uniform float uGlow;
 uniform float uHurt;
 uniform float uWater;
 uniform float uSoft;
+uniform float uRed;
 in vec2 vUV;
 out vec4 fragColor;
 void main(){
   vec3 c = texture(uTex, vUV).rgb;
+  if (uGlow > 0.0) { vec3 b = texture(uGlowTex, vUV).rgb * uGlow; c = c + b * (1.0 - c * 0.6); }
   // soft style: dusky violet shadows, warm amber light, a little richer color - a storybook dusk rather than daylight plastic
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 tint = mix(vec3(0.9, 0.88, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.15, 0.75, l));
-  vec3 g = mix(vec3(l), c * tint, 1.15);
-  g = g * 0.94 + vec3(0.03, 0.025, 0.045);
+  vec3 g = mix(vec3(l), c * tint, 1.18);
+  g = g * 0.95 + vec3(0.026, 0.021, 0.04);
+  g = mix(g, g * g * (3.0 - 2.0 * g), 0.22);          // a little more depth between dark and light
   c = mix(c, g, uSoft);
   vec2 q = vUV - 0.5;
   float vig = 1.0 - dot(q, q) * 0.9;
   c *= vig;
+  c = mix(c, vec3(l * 1.25, l * 0.42, l * 0.40) + vec3(0.035, 0.0, 0.004), uRed * 0.55);
   c = mix(c, vec3(0.6, 0.05, 0.05), uHurt * (0.3 + dot(q, q) * 1.6));
   c = mix(c, c * vec3(0.35, 0.55, 0.9), uWater);
   fragColor = vec4(c, 1.0);

@@ -2,7 +2,6 @@ package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.game.Models.box
 import com.spyderrex.sigilwild.game.Models.light
-import com.spyderrex.sigilwild.game.Models.limb
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -13,6 +12,8 @@ import kotlin.math.sqrt
 
 /** What the worst of them look like. Each is drawn at the size it stands. */
 object FoeModels {
+    /** An arm or a leg from where it joins: below zero reaches forward. */
+    private fun limb(px: Float, py: Float, pz: Float, len: Float, hx: Float, hz: Float, swing: Float, col: Long, emis: Float = 0f) = Models.limb(px, py, pz, len, hx, hz, -swing, col, emis)
     private inline fun lit(f: () -> Unit) { val l = light; light = 1f; f(); light = l }
     private fun now() = (System.nanoTime() / 1_000_000L % 10_000_000L) / 1000f
     private fun swing(m: Mob, k: Float = 0.7f) = sin(m.walkPhase * 2.2f) * min(k, sqrt(m.vx * m.vx + m.vz * m.vz) * 0.2f)
