@@ -81,7 +81,7 @@ private fun ColonyCard(vm: GameVM, g: Game, c: Colony) {
         }
         if (c.due > 0) { val d = c.due - g.day; Text("${c.pop} people. They'll be there ${if (d <= 1) "tomorrow" else "in $d days"}.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp)); return@Column }
         val mood = when { c.heart >= 80 -> "They love it"; c.heart >= 62 -> "Spirits are good"; c.heart >= 45 -> "Getting by"; c.heart >= 28 -> "A bit low"; else -> "Homesick" }
-        Text("${c.pop} ${if (c.pop == 1) "person" else "people"}" + (c.lead?.let { ", ${it.first} speaking for them" } ?: "") + ".  $mood.  ${g.colonies.easeSays(p).replaceFirstChar { it.uppercase() }}.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 3.dp))
+        Text(if (c.pop < 1) "A Hearth, and nobody living round it yet." else "${c.pop} ${if (c.pop == 1) "person" else "people"}" + (c.lead?.let { ", ${it.first} speaking for them" } ?: "") + ".  $mood.  ${g.colonies.easeSays(p).replaceFirstChar { it.uppercase() }}.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 3.dp))
         val out = k.daily(c); Text(if (c.hurt >= g.day) "Putting things right: back at work on day ${c.hurt + 1}." else if (out.isEmpty()) "Nothing to send home yet." else out.joinToString(", ") { "${it.second} ${I.name(it.first)}" } + " a day, to the Yard." + (if (c.total > 0) "  ${c.total} silver so far." else ""), color = if (c.hurt >= g.day) Color(0xFFFF8A7A) else Leafy, fontSize = 12.sp, lineHeight = 15.sp)
         val w = k.wants(c); if (w.isNotEmpty()) {
             val left = w.indices.filter { !k.has(c, it) }; val nxt = (if (c.post) Colony.POSTS else Colony.FORMS)[c.stage + 1]
@@ -92,6 +92,8 @@ private fun ColonyCard(vm: GameVM, g: Game, c: Colony) {
             Text("First:", color = Dim, fontSize = 12.sp); for (i in 0..2) CardButton((if (c.aim == i) "● " else "") + Colony.AIMS[i], if (c.aim == i) Gold else Dim) { vm.audio.click(); vm.post { c.aim = i; it.stats["aim_${c.id}"] = 1; it.saveRequested = true } }
         }
         Text(Colony.AIM_SAYS[c.aim], color = Dim, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+        for (v in k.waves) if (v.world == c.world) { val d = v.at - g.day - g.time; Text("➜ ${v.folk.size} more on the way: ${v.folk.joinToString(", ") { it.first }}. ${if (d < 0.35f) "Down within a few hours." else if (d < 1f) "Down within a day." else "Down in about ${(d + 0.5f).toInt()} days."}", color = Skyish, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp)) }
+        if (here || !g.worlds.away && !g.space.active) Row(Modifier.padding(top = 5.dp)) { CardButton(if (here) "Send for people from home" else "Send more people", if (k.cant(c) == null) Leafy else Dim) { vm.audio.click(); vm.closeMenu(); vm.post { it.colonies.more(c) } } }
         if (!here) Row(Modifier.padding(top = 5.dp)) {
             val b = if (g.space.active) g.space.bodies.firstOrNull { it.planet?.id == c.world } else null
             if (b != null) CardButton("Fly there", Color(0xFF5AE0F0)) { vm.audio.click(); vm.post { it.space.flyTo(b) }; vm.closeMenu() }

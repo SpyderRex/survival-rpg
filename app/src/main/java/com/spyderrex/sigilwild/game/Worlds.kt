@@ -83,7 +83,7 @@ class Worlds(private val g: Game) {
         g.realms.quit(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
-        g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); g.mobs.removeAll(pets.toSet())
+        g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); if (id == 0L && g.hasHome) g.colonies.leavingHome(); g.mobs.removeAll(pets.toSet())
         file(id)?.let { try { stash(it) } catch (e: Exception) { g.say("(${e.javaClass.simpleName})") } }
         clear()
         become(if (to == 0L) null else Cosmos.planet(g.homeSeed, to))

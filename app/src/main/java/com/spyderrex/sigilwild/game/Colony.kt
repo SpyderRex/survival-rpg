@@ -38,6 +38,9 @@ class Colony(val id: Int, val world: Long, var name: String, val post: Boolean, 
     }
 }
 
+/** People on a ship, on their way to join a town of yours on another world. `at`: when they're down, in days. */
+class Wave(val world: Long, val at: Float, val folk: List<Npc>)
+
 /**
  * Settlers, and where they've settled. Take people aboard your ship and set them down wherever you like, or send a colony ship from
  * home; pick somebody to speak for them; and then read their letters.
@@ -46,6 +49,10 @@ class Colonies(private val g: Game) {
     val list = CopyOnWriteArrayList<Colony>()
     /** Settlers aboard your ship, on their way to somewhere. */
     val aboard = CopyOnWriteArrayList<Npc>()
+    /** Ships on their way with more people. */
+    val waves = CopyOnWriteArrayList<Wave>()
+    /** Who'd come from home if you sent word (kept from when you left it), and who has since gone: home finds out when you're back. */
+    private val pool = CopyOnWriteArrayList<Npc>(); private val gone = CopyOnWriteArrayList<String>()
     private val letters = java.util.ArrayDeque<Dialog>()
     fun news(): Dialog? = letters.poll()
     private val r get() = g.rnd
@@ -68,7 +75,7 @@ class Colonies(private val g: Game) {
     fun wants(c: Colony): List<Pair<Int, Int>> = when (c.stage) { 1 -> listOf(B.PLANKS to 24, B.TORCH to 8, I.BREAD to 6); 2 -> listOf(B.GLASS to 10, I.IRON to 10, I.HEAL_DRAUGHT to 2); 3 -> listOf(I.STEEL to 8, I.BRASS_INGOT to 4, I.CLOTH to 8); 4 -> listOf(I.CIRCUIT to 3, I.AETHER to 8, I.STAR_METAL to 6); else -> emptyList() }
     fun has(c: Colony, k: Int) = c.sent and (1 shl k) != 0
     fun daily(c: Colony): List<Pair<Int, Int>> {
-        if (c.due > 0 || c.hurt >= g.day) return emptyList(); val p = planet(c) ?: return emptyList(); val out = LinkedHashMap<Int, Int>()
+        if (c.due > 0 || c.hurt >= g.day || c.folk < 1f) return emptyList(); val p = planet(c) ?: return emptyList(); val out = LinkedHashMap<Int, Int>()
         val m = min(6f, 0.25f + c.folk / 11f) * (if (c.aim == Colony.WORK) 1.5f else 1f) * (0.55f + c.heart / 150f) * (if (c.lead?.trade == Trade.SMITH || c.lead?.trade == Trade.HUNTER) 1.2f else 1f)
         if (c.post) { out[I.SILVER] = ((6f + c.folk * 2.2f + c.stage * 5f) * (0.6f + c.heart / 150f) * (if (c.aim == Colony.WORK) 1.4f else 1f)).toInt(); g.frontier.lodeOf(p.kind).last().let { (id, n) -> val k = (n * m * 0.5f).toInt(); if (k > 0) out[id] = k } }
         else for ((id, n) in g.frontier.lodeOf(p.kind)) { val k = (n * m * 0.8f).toInt(); if (k > 0) out[id] = k }
@@ -114,7 +121,7 @@ class Colonies(private val g: Game) {
     }
     /** More hands, for somewhere that's already there. */
     private fun join(p: Planet) { val c = record(p); val l = aboard.toList(); aboard.clear(); c.first.addAll(l); c.folk += l.size; c.heart = min(100f, c.heart + 6f); lander(); g.say("${l.size} more for ${c.name}."); g.sound(Sfx.THRUST, pitch = 1.3f); g.saveRequested = true }
-    private fun record(p: Planet): Colony = at(p.id) ?: Colony(next++, p.id, g.worlds.notes[p.id]?.colony?.ifEmpty { null } ?: p.name, false, g.worlds.notes[p.id]?.firstDay ?: g.day).also { it.real = true; it.folk = (g.worlds.notes[p.id]?.pop ?: 1).toFloat().coerceAtLeast(1f); it.stage = level(g.worlds.notes[p.id]?.level ?: 0); it.wrote = g.day; list.add(it) }
+    private fun record(p: Planet): Colony = at(p.id) ?: Colony(next++, p.id, g.worlds.notes[p.id]?.colony?.ifEmpty { null } ?: p.name, false, g.worlds.notes[p.id]?.firstDay ?: g.day).also { it.real = true; it.folk = (g.worlds.notes[p.id]?.pop ?: 0).toFloat(); it.stage = level(g.worlds.notes[p.id]?.level ?: 0); it.wrote = g.day; list.add(it) }
     private fun level(l: Int) = when { l <= 0 -> 1; l == 1 -> 2; l == 2 -> 3; l in 3..4 -> 4; else -> 5 }
 
     /** A colony of their own, or a corner of somebody else's city? `trip` 0: they're here already. */
@@ -170,9 +177,58 @@ class Colonies(private val g: Game) {
         o += "Not now" to { q: Game -> q.dialog = null }
         g.dialog = Dialog("A ship for ${p.name}", "${p.kind.title}, rich in ${g.frontier.rich(p)}: ${easeSays(p)}. ${p.kind.blurb}\n\nIt's ${if (t == 1) "a day" else "$t days"} away. ${g.townName()} could spare $spare.", o, 0xFF9AE8B0)
     }
+    // ------------------------------------------------------------------ more people, for somewhere that's already yours
+    private val now get() = g.day + g.time
+    /** How long a ship takes, in days: a few hours, under the same star. */
+    fun hop(p: Planet) = trip(p).let { if (it <= 1) 0.2f else it - 0.5f }
+    fun hopSays(p: Planet) = hop(p).let { if (it < 0.5f) "a few hours" else if (it < 1.6f) "about a day" else "about ${(it + 0.5f).toInt()} days" }
+    private fun willing(): Int = if (!g.worlds.away) (if (g.space.active || !g.hasHome) 0 else g.towns.settlers(99).size) else if (g.stat("pool") > 0) pool.size else max(0, (g.worlds.notes[0L]?.pop ?: 0) / 2 - 1).coerceAtMost(14)
+    /** What stops people being sent there from home, or null. */
+    fun cant(c: Colony): String? = when { !open -> "You need a ship that flies before anybody else can follow you."; c.due > 0 -> "They aren't down yet."; g.space.active -> "Send word from the ground: from home, or from the town itself."; g.worlds.away && g.worlds.id != c.world -> "Send word from home, or from the town itself."; willing() < 1 -> if (g.worlds.away) "Nobody else at home is free to come just now." else "${if (g.hasHome) g.townName() else "Home"} can't spare anybody yet. It needs a few more people than it has."; else -> null }
+    /** Send for people from home (if you're there), or send people out (if you're at home). */
+    fun more(c: Colony) {
+        cant(c)?.let { g.dialog = Dialog(c.name, it, listOf(ok), 0xFF9AE8B0); return }; val p = planet(c) ?: return; val free = willing(); val there = g.worlds.away; val o = ArrayList<Pair<String, (Game) -> Unit>>()
+        for (k in listOf(2, 4, 8, 14).filter { it <= free }.ifEmpty { listOf(1) }) { val b = fare(p, k); o += (if (g.frontier.can(b)) "" else "✗ ") + "$k ${if (k == 1) "person" else "people"}: ${g.frontier.list(b)}" to { q: Game -> if (!q.frontier.can(b)) q.say("There isn't enough to send them with. Star Fuel is brewed at a workbench.") else { q.frontier.pay(b); go(c, p, k) } } }
+        o += "Not now" to { q: Game -> q.dialog = null }
+        g.dialog = Dialog(if (there) "Send for people from home" else "People for ${c.name}", (if (there) "You put the word out on the ship's radio. There's a pause, and then the sound of a great many people all trying to stand near one microphone.\n\n$free at home would come." else "${g.townName()} could spare $free.") + " It's ${hopSays(p)} to ${p.name}.\n\n(They come to live in ${c.name} for good. They'll build, farm and dig there like people do at home. Supplies can come out of the Yard.)", o, 0xFF9AE8B0)
+    }
+    /** The first Hearth of yours on another world: who's going to live here? */
+    fun kindled() {
+        val p = g.worlds.planet ?: return; if (!open || Cosmos.isDeck(p.id)) return; g.worlds.noteDown(); val c = record(p); val s = p.soc; val o = ArrayList<Pair<String, (Game) -> Unit>>()
+        if (aboard.isNotEmpty()) o += "Let the settlers off here (${aboard.size})" to { q: Game -> q.dialog = null; q.colonies.off() }
+        if (cant(c) == null) o += "Send for people from home" to { q: Game -> q.colonies.more(c) }
+        o += "I'll bring them myself" to { q: Game -> q.dialog = null; q.say("At home, open your ship's menu and choose Take settlers aboard. Then land here, and let them off.") }
+        g.dialog = Dialog("A fire on ${p.name}", "It catches on the first try, and burns a color you haven't got a word for.\n\nYou stand there a bit. Then it comes to you that this is a town, and that it has one person in it.${if (s != null) "\n\n(${s.name} live on this world too. ${if (g.peoples.shut(p)) "They don't want company, so build with care." else "Be a good neighbor, and they'll be good ones back."})" else ""}\n\nWho's going to live here?", o, 0xFFFF9A40)
+    }
+    fun fare(p: Planet, k: Int): List<Pair<Int, Int>> = listOf(I.STARFUEL to trip(p), I.BREAD to (k + 1) / 2)
+    private fun go(c: Colony, p: Planet, k: Int) {
+        val l: List<Npc> = if (!g.worlds.away) g.towns.settlers(k).also { l -> synchronized(g.saveLock) { g.npcs.removeAll(l.toSet()); g.mobs.removeAll { m -> m.npc in l } } }
+            else if (g.stat("pool") > 0) pool.take(k).also { l -> pool.removeAll(l.toSet()); gone += l.map { it.name } }
+            else (0 until k).map { Npcs.make(r).also { n -> n.recruited = true; n.wantN = 0 } }.also { g.worlds.notes[0L]?.let { n -> n.pop = max(1, n.pop - k) }; g.stats["owed_home"] = g.stat("owed_home") + k }
+        for (n in l) { n.home = 0L; n.abroad = false; n.following = false; n.hutBuilt = true }; waves += Wave(p.id, now + hop(p), l)
+        g.bump("waves"); g.sound(Sfx.THRUST, pitch = 1.2f); g.gainXp(15); g.saveRequested = true
+        g.dialog = Dialog("On their way", (if (g.worlds.away) "\"${l[0].first} speaking,\" says the radio. \"We've locked the door, and gone back, and unlocked it, and got the cat, and locked it again. We're coming.\"" else "${l.joinToString(", ") { it.first }}. They go up on the noon ship, waving out of the wrong window.") + "\n\nThey'll be in ${c.name} in ${hopSays(p)}.", listOf("Safe journey" to { q: Game -> q.dialog = null }), 0xFF9AE8B0)
+    }
+    /** Ships come down when they come down, whether you're there or not. */
+    private fun down() {
+        for (w in waves) { if (now < w.at) continue; val c = at(w.world); val p = Cosmos.planet(g.homeSeed, w.world); if (c == null || p == null) { waves.remove(w); continue }
+            val here = g.worlds.id == w.world && !g.space.active; if (here && (g.voyage.landing || g.voyage.lifting || !g.started)) continue; waves.remove(w); val names = if (w.folk.size > 4) "${w.folk.size} people" else if (w.folk.size > 1) "${w.folk.dropLast(1).joinToString(", ") { it.first }} and ${w.folk.last().first}" else w.folk[0].first
+            if (here && g.hasHome) { synchronized(g.saveLock) { g.npcs.addAll(w.folk) }; c.folk += w.folk.size; g.sound(Sfx.THRUST, pitch = 0.8f); g.sound(Sfx.CHEER); g.say("A ship from home has come down outside ${c.name}. $names ${if (w.folk.size > 1) "have" else "has"} come to stay.") }
+            else { c.first.addAll(w.folk); c.folk += w.folk.size; g.say("$names ${if (w.folk.size > 1) "have" else "has"} reached ${c.name}, on ${p.name}.") }
+            c.heart = min(100f, c.heart + 5f); g.kin.tell("$names went to live in ${c.name}, on ${p.name}."); g.bump("waves_down"); g.saveRequested = true }
+    }
+    /** You're leaving home: remember who'd come if they were asked. */
+    fun leavingHome() { pool.clear(); pool.addAll(g.towns.settlers(24)); g.stats["pool"] = 1; gone.clear() }
+    /** You're home again: the ones who went have gone. */
+    private fun backHome() {
+        if (gone.isNotEmpty()) { val s = gone.toMutableList(); fun out(l: MutableList<Npc>) { for (n in l.toList()) if (s.remove(n.name)) { l.remove(n); g.mobs.removeAll { it.npc === n } } }; out(g.npcs); for (t in g.towns.others) { val k = t.npcs.size; out(t.npcs); t.pop = max(0, t.pop - (k - t.npcs.size)) } }
+        val owe = g.stat("owed_home"); if (owe > 0) { val l = g.towns.settlers(owe); g.npcs.removeAll(l.toSet()); g.stats["owed_home"] = 0 }; gone.clear(); pool.clear(); g.stats["pool"] = 0
+    }
+
     // ------------------------------------------------------------------ when you go there
     /** You've come to a world: if there are people of yours on it, there's a street. True if it's only just been laid out. */
     fun arrive(): Boolean {
+        if (g.worlds.id == 0L) backHome()
         val p = g.worlds.planet ?: return false; val c = at(p.id) ?: return false; if (c.due > 0) return false; val n = g.worlds.here
         if (!c.real) return raise(c, p)
         if (c.extra >= 1f) { n.newcomers = min(30, n.newcomers + c.extra.toInt()); c.extra = 0f }
@@ -181,6 +237,7 @@ class Colonies(private val g: Game) {
     }
     /** They've come down while you were standing here. */
     private fun here() {
+        if (open && g.worlds.away && !g.space.active && g.started && g.hasHome && !Cosmos.isDeck(g.worlds.id) && !g.voyage.landing) { val c = at(g.worlds.id) ?: run { g.worlds.noteDown(); record(g.worlds.planet!!) }; if (c.real) c.folk = (g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }).toFloat() }
         // the goodwill a trading post has earned, before you'd ever met them
         if (g.worlds.away && !g.space.active) at(g.worlds.id)?.let { c -> if (c.post && g.worlds.here.v[Peoples.MET] > 0 && g.stat("fond_${c.id}") == 0) { g.stats["fond_${c.id}"] = 1; g.peoples.feel(g.worlds.planet!!, min(30, 4 + (g.day - c.since) / 2)) } }
         if (!g.worlds.away || g.space.active || g.voyage.landing || g.voyage.lifting || !g.started || g.hasHome || g.dialog != null || g.raiding) return; val c = at(g.worlds.id) ?: return; if (!c.real && c.due == 0) raise(c, g.worlds.planet!!) }
@@ -219,17 +276,18 @@ class Colonies(private val g: Game) {
     // ------------------------------------------------------------------ day by day
     private var tick = 1f
     fun step(dt: Float) {
-        tick -= dt; if (tick > 0f) return; tick = 0.8f; here(); greet()
+        tick -= dt; if (tick > 0f) return; tick = 0.8f; here(); down(); greet()
         if (last < 0) last = g.day
         if (g.day > last) { val n = min(20, g.day - last); last = g.day; if (open) { mine(); repeat(n) { k -> dawn(g.day - (n - 1 - k)) } } }
     }
     /** Towns you've founded on other worlds with your own hands count too. */
-    private fun mine() { for (n in g.worlds.notes.values) if (n.id != 0L && n.level >= 0 && n.pop > 0 && !Cosmos.isDeck(n.id) && at(n.id) == null) Cosmos.planet(g.homeSeed, n.id)?.let { record(it) } }
+    private fun mine() { for (n in g.worlds.notes.values) if (n.id != 0L && n.level >= 0 && !Cosmos.isDeck(n.id) && at(n.id) == null) Cosmos.planet(g.homeSeed, n.id)?.let { record(it) } }
     private fun dawn(day: Int) {
         for (c in list) { val p = planet(c) ?: continue; val here = g.worlds.id == c.world && !g.space.active; val note = g.worlds.notes[c.world]
             if (c.due > day) continue
             if (c.due > 0) { c.due = 0; c.grown = 0f; g.kin.tell("The settlers have reached ${p.name}. They've called it ${c.name}."); letters += Dialog("Word from ${c.name}", "\"We're down,\" says the letter. \"${p.name} is ${sight(p)}.\"\n\nThere's a drawing of ${if (c.post) "a stall, with a very large sign, and nobody in front of it yet" else "a tent, a kettle, and ${c.pop} people, one of whom has been drawn much taller than the rest and is pointing at it"}.\n\n\"${c.lead?.first ?: "Everyone"} says to say it's all in hand. It isn't. But it's going to be.\"", listOf("Good luck to them" to { z: Game -> z.dialog = null }), 0xFF9AE8B0) }
-            if (c.real && note != null) { if (note.level >= 0) { c.stage = max(c.stage, level(note.level)); c.name = note.colony.ifEmpty { c.name } }; if (here) c.folk = max(1, g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }).toFloat() }
+            if (c.real && note != null) { if (note.level >= 0) { c.stage = max(c.stage, level(note.level)); c.name = note.colony.ifEmpty { c.name } }; if (here) c.folk = (g.npcs.count { !it.following } + g.towns.others.sumOf { it.pop }).toFloat() }
+            if (c.folk < 1f) continue
             if (c.hurt >= day) continue
             for ((id, n) in daily(c)) { g.works.put(id, n); if (id == I.SILVER) c.total += n }
             val up = 0.2f * ease(p) * (0.4f + c.heart / 90f) * (if (c.aim == Colony.GROW) 1.7f else 1f) * (if (c.lead?.trade == Trade.FORAGER) 1.3f else 1f) * (1f + c.stage * 0.9f) * (if (c.post) 0.6f else 1f)
@@ -286,6 +344,7 @@ class Colonies(private val g: Game) {
         !open -> "Once you have a ship that flies, people can follow you out there."
         aboard.isNotEmpty() -> if (g.space.active) "Fly up to a world, and tap Send settlers down." else "The settlers are aboard. Lift off, and find them a world."
         list.isEmpty() -> grounded()?.let { if (g.space.active) it else it } ?: "Choose a world below, and send a ship. Or board your own, and take settlers with you."
+        list.any { it.due == 0 && it.pop < 1 && waves.none { w -> w.world == it.world } } -> list.first { it.due == 0 && it.pop < 1 && waves.none { w -> w.world == it.world } }.let { "${it.name}, on ${planet(it)?.name}, has a Hearth and nobody to sit round it. Send people." }
         list.any { it.due > 0 } && list.size == 1 -> "They're on their way. They'll write when they're down."
         else -> list.filter { it.due == 0 && it.stage < 5 }.minByOrNull { it.stage }?.let { c -> if (wants(c).indices.any { !has(c, it) }) "${c.name} could use a few things: they'd be ${(if (c.post) Colony.POSTS else Colony.FORMS)[c.stage + 1]} sooner." else "${c.name} is getting on with it." } ?: "They're all thriving. There are always more worlds."
     }
@@ -296,10 +355,12 @@ class Colonies(private val g: Game) {
         val l = list.toList(); o.writeInt(l.size)
         for (c in l) { o.writeInt(c.id); o.writeLong(c.world); o.writeUTF(c.name); o.writeBoolean(c.post); o.writeInt(c.since); o.writeInt(c.due); o.writeInt(c.stage); o.writeFloat(c.grown); o.writeFloat(c.folk); o.writeFloat(c.heart); o.writeInt(c.aim); o.writeInt(c.hurt); o.writeInt(c.sent); o.writeInt(c.wrote); o.writeInt(c.total); o.writeBoolean(c.real); o.writeFloat(c.extra)
             val f = c.first.toList(); o.writeInt(f.size); for (n in f) g.riders.person(o, n); val ld = c.lead; o.writeInt(if (ld == null) -1 else f.indexOf(ld).let { if (it >= 0) it else -2 }); if (ld != null && ld !in f) g.riders.person(o, ld) }
+        val ws = waves.toList(); o.writeInt(ws.size); for (w in ws) { o.writeLong(w.world); o.writeFloat(w.at); o.writeInt(w.folk.size); for (n in w.folk) g.riders.person(o, n) }; val pl = pool.toList(); o.writeInt(pl.size); for (n in pl) g.riders.person(o, n); val gn = gone.toList(); o.writeInt(gn.size); for (s in gn) o.writeUTF(s)
     }
     fun read(i: DataInputStream) {
         i.readInt(); next = i.readInt(); last = i.readInt(); aboard.clear(); list.clear(); repeat(i.readInt()) { aboard.add(g.riders.person(i)) }
         repeat(i.readInt()) { val c = Colony(i.readInt(), i.readLong(), i.readUTF(), i.readBoolean(), i.readInt()); c.due = i.readInt(); c.stage = i.readInt().coerceIn(1, 5); c.grown = i.readFloat(); c.folk = i.readFloat(); c.heart = i.readFloat(); c.aim = i.readInt().coerceIn(0, 2); c.hurt = i.readInt(); c.sent = i.readInt(); c.wrote = i.readInt(); c.total = i.readInt(); c.real = i.readBoolean(); c.extra = i.readFloat()
             repeat(i.readInt()) { c.first.add(g.riders.person(i)) }; val k = i.readInt(); if (k >= 0) c.lead = c.first.getOrNull(k) else if (k == -2) { val n = g.riders.person(i); c.lead = n }; list.add(c) }
+        waves.clear(); pool.clear(); gone.clear(); repeat(i.readInt()) { val w = i.readLong(); val t = i.readFloat(); waves.add(Wave(w, t, (0 until i.readInt()).map { g.riders.person(i) })) }; repeat(i.readInt()) { pool.add(g.riders.person(i)) }; repeat(i.readInt()) { gone.add(i.readUTF()) }
     }
 }

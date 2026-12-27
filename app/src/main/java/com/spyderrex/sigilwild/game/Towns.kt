@@ -189,7 +189,7 @@ class Towns(private val g: Game) {
     }
     /** A Hearthstone has been set down (or touched) somewhere that isn't home. */
     fun hearthPlaced(x: Int, y: Int, z: Int) {
-        if (!g.hasHome) { g.setHome(x, y, z); if (g.buildings.isEmpty()) { style = Style.at(g, x, z); since = g.day; if (g.worlds.away || g.stat("town_level") >= 2) g.campLevel = max(g.campLevel, g.campLevels.size); g.camps.lit(x, z, Game.pack(x, y, z)) }; return }
+        if (!g.hasHome) { g.setHome(x, y, z); if (g.buildings.isEmpty()) { style = Style.at(g, x, z); since = g.day; if (g.worlds.away || g.stat("town_level") >= 2) g.campLevel = max(g.campLevel, g.campLevels.size); g.camps.lit(x, z, Game.pack(x, y, z)) }; if (g.worlds.away && g.dialog == null) g.colonies.kindled(); return }
         others.firstOrNull { it.x == x && it.y == y && it.z == z }?.let { t -> if (g.raiding) g.say("Not now.") else enter(t); return }
         free.values.firstOrNull { it.town.x == x && it.town.z == z }?.let { f -> g.dialog = Dialog("The Hearth of ${f.town.name}", "It's an old fire, and a well-kept one. It isn't yours to move.", listOf("Warm your hands" to { q: Game -> q.warmth = 100f; q.dialog = null }), 0xFFFF9A40); return }
         val near = tooNear(x, z); val st = Style.at(g, x, z)
