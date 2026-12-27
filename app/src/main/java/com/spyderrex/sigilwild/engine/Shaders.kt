@@ -32,6 +32,8 @@ vec3 dynLight(vec3 wp){
   }
   return acc;
 }
+// a lamp in broad daylight, or two lamps together, shouldn't bleach the ground
+vec3 knee(vec3 L){ float m = max(L.r, max(L.g, L.b)) - 1.2; return m > 0.0 ? L * ((1.2 + m / (1.0 + 2.5 * m)) / (m + 1.2)) : L; }
 vec4 fogAt(vec3 wp){
   vec3 v = wp - uCam; float d = max(length(v), 0.001);
   float s = max(dot(v / d, uSunAt), 0.0); s *= s; s *= s;       // to the fourth
@@ -111,7 +113,7 @@ void main(){
   float ripple = 0.0;
   if (dp > 0.0) { sun *= exp(-uSeaK * dp); if (dp < 22.0) ripple = uSea.z * (1.0 - dp / 22.0) * skyIn; sun += uSea.w * vec3(0.9, 0.35, 0.12); }
   vec3 torch = mix(vec3(1.0, 0.76, 0.48), vec3(0.5, 1.08, 1.0), clamp(dp / 34.0, 0.0, 0.85)) * pow(blk, 1.35) * (1.15 + min(dp, 60.0) * 0.012);
-  vec3 L = (max(sun, torch) + vec3(0.07, 0.072, 0.09) + dynLight(p)) * sh * ao * uBright;
+  vec3 L = knee(max(sun, torch) + vec3(0.07, 0.072, 0.09) + dynLight(p)) * sh * ao * uBright;
   // rain darkens what lies open to the sky, and makes it shine a little where you look along it
   float shine = 0.0;
   if (uWet > 0.0 && !water && deep < 0.5) { vec3 e = normalize(uEye - p); float wet = uWet * smoothstep(0.86, 1.0, skyIn) * (nrm == 2u ? 1.0 + 1.6 * pow(1.0 - clamp(e.y, 0.0, 1.0), 3.0) : 0.7); L *= 1.0 - 0.26 * min(wet, 1.0); shine = max(wet - 1.0, 0.0) * 0.16; }
@@ -241,7 +243,7 @@ void main(){
   vec3 tone = mix(vec3(1.0), mix(vec3(0.90, 0.95, 1.12), vec3(1.08, 1.02, 0.92), min(nd * 1.3, 1.0)), 0.75);
   float side = (0.60 + 0.42 * nd) * (0.86 + 0.20 * n.y);
   float top = max(max(uSunLight.r, uSunLight.g), max(uSunLight.b, 0.05));
-  vec3 L = vec3(iCol.a) * mix(vec3(1.0), uSunLight / top, 0.5) * tone + vec3(0.04) + dynLight(w);
+  vec3 L = knee(vec3(iCol.a) * mix(vec3(1.0), uSunLight / top, 0.5) * tone + vec3(0.04) + dynLight(w));
   vec3 e = normalize(uCam - w); float rim = 1.0 - max(dot(n, e), 0.0); rim = rim * rim * rim;
   vec3 k = iCol.rgb * L * side * uBright + (iCol.rgb * 0.5 + 0.12) * L * rim * 0.26;
   vC = mix(k, iCol.rgb * 1.4, iExt.x);
