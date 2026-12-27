@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             SigilTheme {
-                BackHandler(enabled = vm.screen != Screen.TITLE || vm.menu != Menu.NONE) {
+                BackHandler(enabled = vm.screen != Screen.TITLE || vm.menu != Menu.NONE || vm.titlePage > 0) {
                     when {
                         vm.reading != null -> vm.closeReading()
                         vm.dialog != null -> vm.leaveDialog()
@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
                         vm.menu != Menu.NONE -> vm.closeMenu()
                         vm.unfolded != null -> vm.unfolded = null
                         vm.screen == Screen.PLAY -> vm.openMenu(Menu.SETTINGS)
+                        vm.screen == Screen.CREATE && !vm.createForExisting -> vm.screen = Screen.TITLE
+                        vm.screen == Screen.TITLE -> vm.titlePage = 0
                         else -> {}
                     }
                 }

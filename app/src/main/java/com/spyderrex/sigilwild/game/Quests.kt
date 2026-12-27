@@ -120,6 +120,10 @@ object Quests {
             { minOf(1, it.stat("colonies")) }, listOf(I.CIRCUIT to 2, I.STAR_METAL to 6), 30),
         QuestDef("More Than One Sky", "One lamp out there is a long way from the next one. Three lamps are a road.", "Have people of yours on three other worlds", 3,
             { it.colonies.list.count { c -> c.due == 0 } }, listOf(I.WORLD_HEART to 1, I.AETHER to 12), 40),
+        QuestDef("Hers, Not Yours", "One of these days a city of yours is going to build something in its Star Harbor, and go very quiet when you walk past.", "Have a city build a ship of its own: it needs a Landing Pad and a Star Harbor", 1,
+            { minOf(1, it.stat("skyships")) }, listOf(I.STARFUEL to 10, I.CIRCUIT to 3), 36),
+        QuestDef("The Long Haul", "There's a crate on another world with your handwriting on it, and somebody opening it, and saying 'Oh, good.'", "Have five supply runs flown between your worlds", 5,
+            { it.stat("supply_runs") }, listOf(I.STAR_METAL to 10, I.HONEYCAKE to 4), 40),
     )
 
     const val FINALE = "The Loom goes on weaving, and so do you. The land is endless; so are its Sanctums, and every one deepens your Sigils. Build, wander, and remember."

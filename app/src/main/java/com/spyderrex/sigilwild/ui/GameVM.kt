@@ -18,6 +18,7 @@ import com.spyderrex.sigilwild.game.Sfx
 import com.spyderrex.sigilwild.game.Hud
 import com.spyderrex.sigilwild.game.ItemArt
 import com.spyderrex.sigilwild.game.Save
+import com.spyderrex.sigilwild.game.Slots
 import com.spyderrex.sigilwild.gl.RenderSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,11 +28,28 @@ import java.io.File
 import kotlin.random.Random
 
 enum class Screen { TITLE, CREATE, INTRO, PLAY }
-enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP, STARS, MUSIC }
+enum class Menu { NONE, PACK, CRAFT, BUILD, HERO, SPELLS, JOURNAL, MAP, SETTINGS, HELP, SHOP, STARS, MUSIC, STORY }
 
 class GameVM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("sigilwild", Context.MODE_PRIVATE)
-    private val saveFile = File(app.filesDir, "world1.sav")
+    private val dir: File = app.filesDir
+    /** Which of your games was played last (or is being played now). */
+    var slot by mutableIntStateOf(prefs.getInt("slot", 1).coerceIn(1, Slots.COUNT))
+        private set
+    /** Where the game being played keeps itself: each game knows its own place, whatever's chosen on the title page. */
+    private val saveFile: File get() = game?.saveBase ?: Slots.file(dir, slot)
+    private fun choose(n: Int) { slot = n.coerceIn(1, Slots.COUNT); prefs.edit().putInt("slot", slot).apply() }
+    private fun anySave() = (1..Slots.COUNT).any { Slots.file(dir, it).exists() }
+    private var writing: kotlinx.coroutines.Job? = null
+    /** Goes up when a game has been written or thrown away, so that the title page looks again. */
+    var slotsRead by mutableIntStateOf(0)
+    fun slotInfo(n: Int) = Slots.look(dir, n)
+    fun emptySlot(): Int = (1..Slots.COUNT).firstOrNull { !Slots.file(dir, it).exists() } ?: 0
+    fun playSlot(n: Int) { if (loading) return; choose(n); continueGame() }
+    /** A new game, in a place of its own. */
+    fun startIn(n: Int) { if (loading || Slots.file(dir, n).exists()) return; choose(n); startCreate() }
+    fun renameSlot(n: Int, name: String) { Slots.rename(Slots.file(dir, n), name); slotsRead++ }
+    fun deleteSlot(n: Int, then: () -> Unit) { viewModelScope.launch { writing?.join(); withContext(Dispatchers.IO) { Slots.clear(dir, n) }; hasSave = anySave(); if (!Slots.file(dir, slot).exists()) (1..Slots.COUNT).firstOrNull { Slots.file(dir, it).exists() }?.let { choose(it) }; slotsRead++; then() } }
     val settings = RenderSettings()
 
     @Volatile var game: Game? = null
@@ -41,9 +59,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var menu by mutableStateOf(Menu.NONE)
     var hud by mutableStateOf<Hud?>(null)
     var tick by mutableIntStateOf(0)
-    var hasSave by mutableStateOf(saveFile.exists())
+    var hasSave by mutableStateOf(anySave())
     var loading by mutableStateOf(false)
     var introPage by mutableIntStateOf(0)
+    /** What the title screen is showing: the front page, your games, or a new one. */
+    var titlePage by mutableIntStateOf(0)
     var chestOpen by mutableStateOf(false)
     var reading by mutableStateOf<String?>(null)
     var toast by mutableStateOf<String?>(null)
@@ -152,7 +172,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         loading = true
         viewModelScope.launch {
             val diff = newDifficulty
-            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.hero.copyFrom(pendingHero); it.difficulty = diff; it.applyDifficulty(); it.saveBase = saveFile; it.newGame() } }
+            val g = withContext(Dispatchers.Default) { Game(Random.nextInt(1, Int.MAX_VALUE / 4)).also { it.hero.copyFrom(pendingHero); it.difficulty = diff; it.applyDifficulty(); it.saveBase = Slots.file(dir, slot); it.newGame() } }
             game?.world?.shutdown()
             applyTo(g)
             game = g
@@ -167,7 +187,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         if (loading) return
         loading = true
         viewModelScope.launch {
-            val g = withContext(Dispatchers.IO) { try { Save.read(saveFile) } catch (e: Exception) { CrashLog.nonFatal("load", e); null } }
+            if (!Slots.file(dir, slot).exists()) (1..Slots.COUNT).firstOrNull { Slots.file(dir, it).exists() }?.let { choose(it) }
+            writing?.join(); val from = Slots.file(dir, slot)
+            val g = withContext(Dispatchers.IO) { try { Save.read(from) } catch (e: Exception) { CrashLog.nonFatal("load", e); null } }
             loading = false
             if (g == null) { toast = "That save could not be read."; return@launch }
             game?.world?.shutdown()
@@ -186,21 +208,23 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         save()
         game?.world?.shutdown()
         game = null
-        menu = Menu.NONE
+        menu = Menu.NONE; titlePage = 0
         screen = Screen.TITLE
-        hasSave = saveFile.exists()
+        hasSave = anySave(); slotsRead++
     }
 
     fun save() {
         val g = game ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try { Save.write(g, saveFile); hasSave = true } catch (e: Exception) { CrashLog.nonFatal("save", e) }
+        val to = g.saveBase ?: Slots.file(dir, slot); val before = writing
+        writing = viewModelScope.launch(Dispatchers.IO) {
+            before?.join()
+            try { Save.write(g, to); Slots.note(g, to); hasSave = true; if (game == null) slotsRead++ } catch (e: Exception) { CrashLog.nonFatal("save", e) }
         }
     }
 
     fun saveNow() {
         val g = game ?: return
-        try { Save.write(g, saveFile); hasSave = true } catch (e: Exception) { CrashLog.nonFatal("save", e) }
+        try { val to = g.saveBase ?: Slots.file(dir, slot); Save.write(g, to); Slots.note(g, to); hasSave = true } catch (e: Exception) { CrashLog.nonFatal("save", e) }
     }
 
     // ---------------------------------------------------------------- menus

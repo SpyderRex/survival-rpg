@@ -506,7 +506,7 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
-    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val townlife = Townlife(this); val biz = Business(this); val rail = Rail(this)
+    val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val ships = Skyships(this); val neighbors = Neighbors(this); val townlife = Townlife(this); val biz = Business(this); val rail = Rail(this)
     /** In the air, on whichever of them. */
     val flying get() = sky.flying || skim.flying
     /** At the wheel of something: in the air, on the sea, or a long way under it. */
@@ -662,7 +662,7 @@ class Game(val homeSeed: Int) {
         score.step(dt)
         if (space.active) {
             // between worlds: the land below waits
-            if (!paused) { space.step(dt); if (space.active) riders.adrift(dt); frontier.step(dt); colonies.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
+            if (!paused) { space.step(dt); if (space.active) riders.adrift(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); time += dt / dayLength; if (time >= 1f) { time -= 1f; day++; say("Day $day.") }; questTimer -= dt; if (questTimer <= 0f) { questTimer = 0.5f; checkQuests() }; autosave += dt; if (autosave > 90f) { autosave = 0f; saveRequested = true } }
             if (space.active) { publishHud(dt); return }
         }
         if (!started) {
@@ -788,7 +788,7 @@ class Game(val homeSeed: Int) {
         delve.step(dt)
         picture.step(dt)
         burst.step(dt)
-        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
+        sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); neighbors.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
@@ -1641,6 +1641,7 @@ class Game(val homeSeed: Int) {
         targetMob?.let { m -> wild.act(m)?.let { return it } }
         if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(peoples.errands.label(x, z, id) ?: gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
+        ships.act()?.let { return it }
         if (skim.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Fly") { skim.board() }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
         // ladders: one tap climbs all the way
@@ -1814,7 +1815,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -3542,6 +3543,7 @@ class Game(val homeSeed: Int) {
         if (npcs.any { it.following }) opts += "Send your party home" to { g -> for (n in g.party) g.towns.sendBack(n); g.say("Your party heads home."); g.dialog = null }
         if (npcs.isNotEmpty()) opts += (if (this.folk.on) "Ask your people to stop building on their own" else "Let your people build on their own again") to { g -> g.folk.on = !g.folk.on; g.say(if (g.folk.on) "\"Leave it to us,\" they say." else "They put down their hammers. You'll do the planning."); g.dialog = null }
         if (!worlds.away) opts += "Has anyone seen people out there?" to { g -> g.camps.ask() }
+        else if (colonies.open) colonies.at(worlds.id)?.let { c -> opts.add(min(2, opts.size), "Send for people from home" to { g -> g.colonies.more(c) }); opts.add(min(3, opts.size), "Ask home for supplies" to { g -> g.ships.orderFor(c.world) }) }
         opts += "How do I found another town?" to { g -> g.dialog = Dialog("Another town", "Craft another Hearthstone (cobblestone, logs and fiber) and carry it well away from here: ${g.towns.apart(g.townRadius()).toInt()} paces or more. Set it down where you'd like a town to be.\n\nYou can send settlers and a wagon of supplies from ${g.townName()}. The new town gets its own people, stockpile and streets, built in the style of the land it stands on, and this one carries on without you.\n\nThere are free towns out in the world, too. Help one, and it may ask to join you.\n\n(All your towns are in the Journal, under Cities.)", listOf("Good to know" to { gg: Game -> gg.dialog = null }), 0xFFFF9A40) }
         if (towns.others.isEmpty()) opts += "Pack up the Hearth (to move your home)" to { g -> g.dialog = Dialog("Pack up the Hearth?", "The fire will go out and you'll carry the Hearthstone. Your buildings, chests and stockpile stay. Your people wait for you to place it again.", listOf(
             "Yes, pack it up" to { gg: Game -> gg.dialog = null; if (gg.inv.free() == 0 && gg.inv.count(B.HEARTH) == 0) gg.say("Make room in your pack first.") else { gg.world.set(x, y, z, B.AIR); gg.lights.remove(pack(x, y, z)); gg.marks.remove(pack(x, y, z)); gg.hasHome = false; gg.give(B.HEARTH, 1); gg.say("Your Hearth goes cold. Place it where you want your home to be.") } },

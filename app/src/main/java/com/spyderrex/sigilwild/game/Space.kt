@@ -94,6 +94,8 @@ class Space(private val g: Game) {
     val alongside: Post? get() = near?.post?.takeIf { it.kind == Berth.STATION }
     fun fleet() = g.frontier.fleet
     fun day() = g.day
+    /** Ships of yours, going about their business. */
+    fun traffic() = g.ships.lanes()
     private fun settle(b: Orb) {
         val sun = bodies.firstOrNull() ?: return; val p = b.post
         if (p == null) { val f = bodies.firstOrNull { it.kind == Orb.ROCKS }; b.x = (f?.x ?: 900f) * 0.8f; b.y = 60f; b.z = (f?.z ?: 0f) * 0.8f; return }

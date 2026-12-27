@@ -59,6 +59,8 @@ class Signs(private val g: Game) {
             val s = old[k]?.takeIf { it.text == nm && it.x == b.cx && it.z == b.cz } ?: Sign(k, nm, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
             s.want = 0.75f * (1f - ((d - 20f) / 14f).coerceIn(0f, 1f)) * ((d - 2.5f) / 3f).coerceIn(0f, 1f); out.add(s)
         }
+        // whose ship that is
+        for (s in g.ships.seen()) if (s.down) { val d = sqrt(g.dist2(s.x, s.z, p.x, p.z)); if (d > 30f) continue; val k = -900000L - s.ship.id; val nm = g.ships.cap(s.ship.name); val q = old[k]?.takeIf { it.text == nm && it.x == s.x && it.z == s.z } ?: Sign(k, nm, s.x, s.y + 3.6f, s.z, 30f, s.ship.kind.color.toInt(), null); q.want = 0.75f * (1f - ((d - 18f) / 12f).coerceIn(0f, 1f)); out.add(q) }
         list = out
     }
 
