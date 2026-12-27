@@ -11,11 +11,10 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
-sc tu_to_put 4; sc tu_down 2; shot 01put; tap 1190 640 4; sc tu_say 1; shot 02put; sleep 5; sc tu_stand 4; shot 03tools; sc tu_say 1; tap 1348 506 4; sc tu_say 1; shot 04axe; tap 1395 266 3; shot 05pick; tap 1395 266 4; sc tu_say 1; shot 06done
-sc tu_to_grass 3; sc tu_home 5; sc tu_to_store 5; sc tu_stand 4; shot 07store; sc tu_say 1; tap 1348 506 4; shot 08dialog; sc tu_yes 4; shot 09chest; sc tu_say 1; tap 1300 45 2; tap 1555 45 4; sc tu_say 1; shot 10after
-sc tu_to_cabin 5; tap 1206 38 4; tap 1493 334 4; shot 11plan; sc tu_down 3; sc tu_say 1; shot 12plan
-sc tu_to_meet 30; sc tu_stand 3; shot 13meet; sc tu_say 1; mem end
-sc nowp 1; adb shell input keyevent 3; sleep 4; adb shell am start -n $A; sleep 5; shot 14back
+sc sp_set 14; sc sp_say 1; shot 01told; tap 800 640 1; sc sp_say 1; sc sp_pick_1 3; sc sp_say 1; shot 02left
+sc sp_pad 5; sc sp_say 1; shot 03onpad; sc sp_act 2; shot 04call; sc sp_pick_0 1; shot 05coming; sleep 5; shot 06down; sc sp_say 1
+sc sp_away_260 14; sc sp_say 1; sc sp_map 5; shot 07map; sc sp_ships 5; shot 08ships; mem end
+sc nowp 1; adb shell input keyevent 3; sleep 4; adb shell am start -n $A; sleep 5; shot 09back
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
