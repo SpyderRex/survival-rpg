@@ -16,7 +16,7 @@ import kotlin.math.sin
 fun demo35(vm: GameVM, g0: Game, n: String): Boolean {
     if (!n.startsWith("ng_")) return false; val q = n.removePrefix("ng_").split("_")
     fun shut() { vm.closeWheel(); vm.closeMenu(); vm.closeChest(); vm.closeDialog(); vm.closeReading() }
-    fun clean(g: Game) { g.dialog = null; g.graceT = 9999f; g.hp = g.maxHp.toFloat(); g.level = 14; g.weather = com.spyderrex.sigilwild.game.Weather.CLEAR; g.weatherAmt = 0f; g.hazards.clear(); g.paused = false }
+    fun clean(g: Game) { g.dialog = null; g.reading = null; g.tipNow = null; g.tipsOn = false; g.graceT = 9999f; g.hp = g.maxHp.toFloat(); g.level = 14; g.weather = com.spyderrex.sigilwild.game.Weather.CLEAR; g.weatherAmt = 0f; g.hazards.clear(); g.paused = false }
     fun flat(g: Game) { val x0 = floor(g.player.x).toInt(); val z0 = floor(g.player.z).toInt(); val y0 = floor(g.player.y).toInt(); for (dz in -11..11) for (dx in -5..18) { for (y in y0..y0 + 9) if (g.world.get(x0 + dx, y, z0 + dz) > 0) g.world.set(x0 + dx, y, z0 + dz, B.AIR); if (g.world.get(x0 + dx, y0 - 1, z0 + dz).let { it <= 0 || !B.solid[it] }) g.world.set(x0 + dx, y0 - 1, z0 + dz, B.GRASS) } }
     when (q[0]) {
         "set" -> { shut(); g0.post { g -> clean(g); g.tutor.stop(); g.tipsOn = false; g.difficulty = 2; g.applyDifficulty(); flat(g); g.camYaw = 0f; g.camPitch = -0.22f; g.day = 8 } }
@@ -33,6 +33,8 @@ fun demo35(vm: GameVM, g0: Game, n: String): Boolean {
         "trial" -> { shut(); g0.post { g -> clean(g); g.trials.begin(q[1].toInt(), 12f); Log.i("SigilTest", "trial ${g.trials.kind} ${g.trials.x} ${g.trials.z}"); if (g.trials.open) { g.player.x = g.trials.x - 11f; g.player.z = g.trials.z + 0.5f; g.player.y = g.world.gen.height(g.trials.x - 11, g.trials.z) + 2f; g.started = false; g.camYaw = 0f; g.camPitch = -0.25f } } }
         "wave" -> { g0.post { g -> g.graceT = 9999f; g.player.x = g.trials.x - 1.5f; g.player.z = g.trials.z + 0.5f; g.trials.act()?.go?.invoke() } }
         "red" -> { shut(); g0.post { g -> clean(g); g.mobs.clear(); g.stats["red_next"] = g.day; g.time = 0.52f } }
+        "bare" -> vm.bare = q[1] == "1"
+        "q" -> vm.changeQuality(q[1].toInt())
         "menu" -> { shut(); g0.post { it.dialog = null }; vm.openMenu(Menu.SETTINGS) }
         "fps" -> { val s = vm.settings; Log.i("SigilTest", "fps ${q.getOrNull(1)} ${s.fps} scale ${s.scaleNow} errors ${s.errors} mobs ${g0.mobs.size} parts ${g0.particles.size}") }
         "unpause" -> g0.post { it.paused = false }

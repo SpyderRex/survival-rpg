@@ -11,12 +11,11 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
-sc ng_set 6; sc ng_look_18_60_-10 6; shot 01day; sc ng_fps_day 1; sc ng_look_3_20_5 4; shot 02morning; sc ng_look_47_314_8 4; shot 03dusk; sc ng_look_62_60_-12 4; shot 04night; sc ng_look_20_60_10_storm 5; shot 05storm
-sc ng_sea_16 16; shot 06sea; sc ng_fps_sea 1; sc ng_look_47_0_-8 3; sc ng_look_46_314_-10 4; shot 07seadusk; sc ng_set 4
-sc ng_zoo_59-60-61-62-63 3; shot 08zooa; sc ng_zoo_64-65-66-67-68 3; shot 09zoob; sc ng_zoo_69-70-71-72-74 3; shot 10zooc; sc ng_zoo_73-75-76-77-78_night 3; shot 11zood; sc ng_unpause 1
-sc ng_haz 1.2; shot 12haz; sc ng_haz_night 1.6; shot 13haznight; sc ng_fight_73 5; shot 14chandler; sc ng_fight_75 4; shot 15toller; sc ng_fight_76 3; shot 16loom; mem fight
-sc ng_menu 3; shot 17menu; sc ng_red 4; sc ng_look_60_60_-10 4; shot 18red; sc ng_trial_1 14; shot 19ring; sc ng_wave 5; shot 20wave; sc ng_fps_wave 1
-sc ng_die 1; shot 21fall; sleep 8; shot 22woke; sc ng_bundle 6; shot 23bundle; mem end
+sc ng_set 6; sc ng_bare_1 1; sc ng_look_18_60_-10 6; shot 01day; sc ng_look_4_20_6 4; shot 02morning; sc ng_look_12_250_35 4; shot 03clouds; sc ng_look_62_60_-12 4; shot 04night; sc ng_q_2 1; sc ng_look_18_60_-10 9; sc ng_fps_daysharp 1; sc ng_q_0 1
+sc ng_sea_16 16; shot 06sea; sc ng_q_2 9; sc ng_fps_seasharp 1; sc ng_q_0 1; sc ng_set 4
+sc ng_zoo_59-60-61-62-63 3; shot 08zooa; sc ng_zoo_64-65-66-67-68 3; shot 09zoob; sc ng_zoo_69-70-71-72-74 3; shot 10zooc; sc ng_zoo_73-75-76-77-78 3; shot 11zood; sc ng_zoo_79-80-1 3; shot 12zooe; sc ng_unpause 1
+sc ng_haz 1; shot 13haz; shot 13hazb; sc ng_haz_night 1; shot 14haznight; sc ng_bare_0 1; sc ng_fight_73 4; shot 15chandler; sc ng_fight_75 3; shot 16toller; shot 16tollerb; sc ng_fight_76 2; shot 17loom; shot 17loomb; sc ng_fight_72_night 4; shot 18gazer
+sc ng_bare_1 1; sc ng_red 4; sc ng_look_60_60_-10 4; shot 19red; sc ng_bare_0 1; sc ng_menu 3; shot 20menu; sc ng_trial_2 16; shot 21hold; mem fight; sc ng_die 1; shot 22fall; sleep 10; shot 23woke; sc ng_bundle 6; shot 24bundle; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
