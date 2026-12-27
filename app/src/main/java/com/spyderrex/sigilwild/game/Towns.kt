@@ -189,19 +189,20 @@ class Towns(private val g: Game) {
     }
     /** A Hearthstone has been set down (or touched) somewhere that isn't home. */
     fun hearthPlaced(x: Int, y: Int, z: Int) {
-        if (!g.hasHome) { g.setHome(x, y, z); if (g.buildings.isEmpty()) { style = Style.at(g, x, z); since = g.day; if (g.worlds.away || g.stat("town_level") >= 2) g.campLevel = max(g.campLevel, g.campLevels.size) }; return }
+        if (!g.hasHome) { g.setHome(x, y, z); if (g.buildings.isEmpty()) { style = Style.at(g, x, z); since = g.day; if (g.worlds.away || g.stat("town_level") >= 2) g.campLevel = max(g.campLevel, g.campLevels.size); g.camps.lit(x, z, Game.pack(x, y, z)) }; return }
         others.firstOrNull { it.x == x && it.y == y && it.z == z }?.let { t -> if (g.raiding) g.say("Not now.") else enter(t); return }
         free.values.firstOrNull { it.town.x == x && it.town.z == z }?.let { f -> g.dialog = Dialog("The Hearth of ${f.town.name}", "It's an old fire, and a well-kept one. It isn't yours to move.", listOf("Warm your hands" to { q: Game -> q.warmth = 100f; q.dialog = null }), 0xFFFF9A40); return }
         val near = tooNear(x, z); val st = Style.at(g, x, z)
         val move = "Move ${g.townName()}'s Hearth here instead" to { q: Game -> q.dialog = null; val ox = q.homeX; val oy = q.homeY; val oz = q.homeZ; q.setHome(x, y, z); if (q.world.ready(ox, oz) && q.world.get(ox, oy, oz) == B.HEARTH) { q.world.set(ox, oy, oz, B.AIR); q.lights.remove(Game.pack(ox, oy, oz)); q.marks.remove(Game.pack(ox, oy, oz)) } }
         val other = free.values.firstOrNull { it.town.name == near?.first && !it.heard && it.state < 3 }?.also { it.heard = true }
         if (near != null) { g.dialog = Dialog("A Hearthstone", (if (other != null) "There's smoke on the wind, ${sqrt(g.dist2(other.town.cx, other.town.cz, x + 0.5f, z + 0.5f)).toInt()} paces to the ${g.dirName(other.town.cx - x, other.town.cz - z)}. A town was here before you: ${near.first}. It's on your map now.\n\n" else "") + "This is too close to ${near.first} to be a town of its own. About ${near.second} paces farther out would do it.\n\n(Pick the stone up again and carry it on, or leave it as a warm place to stop.)", (if (near.first == g.townName()) listOf(move) else emptyList<Pair<String, (Game) -> Unit>>()) + ("Leave it for now" to { q: Game -> q.dialog = null }), 0xFFFF9A40); return }
+        val fires = g.camps.about(x + 0.5f, z + 0.5f); val folk = fires.filter { it.trouble != Camps.BESET }.sumOf { it.people.size }
         val spare = settlers(99).size; val opts = ArrayList<Pair<String, (Game) -> Unit>>()
         for (k in listOf(3, 6)) if (spare >= k) opts += "Found a town, and send for $k settlers from ${g.townName()}" to { q: Game -> q.dialog = null; found(x, y, z, k) }
         if (spare in 1..2) opts += "Found a town, with $spare settler${if (spare > 1) "s" else ""} from ${g.townName()}" to { q: Game -> q.dialog = null; found(x, y, z, spare) }
         opts += "Found a town, just you for now" to { q: Game -> q.dialog = null; found(x, y, z, 0) }
         opts += move; opts += "Not yet" to { q: Game -> q.dialog = null; q.say("The stone stays cold. Tap it when you've decided.") }
-        g.dialog = Dialog("A place for a new town", "You're in ${st.land}. A town here would be built in ${st.title.lowercase()}, and it would be known for ${st.good}.\n\nIt will have its own people, its own stockpile and its own streets. ${g.townName()} carries on without you, and you can come and go between them. Settlers bring a wagon of supplies from home.", opts, 0xFFFF9A40)
+        g.dialog = Dialog("A place for a new town", "You're in ${st.land}. A town here would be built in ${st.title.lowercase()}, and it would be known for ${st.good}.\n\nIt will have its own people, its own stockpile and its own streets. ${g.townName()} carries on without you, and you can come and go between them. Settlers bring a wagon of supplies from home." + (if (folk > 0) "\n\nThere are $folk people camped near enough to see this fire, if you light it. They'd come." else if (!g.worlds.away) "\n\n(Nobody's camped near here. Light a Hearth within ${Camps.REACH.toInt()} paces of a camp, and whoever's there will come to it.)" else ""), opts, 0xFFFF9A40)
     }
     /** Who'd go: a few of each trade, and never so many that home stands empty. */
     fun settlers(k: Int): List<Npc> {
@@ -220,9 +221,10 @@ class Towns(private val g: Game) {
             // whoever walked here with you can stay, if you ask them
             others.add(t); enter(t); g.marks[t.key] = B.HEARTH
         }
+        val seen = g.camps.lit(x, z, Game.pack(x, y, z))
         g.bump("hearth"); g.bump("towns_founded"); g.sound(Sfx.FANFARE); g.gainXp(40); g.saveRequested = true
         g.reading = "${g.townName().uppercase()}\n\nYou set the stone down, and the fire takes at the first spark, as if it had been waiting for somewhere to be.\n\n" +
-            (if (go.isEmpty()) "Nobody lives here yet but you. Survivors you meet will come if you ask them, and so will anyone traveling with you." else "The first wagon comes over the rise before the kettle boils. ${go.joinToString(", ") { it.name.substringBefore(' ') }} climb down, look around, and start arguing about where the well should go.") +
+            (if (go.isEmpty() && seen > 0) "Nobody lives here yet but you. But it's a clear evening, and smoke carries, and out there in the wild $seen ${if (seen == 1) "person has" else "people have"} stood up from ${if (seen == 1) "a small fire" else "their own small fires"} to look at it. They're coming." else if (go.isEmpty()) "Nobody lives here yet but you. Survivors you meet will come if you ask them, and so will anyone traveling with you." else "The first wagon comes over the rise before the kettle boils. ${go.joinToString(", ") { it.name.substringBefore(' ') }} climb down, look around, and start arguing about where the well should go.") +
             "\n\nThis is ${style.land}: they'll build in ${style.title.lowercase()}, and it will be known for ${style.good}.\n\n$old is still yours, and so is this. Your Build menu, stockpile and people are always those of the town you're nearest to. A Caravan Yard in each lets them share what they have.\n\n(You can give it a name of your own: Journal, then Cities.)"
     }
     private fun freshName(x: Int, z: Int): String { val used = others.map { it.name } + free.values.map { it.town.name } + g.townName(); for (k in 0 until 40) { val n = Settlement.name(abs(g.seed + x * 31 + z + k * 97)); if (n !in used) return n }; return "Newhold" }

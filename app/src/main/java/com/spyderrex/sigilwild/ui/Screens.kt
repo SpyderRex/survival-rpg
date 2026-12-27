@@ -36,6 +36,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -272,13 +275,13 @@ private fun PlayLayer(vm: GameVM) {
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Bars(vm, hud, Modifier); QuestChip(vm, hud) }
-            QuestTracker(vm, hud)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Cover("bars") { Bars(vm, hud, Modifier) }; Cover("chip") { QuestChip(vm, hud) } }
+            Cover("tracker") { Column { QuestTracker(vm, hud) } }
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
         vm.unfolded?.let { Unfolded(vm, hud, it, Modifier.align(Alignment.TopStart).zIndex(5f).statusBarsPadding()) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp), horizontalAlignment = Alignment.End) {
-            TopButtons(vm, hud, Modifier)
+            Cover("buttons") { TopButtons(vm, hud, Modifier) }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -296,7 +299,7 @@ private fun PlayLayer(vm: GameVM) {
                     }
                     if (hud.sneaking) Text(if (hud.hidden) "Sneaking · unseen" else "Sneaking · seen!", color = if (hud.hidden) Color(0xFFB8A8FF) else Color(0xFFE08A6A), fontSize = 11.sp, modifier = Modifier.background(Glass, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 }
-                Minimap(vm, g, hud)
+                Cover("map") { Minimap(vm, g, hud) }
             }
         }
         Messages(hud, Modifier.align(Alignment.BottomStart).padding(start = 190.dp, bottom = if (vm.quickOpen) 92.dp else 62.dp))
@@ -330,6 +333,13 @@ private fun PlayLayer(vm: GameVM) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
     }
+}
+
+/** What's behind a panel stays unsaid: names and signs over the world aren't drawn across the things you need to read. */
+internal object Covers { val at = HashMap<String, androidx.compose.ui.geometry.Rect>(); fun over(r: androidx.compose.ui.geometry.Rect) = at.values.any { it.overlaps(r) } }
+@Composable internal fun Cover(key: String, content: @Composable () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(key) { onDispose { Covers.at.remove(key) } }
+    Box(Modifier.onGloballyPositioned { Covers.at[key] = it.boundsInRoot() }) { content() }
 }
 
 /** Said once, and then out of the way. */
@@ -388,7 +398,7 @@ private fun Bars(vm: GameVM, h: Hud, modifier: Modifier) {
         if (h.shield > 0) Text("SHIELD ${h.shield}", color = Aether, fontSize = 10.sp)
         if (h.breath >= 0f) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { Mini("BREATH", h.breath * 100f, Color(0xFF5AC8E8)); Text(if (h.breath < 0.25f) "Back to the ship!" else "no air here", color = if (h.breath < 0.25f) Color(0xFFFF8A7A) else Dim, fontSize = 10.sp) }
         if (h.underwater) Text("AIR " + "●".repeat((h.air * 1.0f).toInt().coerceIn(0, 10)), color = Aether, fontSize = 10.sp)
-        if (h.party.isNotEmpty()) Text("♥ " + h.party.joinToString("  ") + "  ▸", color = Color(0xFF9AE08A), fontSize = 11.sp, modifier = Modifier.clickable { vm.audio.click(); vm.post { it.riders.dialog() } }.padding(vertical = 3.dp))
+        if (h.party.isNotEmpty()) Text("♥ " + (if (h.party.size > 1) h.party.joinToString(", ") { if (it.endsWith("(waiting)")) it else it.substringBefore(" (") } else h.party[0]) + "  ▸", color = Color(0xFF9AE08A), fontSize = 11.sp, maxLines = 2, lineHeight = 14.sp, modifier = Modifier.widthIn(max = 172.dp).clickable { vm.audio.click(); vm.post { it.riders.dialog() } }.padding(vertical = 3.dp))
     }
 }
 
@@ -1223,7 +1233,9 @@ private fun JournalMenu(vm: GameVM) {
     var tab by vm::journalTab
     FullPanel("Journal", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        Row(Modifier.horizontalScroll(rememberScrollState())) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(10.dp)) }
+        val tabs = rememberScrollState(); var tabX by remember { mutableStateOf(-1f) }
+        LaunchedEffect(tab, tabX) { if (tabX >= 0f) tabs.animateScrollTo((tabX - tabs.viewportSize * 0.4f).toInt().coerceAtLeast(0)) }
+        Row(Modifier.horizontalScroll(tabs)) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = (if (tab == i) Modifier.onGloballyPositioned { tabX = it.positionInParent().x } else Modifier).clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1711,6 +1723,7 @@ const val HELP = """NEW IN THIS VERSION
 · The first time you go somewhere with the one you love is worth stopping for. The Family page keeps a list of where you've been together.
 · You can settle other worlds. Take settlers aboard your ship and set them down, or send a colony ship from home. Found a colony, or open a trading post in somebody else's city. They grow by themselves, send goods to the Yard, write you letters, and when you visit, the town is really there.
 · In the evening your townspeople sit round the Hearth and tell stories. Sit down with them. By day they stop to talk, and say good morning.
+· Camps of survivors come to you. Light a Hearth within 220 paces of a camp and whoever's there sees the smoke, packs up, and walks to your new town. You can watch them coming on the map. Bigger towns are seen from farther away.
 · Everything has a soft shadow under it now, so you can see how high you're flying.
 · Worlds carry on while you're up in space, even the one you've just left.
 · Towns are lighter work for your phone, especially big ones.
@@ -2136,9 +2149,12 @@ private fun Pops(g: Game) {
         @Suppress("UNUSED_VARIABLE") val f = frame
         val nc = drawContext.canvas.nativeCanvas
         // signs first, faint, under everything else
-        for (s in g.signScreen) {
+        val said = ArrayList<androidx.compose.ui.geometry.Rect>()
+        for (s in g.signScreen.sortedByDescending { it.scale }) {
             val x = s.fx * size.width; val y = s.fy * size.height
             paint.textSize = 12.dp.toPx() * s.scale
+            val wide = paint.measureText(s.text) / 2; val spot = androidx.compose.ui.geometry.Rect(x - wide, y - paint.textSize, x + wide, y + paint.textSize * 0.3f)
+            if (Covers.over(spot) || !s.plaque && said.any { it.overlaps(spot) }) continue; if (!s.plaque) said += spot
             val a = (s.alpha * 255).toInt().coerceIn(0, 255)
             if (s.plaque) {
                 val w = paint.measureText(s.text) + 14.dp.toPx() * s.scale; val h = 17.dp.toPx() * s.scale
