@@ -50,9 +50,9 @@ internal fun StarsTab(vm: GameVM, g: Game) {
         val all = g.buildings + g.towns.others.flatMap { it.buildings }; val guns = all.count { it.plan == Plan.TURRET && it.done }; val shield = all.count { it.plan == Plan.SHIELDSPIRE && it.done }
         Text("Your wing: ${w.wing()} ${if (w.wing() == 1) "fighter" else "fighters"}  ·  Lamp Cannons: $guns  ·  Shield Spires: $shield  ·  Star Gate: ${if (w.gated) "open" else "none yet"}", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         if (w.wing() == 0 && st in 1..2) Text("Build a Hangar (Build menu, in a City), and two fighters will fly with you.", color = Half, fontSize = 12.sp)
+        MyShip(vm, g)
         Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CardButton("Star map", Lit) { vm.audio.click(); vm.openMenu(Menu.STARS) }
-            if (w.canCall) CardButton("Send for my ship", Gold) { vm.audio.click(); vm.post { it.stars.callShip() }; vm.closeMenu() }
         }
     }
     if (st > 0) {
