@@ -92,6 +92,17 @@ private fun NewGame(vm: GameVM, n: Int) {
         for (row in (0..3).chunked(2)) Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (d in row) { val on = vm.newDifficulty == d
             Column(Modifier.weight(1f).height(84.dp).background(if (on) Color(0xFF1C2028) else Color(0xFF12161C), RoundedCornerShape(12.dp)).border(if (on) 2.dp else 1.dp, if (on) Gold else Color(0x33FFFFFF), RoundedCornerShape(12.dp)).clickable { vm.audio.click(); vm.changeNewDifficulty(d) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
                 Text(Difficulty.names[d], color = if (on) Gold else Bone, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(Difficulty.desc[d], color = if (on) Bone else Dim, fontSize = 12.sp, lineHeight = 15.sp) } } }
+        Spacer(Modifier.height(4.dp)); Levels(vm.newDifficulty)
         Spacer(Modifier.height(10.dp)); Button(onClick = { vm.audio.click(); vm.startIn(n) }, modifier = Modifier.height(48.dp)) { Text("Next: choose who you are", fontSize = 16.sp) }
+    }
+}
+
+/** What a level of difficulty means, for each of the things it changes. */
+@Composable
+internal fun Levels(d: Int) {
+    val k = Difficulty.of(d)
+    Column(Modifier.fillMaxWidth().background(Color(0xFF12161C), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        for ((n, s) in listOf("Monsters" to k.foesText, "The land" to k.landText, "If you fall" to k.fallText)) Row(Modifier.padding(vertical = 2.dp)) { Text(n, color = Gold, fontSize = 12.sp, modifier = Modifier.width(78.dp)); Text(s, color = Bone, fontSize = 12.sp, lineHeight = 15.sp) }
+        val more = listOfNotNull(if (k.xp > 1f) "${((k.xp - 1f) * 100).toInt()}% more learned" else null, if (k.luck > 0f) "finer things found more often" else null); if (more.isNotEmpty()) Row(Modifier.padding(vertical = 2.dp)) { Text("Worth it", color = Gold, fontSize = 12.sp, modifier = Modifier.width(78.dp)); Text(more.joinToString(", ").replaceFirstChar { it.uppercase() } + ".", color = Bone, fontSize = 12.sp) }
     }
 }

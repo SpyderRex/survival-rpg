@@ -151,7 +151,7 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     DUNE_RIPPER("Dune Ripper", 74, 13, 6.4f, true, 0.6f, 1.5f, animal = false),
     RIMEWRAITH("Rimewraith", 56, 9, 2.9f, true, 0.32f, 2.0f, animal = false),
     GALESHRIEK("Galeshriek", 40, 9, 8f, true, 0.42f, 1.1f, animal = false),
-    BRIARBACK("Briarback", 88, 12, 3.1f, true, 0.5f, 1.25f, animal = false),
+    BRIARBACK("Briarback", 70, 10, 3.1f, true, 0.5f, 1.25f, animal = false),
     TROLL("Night Troll", 230, 19, 2.7f, true, 0.75f, 2.9f, animal = false),
     GRAVECALLER("Gravecaller", 50, 8, 2.9f, true, 0.3f, 1.95f, animal = false),
     BRUTE("Red Hood Brute", 120, 17, 3.1f, true, 0.45f, 2.2f, animal = false),
@@ -168,14 +168,14 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     SEVER("Sever", 340, 16, 3.0f, true, 0.5f, 2.5f, animal = false, boss = true),
     UNRAVELED("The Unraveled", 720, 15, 4.2f, true, 0.35f, 1.8f, animal = false, boss = true),
     HUNTSMAN("The Pale Huntsman", 900, 19, 5.2f, true, 0.8f, 2.8f, animal = false, boss = true),
-    SANDMAW("The Sandmaw", 5000, 30, 7f, true, 1.6f, 3.4f, animal = false, boss = true),
-    GALLOWROOT("Gallowroot", 5200, 28, 2.4f, true, 1.5f, 7.2f, animal = false, boss = true),
-    WINTER("Mother Winter", 4800, 26, 3.0f, true, 1.0f, 5.4f, animal = false, boss = true),
+    SANDMAW("The Sandmaw", 3800, 19, 7f, true, 1.6f, 3.4f, animal = false, boss = true),
+    GALLOWROOT("Gallowroot", 4400, 16, 2.4f, true, 1.5f, 7.2f, animal = false, boss = true),
+    WINTER("Mother Winter", 4200, 15, 3.0f, true, 1.0f, 5.4f, animal = false, boss = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    var maxHp = ((type.hp * (1f + level * 0.09f) + level * 9) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    var maxHp = ((type.hp * (1f + level * (if (type.boss) 0.10f else 0.22f)) + level * 11) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
     /** What kind of sea creature it is, how many of them are swimming as one, and how far it's leaning into a turn. */
@@ -394,7 +394,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         return 0
     }
 
-    val damage get() = ((type.damage + level * 2) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
+    val damage get() = ((type.damage * (1f + level * (if (type.boss) 0.05f else 0.09f)) + level * (if (type.boss) 1.5f else 2f)) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
 
     /** One AI + physics step. Returns damage dealt to the player this step. */
     fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float, wardR: Float = 6f): Int {

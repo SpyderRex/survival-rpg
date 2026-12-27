@@ -35,8 +35,9 @@ class Guardians(private val g: Game) {
     fun raise(t: MobType, x: Float, y: Float, z: Float, level: Int): Mob {
         val m = Mob(t, x, y, z, level); m.homeX = x; m.homeZ = z; m.aggro = true; m.skillA = 2.6f; m.skillB = 5f
         if (t == MobType.UNRAVELED) { m.maxHp = (m.maxHp * 0.6f + g.maxHp * 4f * g.rule.hp).toInt(); m.hp = m.maxHp; m.epithet = "${g.hero.name.ifBlank { "You" }}, Unraveled" }
+        else { m.maxHp = (m.maxHp * (0.9f + g.level * 0.035f)).toInt(); m.hp = m.maxHp }
         g.mobs.add(m)
-        if (t == MobType.SNIP) { val o = Mob(MobType.SEVER, x + 2.4f, y, z, level); o.homeX = x; o.homeZ = z; o.aggro = true; o.skillA = 4f; o.skillB = 6.5f; g.mobs.add(o) }
+        if (t == MobType.SNIP) { val o = Mob(MobType.SEVER, x + 2.4f, y, z, level); o.maxHp = (o.maxHp * (0.9f + g.level * 0.035f)).toInt(); o.hp = o.maxHp; o.homeX = x; o.homeZ = z; o.aggro = true; o.skillA = 4f; o.skillB = 6.5f; g.mobs.add(o) }
         when (t) { MobType.CHANDLER -> g.tip("boss_chandler", "While his candles burn, almost nothing you do will hurt the Chandler. Put them out first."); MobType.TOLLER -> g.tip("boss_toller", "When the Tolling Knight strikes the floor, a ring rolls outward. Jump over it, or roll through. His shield turns blows from the front: get round him.")
             MobType.LOOMKEEPER -> g.tip("boss_loom", "The Loomkeeper lays threads across the floor, and then she pulls them tight. Stand between the lines. After three pulls she's tangled in her own work: that's when to hit her."); MobType.SNIP -> g.tip("boss_twins", "Snip and Sever are two halves of one thing. Bring them down close together: if one is left standing too long, it cuts the other loose."); MobType.UNRAVELED -> g.tip("boss_self", "It knows everything you know. It doesn't know when to stop: every time it overreaches, it needs a breath."); else -> {} }
         return m
@@ -91,8 +92,8 @@ class Guardians(private val g: Game) {
         if (m.calls and 255 < stage) { m.calls = (m.calls and 256) or stage; m.tele = 1.2f; g.sound(Sfx.FIRE, m.x, m.z, 0.6f); g.say(if (stage == 1) "The Chandler lights three black candles." else "The Chandler lights them again. All of them.")
             for (i in 0 until 3) { val a = i * 2.094f + stage * 0.7f; var q = 5.2f; val c = Mob(MobType.CANDLE, m.homeX + cos(a) * q, m.y, m.homeZ + sin(a) * q, m.level); while (q > 1.5f && !c.free(g.world, c.x, c.y, c.z)) { q -= 0.6f; c.x = m.homeX + cos(a) * q; c.z = m.homeZ + sin(a) * q }; c.homeX = m.homeX; c.homeZ = m.homeZ; g.mobs.add(c); nf.puff(c.x, c.y + 1.4f, c.z, 14, 0xFFC080FF, 2f, 0.1f, true) }; return }
         if (candles() > 0 && r.nextFloat() < dt * 12f) for (c in g.mobs) if (c.type == MobType.CANDLE && !c.dead) { val k = r.nextFloat(); g.particles.add(Particle(c.x + (m.x - c.x) * k, c.y + 1.5f, c.z + (m.z - c.z) * k, 0f, 0.4f, 0f, 0.5f, 0xFFC090FF.toInt(), 0.06f, -0.3f, true)) }
-        if (m.skillA <= 0f && d < 18f) { m.skillA = 2.7f; m.attackAnim = 1f; nf.pot(m, p.x + p.vx * 0.4f, p.z + p.vz * 0.4f, 2.0f, m.damage * 1.1f) }
-        if (m.skillB <= 0f) { m.skillB = 9f; nf.warn(m); m.tele = 1f; g.hazards.ring(m.x, m.y, m.z, 13f, 1.05f, m.damage * 1.0f, "hot wax", 0xFFFF9A40, 6.2f) }
+        if (m.skillA <= 0f && d < 18f) { m.skillA = 2.7f; m.attackAnim = 1f; nf.pot(m, p.x + p.vx * 0.4f, p.z + p.vz * 0.4f, 1.9f, m.damage * 0.8f) }
+        if (m.skillB <= 0f) { m.skillB = 9f; nf.warn(m); m.tele = 1f; g.hazards.ring(m.x, m.y, m.z, 13f, 1.05f, m.damage * 0.8f, "hot wax", 0xFFFF9A40, 6.2f) }
     }
 
     private fun toller(m: Mob, d: Float, low: Boolean) {

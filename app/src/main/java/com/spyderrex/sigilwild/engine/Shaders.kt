@@ -808,7 +808,7 @@ in vec2 vUV;
 out mediump vec4 fragColor;
 void main(){
   mediump vec3 c = (texture(uTex, vUV + uStep * vec2(-1.0, -1.0)).rgb + texture(uTex, vUV + uStep * vec2(1.0, -1.0)).rgb + texture(uTex, vUV + uStep * vec2(-1.0, 1.0)).rgb + texture(uTex, vUV + uStep * vec2(1.0, 1.0)).rgb) * 0.25;
-  mediump float l = max(c.r, max(c.g, c.b)); mediump float k = smoothstep(0.70, 1.0, l);
+  mediump float l = max(c.r, max(c.g, c.b)); mediump float k = smoothstep(0.76, 1.0, l);
   fragColor = vec4(c * k, 1.0);
 }
 """
@@ -840,9 +840,9 @@ void main(){
   // soft style: dusky violet shadows, warm amber light, a little richer color - a storybook dusk rather than daylight plastic
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 tint = mix(vec3(0.9, 0.88, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.15, 0.75, l));
-  vec3 g = mix(vec3(l), c * tint, 1.18);
+  vec3 g = mix(vec3(l), c * tint, 1.12);
   g = g * 0.95 + vec3(0.026, 0.021, 0.04);
-  g = mix(g, g * g * (3.0 - 2.0 * g), 0.22);          // a little more depth between dark and light
+  g = mix(g, g * g * (3.0 - 2.0 * g), 0.20 * smoothstep(0.10, 0.45, l));          // a little more depth between dark and light, but never at the cost of the dark
   c = mix(c, g, uSoft);
   vec2 q = vUV - 0.5;
   float vig = 1.0 - dot(q, q) * 0.9;
