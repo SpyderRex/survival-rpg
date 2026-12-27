@@ -38,7 +38,7 @@ import com.spyderrex.sigilwild.game.Difficulty
 import com.spyderrex.sigilwild.game.SlotInfo
 import com.spyderrex.sigilwild.game.Slots
 
-private val Ink = Color(0xFF07090C)
+private val Midnight = Color(0xFF07090C)
 
 /** Your games: four places to keep one. */
 @Composable
@@ -47,7 +47,7 @@ internal fun GamesPage(vm: GameVM, start: Int, done: () -> Unit) {
     val l = remember(fresh, vm.slotsRead) { (1..Slots.COUNT).map { vm.slotInfo(it) } }
     var making by remember { mutableIntStateOf(start) }
     var sure by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().background(Ink).blockTouches().padding(horizontal = 28.dp, vertical = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(Midnight).blockTouches().padding(horizontal = 28.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (making > 0) "A new game" else "Your games", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 24.sp, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { vm.audio.click(); if (making > 0 && start == 0) making = 0 else done() }) { Text("Back", color = Bone) }
