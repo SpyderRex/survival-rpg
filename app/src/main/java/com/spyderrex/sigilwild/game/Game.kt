@@ -2744,11 +2744,13 @@ class Game(val homeSeed: Int) {
                 val (g, m) = Gear.loot(r, t); inv18.add(g, 1, m)
             }
             Caches.BURIED -> {
+                if (arcana.known > 0 && rnd.nextFloat() < 0.3f) arcana.find(Where.CACHE, "It was at the bottom, wrapped in a letter to somebody else.", 3)
                 inv18.add(I.GLIMMER, 2 + r.nextInt(3)); inv18.add(I.IRON, 2 + r.nextInt(3) + t); if (t >= 1 || r.nextBoolean()) inv18.add(I.AETHER, 1 + t / 2)
                 inv18.add(I.HEAL_DRAUGHT, 1); if (r.nextFloat() < 0.3f) inv18.add(I.CHART, 1)
                 repeat(1 + r.nextInt(2)) { val (g, m) = Gear.loot(r, t, if (r.nextFloat() < 0.4f) 1 else 0); inv18.add(g, 1, m) }
             }
             Caches.VAULT -> {
+                if (arcana.known > 0) { if (rnd.nextFloat() < 0.65f) arcana.find(Where.CACHE, "Whoever built the vault built it for this. The rest is just what they had in their pockets.") else arcana.rune("It was set into the lid.") }
                 inv18.add(I.AETHER, 1 + r.nextInt(2) + t); inv18.add(I.GLIMMER, 3 + r.nextInt(3)); inv18.add(I.IRON, 2 + r.nextInt(4))
                 inv18.add(listOf(I.HEAL_DRAUGHT, I.MANA_TONIC).random(r), 1 + r.nextInt(2)); if (r.nextFloat() < 0.25f) inv18.add(I.ECHO, 1)
                 repeat(1 + r.nextInt(2)) { val (g, m) = Gear.loot(r, t + 1, 1, 1); inv18.add(g, 1, m) }
