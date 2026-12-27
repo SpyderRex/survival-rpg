@@ -18,6 +18,7 @@ import com.spyderrex.sigilwild.game.Sfx
 import com.spyderrex.sigilwild.game.Hud
 import com.spyderrex.sigilwild.game.ItemArt
 import com.spyderrex.sigilwild.game.Save
+import com.spyderrex.sigilwild.game.Slots
 import com.spyderrex.sigilwild.gl.RenderSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

@@ -38,5 +38,6 @@ object Shades {
         for (q in g.riders.wings) put(q.x, q.y, q.z, q.yaw, 1.5f, 0.68f, 22)
         val a = g.sky; if (a.built) put(a.x, a.y - 0.5f, a.z, a.yaw, 4.6f, 1.9f, 40, 0.9f)
         val v = g.voyage; if (v.parkedHere && (v.lifting || v.landing) && abs(v.x - cx) < 60f) put(v.x, max(v.y, p.y - 1f), v.z, v.yaw, if (v.tier >= 2) 4.4f else 2.6f, if (v.tier >= 2) 2.6f else 2f, 40)
+        for (s in g.ships.seen()) if (abs(s.x - cx) < 60f && abs(s.z - cz) < 60f) put(s.x, s.y, s.z, s.yaw, if (s.ship.kind == ShipKind.PATHFINDER) 2.7f else 4.2f, if (s.ship.kind == ShipKind.PATHFINDER) 1.9f else 1.9f, 40)
     }
 }

@@ -106,6 +106,7 @@ import com.spyderrex.sigilwild.game.Kind
 import com.spyderrex.sigilwild.game.Lore
 import com.spyderrex.sigilwild.game.Recipes
 import com.spyderrex.sigilwild.game.Sigil
+import com.spyderrex.sigilwild.game.Slots
 import com.spyderrex.sigilwild.gl.GameView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,6 +114,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.atan2
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sin
 
 val Ink = Color(0xFF07090C)
@@ -1717,18 +1719,34 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Whoever's with you rides along. On the skimmer, the one you love (or whoever's first) sits behind you and holds on, your hound rides in a sidecar, your cat takes your shoulder, and anyone else flies beside you. They climb into the rowboat, stand on the decks of airships and ships, and come along in submersibles, on trains, on a Strider's back and up to the stars.
-· They come to other worlds with you, and walk about there with you. From anywhere, you can send them home, and they'll get there.
-· Tap their names, under your health, to talk to them, ask them to wait, or sit down together for a while.
-· The first time you go somewhere with the one you love is worth stopping for. The Family page keeps a list of where you've been together.
-· You can settle other worlds. Take settlers aboard your ship and set them down, or send a colony ship from home. Found a colony, or open a trading post in somebody else's city. They grow by themselves, send goods to the Yard, write you letters, and when you visit, the town is really there.
-· In the evening your townspeople sit round the Hearth and tell stories. Sit down with them. By day they stop to talk, and say good morning.
-· People can be sent to any town of yours on another world, or sent for from there. Tap your Hearth on that world and choose Send for people from home, or use the Colonies page.
-· Camps of survivors come to you. Light a Hearth within 220 paces of a camp and whoever's there sees the smoke, packs up, and walks to your new town. You can watch them coming on the map. Bigger towns are seen from farther away.
-· Everything has a soft shadow under it now, so you can see how high you're flying.
-· Worlds carry on while you're up in space, even the one you've just left.
-· Towns are lighter work for your phone, especially big ones.
-· Settings has a button to hide everything on the screen, for taking pictures.
+· There's room for four games. On the title page, tap Your games, and new ones. Each has its own world and its own towns, and nothing you do in one changes another. The game you had is in the first slot.
+· The title page has the whole story of the world in it, what sort of game this is, and a short guide to playing.
+· Your cities build ships of their own. A Town lays out a landing pad, a City raises a Star Harbor beside it, and before long there's a ship. The Ships page in the Journal shows all of them. You can see them come down, unload and lift off again, and meet them out in space.
+· Haulers make supply runs, round and round between your worlds, with whatever's short.
+· Send for supplies from any town of yours on another world: tap its Hearth, and choose Ask home for supplies. They come on a ship, and go into the stockpile there.
+· Pathfinders go and look at stars nobody's been to, and send word of what they find. Sometimes they'd like to know what you think.
+· Arks take people to live on new worlds. They'll come and ask you first, unless you tell them they needn't.
+· You can ride along with any ship that's going somewhere. Walk up to it on its landing pad, and tap Hail ship.
+· Where somebody lives already, and doesn't mind you, they come over to see what you're building. They visit, help with the work, bring things to market, and move in.
+
+SHIPS OF YOUR CITIES
+Once you have a starship of your own, your cities will want some too. Each needs a Landing Pad and a Star Harbor. Your people build both by themselves, or you can, from the Build menu. A City looks after one ship, and bigger cities look after more, up to five. They build them for nothing, a few days each. On the Ships page you can also pay to have one sooner, and choose what sort.
+A Hauler carries timber, stone, bread and anything else that's needed out to your other worlds, and comes home with whatever's under the ground there. If the Yard has plenty of something that would help a colony grow, she takes that too.
+A Pathfinder looks for new stars, and for good places to live. If you'd rather choose where she goes, turn off Pathfinders go where they like, and tap Choose where she goes.
+An Ark takes eight people at a time from any city that can spare them.
+Towns on other worlds build ships as well, when they're big enough, and start towns of their own.
+On the star map, your ships are the small lights moving between the worlds.
+Now and then one is late. Nobody aboard is ever lost.
+
+SENDING THINGS TO ANOTHER WORLD
+From there: tap the Hearth and choose Ask home for supplies. From home: open the Journal, choose Ships, and tap Send something. Crates of building stone, food, metal and cloth come from your towns at home, and cost nothing. You can also send anything out of the Yard. Under the same sun it takes a few hours; other stars take longer. If you aren't there when it lands, it waits for you by the pad.
+Your people build in whatever their world is made of: hull plate and glass on a gray moon, basalt under a volcano, coral by the sea.
+
+LIVING BESIDE ANOTHER PEOPLE
+On a world with people on it, they'll come over the hill to look at you. Be kind. The better they like you, the faster your town goes up, because they help. Every fifth day is market day: they bring food, goods and silver. They ask for things now and then, and what you say matters. A people who've shut their gates won't come, until you've made friends with them.
+
+FOUR GAMES
+Title page, Your games, and new ones. Tap Play to go on with one, or Start a new game here in an empty slot. Tap a name to change it. Delete asks you twice, because it can't be undone. Continue always takes you back to the last one you played.
 
 COMPANIONS, WHEREVER YOU GO
 Tap somebody who lives in your town and choose Come with me. Two can come, or three once you have a town, as well as the one you love and a squad of soldiers. Get into anything and they get in too. Get out, and they climb down beside you.
