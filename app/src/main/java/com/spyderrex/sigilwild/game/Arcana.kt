@@ -144,16 +144,16 @@ class Arcana(private val g: Game) {
 
     // ------------------------------------------------------------------ casting
     /** How strong your spells are, before anything else is taken into account. */
-    fun might() = (10f + g.level * 1.6f) * g.wandPower()
-    fun price(s: Sigil): Float { val w = g.wandPower(); var c = s.cost / w.coerceAtLeast(1f) * 1.15f * (1f - g.skillLv(Skill.SORCERY) * 0.01f).coerceAtLeast(0.6f) * (if (g.perk(Skill.SORCERY, 20)) 0.85f else 1f); val b = set[s.ordinal]; if (b and (1 shl Rune.THRIFT.ordinal) != 0) c *= 0.67f; if (b and (1 shl Rune.FURY.ordinal) != 0) c *= 1.25f; if (node(s.school, 2)) c *= 0.75f; return c }
+    fun might() = (9f + g.level * 0.95f) * (1f + (g.wandPower() - 1f) * 0.7f)
+    fun price(s: Sigil): Float { val w = g.wandPower(); var c = s.cost / sqrt(w.coerceAtLeast(1f)) * 1.1f * (1f + g.level * 0.018f) * (1f - g.skillLv(Skill.SORCERY) * 0.01f).coerceAtLeast(0.6f) * (if (g.perk(Skill.SORCERY, 20)) 0.85f else 1f); val b = set[s.ordinal]; if (b and (1 shl Rune.THRIFT.ordinal) != 0) c *= 0.67f; if (b and (1 shl Rune.FURY.ordinal) != 0) c *= 1.25f; if (node(s.school, 2)) c *= 0.75f; return c }
     private fun rest(s: Sigil): Float { var c = s.cooldown * (if (g.perk(Skill.SORCERY, 30)) 0.5f else 1f); if (set[s.ordinal] and (1 shl Rune.SWIFT.ordinal) != 0) c *= 0.6f; if (node(School.THREAD, 3)) c *= 0.85f; if (s.school == School.FLAME && node(School.FLAME, 4) && r.nextInt(3) == 0) c = 0.25f; return c }
-    private fun make(s: Sigil, k: Float = 1f, echo: Boolean = false): Cast { val rk = max(1, rank(s)); val b = set[s.ordinal]; fun h(x: Rune): Boolean { return b and (1 shl x.ordinal) != 0 }; return Cast(s, rk, might() * (1f + min(rk - 1, 9) * 0.15f + max(0, rk - 10) * 0.05f) * (if (h(Rune.FURY)) 1.4f else 1f) * k, (1f + min(rk - 1, 9) * 0.03f) * (if (h(Rune.VAST)) 1.4f else 1f), (1f + min(rk - 1, 9) * 0.05f) * (if (h(Rune.LINGER)) 1.6f else 1f) * (if (s.school == School.LIGHT && node(School.LIGHT, 1) && s.has('L')) 1.5f else 1f), b, echo) }
+    private fun make(s: Sigil, k: Float = 1f, echo: Boolean = false): Cast { val rk = max(1, rank(s)); val b = set[s.ordinal]; fun h(x: Rune): Boolean { return b and (1 shl x.ordinal) != 0 }; return Cast(s, rk, might() * (1f + min(rk - 1, 9) * 0.1f + max(0, rk - 10) * 0.03f) * (if (h(Rune.FURY)) 1.4f else 1f) * k, (1f + min(rk - 1, 9) * 0.03f) * (if (h(Rune.VAST)) 1.4f else 1f), (1f + min(rk - 1, 9) * 0.05f) * (if (h(Rune.LINGER)) 1.6f else 1f) * (if (s.school == School.LIGHT && node(School.LIGHT, 1) && s.has('L')) 1.5f else 1f), b, echo) }
     fun castSlot(i: Int) { val k = slots.getOrElse(i) { -1 }; if (k >= 0) cast(Sigil.all[k]) }
     fun cast(s: Sigil) {
         if (!knows(s) || g.dead) return; if (cds[s.ordinal] > 0f || gcd > 0f) return
         val cost = price(s); if (g.mana < cost) { if (clock - wells > 1.2f) { wells = clock; g.say("Not enough will.") }; return }
         if (!go(make(s))) return
-        g.mana -= cost; g.bump("cast"); g.bump("cast_${s.school.name}"); g.train(Skill.SORCERY, 2 + s.tier); cds[s.ordinal] = rest(s); gcd = 0.28f; hush = false
+        g.mana -= cost; g.bump("cast"); g.bump("cast_${s.school.name}"); g.train(Skill.SORCERY, 2 + s.tier); cds[s.ordinal] = rest(s); gcd = 0.4f; hush = false
         if (s != Sigil.VEIL && (s.has('H'))) buffs[VEIL] = 0f
         if (s.school == School.STORM && node(School.STORM, 3)) buffs[WIND] = 4f
         if (s.school == School.LIGHT && node(School.LIGHT, 3)) mend(g.maxHp * 0.04f)
@@ -211,12 +211,13 @@ class Arcana(private val g: Game) {
     private fun bigOne(m: Mob) = m.type.boss || g.foes.moves(m)
     /** One spell, landing on one thing. */
     fun hurt(m: Mob, base: Float, c: Cast, school: School = c.s.school, status: Boolean = true, quiet: Boolean = false) {
-        if (m.dead || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) return; val h = hexOf(m); var d = base * (0.92f + r.nextFloat() * 0.16f)
+        if (m.dead || m.hid || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) return; val h = hexOf(m); var d = base * (0.92f + r.nextFloat() * 0.16f)
         if (node(school, 0)) d *= 1.15f; val wk = Weak.mul(m.type, school.elem); d *= wk; d *= g.foes.soften(m, true); if (m.type == MobType.WARDEN && school != School.THREAD && school != School.STONE) d *= 0.8f
         if (h.frozen > 0f && node(School.FROST, 3)) d *= 1.5f; if (h.curse > 0f) d *= 1.2f; if (buffs[WILD] > 0f) d *= 1.25f
         val w = if (status) react(m, h, school, d, c) else null
-        if (w != null) d *= when (w) { Weft.THAW, Weft.SUNBURN -> 1.5f; Weft.SHATTER -> 2f; Weft.TWILIGHT -> 1.9f; Weft.UNRAVEL -> 1.33f; else -> 1.15f } * (if (node(School.THREAD, 1)) 1.25f else 1f)
-        if (m.type.boss) d = min(d, m.maxHp * 0.16f); val k = max(1, d.toInt()); m.hp -= k; m.hurt = 0.3f; m.flee = 4f; m.aggro = m.type.hostile || m.type.neutral
+        if (w != null) d *= when (w) { Weft.THAW, Weft.SUNBURN -> 1.5f; Weft.SHATTER -> 2f; Weft.TWILIGHT -> 1.8f; Weft.UNRAVEL -> 1.33f; else -> 1.1f } * (if (node(School.THREAD, 1)) 1.25f else 1f)
+        // the great ones aren't put down by a handful of spells
+        if (m.type.boss) d = min(d * 0.75f, m.maxHp * 0.07f); val k = max(1, d.toInt()); m.hp -= k; m.hurt = 0.3f; m.flee = 4f; m.aggro = m.type.hostile || m.type.neutral
         if (!quiet || w != null) g.pop(m.x + r.nextFloat() * 0.6f - 0.3f, m.y + m.height + 0.2f + r.nextFloat() * 0.3f, m.z, if (w != null) "$k ${w.title}!" else if (wk > 1f) "$k weak!" else "$k", if (w != null) w.color.toInt() else if (wk > 1f) 0xFFFF9A40.toInt() else if (wk < 1f) 0xFF9AA8B8.toInt() else school.color.toInt())
         g.burst.add((k * 0.1f).coerceIn(0.3f, 4f)); if (!quiet) g.score.hurt(m); var back = 0f; if (c.has(Rune.THIRST)) back += k * 0.1f; if (school == School.SHADOW && node(School.SHADOW, 1)) back += k * 0.08f; if (buffs[ECLIPSE] > 0f) back += k * 0.12f; if (back > 0f) mend(min(back, g.maxHp * 0.08f), true)
         if (m.hp <= 0) { g.kill(m); g.train(Skill.SORCERY, 3 + m.level); return }
@@ -280,11 +281,11 @@ class Arcana(private val g: Game) {
             Sigil.UNMAKE -> { if (!g.unmake(min(rk, 6))) { g.say("Point at something to unmake."); return false }; snd(Sfx.PORTAL) }
             // ---- flame
             Sigil.CINDER -> { val rr = 6.5f * c.wide; for (m in cone(a, rr, 0.75f)) { hurt(m, m0 * 1.05f, c) }; for (k in 0 until 34) { val b = a + (r.nextFloat() - 0.5f) * 1.4f; val v = 6f + r.nextFloat() * 8f; g.particles.add(Particle(e[0], e[1] - 0.2f, e[2], cos(b) * v, r.nextFloat() * 3f - 0.5f + g.camDir[1] * v, sin(b) * v, 0.5f, if (k % 3 == 0) 0xFFFFE08A.toInt() else 0xFFFF8A30.toInt(), 0.12f, 5f, true)) }; g.glows.add(glow(p.x + f[0] * 2.5f, p.y + 1f, p.z + f[1] * 2.5f, 0.5f, s.color, 8f)); snd(Sfx.FIRE, 1.3f) }
-            Sigil.BLAZE -> { shoot(c, m0 * 1.9f, 20f, Flight.BURST); snd(Sfx.FIRE, 0.8f) }
+            Sigil.BLAZE -> { shoot(c, m0 * 1.5f, 20f, Flight.BURST); snd(Sfx.FIRE, 0.8f) }
             Sigil.PYRE -> { val q = spot(16f * 1f); zones += Zone(Zone.WALL, q[0], q[1], q[2], 4.2f * c.wide, 9f * c.long, m0 * 0.55f, c).also { it.by = a + PI.toFloat() / 2f }; snd(Sfx.FIRE, 0.7f) }
             Sigil.BRAND -> { buff(BRAND, 28f * c.long, m0 * 0.5f); snd(Sfx.FIRE, 1.2f); g.say("Your hands catch fire. It doesn't seem to mind you.") }
             Sigil.EMBERLING -> { call(Spirit.LIZARD, c, 28f, m0 * 0.95f, 1, 60f + m0 * 2f); snd(Sfx.FIRE, 0.9f) }
-            Sigil.COMET -> { val q = spot(28f); zones += Zone(Zone.COMET, q[0], q[1], q[2], 5.5f * c.wide, 1.15f, m0 * 5f, c); snd(Sfx.WARP, 0.7f) }
+            Sigil.COMET -> { val q = spot(28f); zones += Zone(Zone.COMET, q[0], q[1], q[2], 5.5f * c.wide, 1.15f, m0 * 4.2f, c); snd(Sfx.WARP, 0.7f) }
             Sigil.NOON -> { buff(SUN, 22f * c.long, m0 * 1.1f); snd(Sfx.CHIME, 0.6f) }
             Sigil.PHOENIX -> { buff(PHOENIX, 240f * c.long, m0 * 4f); snd(Sfx.HEAL, 0.7f); g.say("Something warm settles behind your ribs, and waits.") }
             // ---- frost
@@ -299,7 +300,7 @@ class Arcana(private val g: Game) {
             // ---- storm
             Sigil.SPARK -> { val m = aimed(17f) ?: nearest(p.x, p.z, 7f) ?: return none(); chain(m, c, m0 * 0.95f, 1, e); snd(Sfx.THUNDER, 2f) }
             Sigil.GUST -> { val rr = 9f * c.wide; for (m in cone(a, rr, 0.8f)) { hurt(m, m0 * 0.6f, c); if (!bigOne(m)) { m.vx += f[0] * 17f; m.vz += f[1] * 17f; m.vy = 8f } }; for (q in g.projectiles) if (q.hostile && g.dist2(q.x, q.z, p.x, p.z) < rr * rr) { q.vx = f[0] * 20f; q.vz = f[1] * 20f }; for (k in 0 until 24) { val b = a + (r.nextFloat() - 0.5f) * 1.3f; g.particles.add(Particle(p.x + cos(b), p.y + r.nextFloat() * 2f, p.z + sin(b), cos(b) * 16f, 0.6f, sin(b) * 16f, 0.5f, 0xFFE0F4F0.toInt(), 0.08f, 0f, true)) }; snd(Sfx.SWING, 0.6f) }
-            Sigil.ARC -> { val m = aimed(20f) ?: nearest(p.x, p.z, 9f) ?: return none(); chain(m, c, m0 * 1.5f, 4, e); snd(Sfx.THUNDER, 1.5f) }
+            Sigil.ARC -> { val m = aimed(20f) ?: nearest(p.x, p.z, 9f) ?: return none(); chain(m, c, m0 * 1.25f, 4, e); snd(Sfx.THUNDER, 1.5f) }
             Sigil.QUICKEN -> { buff(HASTE, 22f * c.long); snd(Sfx.SWING, 1.4f) }
             Sigil.CYCLONE -> { zones += Zone(Zone.WHIRL, p.x + f[0] * 2.5f, p.y, p.z + f[1] * 2.5f, 3f * c.wide, 8f * c.long, m0 * 0.75f, c, f[0] * 3.4f, f[1] * 3.4f); snd(Sfx.SWING, 0.4f) }
             Sigil.BOLT -> { val q = spot(30f); strikeAt(q[0], q[1], q[2], c, m0 * 3.2f, 2.4f * c.wide); snd(Sfx.THUNDER) }
@@ -308,12 +309,12 @@ class Arcana(private val g: Game) {
             // ---- stone
             Sigil.FLINT -> { shoot(c, m0 * 0.42f, 26f, spread = 0.09f, n0 = 5); snd(Sfx.STONES, 1.4f) }
             Sigil.LODE -> { val rr = (14f + rk * 2f) * c.wide; var k = 0; for (d in g.drops) if (g.dist2(d.x, d.z, p.x, p.z) < rr * rr && abs(d.y - p.y) < 14f) { spray(d.x, d.y + 0.2f, d.z, 2, s.color, 1f); d.x = p.x + (r.nextFloat() - 0.5f) * 0.6f; d.y = p.y + 0.4f; d.z = p.z + (r.nextFloat() - 0.5f) * 0.6f; k++ }; if (k == 0) { g.say("There's nothing lying about."); return false }; snd(Sfx.PICKUP, 0.8f) }
-            Sigil.SPIKE -> { zones += Zone(Zone.SPIKES, p.x, p.y, p.z, 11f * c.wide, 1.1f, m0 * 1.8f, c, f[0], f[1]); snd(Sfx.STONES, 0.8f) }
+            Sigil.SPIKE -> { zones += Zone(Zone.SPIKES, p.x, p.y, p.z, 11f * c.wide, 1.1f, m0 * 1.45f, c, f[0], f[1]); snd(Sfx.STONES, 0.8f) }
             Sigil.HIDE -> { buff(STONE, 60f * c.long, 30f + m0 * 1.6f); snd(Sfx.STONES, 0.6f) }
-            Sigil.QUAKE -> { val rr = 10f * c.wide; zones += Zone(Zone.QUAKE, p.x, p.y, p.z, rr, 0.9f, 0f, c); area(p.x, p.y, p.z, rr, m0 * 1.9f, c); for (m in foes(p.x, p.z, rr)) if (!bigOne(m)) { m.vy = 7f; hexOf(m).reel = max(hexOf(m).reel, 2.2f + (if (node(School.STONE, 3)) 1f else 0f)) }; g.shake = max(g.shake, 0.6f); snd(Sfx.BOOM, 0.7f); snd(Sfx.STONES) }
+            Sigil.QUAKE -> { val rr = 10f * c.wide; zones += Zone(Zone.QUAKE, p.x, p.y, p.z, rr, 0.9f, 0f, c); area(p.x, p.y, p.z, rr, m0 * 1.6f, c); for (m in foes(p.x, p.z, rr)) if (!bigOne(m)) { m.vy = 7f; hexOf(m).reel = max(hexOf(m).reel, 2.2f + (if (node(School.STONE, 3)) 1f else 0f)) }; g.shake = max(g.shake, 0.6f); snd(Sfx.BOOM, 0.7f); snd(Sfx.STONES) }
             Sigil.DELVE -> { if (!tunnel(4 + min(rk, 8))) { g.say("Point at a wall, or a hillside, or the ground in front of you."); return false }; snd(Sfx.STONES, 0.6f); snd(Sfx.THUD, 0.8f) }
             Sigil.GOLEM -> { call(Spirit.GOLEM, c, 50f, m0 * 2.4f, 1, 400f + m0 * 14f); g.shake = max(g.shake, 0.3f); snd(Sfx.STONES, 0.5f); snd(Sfx.STOMP) }
-            Sigil.MOUNTAIN -> { zones += Zone(Zone.ROCK, p.x + f[0] * 3.5f, p.y, p.z + f[1] * 3.5f, 2.8f * c.wide, 4.2f, m0 * 5.5f, c, f[0] * 11f, f[1] * 11f); g.shake = max(g.shake, 0.4f); snd(Sfx.STONES, 0.4f) }
+            Sigil.MOUNTAIN -> { zones += Zone(Zone.ROCK, p.x + f[0] * 3.5f, p.y, p.z + f[1] * 3.5f, 2.8f * c.wide, 4.2f, m0 * 4.6f, c, f[0] * 11f, f[1] * 11f); g.shake = max(g.shake, 0.4f); snd(Sfx.STONES, 0.4f) }
             // ---- life
             Sigil.THORN -> { shoot(c, m0 * 0.95f, 30f); snd(Sfx.BOLT, 1.4f) }
             Sigil.BRAMBLE -> { val q = spot(20f); zones += Zone(Zone.BRIAR, q[0], q[1], q[2], 3.8f * c.wide, 7f * c.long * (if (node(School.LIFE, 1)) 1.5f else 1f), m0 * 0.4f, c); snd(Sfx.RUSTLE, 0.7f) }
@@ -330,7 +331,7 @@ class Arcana(private val g: Game) {
             Sigil.BEACON -> { val q = spot(9f); zones.removeAll { it.kind == Zone.BEACON && !c.echo }; zones += Zone(Zone.BEACON, q[0], q[1], q[2], 7.5f * c.wide, 26f * c.long, m0 * 0.4f, c); snd(Sfx.CHIME, 0.7f) }
             Sigil.AEGIS -> { buff(AEGIS, 4.5f * c.long, m0 * 1.5f); snd(Sfx.WARD) }
             Sigil.HERALD -> { call(Spirit.KNIGHT, c, 38f, m0 * 2f, 1, 220f + m0 * 7f); g.flash = max(g.flash, 0.25f); snd(Sfx.CHIME, 0.5f) }
-            Sigil.JUDGE -> { val l = foes(p.x, p.z, 26f * min(1.3f, c.wide), p.y, 20f).sortedBy { it.distTo(p) }.take(14); if (l.isEmpty()) return none(); for ((i, m) in l.withIndex()) later += (clock + 0.12f + i * 0.09f) to { if (!m.dead) { zones += Zone(Zone.PILLAR, m.x, m.y, m.z, 1.2f, 0.6f, 0f, null); g.glows.add(glow(m.x, m.y + 1f, m.z, 0.5f, s.color, 6f)); hurt(m, m0 * 4.2f, c); g.sound(Sfx.LASER, m.x, m.z, 0.8f) } }; g.flash = max(g.flash, 0.4f); snd(Sfx.CHIME, 0.4f) }
+            Sigil.JUDGE -> { val l = foes(p.x, p.z, 26f * min(1.3f, c.wide), p.y, 20f).sortedBy { it.distTo(p) }.take(14); if (l.isEmpty()) return none(); for ((i, m) in l.withIndex()) later += (clock + 0.12f + i * 0.09f) to { if (!m.dead) { zones += Zone(Zone.PILLAR, m.x, m.y, m.z, 1.2f, 0.6f, 0f, null); g.glows.add(glow(m.x, m.y + 1f, m.z, 0.5f, s.color, 6f)); hurt(m, m0 * 3.4f, c); g.sound(Sfx.LASER, m.x, m.z, 0.8f) } }; g.flash = max(g.flash, 0.4f); snd(Sfx.CHIME, 0.4f) }
             // ---- shadow
             Sigil.DUSK -> { shoot(c, m0 * 1.15f, 22f); snd(Sfx.BOLT, 0.7f) }
             Sigil.LEECH -> { val m = aimed(15f) ?: nearest(p.x, p.z, 7f) ?: return none(); val was = m.hp; hurt(m, m0 * 1.7f, c); mend(min((was - max(0, m.hp)) * 0.5f, g.maxHp * 0.25f)); bolt(m.x, m.y + m.height * 0.6f, m.z, e[0], e[1] - 0.3f, e[2], s.color, 0.1f, false, 0.5f); snd(Sfx.PORTAL, 1.4f) }

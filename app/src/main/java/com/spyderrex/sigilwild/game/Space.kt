@@ -158,7 +158,7 @@ class Space(private val g: Game) {
         bodies.firstOrNull { it.kind == Orb.STAR }?.let { if (d(it) < it.r * 1.45f) { harm(dt * 9f); if (r.nextFloat() < dt) g.say("The hull is blistering. Turn away from the sun!") } }
         fight.step(dt); lootStep(dt)
         // life aboard: slower than on the ground
-        g.hunger = max(0f, g.hunger - dt / 34f * Difficulty.drain[g.difficulty]); g.thirst = max(0f, g.thirst - dt / 26f * Difficulty.drain[g.difficulty]); g.lookAfterYourself(dt); g.warmth = min(100f, g.warmth + dt)
+        g.hunger = max(0f, g.hunger - dt / 34f * g.rule.drain); g.thirst = max(0f, g.thirst - dt / 26f * g.rule.drain); g.lookAfterYourself(dt); g.warmth = min(100f, g.warmth + dt)
         if (g.hunger > 40f && g.thirst > 40f) g.hp = min(g.maxHp.toFloat(), g.hp + dt * 0.8f)
         g.mana = min(g.maxMana.toFloat(), g.mana + dt)
         calmT += dt; if (calmT > 7f && v.hull < v.hullMax) v.hull = min(v.hullMax, v.hull + dt * (if (v.fit[Fit.HULL.ordinal] >= 3) 8f else 2.2f))

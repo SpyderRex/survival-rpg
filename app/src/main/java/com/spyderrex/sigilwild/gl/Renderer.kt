@@ -77,13 +77,15 @@ private class Prog(vs: String, fs: String) {
 }
 
 private class GpuChunk(val key: Long) {
-    var vbo = 0; var quads = 0
+    var vbo = 0; var quads = 0; var solid = 0
     var tvbo = 0; var tquads = 0
     var version = -1
     val cx = Chunk.keyX(key); val cz = Chunk.keyZ(key)
 }
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
+    private lateinit var solidP: Prog; private lateinit var waterP: Prog; private lateinit var brightP: Prog; private lateinit var blurP: Prog; private var markP: Prog? = null
+    private var noiseTex = 0; private val glowFbo = IntArray(2); private val glowTex = IntArray(2); private var glowW = 0; private var glowH = 0; private var markVbo = 0; private val marks = FloatList(512); private val soft = FloatList(); private var glowing = true
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog; private var shadeP: Prog? = null
     private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog; private lateinit var rainP: Prog
     private var rainIds = 0; private var rainVbo = 0; private var rainStamp = -1; private var firstLoad = 0
@@ -111,10 +113,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     companion object { const val MAXQ = 16384 }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null
+        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null; glowW = 0; glowTex[0] = 0; noiseTex = 0
         try {
-            chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
+            chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); solidP = Prog(Shaders.CHUNK_VS, Shaders.SOLID_FS); waterP = Prog(Shaders.CHUNK_VS, Shaders.WATER_FS); brightP = Prog(Shaders.BLIT_VS, Shaders.BRIGHT_FS); blurP = Prog(Shaders.BLIT_VS, Shaders.BLUR_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
             shadeP = try { Prog(Shaders.SHADE_VS, Shaders.SHADE_FS) } catch (e: Exception) { Log.e("Sigilwild", "shade", e); null }
+            markP = try { Prog(Shaders.MARK_VS, Shaders.MARK_FS) } catch (e: Exception) { Log.e("Sigilwild", "mark", e); null }
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
             lineP = Prog(Shaders.LINE_VS, Shaders.LINE_FS); blitP = Prog(Shaders.BLIT_VS, Shaders.BLIT_FS)
             alienP = Prog(Shaders.SKY_VS, Shaders.ALIEN_SKY_FS); spaceP = Prog(Shaders.SKY_VS, Shaders.SPACE_FS); worldP = Prog(Shaders.CARD_VS, Shaders.WORLD_FS)
@@ -124,6 +127,10 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val ids = IntArray(1)
         glGenTextures(1, ids, 0); atlasTex = ids[0]
         uploadAtlas()
+        glGenTextures(1, ids, 0); noiseTex = ids[0]
+        run { val n = 128; val bytes = Atlas.noise(n); val bb = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); bb.put(bytes); bb.flip(); glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+            glBindTexture(GL_TEXTURE_2D, noiseTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, n, n, 0, GL_RED, GL_UNSIGNED_BYTE, bb); glGenerateMipmap(GL_TEXTURE_2D)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT); glPixelStorei(GL_UNPACK_ALIGNMENT, 4) }
         // shared quad index buffer
         val ib = ByteBuffer.allocateDirect(MAXQ * 6 * 2).order(ByteOrder.nativeOrder())
         for (q in 0 until MAXQ) { val b = q * 4; for (k in intArrayOf(0, 1, 2, 0, 2, 3)) ib.putShort((b + k).toShort()) }
@@ -152,7 +159,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             0f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 1f, 0f,
             0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f, 0f, 1f, 1f, 0f, 1f, 0f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 0f, 1f, 1f)
         lineVbo = buf(); upload(lineVbo, L, L.size)
-        instVbo = buf(); partVbo = buf(); shadeVbo = buf()
+        instVbo = buf(); partVbo = buf(); shadeVbo = buf(); markVbo = buf()
         rainIds = buf(); upload(rainIds, FloatArray(18) { it.toFloat() }, 18); rainVbo = buf(); rainStamp = -1
         last = System.nanoTime()
     }
@@ -190,21 +197,28 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         fbW = w; fbH = h
     }
+    /** Two very small pictures, for the glow to be made in. */
+    private fun ensureGlow() {
+        val w = max(1, fbW / 4); val h = max(1, fbH / 4); if (w == glowW && h == glowH && glowTex[0] != 0) return
+        if (glowTex[0] != 0) { glDeleteFramebuffers(2, glowFbo, 0); glDeleteTextures(2, glowTex, 0) }
+        glGenTextures(2, glowTex, 0); glGenFramebuffers(2, glowFbo, 0)
+        for (k in 0..1) { glBindTexture(GL_TEXTURE_2D, glowTex[k]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glBindFramebuffer(GL_FRAMEBUFFER, glowFbo[k]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glowTex[k], 0) }
+        glowW = w; glowH = h
+    }
 
     private var atlasPx: IntArray? = null
     private fun uploadAtlas() {
         val base = atlasPx ?: Atlas.build().also { atlasPx = it }
         val soft = settings.soft
-        val px = if (soft) Atlas.painted(base) else base
-        val w = if (soft) Atlas.W * 2 else Atlas.W; val h = if (soft) Atlas.H * 2 else Atlas.H
-        val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder())
-        for (c in px) { bb.put(((c shr 16) and 255).toByte()); bb.put(((c shr 8) and 255).toByte()); bb.put((c and 255).toByte()); bb.put(((c ushr 24) and 255).toByte()) }
-        bb.flip()
-        glBindTexture(GL_TEXTURE_2D, atlasTex)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb)
-        val f = if (soft) GL_LINEAR else GL_NEAREST
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        val side = if (soft) Atlas.TILE * 2 else Atlas.TILE; val all = Atlas.layers(if (soft) Atlas.painted(base) else base, side)
+        glBindTexture(GL_TEXTURE_2D_ARRAY, atlasTex); var s = side
+        for ((level, px) in all.withIndex()) { val bb = ByteBuffer.allocateDirect(px.size * 4).order(ByteOrder.nativeOrder()); val row = IntArray(px.size) { k -> val c = px[k]; (c and 0xFF00FF00.toInt()) or ((c shr 16) and 255) or ((c and 255) shl 16) }; bb.asIntBuffer().put(row)
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, level, GL_RGBA8, s, s, Atlas.COLS * Atlas.ROWS, 0, GL_RGBA, GL_UNSIGNED_BYTE, bb); s = max(1, s / 2) }
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, all.size - 1)
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, if (soft) GL_LINEAR_MIPMAP_NEAREST else GL_NEAREST_MIPMAP_NEAREST); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, if (soft) GL_LINEAR else GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         settings.atlasDirty = false
     }
 
@@ -224,7 +238,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
                 perfT += dt; perfN++
                 if (perfT > 2f) {
                     val fps = perfN / perfT; perfT = 0f; perfN = 0
-                    if (fps < 26f && scale > 0.45f) { scale = max(0.45f, scale - 0.1f); locked = true }
+                    if (fps < 26f && scale > 0.45f) { if (glowing && locked) glowing = false; scale = max(0.45f, scale - 0.1f); locked = true }
+                    else if (fps < 24f) glowing = false
                     else if (fps > 55f && scale < 0.9f && !locked) scale = min(0.9f, scale + 0.1f)
                 }
             }
@@ -253,7 +268,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             val m = g.world.meshOut.poll() ?: break
             val gc = chunks.getOrPut(m.key) { GpuChunk(m.key) }
             if (gc.vbo == 0) { gc.vbo = buf(); gc.tvbo = buf() }
-            uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads
+            uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads; gc.solid = m.solidQuads
             uploadBytes(gc.tvbo, m.trans); gc.tquads = m.transQuads
             uploads++; bytes += m.opaque.size + m.trans.size; firstLoad++
         }
@@ -351,41 +366,42 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND)
         glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW)
-        // sky first (no depth write)
-        if (!underground && !eyeWet) {
-            glDepthMask(false)
-            val bl = g.sea.below(dl); val blT = max(1f, cp[1] - g.sea.top) / fogEnd
-            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienP.f("uBelowT", blT); alienSky(hv, zen, hor, now) } else {
-            skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
-            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
-            skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); skyP.f("uBelowT", blT); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow) }
-            glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
-            glDepthMask(true)
-        }
+        // which way the light comes from, how much sun there is, and what the air looks like toward it
+        val sx = sunX / sl; val sy = sunY / sl; val sz = sunZ / sl; val up = sy > 0.02f || hv != null
+        val kx = if (up) sx else -sx; val ky = max(0.12f, if (up) sy else -sy); val kz = if (up) sz else -sz; val kl = sqrt(kx * kx + ky * ky + kz * kz)
+        val gloom = if (wa > 0f && hv == null) wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 1f else 0.75f) else 0f
+        val cover = if (hv != null) 0f else 0.40f + 0.08f * sin(g.day * 2.3f + g.time * 5f) + gloom * 0.42f
+        val sunny = (if (hv != null) 0.6f else 0.18f + 0.82f * dl) * (1f - gloom * 0.75f); val shadows = if (hv != null || underground || g.sea.layer > 0) 0f else 0.24f * dl * (1f - gloom)
+        val hz = if (hv != null || underground || eyeWet) 0f else (0.3f + dl) * (1f - gloom * 0.8f) * (if (sy > -0.25f) 1f else 0f)
+        val clock = now / 1e9f % 1000f
         fun lightUniforms(pr: Prog) {
+            pr.v3("uKey", kx / kl, ky / kl, kz / kl); pr.v3("uSunAt", sx, sy, sz); pr.v3("uHaze", 1.0f * hz, 0.45f * hz, 0.25f * hz); pr.v3("uAir", sunny, shadows, clock)
             pr.f("uDaylight", dl); pr.v3("uSunLight", sunLight[0], sunLight[1], sunLight[2]); pr.v3("uFogCol", fogCol[0], fogCol[1], fogCol[2])
             pr.v2("uFog", fogStart, fogEnd); pr.v3("uCam", cp[0], cp[1], cp[2]); pr.i("uDynCount", dn); pr.v4a("uDyn", dyn, 4); pr.v4a("uDynCol", dynCol, 4)
             pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY); val sq = g.sea.water; pr.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]); pr.v3("uSeaK", sq[4], sq[5], sq[6])
         }
-        // chunks
-        chunkP.use(); chunkP.m4("uViewProj", vp); lightUniforms(chunkP); chunkP.f("uTime", now / 1e9f % 1000f); chunkP.f("uTrans", 0f)
-        chunkP.f("uWet", if (hv != null) 0f else g.rain.wet); chunkP.v3("uEye", cp[0], cp[1], cp[2])
-        chunkP.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
-        val st = g.seasonTints
-        chunkP.v3("uLeafTint", st[0], st[1], st[2]); chunkP.v3("uGrassTint", st[3], st[4], st[5]); chunkP.f("uSnow", st[6]); chunkP.f("uWarp", if (settings.soft) 1f else 0f)
-        val pw = hv?.p
-        fun tint(n: String, c: FloatArray?) { if (c == null) chunkP.v3(n, 1f, 1f, 1f) else chunkP.v3(n, c[0], c[1], c[2]) }
-        tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf); tint("uSeaTint", g.sea.flora)
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex); chunkP.i("uAtlas", 0)
+        // chunks: plain ground first, then everything with holes in it
+        val st = g.seasonTints; val pw = hv?.p
+        fun ground(pr: Prog) {
+            pr.use(); pr.m4("uViewProj", vp); lightUniforms(pr); pr.f("uTime", clock)
+            pr.f("uWet", if (hv != null) 0f else g.rain.wet); pr.v3("uEye", cp[0], cp[1], cp[2]); pr.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
+            pr.v3("uLeafTint", st[0], st[1], st[2]); pr.v3("uGrassTint", st[3], st[4], st[5]); pr.f("uSnow", st[6]); pr.f("uWarp", if (settings.soft) 1f else 0f)
+            fun tint(n: String, c: FloatArray?) { if (c == null) pr.v3(n, 1f, 1f, 1f) else pr.v3(n, c[0], c[1], c[2]) }
+            tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf); tint("uSeaTint", g.sea.flora); pr.i("uAtlas", 0)
+        }
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, atlasTex)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
         glDisable(GL_CULL_FACE)   // cross plants are double sided; faces are already culled on the CPU
         val visible = ArrayList<GpuChunk>()
         if (!tun) for (c in chunks.values) if (inFrustum(c) && (!eyeWet || abs(c.cx * 16 + 8 - cp[0]) < fogEnd + 12f && abs(c.cz * 16 + 8 - cp[2]) < fogEnd + 12f)) visible.add(c)
-        for (c in visible) drawChunk(c, c.vbo, c.quads)
+        visible.sortBy { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
+        val whole = g.cutY < 1000f      // with the roof off, everything has to be asked whether it's there
+        if (!whole) { ground(solidP); for (c in visible) if (c.solid > 0) drawChunk(solidP, c, c.vbo, 0, c.solid) }
+        ground(chunkP); for (c in visible) { val from = if (whole) 0 else c.solid; if (c.quads > from) drawChunk(chunkP, c, c.vbo, from, c.quads) }
         // near the join between one stretch of the deep and the next, the other one is drawn where it belongs, so the walls never stop
         beside.clear(); g.sea.beside?.let { b -> if (eyeWet && (if (b[2] > 0) cp[1] < fogEnd + 3f else cp[1] + fogEnd > Under.STEP - 1f)) { val ax = b[0] * 16f; val az = b[1] * 16f
             for (c in chunks.values) if (c.quads > 0 && abs(c.cx * 16 + 8 - ax - cp[0]) < fogEnd + 10f && abs(c.cz * 16 + 8 - az - cp[2]) < fogEnd + 10f) beside.add(c)
-            if (beside.isNotEmpty()) { val sq = g.sea.water; chunkP.v4("uSea", sq[0], 1f, sq[2] * (0.3f + dl), sq[3]); for (c in beside) drawChunk(c, c.vbo, c.quads, -ax, -b[2].toFloat(), -az); chunkP.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]) } } }
+            if (beside.isNotEmpty()) { val sq = g.sea.water; chunkP.v4("uSea", sq[0], 1f, sq[2] * (0.3f + dl), sq[3]); for (c in beside) drawChunk(chunkP, c, c.vbo, 0, c.quads, -ax, -b[2].toFloat(), -az); chunkP.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]) } } }
         // creatures and player
         Models.build(g, inst, cp[0], cp[2], settings.radius * 16f)
         if (inst.n > 0) {
@@ -398,6 +414,18 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glDrawArraysInstanced(GL_TRIANGLES, 0, 36, inst.n / 16)
             off(6)
         }
+        // the sky goes in behind it all: nothing's painted that you couldn't see
+        if (!underground && !eyeWet) {
+            glDepthMask(false)
+            val bl = g.sea.below(dl); val blT = max(1f, cp[1] - g.sea.top) / fogEnd
+            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienP.f("uBelowT", blT); alienSky(hv, zen, hor, now) } else {
+            skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
+            skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
+            skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); skyP.f("uBelowT", blT); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow)
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, noiseTex); skyP.i("uNoise", 0); val wind = (g.day + g.time) * 1.7f; skyP.v4("uCloud", cover, gloom, wind % 32f, wind * 0.37f % 32f) }
+            glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
+            glDepthMask(true)
+        }
         // what they stand on is a little darker for it
         shadeP?.let { sp -> com.spyderrex.sigilwild.game.Shades.build(g, shades, cp[0], cp[2]); if (shades.n > 0 && !tun) {
             sp.use(); sp.m4("uViewProj", vp); sp.f("uWarp", if (settings.soft) 1f else 0f)
@@ -407,6 +435,12 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glBindBuffer(GL_ARRAY_BUFFER, shadeVbo); fa(1, 4, 8, 0, 1); fa(2, 4, 8, 4, 1)
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, shades.n / 8); off(3)
             glDisable(GL_POLYGON_OFFSET_FILL); glDepthMask(true); glDisable(GL_BLEND) } }
+        // danger, marked on the ground: plainly where you can see it, and faintly through whatever's in the way
+        markP?.let { mp -> if (g.hazards.list.isNotEmpty()) { marks.clear(); com.spyderrex.sigilwild.game.Marks.build(g, marks); if (marks.n > 0) {
+            mp.use(); mp.m4("uViewProj", vp); mp.f("uTime", clock); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-6f, -6f)
+            upload(markVbo, marks.a, marks.n, GL_STREAM_DRAW); glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0); glBindBuffer(GL_ARRAY_BUFFER, markVbo); fa(1, 4, 12, 0, 1); fa(2, 4, 12, 4, 1); fa(3, 4, 12, 8, 1)
+            mp.f("uFaint", 1f); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, marks.n / 12); glDepthFunc(GL_GREATER); mp.f("uFaint", 0.3f); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, marks.n / 12); glDepthFunc(GL_LEQUAL); off(4)
+            glDisable(GL_POLYGON_OFFSET_FILL); glDepthMask(true); glDisable(GL_BLEND) } } }
         // selection outline
         if (g.ray.hit && g.targetMob == null && !g.dead) {
             lineP.use(); lineP.m4("uViewProj", vp); lineP.v3("uOffset", g.ray.x.toFloat(), g.ray.y.toFloat(), g.ray.z.toFloat()); lineP.v3("uScale", 1f, 1f, 1f)
@@ -433,10 +467,10 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // translucent: water, ice, seals (far to near)
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
-        chunkP.use(); chunkP.f("uTrans", 1f)
-        visible.sortByDescending { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
-        for (c in visible) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads)
-        g.sea.beside?.let { b -> for (c in beside) if (c.tquads > 0) drawChunk(c, c.tvbo, c.tquads, -b[0] * 16f, -b[2].toFloat(), -b[1] * 16f) }
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, atlasTex); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuf)
+        ground(waterP); waterP.v3("uZen", zen[0], zen[1], zen[2]); waterP.v3("uHor", hor[0], hor[1], hor[2]); val gl0 = if (sy > -0.05f) (0.25f + dl) * (1f - gloom) else 0.22f; waterP.v3("uGlint", sunLight[0] * gl0, sunLight[1] * gl0 * 0.92f, sunLight[2] * gl0 * 0.8f)
+        for (k in visible.indices.reversed()) { val c = visible[k]; if (c.tquads > 0) drawChunk(waterP, c, c.tvbo, 0, c.tquads) }
+        g.sea.beside?.let { b -> for (c in beside) if (c.tquads > 0) drawChunk(waterP, c, c.tvbo, 0, c.tquads, -b[0] * 16f, -b[2].toFloat(), -b[1] * 16f) }
         // rain and snow: the columns are only sent again when you've moved on, the falling happens on the chip
         val rn = g.rain.count
         if (rn > 0 && !eyeWet) {
@@ -451,15 +485,19 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             if (!snow) { rainP.f("uSplash", 1f); rainP.v4("uColor", 0.8f * lit, 0.87f * lit, 0.96f * lit, 0.5f); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, rn) }
             off(2)
         }
-        // particles
-        parts.clear()
+        // particles: chips and dust first, then the lights, which add up
+        parts.clear(); soft.clear()
         for (pt in g.particles) {
-            val a = (pt.life / pt.maxLife).coerceIn(0f, 1f)
-            parts.add(pt.x); parts.add(pt.y); parts.add(pt.z); parts.add(pt.size * (0.5f + 0.5f * a))
-            val c = pt.color
+            val a = (pt.life / pt.maxLife).coerceIn(0f, 1f); val c = pt.color; val o = if (pt.glow) soft else parts
+            o.add(pt.x); o.add(pt.y); o.add(pt.z); o.add(if (pt.glow) -pt.size * 2.1f * (0.5f + 0.5f * a) else pt.size * (0.5f + 0.5f * a))
             val lit = if (pt.glow) 1f else Models.lightAt(g, pt.x, pt.y, pt.z)
-            parts.add(((c shr 16) and 255) / 255f * lit); parts.add(((c shr 8) and 255) / 255f * lit); parts.add((c and 255) / 255f * lit); parts.add(if (pt.glow) a else 1f)
+            o.add(((c shr 16) and 255) / 255f * lit); o.add(((c shr 8) and 255) / 255f * lit); o.add((c and 255) / 255f * lit); o.add(if (pt.glow) a else 1f)
         }
+        // a soft halo round every flame and lamp, once it's dark enough to need one
+        val dim = if (g.underground) 0.85f else (1f - dl * 1.25f).coerceIn(0f, 1f)
+        if (dim > 0.05f && !eyeWet) com.spyderrex.sigilwild.game.Marks.halos(g, soft, cp, dim, clock)
+        for (pr in g.projectiles) if (!pr.arrow) { val c = pr.color.toInt(); soft.add(pr.x); soft.add(pr.y); soft.add(pr.z); soft.add(-0.75f); soft.add(((c shr 16) and 255) / 255f); soft.add(((c shr 8) and 255) / 255f); soft.add((c and 255) / 255f); soft.add(0.6f) }
+        val plain = parts.n / 8; for (k in 0 until soft.n) parts.add(soft.a[k])
         if (parts.n > 0) {
             partP.use(); partP.m4("uViewProj", vp)
             val rx = -sin(g.camYaw); val rz = cos(g.camYaw)
@@ -468,7 +506,8 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             upload(partVbo, parts.a, parts.n, GL_STREAM_DRAW)
             glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0)
             glBindBuffer(GL_ARRAY_BUFFER, partVbo); fa(1, 4, 8, 0, 1); fa(2, 4, 8, 4, 1)
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, parts.n / 8)
+            if (plain > 0) glDrawArraysInstanced(GL_TRIANGLES, 0, 6, plain)
+            if (soft.n > 0) { fa(1, 4, 8, plain * 8, 1); fa(2, 4, 8, plain * 8 + 4, 1); glBlendFunc(GL_SRC_ALPHA, GL_ONE); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, soft.n / 8); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) }
             off(3)
         }
         glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST)
@@ -481,9 +520,16 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (lastHp >= 0f && g.hp < lastHp - 0.5f || g.hurtFlashAsk) { hurtFlash = 0.6f; g.hurtFlashAsk = false }
         lastHp = g.hp
         hurtFlash = max(0f, hurtFlash - dt * 1.5f)
+        // the glow: a quarter of the size, brightest parts only, softened once each way
+        val glow = glowing && settings.quality != 1
+        if (glow) { ensureGlow(); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glActiveTexture(GL_TEXTURE0); glViewport(0, 0, glowW, glowH)
+            glBindFramebuffer(GL_FRAMEBUFFER, glowFbo[0]); glClear(GL_COLOR_BUFFER_BIT); brightP.use(); glBindTexture(GL_TEXTURE_2D, fboTex); brightP.i("uTex", 0); brightP.v2("uStep", 1f / fbW, 1f / fbH); drawQuad()
+            blurP.use(); blurP.i("uTex", 0); glBindFramebuffer(GL_FRAMEBUFFER, glowFbo[1]); glClear(GL_COLOR_BUFFER_BIT); glBindTexture(GL_TEXTURE_2D, glowTex[0]); blurP.v2("uStep", 1.6f / glowW, 0f); drawQuad()
+            glBindFramebuffer(GL_FRAMEBUFFER, glowFbo[0]); glClear(GL_COLOR_BUFFER_BIT); glBindTexture(GL_TEXTURE_2D, glowTex[1]); blurP.v2("uStep", 0f, 1.6f / glowH); drawQuad() }
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(0, 0, vw, vh)
-        blitP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
+        blitP.use(); blitP.f("uGlow", if (glow) 0.42f else 0f); blitP.f("uRed", if (g.space.active) 0f else g.nights.red); if (glow) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, glowTex[0]); blitP.i("uGlowTex", 1) } else blitP.i("uGlowTex", 0)
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
         blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.sea.eyeWet && !g.space.active) 0.22f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
         drawQuad()
     }
@@ -541,7 +587,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         com.spyderrex.sigilwild.game.Strange.space(s, inst, cp) { a, b, c -> s.hidden(a, b, c) }
         if (inst.n > 0) {
             val sx = -s.x; val sy = -s.y + 300f; val sz = -s.z; val l = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1f)
-            boxP.use(); boxP.m4("uViewProj", vp); boxP.f("uDaylight", 1f); boxP.v3("uSunLight", 1f, 0.98f, 0.94f); boxP.v3("uFogCol", 0f, 0f, 0f); boxP.v2("uFog", 5000f, 6000f); boxP.v3("uCam", cp[0], cp[1], cp[2]); boxP.i("uDynCount", 0); boxP.v4a("uDyn", dyn, 4); boxP.v4a("uDynCol", dynCol, 4); boxP.f("uBright", settings.brightness); boxP.f("uCutY", 1e6f)
+            boxP.use(); boxP.m4("uViewProj", vp); boxP.f("uDaylight", 1f); boxP.v3("uSunLight", 1f, 0.98f, 0.94f); boxP.v3("uFogCol", 0f, 0f, 0f); boxP.v2("uFog", 5000f, 6000f); boxP.v3("uCam", cp[0], cp[1], cp[2]); boxP.i("uDynCount", 0); boxP.v4a("uDyn", dyn, 4); boxP.v4a("uDynCol", dynCol, 4); boxP.f("uBright", settings.brightness); boxP.f("uCutY", 1e6f); boxP.v3("uHaze", 0f, 0f, 0f); boxP.v3("uSunAt", 0f, 1f, 0f); boxP.v3("uAir", 1f, 0f, 0f)
             boxP.v3("uSunDir", sx / l, sy / l, sz / l)
             upload(instVbo, inst.a, inst.n, GL_STREAM_DRAW)
             glBindBuffer(GL_ARRAY_BUFFER, cubeVbo); fa(0, 3, 6, 0, 0); fa(1, 3, 6, 3, 0)
@@ -549,7 +595,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glDrawArraysInstanced(GL_TRIANGLES, 0, 36, inst.n / 16); off(6)
         }
         parts.clear()
-        for (pt in s.dust) { val a = (pt.life / pt.maxLife).coerceIn(0f, 1f); val c = pt.color; parts.add(pt.x); parts.add(pt.y); parts.add(pt.z); parts.add(pt.size); parts.add(((c shr 16) and 255) / 255f); parts.add(((c shr 8) and 255) / 255f); parts.add((c and 255) / 255f); parts.add(a * 0.8f) }
+        for (pt in s.dust) { val a = (pt.life / pt.maxLife).coerceIn(0f, 1f); val c = pt.color; parts.add(pt.x); parts.add(pt.y); parts.add(pt.z); parts.add(-pt.size * 1.5f); parts.add(((c shr 16) and 255) / 255f); parts.add(((c shr 8) and 255) / 255f); parts.add((c and 255) / 255f); parts.add(a * 0.8f) }
         if (parts.n > 0) {
             glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE)
             partP.use(); partP.m4("uViewProj", vp); val h = max(0.01f, sqrt(cd[0] * cd[0] + cd[2] * cd[2])); partP.v3("uRight", -cd[2] / h, 0f, cd[0] / h); partP.v3("uUp", -cd[0] * cd[1] / h, h, -cd[2] * cd[1] / h)
@@ -562,11 +608,11 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     }
 
     private val beside = ArrayList<GpuChunk>()
-    private fun drawChunk(c: GpuChunk, vbo: Int, quads: Int, ox: Float = 0f, oy: Float = 0f, oz: Float = 0f) {
-        chunkP.v3("uChunk", c.cx * 16f + ox, oy, c.cz * 16f + oz)
+    private fun drawChunk(pr: Prog, c: GpuChunk, vbo: Int, from: Int, quads: Int, ox: Float = 0f, oy: Float = 0f, oz: Float = 0f) {
+        pr.v3("uChunk", c.cx * 16f + ox, oy, c.cz * 16f + oz)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glEnableVertexAttribArray(0); glEnableVertexAttribArray(1)
-        var done = 0
+        var done = from
         while (done < quads) {
             val n = min(MAXQ, quads - done)
             val base = done * 4 * 12

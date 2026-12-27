@@ -191,6 +191,7 @@ class Deep(private val g: Game) {
     // ------------------------------------------------------------------ what lives here
     private fun pick(f: DeepFloor): MobType {
         val r = g.rnd.nextFloat()
+        if (f.depth >= 3) g.nightfolk.hall(f.depth, f.band)?.let { return it }
         if (f.depth >= 5 && g.rnd.nextFloat() < min(0.28f, 0.08f + f.depth * 0.012f)) return when (g.rnd.nextInt(3)) { 0 -> MobType.RUST_KNIGHT; 1 -> MobType.HEXER; else -> MobType.SHADE }
         return when (f.band) {
             0 -> if (r < 0.5f) MobType.HOLLOW else if (r < 0.75f) MobType.CRAWLER else MobType.BONEGUARD
@@ -200,7 +201,7 @@ class Deep(private val g: Game) {
             else -> if (r < 0.35f) MobType.WARDEN else if (r < 0.7f) MobType.BONEGUARD else MobType.CUTTER
         }
     }
-    fun mobLevel() = (depth * 0.7f).toInt()
+    fun mobLevel() = (depth * 0.7f).toInt() + ((g.level - 1) * g.rule.pace * 0.5f).toInt()
 
     private fun spawn(f: DeepFloor, t: MobType, x0: Float, z0: Float, champ: Boolean): Mob? {
         val m = Mob(t, x0, DeepFloor.FY.toFloat(), z0, mobLevel(), champion = champ)
@@ -228,15 +229,14 @@ class Deep(private val g: Game) {
             if (end) {
                 if (open) continue
                 if (f.kind == DeepFloor.GUARDIAN) {
-                    val t = when ((f.depth / 5 - 1) % 3) { 0 -> MobType.HOLLOW_KING; 1 -> MobType.BONE_MATRIARCH; else -> MobType.THORN_MOTHER }
-                    val m = Mob(t, cx, DeepFloor.FY.toFloat(), cz - 2.5f, mobLevel()); m.homeX = cx; m.homeZ = cz; m.aggro = d2 < 100f
-                    g.mobs.add(m); bossOut = true; g.say("${t.title} waits in the last hall."); g.sound(Sfx.ROAR_BIG, cx, cz, 0.8f)
+                    val t = g.guardians.title(f.depth); val m = g.guardians.raise(t, cx, DeepFloor.FY.toFloat(), cz - 2.5f, mobLevel()); m.homeZ = cz; m.aggro = d2 < 100f
+                    bossOut = true; g.say("${g.guardians.barTitle(m)} ${if (t == MobType.SNIP) "wait" else "waits"} in the last hall."); g.sound(Sfx.ROAR_BIG, cx, cz, 0.8f)
                     continue
                 }
                 if (f.kind == DeepFloor.WARDEN) { spawn(f, if (f.band == 1) MobType.CINDER_HOUND else if (f.band == 3) MobType.FROSTWOLF else MobType.WARDEN, cx, cz - 2.5f, true)?.let { it.raider = false; wardenId = it.id }; repeat(1 + f.depth / 7) { spawn(f, pick(f), cx + 2f, cz + 2f - it, false) }; continue }
             }
-            var n = if (g.difficulty == 0) 1 else 1 + g.rnd.nextInt(2) + min(2, f.depth / 6)
-            if (f.marks.contains(i to j)) n++
+            var n = if (g.difficulty == 0) 0 else 1 + g.rnd.nextInt(2) + min(2, f.depth / 6)
+            if (f.marks.contains(i to j) && g.difficulty > 0) n++
             if (g.difficulty >= 3) n++
             repeat(n) { spawn(f, pick(f), cx + g.rnd.nextFloat() * 5 - 2.5f, cz + g.rnd.nextFloat() * 5 - 2.5f, g.difficulty > 0 && g.rnd.nextFloat() < 0.04f + f.depth * 0.004f) }
         }
@@ -252,7 +252,7 @@ class Deep(private val g: Game) {
     fun onKill(m: Mob) {
         val f = floor ?: return
         if (open) return
-        if (f.kind == DeepFloor.GUARDIAN && m.type.boss || f.kind == DeepFloor.WARDEN && m.id == wardenId) unseal()
+        if (f.kind == DeepFloor.GUARDIAN && m.type.boss && g.guardians.over(m) || f.kind == DeepFloor.WARDEN && m.id == wardenId) unseal()
     }
 
     /** The card and the thread of light: what to do on this floor. */

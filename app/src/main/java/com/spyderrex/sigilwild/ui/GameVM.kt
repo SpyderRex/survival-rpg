@@ -265,7 +265,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         if (off && audio.playing == id && audio.listening == null) audio.skipNow()
     }
     fun changeNewDifficulty(d: Int) { newDifficulty = d; prefs.edit().putInt("newdiff", d).apply() }
-    fun changeDifficulty(d: Int) { post { it.difficulty = d; it.applyDifficulty(); it.say("Difficulty: ${com.spyderrex.sigilwild.game.Difficulty.names[d]}.") } }
+    fun changeDifficulty(d: Int) { post { it.turnTo(d) } }
     fun closeReading() { reading = null; game?.paused = menu != Menu.NONE || chestOpen || dialog != null }
     fun dismissCrash() { crashReport = null; CrashLog.clear() }
 

@@ -6,7 +6,8 @@ package com.spyderrex.sigilwild.engine
  *
  * Vertex = 12 bytes: ushort x16, y16, z16, tile | ubyte fade*32+normal*4+corner, ao(0..3), sky(0..15), block(0..15)
  */
-class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int)
+/** [solidQuads]: how many of the opaque faces, from the start, have no holes in them and never fade. */
+class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int, val solidQuads: Int = 0)
 
 class Mesher(private val world: World) {
     companion object {
@@ -40,6 +41,7 @@ class Mesher(private val world: World) {
     private val blk = ByteArray(RW * Chunk.H * RW)
     private val queue = IntArray(RW * Chunk.H * RW)
     private var out = ByteArray(1 shl 18); private var outN = 0; private var outQuads = 0
+    private var sout = ByteArray(1 shl 18); private var soutN = 0
     private var tout = ByteArray(1 shl 15); private var toutN = 0; private var toutQuads = 0
 
     private fun ri(x: Int, y: Int, z: Int) = (y * RW + z) * RW + x
@@ -68,7 +70,7 @@ class Mesher(private val world: World) {
         }
         computeLight()
         // ---- faces
-        outN = 0; outQuads = 0; toutN = 0; toutQuads = 0
+        outN = 0; outQuads = 0; toutN = 0; toutQuads = 0; soutN = 0
         for (y in 0 until Chunk.H) for (z in 0 until 16) for (x in 0 until 16) {
             val id = rb[ri(x + M, y, z + M)].toInt() and 255
             if (id == B.AIR) continue
@@ -80,7 +82,9 @@ class Mesher(private val world: World) {
                 else -> cube(x, y, z, id, d)
             }
         }
-        return MeshData(Chunk.key(c.cx, c.cz), version, out.copyOf(outN), outQuads, tout.copyOf(toutN), toutQuads)
+        // solid ground first, then everything with holes in it
+        val all = ByteArray(soutN + outN); System.arraycopy(sout, 0, all, 0, soutN); System.arraycopy(out, 0, all, soutN, outN)
+        return MeshData(Chunk.key(c.cx, c.cz), version, all, outQuads, tout.copyOf(toutN), toutQuads, soutN / (VB * 4))
     }
 
     private fun computeLight() {
@@ -314,6 +318,9 @@ class Mesher(private val world: World) {
         if (trans) {
             if (toutN + VB > tout.size) tout = tout.copyOf(tout.size * 2)
             write(tout, toutN, px, py, pz, tile, info, ao, s, b); toutN += VB
+        } else if (Fade.whole[tile and 255] && (info shr 2) != 6) {
+            if (soutN + VB > sout.size) sout = sout.copyOf(sout.size * 2)
+            write(sout, soutN, px, py, pz, tile, info, ao, s, b); soutN += VB
         } else {
             if (outN + VB > out.size) out = out.copyOf(out.size * 2)
             write(out, outN, px, py, pz, tile, info, ao, s, b); outN += VB

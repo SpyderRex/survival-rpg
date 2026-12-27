@@ -15,4 +15,6 @@ object Fade {
         for (id in land) if (id != B.AIR) for (k in tiles(id)) t[k] = 0
         for (k in intArrayOf(T.LOG_SIDE, T.LOG_TOP, T.PALE_LOG, T.PALE_LOG_TOP, T.STEM)) t[k] = 2
     }
+    /** Tiles with no holes in them, on things that never fade: plain ground. */
+    val whole: BooleanArray by lazy { val px = Atlas.build(); val n = Atlas.TILE; BooleanArray(256) { t -> tile[t].toInt() == 0 && run { val x0 = (t % Atlas.COLS) * n; val y0 = (t / Atlas.COLS) * n; (0 until n * n).all { (px[(y0 + it / n) * Atlas.W + x0 + it % n] ushr 24) == 255 } } } }
 }

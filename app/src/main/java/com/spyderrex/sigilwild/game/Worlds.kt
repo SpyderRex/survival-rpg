@@ -251,14 +251,16 @@ class Worlds(private val g: Game) {
         if (q < 0.16f && calm < 12) { val ge = f[1]; repeat(1 + r.nextInt(3)) { g.mobs.add(Mob(MobType.GLIDER, x + r.nextFloat() * 3, y + 2.5f + r.nextFloat() * 3, z + r.nextFloat() * 3).also { it.epithet = ge.name; it.genome = ge }) }; return }
         if (wet || p.kind == WorldKind.DUST && q > 0.6f) return
         if (q < 0.55f) { if (calm < 9) { val ge = if (r.nextFloat() < 0.65f) f[0] else f[3]; repeat(1 + r.nextInt(3)) { g.mobs.add(Mob(MobType.GRAZER, x + 0.5f + it, y.toFloat(), z + 0.5f).also { m -> m.epithet = ge.name; m.genome = ge }) } } }
-        else { val cap = Difficulty.hostileCap[g.difficulty] / (if (here.healed) (if (p.goal == com.spyderrex.sigilwild.engine.Goal.HUNT && !p.stones) 4 else 2) else 1); val night = g.daylight < 0.3f; if (foes < cap && (night || r.nextFloat() < 0.35f) && d > 24f) { val ge = if (r.nextFloat() < 0.7f) f[2] else f[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger(), champion = g.difficulty > 0 && r.nextFloat() < 0.05f).also { it.epithet = ge.name; it.genome = ge }) } }
+        else { val cap = Difficulty.hostileCap[g.difficulty] / (if (here.healed) (if (p.goal == com.spyderrex.sigilwild.engine.Goal.HUNT && !p.stones) 4 else 2) else 1); val night = g.daylight < 0.3f; if (foes < cap && (night || r.nextFloat() < 0.35f) && d > 24f) { val ge = if (r.nextFloat() < 0.7f) f[2] else f[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger(), champion = r.nextFloat() < 0.05f * g.rule.champ).also { it.epithet = ge.name; it.genome = ge; it.way = wayOf(ge) }) } }
     }
     private fun cave() {
         if (g.mobs.count { it.type.hostile } >= min(5, Difficulty.hostileCap[g.difficulty])) return
         val a = r.nextFloat() * 6.283f; val d = 12f + r.nextFloat() * 10f; val x = floor(g.player.x + cos(a) * d).toInt(); val z = floor(g.player.z + sin(a) * d).toInt(); val py = floor(g.player.y).toInt()
-        for (dy in -5..5) { val y = py + dy; if (g.world.get(x, y, z) == B.AIR && g.world.get(x, y + 1, z) == B.AIR && g.world.get(x, y - 1, z).let { it > 0 && B.solid[it] }) { val ge = fauna[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger()).also { it.epithet = ge.name; it.genome = ge }); return } }
+        for (dy in -5..5) { val y = py + dy; if (g.world.get(x, y, z) == B.AIR && g.world.get(x, y + 1, z) == B.AIR && g.world.get(x, y - 1, z).let { it > 0 && B.solid[it] }) { val ge = fauna[4]; g.mobs.add(Mob(MobType.STALKER, x + 0.5f, y.toFloat(), z + 0.5f, danger()).also { it.epithet = ge.name; it.genome = ge; it.way = wayOf(ge) }); return } }
     }
-    fun danger() = (planet?.danger ?: 0) + (g.level / 12)
+    /** Each kind of hunter goes about it one way, and it's never the same on two worlds. */
+    fun wayOf(ge: Genome): Int = kotlin.math.abs(ge.name.hashCode() / 13) % 6
+    fun danger() = (planet?.danger ?: 0) + ((g.level - 1) * g.rule.pace * 0.7f).toInt()
     private fun top(x: Int, z: Int): Int { for (y in 90 downTo 4) { val b = g.world.get(x, y, z); if (b < 0) return -1; if (b != B.AIR && (B.solid[b] || b == B.WATER)) return y + 1 }; return -1 }
 
     fun native(race: Race, rr: Random): Npc {

@@ -106,6 +106,9 @@ object Foley {
         MobType.WARDEN, MobType.RUST_KNIGHT -> Sfx.MONSTER to 0.62f; MobType.GRAVEMAW, MobType.THORN_MOTHER -> Sfx.MONSTER to 0.75f; MobType.STALKER -> Sfx.MONSTER to 1.1f; MobType.HOLLOW_KING -> Sfx.HOLLOW to 0.62f
         MobType.DRAKE, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.TITAN -> Sfx.ROAR_BIG to 1f; MobType.COLOSSUS -> Sfx.ROAR_BIG to 0.7f
         MobType.GRAZER -> Sfx.ALIEN to 0.9f; MobType.GLIDER -> Sfx.CUTE to 1.1f; MobType.DRONE -> Sfx.ROBOT to 1.2f; MobType.TROOPER -> Sfx.ROBOT to 0.85f; MobType.WALKER -> Sfx.ROBOT to 0.55f
+        MobType.SKITTERLING -> Sfx.BUG to 1.5f; MobType.BLOATCAP -> Sfx.SLIME to 0.9f; MobType.DROWNED -> Sfx.HOLLOW to 0.8f; MobType.DUNE_RIPPER -> Sfx.MONSTER to 1.25f; MobType.SANDMAW -> Sfx.ROAR_BIG to 0.8f; MobType.RIMEWRAITH -> Sfx.GHOST to 1.5f; MobType.GALESHRIEK -> Sfx.GULL to 0.7f
+        MobType.BRIARBACK -> Sfx.BOAR to 0.7f; MobType.TROLL -> Sfx.MONSTER to 0.5f; MobType.GRAVECALLER -> Sfx.GHOST to 0.95f; MobType.BRUTE -> Sfx.GOBLIN to 0.65f; MobType.FIREBRAND -> Sfx.GOBLIN to 1.15f; MobType.MIMIC -> Sfx.MONSTER to 1.4f; MobType.IMP -> Sfx.GOBLIN to 1.7f; MobType.GAZER -> Sfx.HUM to 1.3f
+        MobType.CHANDLER -> Sfx.GHOST to 0.6f; MobType.TOLLER -> Sfx.MONSTER to 0.45f; MobType.LOOMKEEPER -> Sfx.GHOST to 1.25f; MobType.SNIP -> Sfx.GOBLIN to 1.4f; MobType.SEVER -> Sfx.GOBLIN to 0.55f; MobType.UNRAVELED -> Sfx.HOLLOW to 1.2f; MobType.HUNTSMAN -> Sfx.ELK to 0.55f; MobType.GALLOWROOT -> Sfx.CREAK to 0.6f; MobType.WINTER -> Sfx.GHOST to 0.7f
         else -> null
     }
 }

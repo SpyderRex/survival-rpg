@@ -58,13 +58,16 @@ object Atlas {
             val cx = 2 + (n(k, 1, s) * 12).toInt(); val cy = 2 + (n(k, 2, s) * 12).toInt()
             val r = 1 + (n(k, 3, s) * 1.6f).toInt()
             for (y in -r..r) for (x in -r..r) if (x * x + y * y <= r * r + (n(x + cx, y + cy, s) * 2).toInt()) {
-                set(cx + x, cy + y, if (x + y < 0) hi else rgb(c, 0.85f + n(x, y, s + 5) * 0.3f))
+                set(cx + x, cy + y, if (x + y < 0) rgb(hi) else rgb(c, 0.85f + n(x, y, s + 5) * 0.3f))
             }
         }
     }
     private fun border(c: Int) { for (i in 0 until 16) { set(i, 0, c); set(i, 15, c); set(0, i, c); set(15, i, c) } }
 
-    fun build(): IntArray {
+    private var made: IntArray? = null
+    /** Painted once, whoever asks first. */
+    @Synchronized fun build(): IntArray = made ?: paint().also { made = it }
+    private fun paint(): IntArray {
         px = IntArray(W * H)
         // ---- grass
         tile(T.GRASS_TOP); base(0x4E8A3A, 0.25f, 0.35f, 1); speck(0x6FB24A, 0.12f, 2); speck(0x3A6B2B, 0.1f, 3)
@@ -451,6 +454,28 @@ object Atlas {
      * stair-step edges into smooth curves) and then gently blended, so textures read as brushwork rather than
      * pixels. Alpha stays crisp enough for leaves and plants to cut out cleanly.
      */
+    /** One small picture for each tile, and smaller and smaller ones of it for seeing from far off. Holes stay as big as they were. */
+    fun layers(px: IntArray, side: Int): List<IntArray> {
+        val w = side * COLS; val n = COLS * ROWS; var cur = IntArray(n * side * side)
+        for (t in 0 until n) for (y in 0 until side) for (x in 0 until side) cur[(t * side + y) * side + x] = px[((t / COLS) * side + y) * w + (t % COLS) * side + x]
+        val out = ArrayList<IntArray>(); out += cur; var s = side
+        val hole = FloatArray(n) { t -> var k = 0; for (i in 0 until side * side) if ((cur[t * side * side + i] ushr 24) >= 128) k++; k.toFloat() / (side * side) }
+        while (s > 1) { val h = s / 2; val nx = IntArray(n * h * h)
+            for (t in 0 until n) { for (y in 0 until h) for (x in 0 until h) { var a = 0; var r = 0; var g = 0; var b = 0; var wt = 0
+                for (k in 0..3) { val c = cur[(t * s + y * 2 + (k shr 1)) * s + x * 2 + (k and 1)]; val q = (c ushr 24); val m = q + 1; a += q; r += ((c shr 16) and 255) * m; g += ((c shr 8) and 255) * m; b += (c and 255) * m; wt += m }
+                nx[(t * h + y) * h + x] = ((a / 4) shl 24) or ((r / wt) shl 16) or ((g / wt) shl 8) or (b / wt) }
+                // keep as much of a leaf as there was before
+                val want = hole[t]; if (want > 0.02f && want < 0.98f) { val o = t * h * h; val v = IntArray(h * h) { nx[o + it] ushr 24 }; v.sort(); val cut = v[((1f - want) * (h * h)).toInt().coerceIn(0, h * h - 1)].coerceAtLeast(1); for (i in 0 until h * h) { val c = nx[o + i]; val q = (((c ushr 24) * 132) / cut).coerceAtMost(255); nx[o + i] = (q shl 24) or (c and 0xFFFFFF) } } }
+            out += nx; cur = nx; s = h }
+        return out
+    }
+    /** A cloudy little square that joins up with itself on every side. */
+    fun noise(n: Int = 128): ByteArray { val f = FloatArray(n * n); var amp = 0.5f; var cell = 8
+        for (o in 0 until 4) { for (y in 0 until n) for (x in 0 until n) { val u = x.toFloat() / n * cell; val v = y.toFloat() / n * cell; val i = u.toInt(); val j = v.toInt(); var a = u - i; var b = v - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b)
+            fun h(p: Int, q: Int) = Noise.hash(Math.floorMod(p, cell), Math.floorMod(q, cell), 91 + o, 4242)
+            f[y * n + x] += amp * ((h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b) }; amp *= 0.5f; cell *= 2 }
+        val lo = f.min(); val hi = f.max(); return ByteArray(n * n) { ((f[it] - lo) / (hi - lo) * 255f).toInt().toByte() } }
+
     fun painted(src: IntArray): IntArray {
         val w2 = W * 2; val h2 = H * 2
         val out = IntArray(w2 * h2)

@@ -16,7 +16,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
         const val H = 5                // room height (boss hall is taller)
         private val cache = java.util.concurrent.ConcurrentHashMap<Long, Any>()
         private object None
-        val bossNames = listOf("The Hollow King", "Matriarch of Bone", "The Thornmother")
+        val bossNames = listOf("The Hollow King", "Matriarch of Bone", "The Thornmother", "The Chandler", "The Tolling Knight", "The Loomkeeper", "Snip and Sever")
 
         fun regionOf(v: Int) = Math.floorDiv(v, REGION)
         fun forget() = cache.clear()
@@ -66,7 +66,7 @@ class Dungeon(val seed: Int, val rx: Int, val rz: Int, val ex: Int, val ez: Int,
     // the halls start just past the entrance
     val ox = ex - 5; val oz = ez + 6
     val key: Long get() = Chunk.key(rx, rz)
-    val bossKind = Math.floorMod(Noise.hashInt(rx, rz, 9, seed + 733), 3)
+    val bossKind = if (tier == 0 || Math.floorMod(Noise.hashInt(rx, rz, 10, seed + 733), 5) < 2) Math.floorMod(Noise.hashInt(rx, rz, 9, seed + 733), 3) else 3 + Math.floorMod(Noise.hashInt(rx, rz, 11, seed + 733), 4)
     val bossName get() = bossNames[bossKind]
 
     private val east = Array(n) { BooleanArray(n) }    // opening from (i,j) to (i+1,j)

@@ -90,6 +90,10 @@ object Models {
             }
         }
         drops(g, camX, camZ)
+        // what you left behind, tied up in a bundle, with a thread of light standing over it
+        if (g.sea.layer == 0) g.falls.near(camX, camZ, maxDist) { b -> val t = System.nanoTime() / 1e9f; begin(b.x, b.y, b.z, b.day * 0.7f, max(0.45f, lightAt(g, b.x, b.y + 0.6f, b.z)), 0f, 0f, 1f)
+            box(0f, 0.22f, 0f, 0.34f, 0.22f, 0.27f, 0f, 0x8A6A44L); box(0.02f, 0.47f, 0f, 0.2f, 0.07f, 0.16f, 0f, 0x7A5C3AL); box(0f, 0.3f, 0f, 0.36f, 0.035f, 0.29f, 0f, 0xD8B060L); box(-0.3f, 0.5f, 0.2f, 0.03f, 0.5f, 0.03f, 0.25f, 0xB8C0C8L); box(-0.33f, 0.86f, 0.2f, 0.12f, 0.03f, 0.04f, 0.25f, 0x6A4A2AL)
+            val wl = light; light = 1f; val s = 0.6f + 0.15f * sin(t * 2f); box(0f, 1.0f + sin(t * 1.7f) * 0.06f, 0f, 0.07f, 0.07f, 0.07f, t, 0xFFF0B0L, 1f); if (!g.plain) box(0f, 14f, 0f, 0.03f * s, 13f, 0.03f * s, 0f, 0xFFE0A0L, 1f); light = wl }
         // whatever's in the air: arrows, bolts, and now and then a boulder
         for (q in g.projectiles) { val dx = q.x - camX; val dz = q.z - camZ; if (dx * dx + dz * dz > maxDist * maxDist) continue
             val hv = sqrt(q.vx * q.vx + q.vz * q.vz); val tilt = kotlin.math.atan2(q.vy, hv); val yaw = kotlin.math.atan2(q.vz, q.vx)
@@ -193,6 +197,7 @@ object Models {
         Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); ArcanaModels.all(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
+            if (m.hid && m.type != MobType.BRIARBACK) continue
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView || m.perch == Riders.INSIDE && m.hop <= 0f) continue
             val down = m.rest == 2 && m.type == MobType.SURVIVOR && m.perch == 0 && m.vx * m.vx + m.vz * m.vz < 0.1f && !m.dead
             sat = if (down) 2 else if (m.perch < Riders.BEHIND || m.hop > 0f) 0 else if (m.perch == Riders.BEHIND || m.perch == Riders.OWN) 1 else if (m.perch == Riders.BENCH) 2 else 0
@@ -202,7 +207,7 @@ object Models {
             if (m.fin != null) { val fn = m.fin!!; begin(m.x, m.y, m.z, m.yaw, if (g.sea.layer > 0) 1f else lightAt(g, m.x, min(94f, m.y + 1f), m.z).coerceAtLeast(0.6f), if (fn.giant) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.dead) min(1.6f, m.deathT * 2.4f) else m.bank, fn.len * (if (m.dead) max(0.2f, 1f - m.deathT * 0.5f) else 1f)); SeaModels.draw(m); continue }
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
-            if ((m.hex?.hare ?: 0f) > 0f) hare(m) else if (FoeModels.draw(m)) { } else when (m.type) {
+            if ((m.hex?.hare ?: 0f) > 0f) hare(m) else if (m.type == MobType.UNRAVELED) { val was = ghost; ghost = if (m.hurt > 0f) 0x9A5AC0L else 0x2E1C48L; player(g); ghost = was } else if (NightModels.draw(m) || FoeModels.draw(m)) { } else when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
                 MobType.HOLLOW -> hollow(m)
                 MobType.HOLLOW_KING -> { hollow(m); val wl = light; light = 1f; for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.16f, 1.98f, sin(a) * 0.16f, 0.035f, 0.08f, 0.035f, 0f, 0xD8B040L, 0.6f) }; light = wl }
@@ -240,6 +245,7 @@ object Models {
                 MobType.TITAN -> Strange.titan(m)
                 else -> { val rc = m.npc?.race; if (rc != null && m.type == MobType.SURVIVOR) Strange.people(m, rc) else person(m) }
             }
+            if (m.type.hostile || m.stun > 0f) NightModels.over(m)
             if (m.champion && !m.dead) {
                 // a crown of violet sparks marks a champion
                 val t = System.nanoTime() / 1e9f

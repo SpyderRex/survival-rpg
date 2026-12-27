@@ -19,8 +19,8 @@ import kotlin.random.Random
  * older saves need no change.
  */
 class Events(private val g: Game) {
-    companion object { const val NONE = 0; const val CARAVAN = 1; const val STAR = 2; const val BEAST = 3; const val RESCUE = 4; const val BOUNTY = 5
-        val names = listOf("", "Wrecked caravan", "Fallen star", "Named beast", "Traveler in trouble", "Bounty") }
+    companion object { const val NONE = 0; const val CARAVAN = 1; const val STAR = 2; const val BEAST = 3; const val RESCUE = 4; const val BOUNTY = 5; const val CALL = 6
+        val names = listOf("", "Wrecked caravan", "Fallen star", "Named beast", "Traveler in trouble", "Bounty", "Worth fighting") }
 
     private fun get(k: String) = g.stat("ev_$k")
     private fun put(k: String, v: Int) { g.stats["ev_$k"] = v }
@@ -34,9 +34,9 @@ class Events(private val g: Game) {
     private var beast: Mob? = null; private var foes = ArrayList<Mob>(); private var victim: Mob? = null
 
     fun known() = kind != NONE && stage >= 1
-    fun title(): String = when (kind) { BEAST -> beastName(); BOUNTY -> bountyText(); else -> names[kind.coerceIn(0, 5)] }
+    fun title(): String = when (kind) { BEAST -> beastName(); BOUNTY -> bountyText(); else -> names[kind.coerceIn(0, 6)] }
     private fun beastName() = listOf("Old Gnarltooth", "The Pale Sow", "Grandfather Ash", "Red Widow", "The Thing at the Ford", "Mother Mange")[abs(seedNow) % 6]
-    private val bounties = listOf(Triple(MobType.HOLLOW, 6, "Hollows"), Triple(MobType.CRAWLER, 4, "Crawlers"), Triple(MobType.BOAR, 4, "Boars"), Triple(MobType.CUTTER, 3, "Thread-Cutters"), Triple(MobType.BONEGUARD, 4, "Boneguards"))
+    private val bounties = listOf(Triple(MobType.HOLLOW, 6, "Hollows"), Triple(MobType.CRAWLER, 4, "Crawlers"), Triple(MobType.BOAR, 4, "Boars"), Triple(MobType.CUTTER, 3, "Thread-Cutters"), Triple(MobType.BONEGUARD, 4, "Boneguards"), Triple(MobType.SKITTERLING, 10, "Skitterlings"), Triple(MobType.BRUTE, 2, "Red Hood Brutes"), Triple(MobType.BLOATCAP, 3, "Bloatcaps"))
     private fun bounty() = bounties[get("a").coerceIn(0, bounties.size - 1)]
     private fun bountyDone() = (g.stat("kill_${bounty().first.name}") - get("start")).coerceIn(0, bounty().second)
     private fun bountyText() = "Bounty: ${bounty().third} (${bountyDone()}/${bounty().second})"
@@ -85,8 +85,9 @@ class Events(private val g: Game) {
 
     fun begin(force: Int = 0): Boolean {
         val r = Random(seedNow + g.level * 31 + g.stat("ev_count") * 7)
-        val k = if (force > 0) force else { val opts = mutableListOf(CARAVAN, CARAVAN, STAR, RESCUE); if (g.difficulty > 0) { opts += BEAST; opts += BOUNTY }; if (g.stat("star") == 0 && g.stat("ev_count") >= 1) STAR else opts.random(r) }
-        if (k == BOUNTY) { put("a", if (g.day < 5) r.nextInt(3) else r.nextInt(bounties.size)); put("start", g.stat("kill_${bounty().first.name}")) }
+        val k = if (force > 0) force else { val opts = mutableListOf(CARAVAN, CARAVAN, STAR, RESCUE); if (g.difficulty > 0) { opts += BEAST; opts += BOUNTY; if (!g.trials.open && g.day >= 4) { opts += CALL; opts += CALL } }; if (g.stat("star") == 0 && g.stat("ev_count") >= 1) STAR else opts.random(r) }
+        if (k == CALL) { put("x", floor(g.player.x).toInt()); put("z", floor(g.player.z).toInt()) }
+        else if (k == BOUNTY) { put("a", if (g.day < 5) r.nextInt(3) else r.nextInt(bounties.size)); put("start", g.stat("kill_${bounty().first.name}")) }
         else {
             val spot = site(r) ?: return false
             put("x", spot.first); put("z", spot.second); put("y", 0)
@@ -115,6 +116,7 @@ class Events(private val g: Game) {
     // ------------------------------------------------------------------ the letter
     fun letter(m: Mob) {
         val text = when (kind) {
+            CALL -> "\"To whoever is good at this sort of thing.\"\n\n${g.trials.letter()}"
             CARAVAN -> "\"Our wagon broke its axle and the red hoods found us before help did. We ran. Whatever they haven't carried off is yours, if you can take it from them.\"\n\n${far()}"
             STAR -> "\"A star came down in the night. I saw it from the tower: white, then gold, then a sound like a bell under the sea. Something is still singing in the hole it made.\"\n\n${far()}"
             BEAST -> "\"${beastName()} has taken three of our goats and one of our hunters. It is bigger than its kind and meaner than its years. Bring it down and you will not go home empty-handed.\"\n\n${far()}"
@@ -122,16 +124,17 @@ class Events(private val g: Game) {
             else -> "\"To whoever still holds a blade: ${bounty().second} ${bounty().third.lowercase()} fewer would let us sleep. We'll pay in silver.\""
         }
         g.dialog = Dialog("A letter: ${if (kind == BEAST) beastName() else names[kind]}", text, listOf(
-            (if (kind == BOUNTY) "Take the bounty" else "Mark it and guide me there") to { gg: Game -> gg.dialog = null; gg.events.accept(true) },
+            (if (kind == CALL) "I'll go" else if (kind == BOUNTY) "Take the bounty" else "Mark it and guide me there") to { gg: Game -> gg.dialog = null; gg.events.accept(true) },
             (if (kind == BOUNTY) "Take it (same thing, really)" else "Mark it on my map, I'll go later") to { gg: Game -> gg.dialog = null; gg.events.accept(false) },
             "Not this time" to { gg: Game -> gg.dialog = null; gg.events.clear(); gg.say("The raven croaks and flies off.") },
-        ).filterNot { kind == BOUNTY && it.first.startsWith("Take it") }, 0xFFB8B8C8)
+        ).filterNot { kind == BOUNTY && it.first.startsWith("Take it") || kind == CALL && it.first.startsWith("Mark it on") }, 0xFFB8B8C8)
         g.sound(Sfx.TALK, m.x, m.z)
     }
     private fun far() = "${sqrt(g.dist2(g.player.x, g.player.z, x.toFloat(), z.toFloat())).toInt()} paces, to the ${g.dirName(x - g.player.x, z - g.player.z)}. The trail will go cold in two days."
 
     fun accept(guide: Boolean) {
         put("stage", 1); raven?.let { it.dead = true; it.deathT = 0.5f }
+        if (kind == CALL) { val k = g.trials.offer(); clear(); if (guide && !g.trials.begin(k)) g.say("The letter's directions don't make any sense from here."); return }
         if (kind != BOUNTY && guide) g.guideTo(title(), x + 0.5f, z + 0.5f)
     }
 
@@ -173,7 +176,7 @@ class Events(private val g: Game) {
                     repeat(2) { val (gid, gm) = Gear.loot(r, (lvl / 2).coerceIn(0, 3), 1); c.add(gid, 1, gm) }
                     g.opened.add(key); g.chests[key] = c
                 }
-                if (g.difficulty > 0) { val n = if (g.difficulty >= 2) 4 else 2; for (k in 0 until n) { val a = k * 6.283f / n; foe(MobType.CUTTER, cos(a) * 4f, sin(a) * 4f, lvl).archer = k % 2 == 1 } }
+                if (g.difficulty > 0) { val n = if (g.difficulty >= 2) 4 else 2; for (k in 0 until n) { val a = k * 6.283f / n; foe(if (k == 0 && g.difficulty >= 2 && g.day > 5) MobType.BRUTE else MobType.CUTTER, cos(a) * 4f, sin(a) * 4f, lvl).archer = k % 2 == 1 } }
                 g.say("A broken wagon, and red hoods around it.")
             }
             STAR -> {
@@ -203,8 +206,8 @@ class Events(private val g: Game) {
     }
 
     private fun spawnBeast() {
-        val types = listOf(MobType.BEAR, MobType.BOAR, MobType.BEAR, MobType.CRAWLER, MobType.SHAMBLER, MobType.FROSTWOLF)
-        beast = foe(types[abs(seedNow) % 6], 0f, 0f, g.levelHere() + 1, champion = true).also { it.epithet = beastName(); it.aggro = false }
+        val types = listOf(MobType.BEAR, MobType.BOAR, MobType.BEAR, MobType.CRAWLER, MobType.SHAMBLER, MobType.FROSTWOLF); val odd = listOf(MobType.BRIARBACK, MobType.GRAVEMAW, MobType.RUST_KNIGHT, MobType.DROWNED, MobType.MIMIC, MobType.BRUTE)
+        beast = foe(if (g.level >= 8 && abs(seedNow / 6) % 5 < 3) odd[abs(seedNow / 30) % 6] else types[abs(seedNow) % 6], 0f, 0f, g.levelHere() + 1, champion = true).also { it.epithet = beastName(); it.aggro = false }
         g.say("${beastName()} is close. The birds have stopped.")
     }
 

@@ -31,7 +31,7 @@ object Shades {
         val p = g.player; val how = g.riders.way
         if (!g.dead && (how == Riders.Way.FOOT || how == Riders.Way.MOUNT) && !p.inWater && !g.fpView) put(p.x, p.y, p.z, p.yaw, 0.46f, 0.42f, 7)
         for (m in g.mobs) {
-            if (m.dead || m.perch != 0 || m.inWater || m.fin != null || m.type == MobType.WISP || m.type == MobType.MOTH) continue
+            if (m.dead || m.hid || m.perch != 0 || m.inWater || m.fin != null || m.type == MobType.WISP || m.type == MobType.MOTH) continue
             val s = m.halfW * (if (m.type.person) 1.42f else 1.3f) * (if (m.young) 0.7f else 1f); put(m.x, m.y, m.z, m.yaw, s * (if (m.type.person) 1.08f else 1.35f), s, 7)
         }
         val k = g.skim; if (k.built) put(k.x, k.y, k.z, k.yaw, 1.5f, 0.68f, if (k.flying) 22 else 5)
