@@ -64,18 +64,20 @@ fun CreateScreen(vm: GameVM) {
         Column(Modifier.width(220.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (vm.lookOnly) "YOUR LOOK" else if (vm.createForExisting) "WHO ARE YOU?" else "A NEW WANDERER", color = Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.size(200.dp, 250.dp).background(Color(0xFF12161B), RoundedCornerShape(10.dp)).border(1.dp, c(h.calling.accent).copy(alpha = 0.5f), RoundedCornerShape(10.dp))) {
+            Box(Modifier.width(200.dp).weight(1f).background(Color(0xFF12161B), RoundedCornerShape(10.dp)).border(1.dp, c(h.calling.accent).copy(alpha = 0.5f), RoundedCornerShape(10.dp))) {
                 val v = ver
                 Canvas(Modifier.fillMaxSize()) { if (v >= 0) drawHero(h) }
             }
             Spacer(Modifier.height(8.dp))
             Text(h.calling.title, color = c(h.calling.accent), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(h.calling.tagline, color = Dim, fontStyle = FontStyle.Italic, fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            Button(onClick = { h.name = name.trim().ifEmpty { "Wanderer" }.take(18); vm.finishCreate() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text(if (vm.createForExisting) "This is me" else "Begin", fontSize = 17.sp)
+            Text(h.calling.tagline, color = Dim, fontStyle = FontStyle.Italic, fontSize = 12.sp, maxLines = 1)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!vm.createForExisting) Text("Back", color = Bone, fontSize = 15.sp, modifier = Modifier.clickable { vm.audio.click(); vm.screen = Screen.TITLE }.padding(horizontal = 14.dp, vertical = 12.dp))
+                Button(onClick = { h.name = name.trim().ifEmpty { "Wanderer" }.take(18); vm.finishCreate() }, modifier = Modifier.weight(1f).height(48.dp)) {
+                    Text(if (vm.createForExisting) "This is me" else "Begin", fontSize = 17.sp)
+                }
             }
-            if (!vm.createForExisting) Text("Back", color = Dim, modifier = Modifier.clickable { vm.screen = Screen.TITLE }.padding(8.dp))
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {

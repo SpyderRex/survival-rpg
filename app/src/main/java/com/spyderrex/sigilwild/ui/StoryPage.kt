@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun StoryMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().background(Color(0xFF0B0E12)))
     FullPanel("Sigilwild", onClose = { vm.closeMenu() }) {
         Row { for ((i, n) in listOf("The game", "The story", "How to play", "Everything, in detail").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp, modifier = Modifier.clickable { vm.audio.click(); tab = i }.padding(horizontal = 12.dp, vertical = 9.dp)) }
         val sc = rememberScrollState(); LaunchedEffect(tab) { sc.scrollTo(0) }
