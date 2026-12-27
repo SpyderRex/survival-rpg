@@ -110,6 +110,7 @@ class Voyage(private val g: Game) {
     // ------------------------------------------------------------------ aboard
     fun act(): Game.WorldAct? {
         if (lifting || landing) return Game.WorldAct("...") {}
+        if (hover || dropT > 0f) return null
         if (nearWreck() && !(g.ray.hit && g.ray.block == B.POD)) return Game.WorldAct(if (stage == 1) "Look" else "Mend") { mendDialog() }
         if (parkedHere && g.dist2(x, z, g.player.x, g.player.z) < (if (tier >= 2) 72f else 27f) && abs(g.player.y - y) < 4f) return Game.WorldAct("Board\nship") { shipDialog() }
         return null
@@ -121,6 +122,7 @@ class Voyage(private val g: Game) {
         opts += "Open the hold" to { _ -> g.dialog = null; g.openChest = Game.HOLD_KEY; g.sound(Sfx.CHEST) }
         opts += "Look at the star map" to { _ -> g.dialog = null; g.wantStars = true }
         opts += g.colonies.aboardShip()
+        if (pads().isNotEmpty()) opts += "Send it to another landing pad" to { _ -> padDialog() }
         if (g.isNight) opts += "Sleep aboard until morning" to { _ -> g.dialog = null; g.time = 0.02f; g.day++; g.hp = min(g.maxHp.toFloat(), g.hp + 40f); g.say("You sleep to the small sounds of the ship. Morning comes.") }
         opts += "Step away" to { _ -> g.dialog = null }
         g.dialog = Dialog(shipName.replaceFirstChar { it.uppercase() }, "Star fuel: $fuel of $tank\nHull: ${hull.toInt()} of ${hullMax.toInt()}" + (if (range > 0) "\nReach: ${"%.1f".format(range)} light-years" else "\nReach: the worlds of your own sun") + "\n\nFood aboard: ${g.inv.count(I.STAR_JAM) + g.inv.count(I.STEW) + g.inv.count(I.BREAD) + g.inv.count(I.COOKED_MEAT)} meals. Waterskins: ${g.inv.count(I.SKIN_FULL)}." + (if (g.party.isNotEmpty()) "\nWith you: ${g.party.joinToString(", ") { it.name }}." else "") + (if (g.colonies.aboard.isNotEmpty()) "\nSettlers aboard: ${g.colonies.aboard.size} of ${g.colonies.room}." else ""), opts, 0xFFFFE8A0)
@@ -129,8 +131,13 @@ class Voyage(private val g: Game) {
 
     // ------------------------------------------------------------------ coming down
     /** This town's landing pad, if it's finished. */
-    private fun pad() = g.buildings.firstOrNull { it.plan == Plan.PAD && it.done }
-    fun onPad() = parkedHere && g.buildings.any { it.plan == Plan.PAD && it.done && abs(it.cx - x) < 5f && abs(it.cz - z) < 5f }
+    private fun pad(): Building? { val l = g.buildings.filter { it.plan == Plan.PAD && it.done }; return if (l.size < 2 || !g.started) l.firstOrNull() else l.minByOrNull { g.dist2(it.cx, it.cz, g.player.x, g.player.z) } }
+    /** The pad it's standing over, whoever's it is. */
+    private fun padAt() = g.towns.buildings().firstOrNull { it.plan == Plan.PAD && it.done && abs(it.cx - x) < 5f && abs(it.cz - z) < 5f }
+    /** The pad you're standing on. */
+    private fun underfoot(): Building? { val p = g.player; return g.buildings.firstOrNull { it.plan == Plan.PAD && it.done && p.x >= it.x - 1f && p.x <= it.x + it.plan.w + 1f && p.z >= it.z - 1f && p.z <= it.z + it.plan.d + 1f && abs(p.y - it.y) < 5f } }
+    /** Whichever town's pad that is: a ship standing on one, anybody's, is where it ought to be, and it stays there. */
+    fun onPad() = parkedHere && padAt() != null
     /** A town without one lays one out: level ground, clear of every roof, tree and stream. */
     private fun layPad(): Building? {
         if (g.buildings.any { it.plan == Plan.PAD && !it.done }) return null
@@ -151,22 +158,104 @@ class Voyage(private val g: Game) {
         // the land has to be there before you come down on it
         p.x = x; p.z = z; p.y = max(p.y, 40f); p.vx = 0f; p.vy = 0f; p.vz = 0f; g.started = false; settle = true
     }
-    /** Sent for, from another world. */
-    fun come() { at = g.worlds.id; val p = g.player; x = p.x; z = p.z; if (g.hasHome) pad()?.let { x = it.cx; z = it.cz } ?: run { x = g.homeX + 0.5f; z = g.homeZ + 0.5f }; val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; g.saveRequested = true }
-    /** A ship left somewhere awkward, from before there was a pad to land on, is walked over to one. */
+    // ------------------------------------------------------------------ sent for
+    /** Coming down by itself, to where you've called it: seconds still to go. And waiting for there to be ground to come down on. */
+    @Volatile var dropT = 0f; private set
+    private var hover = false; private var drops = false
+    /** Sent for, and not in sight yet. */
+    val hovering get() = hover
+    /** How far up it still is. */
+    fun above() = if (dropT > 0f) dropT * dropT * 5.5f else 0f
+    /** Not where you are: on another world, or a good way off on this one. */
+    val far get() = tier > 0 && !g.space.active && !lifting && !landing && !hover && (at != g.worlds.id || g.dist2(x, z, g.player.x, g.player.z) > 40f * 40f)
+    /** Where it's got to, in words. */
+    fun whereabouts(): String {
+        if (g.space.active) return "under you, out among the stars"
+        if (at != g.worlds.id) return g.frontier.posts.firstOrNull { it.deck == at }?.let { "docked at ${it.name}" } ?: if (at == 0L) "at home, on your own world" else "on ${g.stars.place(at)}"
+        val d = sqrt(g.dist2(x, z, g.player.x, g.player.z)).toInt(); if (d <= 40) return "right here"
+        val way = "$d paces to the ${g.dirName(x - g.player.x, z - g.player.z)}"
+        val t = if (g.hasHome && g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) < (g.townRadius() + 40f).let { it * it }) g.townName() else g.towns.others.filter { g.dist2(x, z, it.cx, it.cz) < 110f * 110f }.minByOrNull { g.dist2(x, z, it.cx, it.cz) }?.name
+        return if (t != null) "at $t, $way" else way
+    }
+    /** It comes to you, wherever that is: down on this town's pad if you're in a town, or on open ground beside you if you aren't. */
+    fun come(down: Boolean = false) {
+        if (tier <= 0) return; at = g.worlds.id; val p = g.player; val town = g.hasHome && (!g.started || g.dist2(p.x, p.z, g.homeX + 0.5f, g.homeZ + 0.5f) < (g.townRadius() + 40f).let { it * it })
+        if (town) { val b = pad(); x = b?.cx ?: (g.homeX + 0.5f); z = b?.cz ?: (g.homeZ + 0.5f) } else if (g.started) { x = p.x + cos(g.camYaw) * 10f; z = p.z + sin(g.camYaw) * 10f } else { x = p.x; z = p.z }
+        y = p.y; drops = down; hover = true; dropT = 0f; touch(); g.saveRequested = true
+    }
+    /** Once there's ground under it to be seen. */
+    private fun touch() {
+        if (!hover || !g.started) return
+        if (!g.world.readyAround(x, z, 1)) {
+            // a landing pad too far off to see from here: it's down already
+            if (g.dist2(x, z, g.player.x, g.player.z) > 70f * 70f) padAt()?.let { b -> y = b.y.toFloat(); hover = false; dropT = 0f; g.saveRequested = true }
+            return
+        }
+        hover = false; val s = ground(x, z); x = s[0]; y = s[1]; z = s[2]; yaw = g.camYaw + 1.2f; if (drops) { dropT = 3f; g.sound(Sfx.LAUNCH, x, z, 1.1f) }
+        val p = g.player; if (g.dist2(x, z, p.x, p.z) < 42f && abs(p.y - y) < 5f) step0()
+    }
+    /** Something has happened to it: it's under the ground, or up in the air with nothing holding it. */
+    private fun lost(): Boolean {
+        if (!parkedHere || lifting || landing || hover || dropT > 0f || !g.started || !g.world.readyAround(x, z, 1)) return false
+        padAt()?.let { b -> if (abs(b.y - y) > 0.6f) { x = b.cx; z = b.cz; y = b.y.toFloat(); g.saveRequested = true }; return false }
+        val bx = floor(x).toInt(); val bz = floor(z).toInt(); val by = floor(y).toInt(); val over = g.world.get(bx, by + 1, bz); if (by < 2 || over > 0 && B.solid[over]) return true
+        return (0..5).none { k -> g.world.get(bx, by - k, bz).let { it > 0 && (B.solid[it] || it == B.WATER || it == B.LAVA) } }
+    }
+    /** Every finished landing pad of yours on this world that it isn't standing on, with the town it's in. */
+    fun pads(): List<Pair<Building, String>> {
+        if (tier <= 0 || g.space.active) return emptyList(); val out = ArrayList<Pair<Building, String>>()
+        fun see(l: List<Building>, nm: String) { for (b in l) if (b.plan == Plan.PAD && b.done && !(parkedHere && abs(b.cx - x) < 5f && abs(b.cz - z) < 5f)) out += b to nm }
+        if (g.hasHome) see(g.buildings, g.townName()); for (t in g.towns.others) see(t.buildings, t.name); return out.sortedBy { g.dist2(it.first.cx, it.first.cz, g.player.x, g.player.z) }
+    }
+    val sendable get() = tier > 0 && !g.space.active && !lifting && !landing && !hover && dropT <= 0f && pads().isNotEmpty()
+    /** Which of them it should go and wait on. */
+    fun padDialog() {
+        val l = pads(); if (l.isEmpty()) { g.dialog = Dialog("Nowhere to send it", "There isn't another landing pad on this world yet. Towns lay one out for themselves as they grow, or you can build one: Build, Landing Pad.", listOf("All right" to { q: Game -> q.dialog = null }), 0xFFFFE8A0); return }
+        val o = ArrayList<Pair<String, (Game) -> Unit>>()
+        for ((b, nm) in l.take(12)) { val d = sqrt(g.dist2(b.cx, b.cz, g.player.x, g.player.z)).toInt(); val busy = g.ships.seen().any { it.down && abs(it.x - b.cx) < 5f && abs(it.z - b.cz) < 5f }; o += "$nm, " + (if (d < 12) "right here" else "$d paces ${g.dirName(b.cx - g.player.x, b.cz - g.player.z)}") + (if (busy) " (somebody will have to move over)" else "") to { q: Game -> q.dialog = null; sendTo(b, nm) } }
+        o += "Leave it where it is" to { q: Game -> q.dialog = null }
+        g.dialog = Dialog("Which landing pad?", "${shipName.replaceFirstChar { it.uppercase() }} is ${whereabouts()}. It'll fly there by itself, and wait for you.", o, 0xFFFFE8A0)
+    }
+    private fun sendTo(b: Building, nm: String) {
+        if (tier <= 0 || g.space.active || lifting || landing) return; at = g.worlds.id; x = b.cx; z = b.cz; y = b.y.toFloat(); dropT = 0f; hover = false; g.saveRequested = true
+        // if you can see the pad from here, you'll see it come down
+        if (g.started && g.world.readyAround(x, z, 1)) { drops = true; hover = true; touch() } else g.sound(Sfx.LAUNCH, pitch = 1.2f)
+        g.say("Your ship is on its way to $nm. It'll be on the landing pad there.")
+    }
+    /** On a landing pad with nothing on it. */
+    fun callAct(): Game.WorldAct? {
+        if (tier <= 0 || hover || dropT > 0f || lifting || landing || g.space.active || g.deep.active || g.raiding || !g.player.onGround) return null
+        val b = underfoot() ?: return null; if (parkedHere && abs(b.cx - x) < 5f && abs(b.cz - z) < 5f) return null
+        g.tip("callship", "This is a landing pad, and your ship is somewhere else just now. Tap Call ship, and it'll come to you."); return Game.WorldAct("Call\nship") { callDialog() }
+    }
+    fun callDialog() {
+        val o = ArrayList<Pair<String, (Game) -> Unit>>(); val here = at == g.worlds.id; val nm = shipName.replaceFirstChar { it.uppercase() }
+        val b = underfoot(); o += (if (b != null) "Bring it here" else "Send for it") to { q: Game -> q.dialog = null; if (b != null) sendTo(b, q.townName()) else q.stars.callShip() }
+        if (pads().isNotEmpty()) o += "Send it to another landing pad" to { _: Game -> padDialog() }
+        if (here) o += "Show me the way to it" to { q: Game -> q.dialog = null; q.guideTo("your ship", x, z) }
+        o += "Leave it where it is" to { q: Game -> q.dialog = null }
+        g.dialog = Dialog("Your ship isn't here", "$nm is ${whereabouts()}.\n\nNobody has taken it. It's where you last got out of it, and it knows the way.", o, 0xFFFFE8A0)
+    }
+    /** It never goes anywhere by itself. A town without a landing pad lays one out near it; and if it's stuck in the ground, it's dug out. */
     private var berthT = 3f
     private fun berth(dt: Float) {
         berthT -= dt; if (berthT > 0f) return; berthT = 4f
-        if (!parkedHere || lifting || landing || !g.hasHome || g.deep.active || g.raiding || g.stat("launches") == 0 || onPad()) return
-        if (g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) > (g.townRadius() + 40f).let { it * it } || g.dist2(x, z, g.player.x, g.player.z) < 36f) return
-        val b = pad() ?: layPad() ?: run { berthT = 120f; return }
-        x = b.cx; z = b.cz; y = b.y.toFloat(); g.saveRequested = true
-        g.say("Your people have laid out a landing pad, clear of the houses, and moved your ship onto it."); g.tip("pad", "Your ship has a landing pad of its own now. It always comes down there, and nothing can be built on it. You'll find it on the map: \"Your ship\".")
+        if (lost()) { hover = true; drops = false; touch(); g.saveRequested = true; if (!hover) g.say("Your ship had got itself stuck. It's standing on open ground now, ${whereabouts()}."); return }
+        if (hover || dropT > 0f) return
+        if (!parkedHere || lifting || landing || !g.hasHome || g.deep.active || g.raiding || g.dead || g.aloft || g.underground || g.stat("launches") == 0 || onPad()) return
+        if (g.dist2(x, z, g.homeX + 0.5f, g.homeZ + 0.5f) > (g.townRadius() + 40f).let { it * it } || g.dialog != null || g.reading != null) return
+        // the town lays out somewhere for it to land; but it stays where you left it, until you say
+        val b = pad() ?: layPad() ?: run { berthT = 120f; return }; val k = "padtold_${b.x}_${b.z}_${at}"; if (g.stat(k) > 0) return
+        g.stats[k] = 1; g.saveRequested = true; g.sound(Sfx.CHIME); val t = g.townName(); val d = sqrt(g.dist2(b.cx, b.cz, x, z)).toInt()
+        g.dialog = Dialog("$t has a landing pad", "Your people have cleared a landing pad ${sqrt(g.dist2(b.cx, b.cz, g.homeX + 0.5f, g.homeZ + 0.5f)).toInt()} paces to the ${g.dirName(b.cx - g.homeX, b.cz - g.homeZ)} of the Hearth, away from the houses. Nothing can be built on it.\n\nYour ship is where you left it, $d paces from there. Shall they bring it over?\n\n(Your ship never goes anywhere unless you fly it or send for it. To bring it to any landing pad, stand on the pad and tap Call ship. The map always shows where it is.)", listOf(
+            "Bring my ship to the pad" to { q: Game -> q.dialog = null; sendTo(b, t) },
+            "Leave it where it is" to { q: Game -> q.dialog = null; q.say("Your ship stays where it is.") },
+            "Show me the way to the pad" to { q: Game -> q.dialog = null; q.guideTo("the landing pad", b.cx, b.cz) }), 0xFFFFE8A0)
     }
 
     /** Where exactly to touch down: the pad, or the most open ground near here. */
     private fun ground(cx: Float, cz: Float): FloatArray {
-        pad()?.let { b -> if (g.hasHome && abs(b.cx - cx) < 2f && abs(b.cz - cz) < 2f) {
+        g.buildings.firstOrNull { it.plan == Plan.PAD && it.done && abs(it.cx - cx) < 2f && abs(it.cz - cz) < 2f }?.let { b -> if (g.hasHome) {
             // anything that has grown or blown over it is swept away
             for (dz in 0 until b.plan.d) for (dx in 0 until b.plan.w) for (dy in 0..13) if (g.world.get(b.x + dx, b.y + dy, b.z + dz) > 0) g.world.set(b.x + dx, b.y + dy, b.z + dz, B.AIR)
             return floatArrayOf(b.cx, b.y.toFloat(), b.cz) } }
@@ -184,7 +273,8 @@ class Voyage(private val g: Game) {
     private fun solidTop(x0: Int, z0: Int): Int { for (yy in 92 downTo 1) { val b = g.world.get(x0, yy, z0); if (b > 0 && (B.solid[b] || b == B.WATER)) return yy }; return 0 }
 
     fun step(dt: Float) {
-        bob += dt; val p = g.player; berth(dt)
+        bob += dt; val p = g.player; touch(); berth(dt)
+        if (dropT > 0f) { val was = dropT; dropT = max(0f, dropT - dt); flames(y + above() - 0.3f, dt); if (was > 0f && dropT <= 0f) { g.sound(Sfx.THUD, x, z, 0.7f); g.sound(Sfx.STEAM, x, z, 0.8f) } }
         // the sky has something for you, once you've found your feet
         if (stage == 0 && !g.worlds.away && !g.underground && !g.aloft && !g.rail.riding && g.dialog == null && g.reading == null && g.day >= 2 && g.stat("place_${B.TORCH}") + g.level >= 2) { fallT -= dt; if (fallT <= 0f) { fallT = 30f; fall() } }
         if (stage >= 1 && g.stat("star_built") == 0 && !g.worlds.away && g.dist2(wx.toFloat(), wz.toFloat(), p.x, p.z) < 48f * 48f && g.world.ready(wx - 10, wz - 10) && g.world.ready(wx + 10, wz + 10)) crater()

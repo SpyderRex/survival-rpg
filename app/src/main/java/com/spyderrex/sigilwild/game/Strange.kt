@@ -30,12 +30,12 @@ object Strange {
     /** The ship on the ground (or on its way up or down), and the one that fell. */
     fun ships(g: Game, camX: Float, camZ: Float, maxDist: Float) {
         val v = g.voyage
-        if (v.parkedHere && v.tier > 0) {
+        if (v.parkedHere && v.tier > 0 && !v.hovering) {
             val dx = v.x - camX; val dz = v.z - camZ
             // never from the inside: if the camera ends up in the hull, the hull steps aside
             val lx = -(dx * cos(v.yaw) + dz * sin(v.yaw)); val lz = -(-dx * sin(v.yaw) + dz * cos(v.yaw)); val ly = g.camPos[1] - v.y; val big = v.tier >= 2; val within = !v.lifting && !v.landing && abs(lx) < (if (big) 5.2f else 2.8f) && abs(lz) < (if (big) 1.7f else 1.2f) && ly < (if (big) 2.7f else 1.9f)
             if (!within && dx * dx + dz * dz < maxDist * maxDist) {
-                val up = v.lifting || v.landing; val y = if (up) g.player.y - 0.6f else v.y + 0.12f + sin(v.bob * 1.1f) * 0.05f
+                val up = v.lifting || v.landing || v.dropT > 0f; val y = if (v.dropT > 0f) v.y + 0.12f + v.above() else if (up) g.player.y - 0.6f else v.y + 0.12f + sin(v.bob * 1.1f) * 0.05f
                 begin(v.x, y, v.z, v.yaw, max(0.45f, Models.lightAt(g, v.x, min(94f, v.y + 1.5f), v.z)), 0f, 0f, 1f)
                 if (v.tier == 1) wren(up, true) else longthread(up, true)
             }

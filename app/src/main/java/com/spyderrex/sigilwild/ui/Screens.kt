@@ -1396,7 +1396,7 @@ private fun MapMenu(vm: GameVM) {
                     for (pl in places) {
                         val o = scr(pl.x, pl.z)
                         if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue
-                        val big = pl.kind == Game.PlaceKind.HOME || pl.kind == Game.PlaceKind.MARK || pl === selected
+                        val big = pl.kind == Game.PlaceKind.HOME || pl.kind == Game.PlaceKind.MARK || pl === selected || pl.name == "Your ship"
                         val rr = if (big) 11f else 8.5f
                         drawCircle(Color.Black, rr + 2.5f, o); drawCircle(Color(pl.color), rr, o)
                         paint.color = android.graphics.Color.BLACK; paint.textSize = rr * 1.5f
@@ -1433,6 +1433,7 @@ private fun MapMenu(vm: GameVM) {
                         }
                     }
                 }
+                if (g.voyage.tier > 0) MapShip(vm, g)
                 if (g.hasPin) OutlinedButton(onClick = { vm.post { it.hasPin = false } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Stop guiding (${g.pinName})", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
                 OutlinedButton(onClick = { vm.post { it.markHere() } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("◆ Mark this spot", color = Color(0xFF5AE0F0), fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
@@ -1721,6 +1722,8 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· Your ship stays exactly where you leave it. It used to be moved to a new town's landing pad without a word. Now you're told when a town has a landing pad, and asked if you'd like your ship brought to it.
+· You can call your ship to any landing pad: stand on the pad, and tap Call ship. Or send it to any pad on this world from the map, or from the Journal, under Ships. Both say where it is now. When you step through a gate to another world, it follows you.
 · People who come to live at a Hearth get straight to work. They put a roof up within the first minute, then a well, then something to eat, and they fell trees, dig stone and cut grass in between. You'll see them hammering, and carrying things home on their shoulders. The stockpile fills up with what they bring.
 · You can say what you'd like done first. Tap a Hearth, and choose What should everybody work on?
 · It should run more smoothly. The worst of the freezing came from saving, and from redrawing the land each time somebody laid a brick, and both are much lighter now.
@@ -1825,7 +1828,8 @@ MODERN WEAPONS
 Shear machines leave Shear Cores behind. Take them to an Aether Forge. Guns need no ammunition, but they get hot: fire in bursts. A Spark Pistol needs no cores at all, only steel, brass and glimmer, at a workbench. Wearing Jump Boots, hold Jump in the air to rise, and keep holding it to come down gently.
 
 GATES BETWEEN WORLDS
-A Star Gate needs a City, and one is enough for everybody: after that, every Waygate you have opens onto every free world, and onto any world where you have a town. Your ship stays where you left it, and you can send for it from the Stars page.
+A Star Gate needs a City, and one is enough for everybody: after that, every Waygate you have opens onto every free world, and onto any world where you have a town. Your ship follows you through by itself, and comes down where you are.
+Your ship is always wherever you last got out of it, and nobody else ever takes it. If it isn't on the pad, stand on the pad and tap Call ship. You can also send for it from the Journal, under Ships or Stars, wherever you're standing.
 
 REALMS, WAR AND PEACE
 When your home is a town, envoys start to arrive. How each realm feels about you runs from -100 to 100. At 10 they'll trade, which is worth silver every day. At 55 they'll be your allies, and come when you call the banners. Gifts help, and so does beating a Great Beast. Every ruler is fond of something in particular.

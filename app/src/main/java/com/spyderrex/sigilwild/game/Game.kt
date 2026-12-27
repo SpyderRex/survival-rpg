@@ -1649,6 +1649,7 @@ class Game(val homeSeed: Int) {
         if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(peoples.errands.label(x, z, id) ?: gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
         ships.act()?.let { return it }
+        voyage.callAct()?.let { return it }
         if (skim.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Fly") { skim.board() }
         if (sky.canBoard() && !(ray.hit && ray.block == B.LADDER)) return WorldAct("Board") { sky.board() }
         // ladders: one tap climbs all the way

@@ -49,12 +49,38 @@ private fun Habit(on: Boolean, title: String, says: String, set: () -> Unit) {
     }
 }
 
+/** Your own ship: where you left it, and how to get it back. */
+@Composable
+internal fun MyShip(vm: GameVM, g: Game) {
+    @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
+    val v = g.voyage; Title("YOUR OWN SHIP")
+    Text("${v.shipName.replaceFirstChar { it.uppercase() }} is ${v.whereabouts()}.", color = Bone, fontSize = 14.sp, lineHeight = 19.sp)
+    if (v.far) Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (g.stars.canCall) CardButton("Send for it", Gold) { vm.audio.click(); vm.post { it.stars.callShip() }; vm.closeMenu() }
+        if (v.at == g.worlds.id) CardButton("Guide me to it", Color(0xFF7AD8F0)) { vm.audio.click(); vm.post { it.guideTo("your ship", it.voyage.x, it.voyage.z) }; vm.closeMenu() }
+    }
+    if (v.sendable) Row(Modifier.padding(top = 5.dp)) { CardButton("Send it to a landing pad", Color(0xFFFFE8A0)) { vm.audio.click(); vm.closeMenu(); vm.post { it.voyage.padDialog() } } }
+}
+
+/** The same, beside the map. */
+@Composable
+internal fun MapShip(vm: GameVM, g: Game) {
+    val v = g.voyage; Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0x22FFE8A0), RoundedCornerShape(8.dp)).border(1.dp, Color(0x66FFE8A0), RoundedCornerShape(8.dp)).padding(8.dp)) {
+        Text("▲ Your ship", color = Color(0xFFFFE8A0), fontSize = 13.sp, fontWeight = FontWeight.Bold); Text("It's ${v.whereabouts()}.", color = Bone, fontSize = 12.sp, lineHeight = 15.sp)
+        if (v.far) Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (g.stars.canCall) CardButton("Send for it", Gold) { vm.audio.click(); vm.post { it.stars.callShip() }; vm.closeMenu() }
+            if (v.at == g.worlds.id) CardButton("Guide me", Color(0xFF7AD8F0)) { vm.audio.click(); vm.post { it.guideTo("your ship", it.voyage.x, it.voyage.z) }; vm.closeMenu() } }
+        if (v.sendable) Row(Modifier.padding(top = 5.dp)) { CardButton("Send to a pad", Color(0xFFFFE8A0)) { vm.audio.click(); vm.closeMenu(); vm.post { it.voyage.padDialog() } } }
+    }
+}
+
 /** Every ship your cities have built, where it's got to, the towns they sail from, and what they do without being told. */
 @Composable
 internal fun ShipsTab(vm: GameVM, g: Game) {
     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
     val s = g.ships
     Text("➜ " + s.next(), color = Amber, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+    if (g.voyage.tier > 0) MyShip(vm, g)
     if (!s.open) { Text("Your cities will build ships of their own one day: haulers to carry things between your worlds, pathfinders to go and look, and arks to take people to live out there.", color = Bone, fontSize = 14.sp, lineHeight = 19.sp); return }
     val mine = s.all.filter { !it.hired }; val lent = s.all.filter { it.hired }
     if (mine.isNotEmpty()) { Title("SHIPS  ·  ${mine.size}"); for (q in mine) ShipCard(vm, g, q) }

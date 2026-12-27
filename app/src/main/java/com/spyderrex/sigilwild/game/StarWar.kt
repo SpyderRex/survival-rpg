@@ -213,7 +213,7 @@ class StarWar(private val g: Game) {
     /** Close enough to a gate to use it from the Journal? */
     val canStep get() = gated && !g.space.active && !g.aloft && !g.underground && !g.raiding && !g.dead && !g.rail.riding && (g.hasHome && g.atCamp() && g.buildings.any { (it.plan == Plan.WAYGATE || it.plan == Plan.STARGATE) && it.done } || ringHere && ring().let { g.dist2(it[0] + 3.5f, it[2] + 2.5f, g.player.x, g.player.z) < 60f * 60f })
     fun place(id: Long): String { val n = g.worlds.notes[id]; val w = if (id == 0L) "Home" else Cosmos.planet(g.homeSeed, id)?.name ?: "somewhere"; return if (n != null && n.level >= 0 && n.colony.isNotEmpty()) "$w (${n.colony})" else w }
-    /** From one world to another, in a step. Your ship stays where it is; you can send for it. */
+    /** From one world to another, in a step. Your ship comes after you, the long way round. */
     fun cross(to: Long) {
         if (to !in doors()) return; if (g.raiding) { g.say("Not while there's fighting in the streets."); return }
         g.dialog = null; g.sound(Sfx.PORTAL, pitch = 0.8f); g.leaveMount(); g.cancelAct(); g.worlds.go(to); val p = g.player; g.flash = 1.8f; g.bump("crossings"); g.bump("travel"); val f = frontAt(to)
@@ -223,7 +223,7 @@ class StarWar(private val g: Game) {
         else if (f != null) { while (g.stat("sw_ring${f.idx}") == 0) ringUp(f); val q = ring(); p.x = q[0] + 3.5f; p.z = q[2] + 7.5f; p.y = q[1] + 0.2f; p.yaw = 1.57f }
         g.camYaw = p.yaw; p.vx = 0f; p.vy = 0f; p.vz = 0f; p.fallSpeed = 0f; g.started = false; g.travel.hold(); g.graceT = max(g.graceT, 5f)
         for (m in g.mobs) if (m.npc?.let { it.following && !it.wait } == true || m.tame && !m.herd && !m.sitting) { m.x = p.x - cos(p.yaw); m.z = p.z - sin(p.yaw); m.y = p.y; m.settle() }
-        g.say(if (to == 0L) "One step, and you're home." else "One step, and a different sky."); g.tip("cross", "You've crossed between worlds without your ship! Step back through a gate to go home. If you need your ship here, the Stars page in the Journal can send for it."); g.saveRequested = true
+        val ship = g.voyage.tier > 0 && g.voyage.at != to; if (ship) g.voyage.come(true); g.say((if (to == 0L) "One step, and you're home." else "One step, and a different sky.") + (if (ship) " Your ship is on its way down after you." else "")); g.tip("cross", "You've crossed between worlds in one step! Your ship follows by itself, and comes down wherever you are: on the landing pad, in a town that has one. Step back through a gate to go home."); g.saveRequested = true
     }
     /** The corner of the small gate that stands by the landing ground of a world that's been freed. */
     fun ring(): IntArray { val f = frontAt(g.worlds.id); val a = if (f == null) 0f else atan2(sz(f).toFloat(), sx(f).toFloat()) + 3.14f; val y = base(); return intArrayOf(Math.round(cos(a) * 17f) - 3, y + 1, Math.round(sin(a) * 17f) - 2) }
@@ -234,9 +234,9 @@ class StarWar(private val g: Game) {
         for ((dx, dy, dz, id) in Plan.WAYGATE.blocks(0)) if (id != B.AIR) g.folk.lay(q[0] + dx, q[1] + dy, q[2] + dz, id); g.saveRequested = true
     }
     private operator fun IntArray.component4() = this[3]
-    val canCall get() = g.voyage.tier > 0 && g.voyage.at != g.worlds.id && !g.space.active && g.started && !g.deep.active && !g.underground
+    val canCall get() = g.voyage.far && g.started && !g.deep.active && !g.underground && !g.aloft && !g.rail.riding && !g.sea.aboard && g.riding == null && !g.raiding
     /** Your ship knows the way. */
-    fun callShip() { if (!canCall) return; g.voyage.come(); g.sound(Sfx.LAUNCH, pitch = 1.1f); g.say("Somewhere, engines start by themselves. A few moments later there's a shadow, and then a ship.") }
+    fun callShip() { if (!canCall) { if (g.voyage.far) g.say("Your ship can't come down here. Stand on open ground, under the sky."); return }; g.voyage.come(true); g.say("Somewhere, engines start by themselves. A few moments later there's a shadow, and then a ship.") }
 
     // ------------------------------------------------------------------ guns that look after themselves
     private class Gun(val b: Building) { var yaw = 0f; var pitch = 0f; var kick = 0f; var cd = 0f; var see = 0f; var m: Mob? = null; var look = 0f }
