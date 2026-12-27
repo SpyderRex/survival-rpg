@@ -38,7 +38,13 @@ fun demo30(vm: GameVM, g0: Game, n: String): Boolean {
         "take" -> { shut(); g0.post { g -> clean(g); g.colonies.take(6); g.space.enter(0L) } }
         "near" -> { shut(); g0.post { g -> clean(g); val p = Cosmos.system(g.homeSeed, 0, 0, 0)!!.planets.filter { !it.isHome }[q[1].toInt()]; val b = g.space.bodies.first { it.planet?.id == p.id }; g.space.x = b.x + b.r + 45f; g.space.y = b.y + 6f; g.space.z = b.z; g.space.yaw = 3.1416f; g.space.aim(b); g.space.speed = 0f } }
         "drop" -> { shut(); g0.post { g -> clean(g); g.colonies.below()?.let { g.colonies.drop(it) } } }
-        "pick" -> { vm.closeDialog(); g0.post { g -> g.dialog?.options?.getOrNull(q[1].toInt())?.second?.invoke(g) } }
+        "pick" -> g0.post { g -> val o = g.dialog?.options?.getOrNull(q[1].toInt()); Log.i("SigilTest", "picks ${o?.first}"); o?.second?.invoke(g); Log.i("SigilTest", "colonies ${g.colonies.list.map { it.name }} then ${g.dialog?.title}") }
+        "camp" -> { shut(); vm.setZoom(0.12f); g0.post { g -> clean(g); g.time = 0.2f; for (n in g.party) { n.following = false }; g.mobs.clear()
+            val c = g.camps.about(g.homeX + 420f, g.homeZ + 0.5f, 300f).firstOrNull { it.trouble != 4 && g.world.gen.waterLevel(it.x + 34, it.z) <= 0 }; Log.i("SigilTest", "camp ${c?.x} ${c?.z} ${c?.people?.size}")
+            if (c != null) { val y = g.world.gen.height(c.x + 34, c.z); g.player.x = c.x + 34.5f; g.player.z = c.z + 0.5f; g.player.y = y + 2.2f; g.player.vy = 0f; g.player.fallSpeed = 0f; g.camYaw = 3.1416f; g.camPitch = -0.2f } } }
+        "light" -> g0.post { g -> clean(g); val x = floor(g.player.x).toInt() + 2; val z = floor(g.player.z).toInt(); val y = g.world.surfaceY(x, z) + 1; g.world.set(x, y, z, B.HEARTH); g.marks[Game.pack(x, y, z)] = B.HEARTH; g.towns.hearthPlaced(x, y, z) }
+        "just" -> g0.post { g -> g.dialog?.options?.firstOrNull { it.first.contains("just you") }?.second?.invoke(g); Log.i("SigilTest", "coming ${g.camps.coming().map { "${it.people.size} at ${it.wx} ${it.wz} wait ${it.wait}" }}") }
+        "watch" -> { shut(); g0.post { g -> clean(g); g.camps.coming().minByOrNull { g.dist2(it.wx, it.wz, g.player.x, g.player.z) }?.let { c -> g.camYaw = kotlin.math.atan2(c.wz - g.player.z, c.wx - g.player.x); g.camPitch = -0.22f; Log.i("SigilTest", "they're at ${c.wx} ${c.wz}, me ${g.player.x} ${g.player.z}, ${g.mobs.count { it.npc in c.people }} walking") } } }
         "crew" -> { shut(); g0.post { g -> clean(g); g.riders.dialog() } }
         "days" -> { shut(); g0.post { g -> clean(g); g.day += q[1].toInt() } }
         "page" -> { vm.closeDialog(); vm.closeReading(); vm.journalTab = q[1].toInt(); vm.openMenu(Menu.JOURNAL) }
