@@ -190,7 +190,7 @@ object Models {
         if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
             if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
         Fleet.draw(g, camX, camZ, maxDist); trees(g, camX, camZ, maxDist)
-        Strange.ships(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
+        Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView || m.perch == Riders.INSIDE && m.hop <= 0f) continue
@@ -308,8 +308,8 @@ object Models {
         for (q in 0 until g.litCount) {
             if (q * 3 + 2 >= ln.size) break
             val lx = ln[q * 3]; val ly = ln[q * 3 + 1]; val lz = ln[q * 3 + 2]
-            val d = sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
-            if (d < 12f) l = max(l, (1f - d / 12f) * 1.0f)
+            val far = (x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz)
+            if (far < 144f) l = max(l, 1f - sqrt(far) / 12f)
         }
         // lanterns and fires the world was built with (Catacombs, Sanctums, towns): looked up nearby, remembered briefly
         if (y < surf + 3) l = max(l, worldLight(g, floor(x).toInt(), floor(y).toInt(), floor(z).toInt()))
@@ -584,8 +584,21 @@ object Models {
             val a = if (m.perch == Riders.BEHIND) 1.42f else if (m.perch == Riders.OWN) 1.16f else 0.62f; val z = if (m.perch == Riders.BENCH) 0.3f else 0.28f; limb(0f, 1.38f, -z, 0.62f, 0.075f, 0.075f, a, cloth); limb(0f, 1.38f, z, 0.62f, 0.075f, 0.075f, a, cloth)
             for (q in intArrayOf(-1, 1)) box(0.64f * sin(a), 1.38f - 0.64f * cos(a), z * q, 0.055f, 0.055f, 0.055f, 0f, skin)
         } else {
+        if (m.load != 0) { // both arms round it
+            for (q in intArrayOf(-1, 1)) { limb(0f, 1.38f * tall, 0.3f * q, 0.6f, 0.08f, 0.08f, 1.12f, cloth); box(0.55f, 1.12f, 0.27f * q, 0.055f, 0.055f, 0.055f, 0f, skin) }
+            when (m.load) { 1 -> { for (q in 0..2) box(0.42f, 1.25f + (if (q == 2) 0.15f else 0f), if (q == 2) 0f else q * 0.17f - 0.085f, 0.46f, 0.085f, 0.085f, 0f, 0x7A5230L); for (q in 0..1) box(0.89f, 1.25f, q * 0.17f - 0.085f, 0.006f, 0.065f, 0.065f, 0f, 0xC8A468L) }
+                2 -> { box(0.42f, 1.27f, 0f, 0.17f, 0.13f, 0.21f, 0.1f, 0x8A8A88L); box(0.4f, 1.45f, 0.05f, 0.1f, 0.08f, 0.11f, 0.4f, 0x9A9A96L) }
+                else -> { box(0.42f, 1.27f, 0f, 0.15f, 0.12f, 0.34f, 0f, 0x9AA850L); box(0.42f, 1.27f, 0f, 0.16f, 0.13f, 0.05f, 0f, 0x6A5030L) } }
+        } else if (m.tool != 0) {
+            limb(0f, 1.38f * tall, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, cloth)
+            // up over the shoulder, and down
+            val work = m.rest == 1; val a = if (work) 0.8f + 1.5f * m.attackAnim else 0.25f + sw * 0.5f; limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, a, cloth); val hx = 0.66f * sin(a); val hy = 1.38f * tall - 0.66f * cos(a)
+            box(hx, hy, 0.33f, 0.055f, 0.055f, 0.055f, 0f, skin); val u = a - 1.5708f + 0.95f; val cu = cos(u); val su = sin(u); fun on(d: Float, e: Float, hx2: Float, hy2: Float, hz2: Float, c: Long) = box(hx + cu * d - su * e, hy + su * d + cu * e, 0.33f, hx2, hy2, hz2, u, c)
+            on(0.2f, 0f, 0.3f, 0.02f, 0.022f, 0x8A6438L)
+            when (m.tool) { 1 -> on(0.48f, 0f, 0.05f, 0.11f, 0.055f, 0x9AA0A8L); 2 -> { on(0.44f, -0.09f, 0.085f, 0.09f, 0.018f, 0xB8C0C8L); on(0.44f, 0.02f, 0.04f, 0.04f, 0.03f, 0x7A8088L) }; 3 -> { on(0.48f, 0f, 0.03f, 0.23f, 0.025f, 0x9AA0A8L) }; else -> { on(0.49f, -0.1f, 0.02f, 0.12f, 0.06f, 0x9AA0A8L) } }
+        } else {
         limb(0f, 1.38f * tall, -0.33f, 0.66f, 0.08f, 0.08f, -sw * 0.8f, cloth)
-        limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth) }
+        limb(0f, 1.38f * tall, 0.33f, 0.66f, 0.08f, 0.08f, sw * 0.8f - reach, cloth) } }
         val hy = 1.62f * tall
         box(0.02f, hy, 0f, 0.19f, 0.19f, 0.19f, 0f, skin)
         box(0.21f, hy + 0.04f, -0.07f, 0.01f, 0.03f, 0.03f, 0f, if (m.type == MobType.CUTTER) 0xE04A3AL else 0x1A1A20L, if (m.type == MobType.CUTTER) 0.8f else 0f)

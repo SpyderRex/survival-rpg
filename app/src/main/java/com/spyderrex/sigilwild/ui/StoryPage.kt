@@ -190,7 +190,7 @@ What comes after that hasn't been woven yet.
 """
 
 private const val BASICS = """
-Hold the phone sideways. The game teaches you as you go, and a card at the top left always says what to do next. Here's enough to begin with.
+Hold the phone sideways. When you start a new game, a small light called Glim offers to show you how it all works, one thing at a time, while you play. (It's in Settings too, under Lessons.) After that, a card at the top left always says what to do next. Here's enough to begin with.
 
 # Your hands
 · Left thumb: The stick walks. Push it all the way to run, and only partway to creep.
@@ -213,7 +213,8 @@ Hold the phone sideways. The game teaches you as you go, and a card at the top l
 · Make a Hearthstone: Cobblestone, logs and plant fiber, in Craft. Set it down near water and trees, with room round it. Nothing unraveled comes near a Hearth, and it's where you wake if you fall.
 · Light it near a camp: Anyone camped within 220 paces sees the smoke, and comes to live with you.
 · Find more people: Tap your Hearth and ask who's been seen out there.
-· Put up buildings: Build has cabins, farms, wells and much more. Choose one, point at the ground, and tap Build here. Your people help, and before long they're building by themselves.
+· Put up buildings: Build has cabins, farms, wells and much more. Choose one, point at the ground, and tap Build here. Your people help.
+· Let them get on with it: Anyone who lives at your Hearth finds work to do. They gather, carry and build, starting with a roof. Tap the Hearth to say what you'd like first.
 · Use the stockpile: Tap the Hearth. Whatever's in it, or in chests nearby, counts when you craft and build.
 
 # Staying alive

@@ -293,6 +293,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             for (s in g.signs.list) if (s.a > 0.03f) sign(s.x, s.y, s.z, s.text, s.color, s.a, true)
             for (m in g.signs.people()) if (g.townlife.speech.none { it.who === m }) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
             for (s in g.townlife.speech) if (s.who.perch != com.spyderrex.sigilwild.game.Riders.INSIDE) sign(s.who.x, s.who.y + (if (s.who.rest == 2) 1.75f else 2.25f), s.who.z, s.text, 0xFFFFF0D0.toInt(), s.a, false)
+            g.tutor.card?.takeIf { g.tutor.on && it.praise == null }?.view?.let { v -> val at = v.at; if (at != null && v.label != null) sign(at[0], at[1] + 0.55f, at[2], "▼ ${v.label}", 0xFFFFD27A.toInt(), 1f, true) }
             for (n in g.wild.notes()) sign(n.x, n.y, n.z, n.text, n.color, n.a, false)
             g.signScreen = so
         }

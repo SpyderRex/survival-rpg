@@ -25,7 +25,7 @@ class Town(val x: Int, val y: Int, val z: Int) {
     /** As it was when last looked at. */
     var level = 0; var best = 0; var pop = 0; var beds = 2; var radius = 48f; var yard = false; var next = ""
     /** Days it has lived through without anyone keeping count yet, and what has happened there since you left. */
-    var owed = 0; var levelWas = 0; val built = LinkedHashMap<Plan, Int>(); val came = ArrayList<String>()
+    var owed = 0; var levelWas = 0; /** When you were last here, in days. */ var last = -1f; val built = LinkedHashMap<Plan, Int>(); val came = ArrayList<String>()
     val key get() = Game.pack(x, y, z)
     val cx get() = x + 0.5f; val cz get() = z + 0.5f
 }
@@ -121,7 +121,7 @@ class Towns(private val g: Game) {
         if (g.hasHome || g.homeY > 0 && g.buildings.isNotEmpty()) {
             // a town whose Hearth you're carrying about is still a town: they light another
             if (!g.hasHome) { g.folk.lay(g.homeX, g.homeY, g.homeZ, B.HEARTH); g.marks[Game.pack(g.homeX, g.homeY, g.homeZ)] = B.HEARTH }
-            val old = keep(); old.levelWas = old.level; for (n in party) if (n.home == 0L) n.home = old.key; g.mobs.removeAll { m -> m.npc != null && m.npc in old.npcs }; others.add(old)
+            val old = keep(); old.levelWas = old.level; old.last = g.day + g.time; for (n in party) if (n.home == 0L) n.home = old.key; g.mobs.removeAll { m -> m.npc != null && m.npc in old.npcs }; others.add(old)
         } else {
             // nobody had a roof yet: everyone, and everything, moves in here
             val left = g.npcs.filter { !it.following }; if (left.isNotEmpty()) { t.npcs += left; g.mobs.removeAll { m -> m.npc in left } }
@@ -129,6 +129,8 @@ class Towns(private val g: Game) {
         }
         g.clearJobs(); others.remove(t); settle(t); put(t)
         for (n in party) if (n.home == t.key) n.home = 0L
+        // part of a day has gone by here since: they've been getting on with things
+        if (t.last >= 0f) g.folk.catchUp((g.day + g.time - t.last).coerceIn(0f, 1f)); t.last = -1f
         g.npcs.addAll(party); for (i in g.buildings.indices) if (!g.buildings[i].done) g.resumeBuilding(i)
         g.spawnX = t.x + 1.5f; g.spawnY = t.y.toFloat(); g.spawnZ = t.z + 0.5f; g.needs.stale(); t.beds = g.housing()
         g.bump("town_visit"); g.say("You come to ${g.townName()}, ${article(Settlement.levels[max(0, Settlement.level(g))])} of ${g.pop()}.")
@@ -166,7 +168,7 @@ class Towns(private val g: Game) {
     private fun calm(f: () -> Dialog?) { if (g.dialog == null && !g.skim.onWay && g.love.date == null && g.planMode == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && !g.dead && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(g.player) < 20f }) f()?.let { g.dialog = it } }
     fun dawn(days: Int = 1) { for (t in others) t.owed = min(40, t.owed + days); g.stats["towns_${g.worlds.id}"] = count; if (days == 1 && g.rnd.nextFloat() < 0.5f) rumor() }
     private fun live(t: Town, days: Int) {
-        val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }
+        val lv = t.level; val r = within(t) { g.folk.simulate(min(days, 40)) }; if (t.last >= 0f) t.last = g.day + g.time
         for (b in r.built) t.built.merge(b, 1, Int::plus); t.came += r.came.map { it.name }
         if (t.level > lv) g.say("Word from ${t.name}: it's ${article(Settlement.levels[t.level])} now, ${t.pop} strong.")
     }
@@ -237,7 +239,7 @@ class Towns(private val g: Game) {
     // ------------------------------------------------------------------ towns that were here before you
     class Trouble(val short: String, val hint: String, val ask: String, val item: Int, val n: Int, val thanks: String)
     companion object {
-        const val CELL = 560
+        const val CELL = 560; private const val TRIES = 14
         const val BEASTS = 4
         val troubles = listOf(
             Trouble("They're out of bread", "The mill's been stopped since the thaw. We're down to turnips, and I've started dreaming about toast.", "The wheat failed twice running. If you could spare some bread, it would see us to the harvest.", I.BREAD, 8, "Half of it is gone before the basket touches the table. Nobody apologizes."),
@@ -253,21 +255,30 @@ class Towns(private val g: Game) {
     fun freeAt(cx: Int, cz: Int): FreeTown? {
         val key = Chunk.key(cx, cz); free[key]?.let { return it }; if (none.containsKey(key)) return null
         if (g.stat("freed_$cx,$cz") > 0 || (h(cx, cz, 1) and 0xFF) > 185 || abs(cx) + abs(cz) == 0) { none[key] = true; return null }
-        val gen = g.world.gen
-        for (k in 0 until 14) {
+        for (k in 0 until TRIES) tryAt(cx, cz, k)?.let { return it }
+        none[key] = true; return null
+    }
+    /** One place in a stretch of country where a town might have stood. */
+    private fun tryAt(cx: Int, cz: Int, k: Int): FreeTown? {
+        val key = Chunk.key(cx, cz); val gen = g.world.gen
             val x = cx * CELL + 90 + (h(cx, cz, 10 + k) ushr 4) % (CELL - 180); val z = cz * CELL + 90 + (h(cx, cz, 40 + k) ushr 4) % (CELL - 180)
-            val y = gen.height(x, z); if (y <= 33 || gen.waterLevel(x, z) > 0) continue
-            var bad = 0; for (dz in -24..24 step 8) for (dx in -24..24 step 8) { val q = gen.height(x + dx, z + dz); if (abs(q - y) > 4 || gen.waterLevel(x + dx, z + dz) > 0) bad++ }
-            if (bad > 7 || Sanctum.near(g.seed, x, z) != null || Dungeon.nearest(g.seed, x.toFloat(), z.toFloat(), gen, 1)?.let { g.dist2(it.ex.toFloat(), it.ez.toFloat(), x.toFloat(), z.toFloat()) < 60f * 60f } == true) continue
-            if (com.spyderrex.sigilwild.engine.Caches.near(gen, x.toFloat(), z.toFloat(), 1) { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 34f * 34f } != null) continue
-            if (tooNear(x, z) != null || g.dist2(x.toFloat(), z.toFloat(), 0f, 0f) < 240f * 240f || g.voyage.stage in 1..2 && g.dist2(x.toFloat(), z.toFloat(), g.voyage.wx.toFloat(), g.voyage.wz.toFloat()) < 90f * 90f) continue
+            val y = gen.height(x, z); if (y <= 33 || gen.waterLevel(x, z) > 0) return null
+            var bad = 0; for (dz in -24..24 step 8) for (dx in -24..24 step 8) { val q = gen.height(x + dx, z + dz); if (abs(q - y) > 4 || gen.waterLevel(x + dx, z + dz) > 0) bad++; if (bad > 7) return null }
+            if ( Sanctum.near(g.seed, x, z) != null || Dungeon.nearest(g.seed, x.toFloat(), z.toFloat(), gen, 1)?.let { g.dist2(it.ex.toFloat(), it.ez.toFloat(), x.toFloat(), z.toFloat()) < 60f * 60f } == true) return null
+            if (com.spyderrex.sigilwild.engine.Caches.near(gen, x.toFloat(), z.toFloat(), 1) { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 34f * 34f } != null) return null
+            if (tooNear(x, z) != null || g.dist2(x.toFloat(), z.toFloat(), 0f, 0f) < 240f * 240f || g.voyage.stage in 1..2 && g.dist2(x.toFloat(), z.toFloat(), g.voyage.wx.toFloat(), g.voyage.wz.toFloat()) < 90f * 90f) return null
             // nothing of yours stands here already
             var mine = false; for (dz in -2..2) for (dx in -2..2) if (g.world.edits[Chunk.key((x shr 4) + dx, (z shr 4) + dz)]?.size ?: 0 > 6) mine = true
-            if (mine) continue
+            if (mine) return null
             val t = Town(x, y + 1, z); t.name = freshName(cx * 7 + 3, cz * 13 + k); t.style = Style.at(g, x, z); t.since = 0
             val f = FreeTown(key, t, (h(cx, cz, 5) ushr 3) % troubles.size); free[key] = f; return f
-        }
-        none[key] = true; return null
+    }
+    /** The same, a place at a time, for when nobody's in a hurry. True while there's more to look at. */
+    private val tried = HashMap<Long, Int>()
+    private fun glance(cx: Int, cz: Int): Boolean {
+        val key = Chunk.key(cx, cz); if (free.containsKey(key) || none.containsKey(key)) return false; val k = tried[key] ?: 0
+        if (k == 0 && (g.stat("freed_$cx,$cz") > 0 || (h(cx, cz, 1) and 0xFF) > 185 || abs(cx) + abs(cz) == 0)) { none[key] = true; return false }
+        if (tryAt(cx, cz, k) != null) { tried.remove(key); return false }; if (k + 1 >= TRIES) { none[key] = true; tried.remove(key); return false }; tried[key] = k + 1; return true
     }
     fun cellOf(v: Float) = Math.floorDiv(floor(v).toInt(), CELL)
     /** The nearest free towns you've heard of. */
@@ -307,7 +318,7 @@ class Towns(private val g: Game) {
     }
     private fun freeStep() {
         val p = g.player; val cx = cellOf(p.x); val cz = cellOf(p.z)
-        for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(cx + dx, cz + dz); val fresh = !free.containsKey(k) && !none.containsKey(k)
+        for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(cx + dx, cz + dz); val fresh = !free.containsKey(k) && !none.containsKey(k); if (fresh && glance(cx + dx, cz + dz)) { tick = 0.15f; return }
             val f = freeAt(cx + dx, cz + dz); if (f != null && f.state == 1) { raiseMore(f); if (f.state == 1) tick = 0.12f; return }; if (f != null && f.state < 1 && g.dist2(f.town.cx, f.town.cz, p.x, p.z) < 190f * 190f) { raiseFree(f); tick = 0.12f; return }; if (fresh) return }      // one stretch of country at a time
         if (first > 0) { first--; if (first == 0 && heard().isEmpty()) rumor() }
         val f = hereFree() ?: return

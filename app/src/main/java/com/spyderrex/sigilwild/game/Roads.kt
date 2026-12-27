@@ -121,7 +121,7 @@ class Roads(private val g: Game) {
 
     fun step(dt: Float) {
         if (g.worlds.away || g.deep.active || g.space.active || !g.started) return
-        lay += dt; if (lay > 0.2f) { lay = 0f; work() }
+        lay += dt; if (lay > 0.2f) { lay = 0f; work(); if (owed > 0) { val n = min(owed, 8); owed -= n; overnight(n); if (all.all { it.done }) owed = 0 } }
         tick -= dt; if (tick > 0f) return; tick = 4f
         val fixed = all.firstOrNull { !it.street && !live(it) }; if (fixed != null) rekey(fixed)
         if (busy || all.any { !it.done && !it.street }) return
@@ -147,7 +147,8 @@ class Roads(private val g: Game) {
         if (all.any { it.a == a && it.b == b }) return
         busy = true; val world = g.world
         val walls = HashSet<Long>(); for (q in g.towns.buildings()) { if (g.dist2(q.cx, q.cz, (x0 + x1) / 2f, (z0 + z1) / 2f) > (hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()) + 220f).let { it * it }) continue; for (z in q.z - 2..q.z + q.plan.footD(q.rot) + 1) for (x in q.x - 2..q.x + q.plan.footW(q.rot) + 1) walls += cell(x, z) }
-        val go = { val p = runCatching { find(world, x0, z0, x1, z1, wide, walls) }.onFailure { trouble = it }.getOrNull(); g.post { q -> busy = false; if (p != null && q.world === world) { val r = Road(a, b, wide, p, name); all.add(r); claim(r); then(true) } else then(false) } }
+        val go = { val r = runCatching { find(world, x0, z0, x1, z1, wide, walls) }.onFailure { trouble = it }.getOrNull()?.let { Road(a, b, wide, it, name) }; if (r != null && g.world === world) claim(r)
+            g.post { q -> busy = false; if (r != null && q.world === world) { all.add(r); then(true) } else then(false) } }
         if (inline) go() else Thread({ go() }, "roads").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
     /** For tests: do the thinking on the spot. */
@@ -214,7 +215,10 @@ class Roads(private val g: Game) {
         if (r.done) finished(r)
     }
     /** So many days of road-building at once. */
-    fun dawn(days: Int = 1) { var left = days * 400; for (r in all) while (left > 0 && !r.done && g.dist2(r.x(r.laid).toFloat(), r.z(r.laid).toFloat(), g.player.x, g.player.z) > 70f * 70f) { pave(r, r.laid); r.laid++; left--; if (r.done) finished(r) } }
+    fun dawn(days: Int = 1) { if (inline) overnight(days * 400) else owed = min(4000, owed + days * 400) }
+    /** Paces still to be laid of what was done while nobody was looking: a few at a time, so that morning doesn't arrive all at once. */
+    private var owed = 0
+    private fun overnight(n: Int) { var left = n; for (r in all) while (left > 0 && !r.done && g.dist2(r.x(r.laid).toFloat(), r.z(r.laid).toFloat(), g.player.x, g.player.z) > 70f * 70f) { pave(r, r.laid); r.laid++; left--; if (r.done) finished(r) } }
     private fun finished(r: Road) { g.saveRequested = true; if (r.street) return; g.bump("roads_built"); g.sound(Sfx.QUEST); g.say("${r.name.replaceFirstChar { it.uppercase() }} is finished: ${r.n} paces of it."); g.kin.tell("${r.name.replaceFirstChar { it.uppercase() }} is finished, all ${r.n} paces of it."); g.gainXp(30) }
     private val style get() = g.towns.style
     private fun pave(r: Road, i: Int) {

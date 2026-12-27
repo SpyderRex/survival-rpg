@@ -93,8 +93,8 @@ class Timber(private val g: Game) {
         val r = 11; val h = min(16, up + HANG); val n = 2 * r + 1; val m = 2 * h + 1; val step = ByteArray(n * n * m) { -1 }; val mine = ByteArray(n * n * m) { -1 }; val q = ArrayDeque<Int>(); val p = ArrayDeque<Int>()
         fun at(dx: Int, dy: Int, dz: Int) = ((dy + h) * n + dz + r) * n + dx + r
         val id = ByteArray(n * n * m); var any = false
-        for (dy in -h..h) for (dz in -r..r) for (dx in -r..r) { val key = Game.pack(x + dx, y + dy, z + dz); val k = at(dx, dy, dz); if (key == stump && whole) { mine[k] = 0; p += k; continue }; val b = g.world.get(x + dx, y + dy, z + dz); if (b <= 0) continue
-            if (key in gone) { mine[k] = 0; p += k } else if (trunk[b]) { step[k] = 0; q += k } else when (part(x + dx, y + dy, z + dz, b)) { 1 -> { step[k] = 0; q += k }; 2 -> { id[k] = b.toByte(); any = true } } }
+        for (dy in -h..h) for (dz in -r..r) for (dx in -r..r) { val b = g.world.get(x + dx, y + dy, z + dz); val key = Game.pack(x + dx, y + dy, z + dz); if (b <= 0 && key != stump) continue; val k = at(dx, dy, dz); if (key == stump && whole) { mine[k] = 0; p += k; continue }; if (b <= 0) continue
+            if (!crown[b] && b != B.GRASS && b != B.DIRT && key in gone) { mine[k] = 0; p += k } else if (trunk[b]) { step[k] = 0; q += k } else when (part(x + dx, y + dy, z + dz, b)) { 1 -> { step[k] = 0; q += k }; 2 -> { id[k] = b.toByte(); any = true } } }
         if (!any) return emptyList()
         fun spread(q: ArrayDeque<Int>, step: ByteArray) { while (q.isNotEmpty()) { val k = q.removeFirst(); val s = step[k]; if (s >= HANG) continue; val dx = k % n - r; val dz = k / n % n - r; val dy = k / (n * n) - h
             for (ey in -1..1) for (ez in -1..1) for (ex in -1..1) { val a = dx + ex; val b = dy + ey; val c = dz + ez; if (abs(a) > r || abs(b) > h || abs(c) > r) continue; val o = at(a, b, c); if (id[o].toInt() != 0 && step[o] < 0) { step[o] = (s + 1).toByte(); q += o } } } }

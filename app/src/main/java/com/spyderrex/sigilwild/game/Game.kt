@@ -130,7 +130,9 @@ class Game(val homeSeed: Int) {
     @Volatile var world = World(homeSeed)
     /** Where this game is kept; other worlds are kept beside it. */
     @Volatile var saveBase: java.io.File? = null
-    val saveLock = Any()
+    val saveLock = Any(); /** One writer at a time. */ val fileLock = Any()
+    /** Counts what's been added to the map, so that it's only written out when there's something new on it. */
+    @Volatile var mapStamp = 0; var mapWritten = -1; var mapFile = ""
     /** Every town of yours on this world but the one you're in, and the towns that were here before you. */
     val towns = Towns(this)
     val climb = Climb(this)
@@ -146,6 +148,10 @@ class Game(val homeSeed: Int) {
     /** What your people dig up, dam, burn and build with; and who else wants it. */
     val works = Works(this)
     val camps = Camps(this)
+    /** Someone to show you how it's all done. */
+    val tutor = Tutor(this)
+    /** What your people do all day. */
+    val chores = Chores(this)
     /** The deep water, what lives in it, and what you go out on it in. */
     val sea = Marine(this)
     /** Where you are on a map, wherever you really are. */
@@ -344,7 +350,7 @@ class Game(val homeSeed: Int) {
             explored.add(exploredKey(px + dx, py, pz + dz))
         }
     }
-    fun tip(key: String, text: String) { if (tipsOn && tipsShown.add(key)) tipNow = text }
+    fun tip(key: String, text: String) { if (tipsOn && !tutor.on && tipsShown.add(key)) tipNow = text }
     fun townName() = towns.name.ifEmpty { Settlement.name(seed + homeX * 31 + homeZ) }
     /** Who lives in this town (friends on the road with you count; friends from your other towns don't). */
     /** What's standing here and who lives here: counted once, and good until something changes. */
@@ -420,9 +426,9 @@ class Game(val homeSeed: Int) {
     fun applyDifficulty() { Mob.hpMul = Difficulty.hp[difficulty]; Mob.dmgMul = Difficulty.dmg[difficulty] }
 
     fun pop(x: Float, y: Float, z: Float, text: String, color: Int) { pops.add(Pop(x, y, z, text, color)); while (pops.size > 24) pops.removeAt(0) }
-    fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f) {
+    fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f, loud: Float = 1f) {
         val d = sqrt(dist2(x, z, player.x, player.z))
-        val v = (1f - d / 28f).coerceIn(0f, 1f)
+        val v = (1f - d / 28f).coerceIn(0f, 1f) * loud
         // off to one side of you, it's in that ear
         val pan = if (d < 1.2f) 0f else ((x - player.x) * -sin(camYaw) + (z - player.z) * cos(camYaw)) / d * min(1f, d / 6f) * 0.75f
         if (v > 0.02f && sounds.size < 32) sounds.add(SoundEvent(id, v, pitch * (0.94f + rnd.nextFloat() * 0.12f), pan))
@@ -674,6 +680,7 @@ class Game(val homeSeed: Int) {
             }
             publishHud(dt); return
         }
+        tutor.think(dt)
         if (paused) { publishHud(dt); return }
         // ---- look
         val (ldx, ldy) = input.takeLook()
@@ -689,7 +696,7 @@ class Game(val homeSeed: Int) {
 
         // ---- time
         val oldNight = isNight
-        time += dt / (dayLength * dayMul())
+        time += dt / (dayLength * dayMul()) * tutor.sun()
         if (time >= 1f) { time -= 1f; day++; say("Day $day.") }
         if (!oldNight && isNight) say("Night falls. The unraveled are walking.")
 
@@ -899,7 +906,7 @@ class Game(val homeSeed: Int) {
         val bio = landHere()
         if (!deep.active && biomesSeen.add(bio)) { if (biomesSeen.size > 1) say(Biome.nameOf(bio).let { if (it.startsWith("The ")) "You enter t${it.drop(1)}." else "You enter the $it." }); gainXp(2) }
         mapTimer -= dt
-        if (mapTimer <= 0) { mapTimer = 1.5f; updateMap() }
+        if (mapTimer <= 0) { mapTimer = 0.3f; updateMap() }
         autosave += dt
         if (autosave > 90f) { autosave = 0f; saveRequested = true }
         publishHud(dt)
@@ -991,7 +998,7 @@ class Game(val homeSeed: Int) {
         if (actKind != Act.STRIKE) cancelAct()
         sound(Sfx.SWING, pitch = 1.5f)
         for (k in 0 until 8) particles.add(Particle(player.x, player.y + 0.2f, player.z, rnd.nextFloat() * 2 - 1, rnd.nextFloat(), rnd.nextFloat() * 2 - 1, 0.5f, 0xFFC8C0B0.toInt(), 0.08f, 2f))
-        bump("dodge")
+        bump("dodge"); tutor.rolled()
     }
     /** The Strider you're riding. */
     @Volatile var mount: Mob? = null
@@ -1168,7 +1175,7 @@ class Game(val homeSeed: Int) {
         for (m in mobs) {
             if (m.dead || m.perch == 1 || m.perch >= Riders.BEHIND) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
-            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; if (m.npc?.following != true || player.vx * player.vx + player.vz * player.vz < 1f) m.attend = 1.6f }; continue }
+            if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; if (m.heed >= 0f && (m.npc?.following != true || player.vx * player.vx + player.vz * player.vz < 1f)) { m.attend = 1.6f; m.heed += frameDt; if (m.heed > (if (m.tool != 0 || m.load != 0) 2.5f else 5f) && m.npc?.recruited == true) { m.heed = -12f; m.attend = 0f } } }; continue }
             if (t in 0f..best && m.distTo(player) - m.halfW < gs.reach.coerceAtMost(7f) + 0.4f) { best = t; targetMob = m }
         }
         // where a held block would land
@@ -1815,7 +1822,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -2892,7 +2899,7 @@ class Game(val homeSeed: Int) {
         val hostiles = mobs.count { it.type.hostile }
         val people = mobs.count { it.type.person && it.npc?.recruited != true }
         val calm = mobs.size - hostiles - mobs.count { it.type.person || it.type == MobType.FISH || it.tame }
-        val cap = Difficulty.hostileCap[difficulty]
+        val cap = if (tutor.calm) 0 else Difficulty.hostileCap[difficulty]
         val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
         val a = rnd.nextFloat() * 6.283f; val d = 18f + rnd.nextFloat() * 18f
         val x = floor(player.x + cos(a) * d).toInt(); val z = floor(player.z + sin(a) * d).toInt()
@@ -3090,10 +3097,14 @@ class Game(val homeSeed: Int) {
     // ================================================================= map
     private fun updateMap() {
         if (deep.active) return
+        var map = 0
         for (c in world.loadedChunks()) {
             if (!c.generated || com.spyderrex.sigilwild.engine.Under.layer(c.cx * 16 + 8, c.cz * 16 + 8) > 0) continue
             val k = Chunk.key(c.cx, c.cz)
-            if (mapColors.containsKey(k) && c.version == 0) continue
+            // only what's changed since it was last drawn
+            val v = c.version; if (c.mapped == v && mapColors.containsKey(k) || v == 0 && mapColors.containsKey(k)) continue
+            if (map++ >= 6) break
+            c.mapped = v; mapStamp++
             val cols = IntArray(256)
             for (z in 0 until 16) for (x in 0 until 16) {
                 var y = Chunk.H - 1
@@ -3116,7 +3127,7 @@ class Game(val homeSeed: Int) {
         if (d.slot != Slot.NONE) { equipFrom(slot); return }
         when (d.kind) {
             Kind.FOOD, Kind.POTION -> {
-                eatCd = 0.6f; sound(Sfx.EAT)
+                eatCd = 0.6f; sound(Sfx.EAT); tutor.eaten()
                 hunger = min(100f, hunger + d.hunger); thirst = min(100f, thirst + d.thirst)
                 hp = (hp + d.heal).coerceIn(1f, maxHp.toFloat()); mana = min(maxMana.toFloat(), mana + d.mana)
                 inv.takeFrom(slot); if (id == I.SKIN_FULL) inv.add(I.SKIN_EMPTY, 1)
@@ -3541,6 +3552,7 @@ class Game(val homeSeed: Int) {
         opts += "Rest here: wake at the Hearth" to { g -> g.spawnX = x + 1.5f; g.spawnY = y.toFloat(); g.spawnZ = z + 0.5f; g.say("You will wake by the Hearth."); g.dialog = null }
         if (townlife.evening || party.isNotEmpty()) opts += (if (townlife.evening) "Sit down by the fire" else "Sit down for a while") to { g -> g.townlife.sit() }
         if (npcs.any { it.following }) opts += "Send your party home" to { g -> for (n in g.party) g.towns.sendBack(n); g.say("Your party heads home."); g.dialog = null }
+        if (!towns.stranger) opts += "What should everybody work on?" to { g -> g.folk.plans() }
         if (npcs.isNotEmpty()) opts += (if (this.folk.on) "Ask your people to stop building on their own" else "Let your people build on their own again") to { g -> g.folk.on = !g.folk.on; g.say(if (g.folk.on) "\"Leave it to us,\" they say." else "They put down their hammers. You'll do the planning."); g.dialog = null }
         if (!worlds.away) opts += "Has anyone seen people out there?" to { g -> g.camps.ask() }
         else if (colonies.open) colonies.at(worlds.id)?.let { c -> opts.add(min(2, opts.size), "Send for people from home" to { g -> g.colonies.more(c) }); opts.add(min(3, opts.size), "Ask home for supplies" to { g -> g.ships.orderFor(c.world) }) }
@@ -3560,7 +3572,7 @@ class Game(val homeSeed: Int) {
         love.kid(n)?.let { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z); love.kidTalk(m, it); return }
         if (camps.going(m)) { sound(Sfx.TALK, m.x, m.z); say("\"We'll see you there!\""); return }
         if (camps.child(n)) { m.yaw = atan2(player.z - m.z, player.x - m.x); sound(Sfx.TALK, m.x, m.z, 1.4f); camps.childTalk(n); return }
-        n.talks++
+        n.talks++; tutor.talkedTo(m)
         sound(Sfx.TALK, m.x, m.z)
         m.yaw = atan2(player.z - m.z, player.x - m.x)
         when (m.type) {
@@ -3658,9 +3670,9 @@ class Game(val homeSeed: Int) {
     private fun swingDoors(dt: Float) {
         doorT -= dt; if (doorT > 0f) return
         doorT = 0.12f
-        fun swing(x: Int, y: Int, z: Int, to: Int) { world.set(x, y, z, to); for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }; if (dist2(x + 0.5f, z + 0.5f, player.x, player.z) < 200f) sound(if (to == B.DOOR) Sfx.DOOR_CLOSE else Sfx.DOOR, x + 0.5f, z + 0.5f, 1.1f) }
+        fun swing(x: Int, y: Int, z: Int, to: Int) = world.quietly { world.set(x, y, z, to); for (dy in intArrayOf(-1, 1)) { val o = world.get(x, y + dy, z); if (o == B.DOOR || o == B.DOOR_OPEN) world.set(x, y + dy, z, to) }; if (dist2(x + 0.5f, z + 0.5f, player.x, player.z) < 200f) sound(if (to == B.DOOR) Sfx.DOOR_CLOSE else Sfx.DOOR, x + 0.5f, z + 0.5f, 1.1f) }
         for (m in mobs) {
-            if (!m.type.person || m.dead || m.perch > 0 || m.vx * m.vx + m.vz * m.vz < 0.2f || dist2(m.x, m.z, player.x, player.z) > 45f * 45f) continue
+            if (!m.type.person || m.dead || m.perch > 0 || m.vx * m.vx + m.vz * m.vz < 0.2f || dist2(m.x, m.z, player.x, player.z) > 24f * 24f) continue
             val sp = sqrt(m.vx * m.vx + m.vz * m.vz); val x = floor(m.x + m.vx / sp * 0.7f).toInt(); val z = floor(m.z + m.vz / sp * 0.7f).toInt(); val y = floor(m.y + 0.1f).toInt()
             for ((a, b) in listOf(x to z, floor(m.x).toInt() to floor(m.z).toInt())) { val id = world.get(a, y, b); val k = pack(a, y, b); if (id == B.DOOR) { swing(a, y, b, B.DOOR_OPEN); ajar[k] = 1.4f } else if (id == B.DOOR_OPEN && ajar.containsKey(k)) ajar[k] = 1.4f }
         }
@@ -3678,11 +3690,12 @@ class Game(val homeSeed: Int) {
     private val HEEL = floatArrayOf(1.35f, -0.5f, 0.5f, -1.15f, 1.0f, -0.25f, 0.25f, -0.8f, 0.8f)
     /** Your people: following you, keeping the Hearth, building, fighting. */
     private fun people(dt: Float) {
+        chores.begin(dt)
         // build huts, one block at a time
         var budget = 3; var glance = 90
-        while (buildTimer <= 0f && buildJobs.isNotEmpty() && budget > 0 && glance-- > 0) {
+        world.quietly { while (buildTimer <= 0f && buildJobs.isNotEmpty() && budget > 0 && glance-- > 0) {
             val j = buildJobs.peekFirst()!!
-            if (!world.ready(j[0], j[2])) break
+            if (!world.ready(j[0], j[2]) || j.size > 4 && buildings.getOrNull(j[4])?.let { chores.waiting(it) } == true) break
             buildJobs.pollFirst()
             if (j.size > 4) buildings.getOrNull(j[4])?.let { b -> b.remaining--; if (b.done) { stir++; say("${b.plan.title} is finished."); sound(Sfx.QUEST, b.cx, b.cz); travel.built(b); bump("built_${b.plan.name}"); bump("buildings") } }
             val cur = world.get(j[0], j[1], j[2])
@@ -3692,11 +3705,11 @@ class Game(val homeSeed: Int) {
             if (cur >= 0 && (force || B.def(cur).replaceable || cur == B.AIR || cur == B.LEAVES || cur == B.VIOLET_LEAVES || (j[3] == B.AIR && !B.def(cur).interact && cur != B.HEARTH && B.def(cur).breakable))) {
                 if (force && cur > 0 && B.def(cur).interact) continue
                 val grew = timber.grew(j[0], j[1], j[2], cur); val wood = grew && timber.timber(j[0], j[1], j[2], cur)
-                world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true, wood); buildTimer = if (j[3] == B.AIR) 0f else 0.09f / (1f + npcs.size * 0.25f) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
+                world.set(j[0], j[1], j[2], j[3]); if (grew) timber.cut(j[0], j[1], j[2], j[0] + 0.5f - rnd.nextInt(-1, 2), j[2] + 0.2f, true, wood); buildTimer = if (j[3] == B.AIR) 0f else chores.pace(0.09f / (1f + npcs.size * 0.25f)) * (if (hero.calling == Calling.HEARTHWRIGHT) 0.5f else 1f)
                 if (B.light[j[3]] > 0) lights.add(pack(j[0], j[1], j[2]))
                 if (j[3] != B.AIR && rnd.nextFloat() < 0.3f) sound(if (rnd.nextFloat() < 0.6f) Sfx.HAMMER else Foley.placed(j[3]), j[0].toFloat(), j[2].toFloat())
             }
-        }
+        } }
         if (buildTimer > 0f) buildTimer -= dt
         swingDoors(dt)
         peopleTimer -= dt
@@ -3773,6 +3786,8 @@ class Game(val homeSeed: Int) {
                 val dir = if (pace > 1f) atan2(player.vz, player.vx) else m.heel; m.heel = dir; val a = dir + 3.1416f + HEEL[rank % HEEL.size]; val r = if (rank == 0) 1.5f else 2.2f + (rank - 1) / 4 * 1.2f
                 m.goalX = player.x + cos(a) * r; m.goalZ = player.z + sin(a) * r; val gd = dist2(m.x, m.z, m.goalX, m.goalZ)
                 m.goalR = 0.5f; m.hasGoal = d > 3.4f + rank * 0.25f || gd > 0.45f && (pace > 2f || mobs.any { o -> o !== m && o.npc?.following == true && dist2(o.x, o.z, m.x, m.z) < 0.7f })
+            } else if (hasHome && chores.step(n, m, dt)) {
+                m.hp = m.maxHp; continue
             } else if (hasHome) {
                 if (tick && rnd.nextFloat() < 0.05f) {
                     val wet = rain.count > 0 && !rain.snow && weatherAmt > 0.6f && !exposedWork(n)
@@ -3868,6 +3883,8 @@ class Game(val homeSeed: Int) {
         private val most = min(3, 1 + buildings.count { it.plan == Plan.STOREHOUSE && it.done })
         fun add(id: Int, n: Int, meta: Int = 0) { if (id == I.SILVER || Gear.isGear(id)) { c.add(id, n, meta); return }; val room = I.def(id).stack * most - c.count(id); if (room > 0) c.add(id, min(n, room), meta) }
     }
+    /** Something carried in, if there's room for it. */
+    fun stock(id: Int, n: Int) { val room = I.def(id).stack * (if (folk.focus == Folk.STORES) 5 else 2) - stockpile.count(id); if (room > 0) stockpile.add(id, min(room, n)) }
     /** One person's day of work, left in the stockpile. */
     fun workOnce(n: Npc) {
             val st = Shelf(stockpile)
@@ -4166,7 +4183,7 @@ class Game(val homeSeed: Int) {
 
     private fun raids(dt: Float) {
         if (worlds.away) return
-        if (!hasHome || difficulty == 0) return
+        if (!hasHome || difficulty == 0 || tutor.calm) return
         val atHome = sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()
         if (raidT < 0f && !raidActive && realms.field == null && realms.coming == null && raidDay != day && day >= 4 && Settlement.level(this) >= 1 && atHome && time in 0.70f..0.74f) {
             raidDay = day

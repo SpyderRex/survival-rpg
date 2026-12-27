@@ -24,6 +24,20 @@ class Folk(private val g: Game) {
     /** Work saved up toward the next building. */
     private var effort: Float get() = g.stat("folk_work") / 10f; set(v) { g.stats["folk_work"] = (v * 10).toInt() }
     private fun workers() = g.npcs.count { !it.following }
+    /** Where there's nothing yet, everything's wanted at once, and nobody minds how late they work. It settles down as the roofs go on. */
+    fun eager(): Float { if (g.towns.stranger) return 1f; var n = 0; for (b in g.buildings) if (b.plan !in decor) n++; return if (n < 4) 13f else if (n < 8) 8f else if (n < 14) 4.5f else if (n < 22) 2.2f else 1f }
+    /** A load brought in is a little less left to do. */
+    fun lend(v: Float) { effort = min(store(), effort + v) }
+    /** What you've asked them to see to first, in this town. */
+    var focus: Int get() = g.stat("focus_${g.homeX},${g.homeZ}"); set(v) { if (v == 0) g.stats.remove("focus_${g.homeX},${g.homeZ}") else g.stats["focus_${g.homeX},${g.homeZ}"] = v }
+    /** At the Hearth: what should everybody be getting on with? */
+    fun plans() {
+        val f = focus; val w = g.buildings.firstOrNull { !it.done }; fun a(t: String, k: Int, say: String) = (if (f == k) "✓ $t" else t) to { q: Game -> q.dialog = null; focus = k; on = true; skip.clear(); hunt = null; q.say(say) }
+        g.dialog = Dialog("What should everybody work on?", "${if (g.npcs.isEmpty()) "There's nobody here but you, so far. When people come, they'll set to work by themselves." else "Your people find their own work: they gather what they need, and build what's missing. They'll be glad to know what you'd like first."}\n\n" +
+            (if (w != null) "Just now they're putting up ${g.towns.article(w.plan.title.lowercase())}." else if (!on) "Just now they're not building, because you asked them not to." else next()?.let { "Next, they're thinking of ${g.towns.article(it.title.lowercase())}." } ?: "Just now there's nothing they need."),
+            listOf(a("Whatever's needed most", 0, "\"We'll use our heads,\" they say."), a("Homes, so more people can come", HOMES, "\"Beds first,\" they say. \"Right you are.\""), a("Food and water", FOOD, "\"Nobody ever built anything hungry,\" they say."), a("Workshops, stores and walls", CRAFTS, "\"Somewhere to keep the hammers,\" they say. \"About time.\""), a("Fill the stockpile, and leave the building to me", STORES, "\"You build it, we'll carry it,\" they say."),
+                "Never mind" to { q: Game -> q.dialog = null }), 0xFFFFB060)
+    }
     /** The bigger a place is, the fewer turn up at its gates: from then on it grows mostly from within. */
     fun thin(pop: Int) = if (pop < 40) 1f else (1f - (pop - 40) / 220f).coerceIn(0f, 1f)
     private fun store() = if (g.npcs.size > 40) 900f else 400f
@@ -31,22 +45,38 @@ class Folk(private val g: Game) {
 
     fun step(dt: Float) {
         if (!g.hasHome || !on || g.deep.active) return
+        // looking for a place to build, a little at a time
+        hunt?.let { h -> if (h.home != key(h.p) || g.buildings.any { !it.done }) hunt = null else { if (h.go(HUNT)) { hunt = null; if (h.found == null) skip[key(h.p)] = g.day else begin(h.p, h.found!!) }; return } }
         timer -= dt; if (timer > 0f) return
-        timer = 5f
+        val fast = eager(); timer = if (fast > 1f) 1.5f else 4f; val gone = min(20f, (g.day + g.time - since).let { if (it < 0f || it > 1f) 0f else it } * g.dayLength * g.dayMul()); since = g.day + g.time
         val w = workers(); if (w < 1) return
-        acc += w * PER_DAY * g.works.pace * g.neighbors.help * 5f / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
-        if (g.buildings.any { !it.done }) return
+        acc += (if (fast > 1f) max(w, 3) else w) * PER_DAY * fast * g.works.pace * g.neighbors.help * gone / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
+        if (g.buildings.any { !it.done } || focus == STORES) return
+        // nobody starts on a roof in the dark, when there's a bed to go to
+        if (g.isNight && g.housing() >= g.pop() && Settlement.level(g) <= 3) return
         val p = next() ?: return
+        // the very first roof goes up as soon as there's somebody to put it up
+        if (g.buildings.isEmpty()) effort = max(effort, price(p))
         if (effort < price(p)) return
-        if (g.dist2(g.player.x, g.player.z, g.homeX.toFloat(), g.homeZ.toFloat()) > max(90f, g.townRadius()).let { it * it }) { grown++; return }
-        val s = site(p) ?: run { skip[key(p)] = g.day; return }
-        effort -= price(p)
+        if (g.dist2(g.player.x, g.player.z, g.homeX.toFloat(), g.homeZ.toFloat()) > max(90f, g.townRadius()).let { it * it }) return
+        hunt = Hunt(p, places(p), key(p))
+    }
+    @Volatile private var hunt: Hunt? = null; private var since = 0f
+    /** You've been out of sight of this town for part of a day. They haven't been waiting for you. */
+    fun catchUp(days: Float) {
+        val w = workers(); if (days <= 0.02f || !g.hasHome || !on || w < 1) return
+        effort = min(store(), effort + w * PER_DAY * eager() * min(1f, days)); if (g.buildings.isEmpty()) effort = max(effort, 42f)
+        for (b in g.buildings.toList()) if (!b.done) { g.buildings.remove(b); raise(b.plan, intArrayOf(b.x, b.y, b.z, b.rot)) }
+        if (focus != STORES) for (k in 0 until min(4, 1 + (days * 8f).toInt())) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s) }
+    }
+    private fun begin(p: Plan, s: IntArray) {
+        effort = max(0f, effort - price(p))
         g.startBuilding(p, s[0], s[1], s[2], s[3])
         val who = g.npcs.filter { !it.following }.random(g.rnd)
         g.say("${who.name.substringBefore(' ')} and the others start on ${if (p.title[0] in "AEIOU") "an" else "a"} ${p.title.lowercase()}.")
         g.tip("folk", "Your people have started building on their own! They choose what the town needs, gather what it takes themselves, and never touch your stores or anything you've built by hand. You can ask them to stop at your Hearth.")
     }
-    private var acc = 0f; private var grown = 0
+    private var acc = 0f
     /** Plans no place could be found for today, town by town. */
     private val skip = HashMap<Long, Int>()
     private fun key(p: Plan) = Game.pack(g.homeX, g.homeY, g.homeZ) * 64 + p.ordinal
@@ -58,8 +88,15 @@ class Folk(private val g: Game) {
         val pop = g.pop(); val lvl = Settlement.level(g); if (lvl < 0) return null
         fun n(p: Plan) = g.buildings.count { it.plan == p }
         fun ok(p: Plan) = p.open(g, lvl) && skip[key(p)] != g.day
+        // two roofs, and then water; four, and something to eat; and then the rest of the beds
+        if (lvl < 2) { val c = n(Plan.CABIN) + n(Plan.HOUSE); if (c >= 2 && n(Plan.WELL) < 1 && ok(Plan.WELL)) return Plan.WELL; if (c >= 4 && n(Plan.FARM) < 1 && ok(Plan.FARM)) return Plan.FARM }
         if (g.housing() - pop < (if (lvl >= 6) 8 else if (lvl >= 3) 3 else 1)) { if (lvl >= 6 && ok(Plan.ARCOLOGY) && n(Plan.SKYTOWER) >= 3 + n(Plan.ARCOLOGY) * 2) return Plan.ARCOLOGY; if (lvl >= 4 && ok(Plan.SKYTOWER) && n(Plan.TALLHOUSE) >= 1) return Plan.SKYTOWER; if (lvl >= 3 && ok(Plan.TALLHOUSE)) return Plan.TALLHOUSE; val h = if (ok(Plan.HOUSE) && lvl >= 1) Plan.HOUSE else Plan.CABIN; if (ok(h)) return h }
         val want = ArrayList<Plan>()
+        when (focus) {
+            HOMES -> if (g.housing() - pop < 6) want += if (lvl >= 4 && n(Plan.SKYTOWER) < 12) Plan.SKYTOWER else if (lvl >= 3) Plan.TALLHOUSE else if (lvl >= 1) Plan.HOUSE else Plan.CABIN
+            FOOD -> { if (n(Plan.WELL) < 1 + pop / 20) want += Plan.WELL; if (n(Plan.FARM) < 2 + pop / 5) want += Plan.FARM; if (n(Plan.PASTURE) < 1 + pop / 15) want += Plan.PASTURE; if (n(Plan.TAVERN) < 1 + pop / 30) want += Plan.TAVERN }
+            CRAFTS -> { for (p in listOf(Plan.WORKSHOP, Plan.STOREHOUSE, Plan.WATCHTOWER, Plan.ARMORY, Plan.MARKET, Plan.SHOP)) if (n(p) < 1) want += p; if (n(Plan.WATCHTOWER) < min(4, 1 + lvl)) want += Plan.WATCHTOWER; if (n(Plan.STOREHOUSE) < 2) want += Plan.STOREHOUSE }
+        }
         // first of all, whatever stands between this town and the next size up
         if (lvl >= 3 && lvl < Settlement.MAX) for (w in Settlement.wants(g, lvl + 1)) if (!w.ok && w.plan != null) want += w.plan
         // a wedding present, if there's somebody to give it to
@@ -113,38 +150,54 @@ class Folk(private val g: Game) {
     }
     /** Things that belong in the middle of town, however far it spreads. */
     private val middle = setOf(Plan.TOWNHALL, Plan.SHRINE, Plan.WAYGATE, Plan.SKYPORT, Plan.CARAVAN, Plan.HOMESTEAD, Plan.SPIRE, Plan.MONUMENT, Plan.WELL, Plan.LAMP, Plan.SKYDOCK, Plan.STARHARBOR, Plan.DEEPGATE)
-    /** x, y, z and turn of a good spot: near the Hearth, or in the part of the city it suits. Level, dry, and nobody's. */
-    fun site(p: Plan): IntArray? {
-        if (p !in middle && p != Plan.PAD) for (q in g.roads.quarterFor(p)) near(p, q.x, q.z, if (p.w > 9) 44 else 34)?.let { return it }
+    /** Where to look for a good spot, and in what order: the part of the city it suits, and then near the Hearth. */
+    private fun places(p: Plan): List<IntArray> {
+        val l = ArrayList<IntArray>(); if (p !in middle && p != Plan.PAD) for (q in g.roads.quarterFor(p)) l += about(p, q.x, q.z, if (p.w > 9) 44 else 34)
         val pad = p == Plan.PAD; val limit = (if (pad) min(g.townRadius() + 30f, 130f) else min(g.townRadius() - 6f, 120f)).toInt()
-        return seek(p, g.homeX, g.homeZ, if (p == Plan.LAMP || p == Plan.SKYLAMP) 6 else if (pad) 18 else 10, limit, if (pad) 3 else 2)
+        l += intArrayOf(g.homeX, g.homeZ, if (p == Plan.LAMP || p == Plan.SKYLAMP) 6 else if (pad) 18 else 10, limit, if (pad) 3 else 2); return l
     }
+    private fun about(p: Plan, ox: Int, oz: Int, limit: Int) = intArrayOf(ox, oz, if (p == Plan.PLAZA) 0 else if (p.w == 1) 5 else 6 + p.w / 2, limit, if (p == Plan.PLAZA || p.w > 9) 3 else 2)
+    /** x, y, z and turn of a good spot: level, dry, and nobody's. */
+    fun site(p: Plan): IntArray? = Hunt(p, places(p), 0L).let { it.go(Long.MAX_VALUE); it.found }
     /** The nearest good spot to a place. */
-    fun near(p: Plan, ox: Int, oz: Int, limit: Int): IntArray? = seek(p, ox, oz, if (p == Plan.PLAZA) 0 else if (p.w == 1) 5 else 6 + p.w / 2, limit, if (p == Plan.PLAZA || p.w > 9) 3 else 2)
-    private fun seek(p: Plan, ox: Int, oz: Int, from: Int, limit: Int, slope: Int): IntArray? {
-        val gen = g.world.gen; val start = g.rnd.nextInt(24); val all = g.towns.buildings().filter { abs(it.cx - ox) < limit + 40 && abs(it.cz - oz) < limit + 40 }
-        val marks = g.marks.keys.map { Game.unpack(it) }.filter { (x, _, z) -> abs(x - ox) < limit + 40 && abs(z - oz) < limit + 40 }
-        for (r in from..limit step 3) for (k in 0 until 24) {
-            val a = (start + k * 7) % 24 * 0.2618f; val cx = ox + (cos(a) * r).toInt(); val cz = oz + (sin(a) * r).toInt()
+    fun near(p: Plan, ox: Int, oz: Int, limit: Int): IntArray? = Hunt(p, listOf(about(p, ox, oz, limit)), 0L).let { it.go(Long.MAX_VALUE); it.found }
+
+    /** Somebody walking about with a ball of string, looking for somewhere to put something. They can stop, and go on where they left off. */
+    private inner class Hunt(val p: Plan, val where: List<IntArray>, val home: Long) {
+        var found: IntArray? = null; private var i = 0; private var r = 0; private var k = 0; private val start = g.rnd.nextInt(24); private var fresh = true
+        private var all: List<Building> = emptyList(); private var marks: List<Triple<Int, Int, Int>> = emptyList(); private var tall = ShortArray(0); private var half = 0
+        /** True when it's over, one way or the other. */
+        fun go(nanos: Long): Boolean {
+            val t0 = System.nanoTime(); var n = 0
+            while (i < where.size) {
+                val (ox, oz, from, limit, slope) = where[i]
+                if (fresh) { fresh = false; r = from; k = 0; half = limit + 22; val m = (half * 2 + 1).let { it * it }; if (tall.size != m) tall = ShortArray(m); tall.fill(Short.MIN_VALUE)
+                    all = g.towns.buildings().filter { abs(it.cx - ox) < limit + 40 && abs(it.cz - oz) < limit + 40 }; marks = g.marks.keys.map { Game.unpack(it) }.filter { (x, _, z) -> abs(x - ox) < limit + 40 && abs(z - oz) < limit + 40 } }
+                while (r <= limit) { while (k < 24) { val s = check(ox, oz, slope); k++; if (s != null) { found = s; return true }; if (++n and 3 == 0 && System.nanoTime() - t0 > nanos) return false }; k = 0; r += 3 }
+                i++; fresh = true
+            }
+            return true
+        }
+        /** The lie of the land here, remembered: how high, or that it's wet, or somebody's. */
+        private fun land(x: Int, z: Int, ox: Int, oz: Int): Int {
+            val a = x - ox + half; val b = z - oz + half; val w = half * 2 + 1; val o = if (a in 0 until w && b in 0 until w) b * w + a else -1; if (o >= 0 && tall[o] != Short.MIN_VALUE) return tall[o].toInt()
+            val h = groundAt(x, z); val v = if (h < 5 || g.world.gen.waterLevel(x, z) > 0 || g.world.ready(x, z) && g.world.get(x, h, z) == B.WATER || g.roads.on(x, z) || touched(x, z, h + 1)) -999 else h; if (o >= 0) tall[o] = v.toShort(); return v
+        }
+        private fun check(ox: Int, oz: Int, slope: Int): IntArray? {
+            val gen = g.world.gen; val a = (start + k * 7) % 24 * 0.2618f; val cx = ox + (cos(a) * r).toInt(); val cz = oz + (sin(a) * r).toInt()
             // the front looks toward the middle
             val back = atan2((cz - oz).toFloat(), (cx - ox).toFloat()); val rot = if (abs(cos(back)) > abs(sin(back))) (if (cos(back) > 0) 1 else 3) else (if (sin(back) > 0) 2 else 0)
             val fw = p.footW(rot); val fd = p.footD(rot); val x0 = cx - fw / 2; val z0 = cz - fd / 2
-            if (all.any { b -> x0 < b.x + b.plan.footW(b.rot) + 1 && x0 + fw + 1 > b.x && z0 < b.z + b.plan.footD(b.rot) + 1 && z0 + fd + 1 > b.z }) continue
-            if (p.w == 1 && all.any { it.plan.w == 1 && g.dist2(it.cx, it.cz, cx.toFloat(), cz.toFloat()) < 90f }) continue
-            val h0 = groundAt(cx, cz); if (h0 + p.h > Chunk.H - 3) continue
-            var ok = true; var z = z0 - 1
-            while (ok && z <= z0 + fd) { var x = x0 - 1; while (ok && x <= x0 + fw) {
-                val h = groundAt(x, z)
-                if (h < 5 || abs(h - h0) > slope || gen.waterLevel(x, z) > 0 || g.world.ready(x, z) && g.world.get(x, h, z) == B.WATER || g.roads.on(x, z) || touched(x, z, h + 1)) ok = false
-                x++ }; z++ }
-            if (!ok) continue
-            if (marks.any { (mx, _, mz) -> mx in x0 - 2..x0 + fw + 1 && mz in z0 - 2..z0 + fd + 1 }) continue
-            if (Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) continue
-            if (g.voyage.parkedHere && abs(g.voyage.x - cx) < 9 && abs(g.voyage.z - cz) < 9) continue
-            if (g.worlds.planet?.sites?.any { val rr = min(it.r, if (it.type == com.spyderrex.sigilwild.engine.Planet.START) 9 else 99) + 8; (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < rr * rr } == true) continue
+            if (all.any { b -> x0 < b.x + b.plan.footW(b.rot) + 1 && x0 + fw + 1 > b.x && z0 < b.z + b.plan.footD(b.rot) + 1 && z0 + fd + 1 > b.z }) return null
+            if (p.w == 1 && all.any { it.plan.w == 1 && g.dist2(it.cx, it.cz, cx.toFloat(), cz.toFloat()) < 90f }) return null
+            val h0 = land(cx, cz, ox, oz); if (h0 < 0 || h0 + p.h > Chunk.H - 3) return null
+            for (z in z0 - 1..z0 + fd) for (x in x0 - 1..x0 + fw) { val h = land(x, z, ox, oz); if (h < 0 || abs(h - h0) > slope) return null }
+            if (marks.any { (mx, _, mz) -> mx in x0 - 2..x0 + fw + 1 && mz in z0 - 2..z0 + fd + 1 }) return null
+            if (Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) return null
+            if (g.voyage.parkedHere && abs(g.voyage.x - cx) < 9 && abs(g.voyage.z - cz) < 9) return null
+            if (g.worlds.planet?.sites?.any { val rr = min(it.r, if (it.type == com.spyderrex.sigilwild.engine.Planet.START) 9 else 99) + 8; (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < rr * rr } == true) return null
             return intArrayOf(x0, h0 + 1, z0, rot)
         }
-        return null
     }
 
     /** Puts a finished building straight into the world, for work done while nobody was looking. */
@@ -158,7 +211,7 @@ class Folk(private val g: Game) {
     /** One block, whether or not that stretch of land is awake. */
     fun lay(x: Int, y: Int, z: Int, id: Int) {
         if (y !in 1 until Chunk.H) return
-        if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.set(x, y, z, id) } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { ConcurrentHashMap() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
+        if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.quietly { g.world.set(x, y, z, id) } } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { ConcurrentHashMap() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
         val k = Game.pack(x, y, z); if (B.light[id] > 0) g.lights.add(k) else g.lights.remove(k)
         val p = g.player; if (B.solid[id] && y < p.y + 1.9f && y + 1f > p.y && kotlin.math.abs(x + 0.5f - p.x) < 1f && kotlin.math.abs(z + 0.5f - p.z) < 1f) g.inWay = true
     }
@@ -193,7 +246,7 @@ class Folk(private val g: Game) {
                 val free = g.housing() - g.pop(); val lvl = Settlement.level(g)
                 repeat(min(free, if (lvl >= 5) 2 else 1)) { if (due > 0 || g.rnd.nextFloat() < (if (lvl >= 1) 0.55f else 0.25f) * thin(g.pop()) && g.npcs.isNotEmpty()) { if (due > 0) due--; val n = newcomer(); g.npcs.add(n); came += n; g.bump("recruit") } }
             }
-            if (on && built.size < 14) { effort = min(store(), effort + workers() * PER_DAY * g.neighbors.help); var guard = 0
+            if (on && built.size < 14 && focus != STORES) { effort = min(store(), effort + workers() * PER_DAY * eager() * g.neighbors.help); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
             if (!asleep) g.roads.grow()
         }
@@ -208,5 +261,9 @@ class Folk(private val g: Game) {
         for (n in g.worlds.notes.values) { if (n.id == g.worlds.id || n.level < 0 || n.pop < 1 || g.rnd.nextFloat() > 0.3f) continue
             g.say("Word from ${n.colony} on ${n.name}: " + when (g.rnd.nextInt(5)) { 0 -> { n.newcomers++; "someone new has asked to stay." }; 1 -> "a good harvest, and too much soup."; 2 -> "they've started building again."; 3 -> "strange lights over the hill, and nobody minds."; else -> "all's well. They ask when you're coming back." }) }
     }
-    companion object { const val PER_DAY = 9f }
+    companion object {
+        const val PER_DAY = 9f; const val HOMES = 1; const val FOOD = 2; const val CRAFTS = 3; const val STORES = 4
+        /** How long, at a time, they may look for somewhere to build: a small part of one picture. */
+        private const val HUNT = 900_000L
+    }
 }
