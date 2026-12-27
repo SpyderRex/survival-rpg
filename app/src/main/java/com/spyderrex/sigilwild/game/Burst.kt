@@ -47,7 +47,7 @@ class Burst(private val g: Game) {
         if (was < 100f && gauge >= 100f) { g.sound(Sfx.CHIME, pitch = 1.4f); g.pop(g.player.x, g.player.y + 2.3f, g.player.z, "Threadburst ready!", 0xFFFFE070.toInt()); g.tip("burst", "Your Threadburst gauge is full! Tap the glowing Burst button for a mighty finisher. In Spells you can choose to call an Aspect instead, once you've earned one.") }
     }
 
-    private fun foes(r: Float) = g.mobs.filter { !it.dead && !it.tame && !it.type.person && (it.type.hostile || it.aggro) && it.distTo(g.player) < r }
+    private fun foes(r: Float) = g.mobs.filter { !it.dead && !it.hid && !it.tame && !it.type.person && (it.type.hostile || it.aggro) && it.distTo(g.player) < r }
     private fun wound(m: Mob, d: Float, col: Long) {
         val dmg = max(1, (if (m.type.boss) min(d, m.maxHp * 0.22f) else d).toInt())
         m.hp -= dmg; m.hurt = 0.35f; m.aggro = true

@@ -130,19 +130,19 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     HEXER("Loom Hexer", 58, 9, 3.0f, true, 0.3f, 1.9f, animal = false),
     SHADE("Shade", 46, 10, 4.9f, true, 0.3f, 1.9f, animal = false),
     DRAKE("Cinder Drake", 120, 11, 5f, true, 0.7f, 1.0f, animal = false),
-    SOLDIER("Soldier", 80, 9, 3.7f, true, 0.3f, 1.8f, animal = false),
-    COLOSSUS("Walking Hill", 9000, 34, 2.3f, true, 1.7f, 7.4f, animal = false, boss = true),
-    ASHWYRM("Ashwyrm", 4800, 28, 6f, true, 1.5f, 2.2f, animal = false, boss = true),
-    THUNDERHORN("Thunderhorn", 4200, 26, 3.4f, true, 1.5f, 3.6f, animal = false, boss = true),
-    BROODMOTHER("Broodmother", 5400, 26, 3.6f, true, 1.7f, 2.9f, animal = false, boss = true),
+    SOLDIER("Soldier", 80, 7, 3.7f, true, 0.3f, 1.8f, animal = false),
+    COLOSSUS("Walking Hill", 7600, 18, 2.3f, true, 1.7f, 7.4f, animal = false, boss = true),
+    ASHWYRM("Ashwyrm", 4600, 16, 6f, true, 1.5f, 2.2f, animal = false, boss = true),
+    THUNDERHORN("Thunderhorn", 4200, 15, 3.4f, true, 1.5f, 3.6f, animal = false, boss = true),
+    BROODMOTHER("Broodmother", 5000, 15, 3.6f, true, 1.7f, 2.9f, animal = false, boss = true),
     // what the Shear builds
-    DRONE("Shear Drone", 34, 7, 7f, true, 0.35f, 0.6f, animal = false),
-    TROOPER("Shear Trooper", 70, 10, 3.8f, true, 0.3f, 1.8f, animal = false),
-    WALKER("Shear Walker", 4200, 28, 2.8f, true, 1.3f, 4.6f, animal = false, boss = true),
+    DRONE("Shear Drone", 34, 6, 7f, true, 0.35f, 0.6f, animal = false),
+    TROOPER("Shear Trooper", 70, 8, 3.8f, true, 0.3f, 1.8f, animal = false),
+    WALKER("Shear Walker", 4200, 17, 2.8f, true, 1.3f, 4.6f, animal = false, boss = true),
     // everything in the deep water, and there's a great deal of it: what each one is comes from its Fin
     SEALIFE("Something in the sea", 20, 0, 3f, false, 0.4f, 0.4f, swimmer = true),
     SEAHUNTER("Something with teeth", 90, 12, 5f, true, 0.6f, 0.8f, swimmer = true),
-    DEEPKING("Something enormous", 3000, 28, 4f, true, 2f, 3f, animal = false, boss = true, swimmer = true),
+    DEEPKING("Something enormous", 3000, 18, 4f, true, 2f, 3f, animal = false, boss = true, swimmer = true),
     MERROW("Merrow", 400, 0, 2f, false, 0.4f, 1.8f, animal = false, person = true, swimmer = true),
     // every kind of place grows its own kind of trouble (see Nightfolk)
     SKITTERLING("Skitterling", 12, 5, 5.3f, true, 0.3f, 0.45f, animal = false),
@@ -396,7 +396,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         return 0
     }
 
-    val damage get() = ((type.damage * (1f + level * (if (type.boss || ranks) 0.05f else 0.09f)) + level * (if (type.boss) 1.5f else 2f)) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
+    val damage get() = ((type.damage * (1f + level * (if (type.boss || ranks) 0.05f else 0.09f)) + level * (if (ranks) 0.8f else if (type.boss) 1.2f else 2f)) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
 
     /** One AI + physics step. Returns damage dealt to the player this step. */
     fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float, wardR: Float = 6f): Int {

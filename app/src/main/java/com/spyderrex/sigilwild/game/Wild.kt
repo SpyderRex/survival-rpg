@@ -213,7 +213,7 @@ class Wild(private val g: Game) {
 
     private fun fight(m: Mob) {
         val p = g.player
-        val foe = g.mobs.filter { !it.dead && it.type.hostile && g.dist2(it.x, it.z, m.x, m.z) < 144f && g.dist2(it.x, it.z, p.x, p.z) < 324f }.minByOrNull { g.dist2(it.x, it.z, m.x, m.z) } ?: return
+        val foe = g.mobs.filter { !it.dead && !it.hid && it.type.hostile && g.dist2(it.x, it.z, m.x, m.z) < 144f && g.dist2(it.x, it.z, p.x, p.z) < 324f }.minByOrNull { g.dist2(it.x, it.z, m.x, m.z) } ?: return
         m.hasGoal = true; m.goalX = foe.x; m.goalZ = foe.z
         if (g.dist2(foe.x, foe.z, m.x, m.z) < 2.4f * 2.4f && m.petCd <= 0f) {
             m.petCd = 0.9f; m.attackAnim = 1f
