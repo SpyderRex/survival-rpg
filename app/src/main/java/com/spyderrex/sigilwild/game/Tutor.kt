@@ -218,7 +218,7 @@ class Tutor(private val g: Game) {
         if (g.isNight || g.underground) g.glows.add(Glow(x, y, z, 0.12f, 1f, 0.78f, 0.36f, 6f))
     }
     /** Which way to turn to see what it's talking about: how far round, in radians, or null when you're already facing it. */
-    fun off(): Float? { val a = card?.takeIf { it.praise == null }?.view?.at ?: return null; val p = g.player; if (g.dist2(a[0], a[2], p.x, p.z) < 4f) return null; var d = atan2(a[2] - p.z, a[0] - p.x) - g.camYaw; while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat(); return if (abs(d) > 0.62f) d else null }
+    fun off(): Float? { val a = card?.takeIf { it.praise == null }?.view?.at ?: return null; val p = g.player; if (g.dist2(a[0], a[2], p.x, p.z) < 4f) return null; var d = atan2(a[2] - p.z, a[0] - p.x) - g.camYaw; while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat(); return if (abs(d) > 0.86f) d else null }
     fun away(): Int = card?.view?.at?.let { sqrt(g.dist2(it[0], it[2], g.player.x, g.player.z)).toInt() } ?: 0
 
     // ------------------------------------------------------------------ kept

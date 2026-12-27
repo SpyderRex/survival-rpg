@@ -74,7 +74,7 @@ class Folk(private val g: Game) {
         g.startBuilding(p, s[0], s[1], s[2], s[3])
         val who = g.npcs.filter { !it.following }.random(g.rnd)
         g.say("${who.name.substringBefore(' ')} and the others start on ${if (p.title[0] in "AEIOU") "an" else "a"} ${p.title.lowercase()}.")
-        g.tip("folk", "Your people have started building on their own! They choose what the town needs, gather what it takes themselves, and never touch your stores or anything you've built by hand. You can ask them to stop at your Hearth.")
+        g.tip("folk", "Your people have started building on their own! They choose what the town needs, gather what it takes, and never touch anything you've built by hand. To tell them what you'd like first, tap your Hearth and choose What should everybody work on?")
     }
     private var acc = 0f
     /** Plans no place could be found for today, town by town. */
