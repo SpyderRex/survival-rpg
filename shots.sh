@@ -11,11 +11,10 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
-sc ng_set 6; sc ng_bare_1 1; sc ng_look_18_60_-10 6; shot 01day; sc ng_look_4_20_6 4; shot 02morning; sc ng_look_12_250_35 4; shot 03clouds; sc ng_look_62_60_-12 4; shot 04night; sc ng_q_2 1; sc ng_look_18_60_-10 9; sc ng_fps_daysharp 1; sc ng_q_0 1
-sc ng_sea_16 16; shot 06sea; sc ng_q_2 9; sc ng_fps_seasharp 1; sc ng_q_0 1; sc ng_set 4
-sc ng_zoo_59-60-61-62-63 3; shot 08zooa; sc ng_zoo_64-65-66-67-68 3; shot 09zoob; sc ng_zoo_69-70-71-72-74 3; shot 10zooc; sc ng_zoo_73-75-76-77-78 3; shot 11zood; sc ng_zoo_79-80-1 3; shot 12zooe; sc ng_unpause 1
-sc ng_haz 1; shot 13haz; shot 13hazb; sc ng_haz_night 1; shot 14haznight; sc ng_bare_0 1; sc ng_fight_73 4; shot 15chandler; sc ng_fight_75 3; shot 16toller; shot 16tollerb; sc ng_fight_76 2; shot 17loom; shot 17loomb; sc ng_fight_72_night 4; shot 18gazer
-sc ng_bare_1 1; sc ng_red 4; sc ng_look_60_60_-10 4; shot 19red; sc ng_bare_0 1; sc ng_menu 3; shot 20menu; sc ng_trial_2 16; shot 21hold; mem fight; sc ng_die 1; shot 22fall; sleep 10; shot 23woke; sc ng_bundle 6; shot 24bundle; mem end
+sc ng_set 6; sc ng_bare_1 1; sc ng_look_62_60_-12 5; shot 01night; sc ng_look_44_190_4 4; shot 02evening; sc ng_haz 1.2; shot 03haz; sc ng_fight_82 5; shot 04gallow; sc ng_fight_83 5; shot 05winter; sc ng_fight_81 7; shot 06sandmaw; sc ng_fight_80_night 4; shot 07hunts; sc ng_fight_66_night 4; shot 08troll
+sc ng_deep_20 12; shot 09deep; sc ng_hall 5; shot 10hall; sc ng_deep_25 10; sc ng_hall 5; shot 11self; sc ng_deep_12 9; shot 12deep; sc ng_up 8; mem fight
+sc sea_set 14; sc sea_sub_bell 9; sc sea_stop 2; shot 13sub; sc sea_sub_deep 9; sc sea_stop 2; shot 14subdeep; sc sea_ship_2 8; shot 15ship
+sc sea_go_FUNGAL 18; shot 16fungal; sc sea_go_EMBER 18; shot 17ember; sc sh_set 16; sc sh_space 9; shot 18space; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt

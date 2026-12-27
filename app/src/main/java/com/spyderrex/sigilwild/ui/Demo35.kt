@@ -33,6 +33,9 @@ fun demo35(vm: GameVM, g0: Game, n: String): Boolean {
         "trial" -> { shut(); g0.post { g -> clean(g); g.trials.begin(q[1].toInt(), 12f); Log.i("SigilTest", "trial ${g.trials.kind} ${g.trials.x} ${g.trials.z}"); if (g.trials.open) { g.player.x = g.trials.x - 11f; g.player.z = g.trials.z + 0.5f; g.player.y = g.world.gen.height(g.trials.x - 11, g.trials.z) + 2f; g.started = false; g.camYaw = 0f; g.camPitch = -0.25f } } }
         "wave" -> { g0.post { g -> g.graceT = 9999f; g.player.x = g.trials.x - 1.5f; g.player.z = g.trials.z + 0.5f; g.trials.act()?.go?.invoke() } }
         "red" -> { shut(); g0.post { g -> clean(g); g.mobs.clear(); g.stats["red_next"] = g.day; g.time = 0.52f } }
+        "deep" -> { shut(); g0.post { g -> clean(g); g.stats["deep_rx"] = g.player.x.toInt(); g.stats["deep_ry"] = g.player.y.toInt(); g.stats["deep_rz"] = g.player.z.toInt(); val e = com.spyderrex.sigilwild.game.Deep::class.java.getDeclaredMethod("enter", Int::class.java); e.isAccessible = true; e.invoke(g.deep, q[1].toInt()) } }
+        "hall" -> g0.post { g -> val f = g.deep.floor; if (f != null) { g.player.x = f.cx(f.endI) - 3.5f; g.player.z = f.cz(f.endJ) + 0.5f; g.player.y = com.spyderrex.sigilwild.engine.DeepFloor.FY + 0.1f; g.camYaw = 0f; g.camPitch = -0.2f; g.graceT = 9999f } }
+        "up" -> { shut(); g0.post { g -> g.dialog = null; g.deep.leave() } }
         "bare" -> vm.bare = q[1] == "1"
         "q" -> vm.changeQuality(q[1].toInt())
         "menu" -> { shut(); g0.post { it.dialog = null }; vm.openMenu(Menu.SETTINGS) }
