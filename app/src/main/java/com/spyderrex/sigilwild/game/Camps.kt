@@ -29,6 +29,8 @@ class Camp(val id: Int, val x: Int, val z: Int, val kind: Int, val day: Int) {
     /** What they can't leave without, if anything: see [Camps]. */
     var trouble = 0; var item = 0; var n = 0
     var asked = false; var sat = -1; var foes = false
+    /** The town they've packed up and set out for (0: they're staying put), where they've got to, and how long till they're off. */
+    @Volatile var to = 0L; @Volatile var wx = x + 0.5f; @Volatile var wz = z + 0.5f; var wait = 0f
     val cx get() = x + 0.5f; val cz get() = z + 0.5f
     val title get() = Camps.kinds[kind].title
 }
@@ -42,6 +44,8 @@ class Camps(private val g: Game) {
     companion object {
         const val NONE = 0; const val HUNGRY = 1; const val HURT = 2; const val COLD = 3; const val BESET = 4
         const val CELL = 140
+        /** How far off a new fire is seen from: anybody camped nearer than this comes to it. A bigger town is seen from farther. */
+        const val REACH = 220f
         val kinds = listOf(
             Kind("A small fire", 2, 3, emptyList(), listOf("\"There's room. There's not much else, but there's room.\"", "\"We thought you were a bear. We'd just agreed on what to do about it. The plan was mostly shouting.\"", "\"Sit, if you like. It's only smoke and turnips, but the company's improved.\""), "\"A town,\" says one of them, trying the word out. \"With doors?\"\n\nThey've packed before you've finished answering. There wasn't much to pack."),
             Kind("A family on the road", 2, 2, listOf(Trade.FORAGER, Trade.COOK, Trade.FORAGER, Trade.MASON), listOf("\"Mind the little one, she bites. She doesn't mean anything by it. She's just thorough.\"", "\"We've been walking since the spring. We tell the children it's a very long picnic.\"", "\"Is it far, wherever you're from? Is there a bed in it?\""), "They look at each other the way people do when they've already had the conversation, many times, at night.\n\n\"Yes,\" they say, both at once. And then, to the children: \"Shoes.\""),
@@ -60,7 +64,7 @@ class Camps(private val g: Game) {
     private var next = 1
     private val r get() = g.rnd
     /** Fires you know about, nearest first. */
-    fun known() = all.filter { it.state in 1..2 }.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }
+    fun known() = all.filter { it.state in 1..2 && it.to == 0L }.sortedBy { g.dist2(it.cx, it.cz, g.player.x, g.player.z) }
     fun of(n: Npc?): Camp? = if (n == null) null else all.firstOrNull { it.state < 3 && n in it.people }
     private fun ok(s: String = "Farewell") = s to { q: Game -> q.dialog = null }
     fun many(c: Camp): String { val k = c.people.sumOf { it.little?.size ?: 0 }; return "${c.people.size} people" + (if (k == 1) " and a child" else if (k > 1) " and $k children" else "") }
@@ -110,6 +114,70 @@ class Camps(private val g: Game) {
         all += c; return c
     }
 
+    // ------------------------------------------------------------------ coming by themselves
+    /** Whoever's on the road to one of your towns. */
+    fun coming() = all.filter { it.state < 3 && it.to != 0L }
+    private class Spot(val key: Long, val x: Float, val z: Float, val name: String, val town: Town?)
+    private fun mine(): List<Spot> = (if (g.hasHome) listOf(Spot(Game.pack(g.homeX, g.homeY, g.homeZ), g.homeX + 0.5f, g.homeZ + 0.5f, g.townName(), null)) else emptyList()) + g.towns.others.map { Spot(it.key, it.cx, it.cz, it.name, it) }
+    /** Where this lot are bound, if it's still there; and if it isn't, whichever town is nearest. */
+    private fun bound(c: Camp): Spot? { val l = mine(); return l.firstOrNull { it.key == c.to } ?: l.minByOrNull { g.dist2(it.x, it.z, c.wx, c.wz) }?.also { c.to = it.key } }
+    fun boundFor(c: Camp) = bound(c)?.name ?: "town"
+    /** The camps that would see a fire lit here. Country nobody's looked over yet is looked over now. */
+    fun about(x: Float, z: Float, reach: Float = REACH): List<Camp> {
+        if (g.worlds.away) return emptyList(); val era = g.day / 9
+        for (cz in cell(z - reach)..cell(z + reach)) for (cx in cell(x - reach)..cell(x + reach)) { val k = Chunk.key(cx, cz); if (rolled.containsKey(k)) continue; rolled[k] = era; if (r.nextFloat() < 0.66f) roll(cx, cz, false) }
+        return all.filter { it.state < 3 && it.to == 0L && g.dist2(it.cx, it.cz, x, z) < reach * reach }.sortedBy { g.dist2(it.cx, it.cz, x, z) }
+    }
+    /** You've lit a Hearth. Everybody near enough to see the smoke packs up and comes. How many people that is. */
+    fun lit(x: Int, z: Int, key: Long): Int {
+        val l = about(x + 0.5f, z + 0.5f); var n = 0
+        // the very first fire you light, the nearest of them come; the rest follow, a camp at a time, as word gets round
+        val first = g.stat("towns_founded") == 0 && g.stat("town_level") == 0; var k = 0
+        for (c in l) { if (c.trouble == BESET) { c.state = max(c.state, 1); continue }; if (first && k >= 1) break; off(c, key, 6f + max(0, k - 2) * 45f + r.nextFloat() * 10f); k++; n += c.people.size }
+        val stuck = l.filter { it.trouble == BESET }
+        if (n > 0) { g.sound(Sfx.CHIME); g.say("Smoke goes up from your new Hearth, and out in the wild, somebody's seen it. $n ${if (n == 1) "person is" else "people are"} packing up to come here."); g.kin.tell("$n ${if (n == 1) "person" else "people"} camped nearby saw the smoke of a new Hearth, and set out for it."); g.tip("lit", "Anyone camped within ${REACH.toInt()} paces of a new Hearth sees its smoke, and walks to it by themselves. You can see them coming on your map. Light your Hearths near camps, and the town fills itself. Bigger towns are seen from farther away.") }
+        if (stuck.isNotEmpty()) g.say("One camp has seen your fire and can't come: something is hunting them. It's on your map.")
+        return n
+    }
+    private fun off(c: Camp, key: Long, after: Float) { c.to = key; c.wait = after; c.wx = c.cx; c.wz = c.cz; c.state = max(c.state, 1) }
+    /** On the road, whether or not there's anybody to see them. */
+    private fun road(c: Camp, dt: Float) {
+        val s = bound(c) ?: run { c.to = 0L; return }; if (c.wait > 0f) { c.wait -= dt; return }
+        val p = g.player; val dx = s.x - c.wx; val dz = s.z - c.wz; val d = sqrt(dx * dx + dz * dz); val near = !g.underground && g.sea.layer == 0 && g.dist2(c.wx, c.wz, p.x, p.z) < 56f * 56f
+        if (d < 11f) { here(c, s); return }
+        val bx = floor(c.wx).toInt(); val bz = floor(c.wz).toInt()
+        if (!near || !g.world.ready(bx, bz)) { val k = min(d, 3.4f * dt); c.wx += dx / d * k; c.wz += dz / d * k; return }
+        // you can see them: so they really are walking
+        var sx = 0f; var sz = 0f; var n = 0; val all = c.people.toList() + c.people.flatMap { q -> (q.little ?: emptyList<Little>()).map { it.npc } }
+        for ((i, q) in all.withIndex()) {
+            val m = g.mobs.firstOrNull { it.npc === q && !it.dead } ?: run { val a = i * 2.4f; val x = c.wx + cos(a) * 1.7f; val z = c.wz + sin(a) * 1.7f; Mob(MobType.SURVIVOR, x, g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z).also { it.npc = q; if (!Sense.ground(g.world, x, z)) { val w = Sense.dry(g.world, it, x, it.y, z); it.x = w[0]; it.y = w[1]; it.z = w[2] }; if (i >= c.people.size) it.build = 0.62f; g.mobs.add(it) } }
+            m.hp = m.maxHp; m.homeX = s.x; m.homeZ = s.z; val ex = s.x - m.x; val ez = s.z - m.z; val e = sqrt(ex * ex + ez * ez).coerceAtLeast(0.1f); if (m.attend > 0f) { sx += m.x; sz += m.z; n++; continue }
+            // whoever's fallen behind, or can't find a way over, turns up a little farther along when you're not looking too closely
+            if (m.noWay > 3.5f || g.dist2(m.x, m.z, c.wx, c.wz) > 22f * 22f) { val a = atan2(ez, ex) + (r.nextFloat() - 0.5f); val x = m.x + cos(a) * 8f; val z = m.z + sin(a) * 8f; if (g.world.ready(floor(x).toInt(), floor(z).toInt())) { val w = Sense.dry(g.world, m, x, g.world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z); m.x = w[0]; m.y = w[1]; m.z = w[2] }; m.noWay = 0f; m.settle() }
+            val far = min(e, 20f); val side = (i % 3 - 1) * 1.3f; m.goalX = m.x + ex / e * far - ez / e * side; m.goalZ = m.z + ez / e * far + ex / e * side; m.goalR = 1.5f; m.hasGoal = true; m.rest = 0; sx += m.x; sz += m.z; n++
+        }
+        if (n > 0) { c.wx = sx / n; c.wz = sz / n }
+        if (r.nextFloat() < 0.03f) all.randomOrNull(r)?.let { q -> g.mobs.firstOrNull { it.npc === q && !it.dead }?.let { g.townlife.say(it, listOf("There! Do you see it?", "Is it far?", "My feet hurt.", "I can smell bread. Can you smell bread?", "Keep up!", "Do you think they'll have us?", "A real fire.", "Is that a roof?").random(r)) } }
+    }
+    /** They've walked in out of the wild. */
+    private fun here(c: Camp, s: Spot) {
+        val who = c.people.toList(); if (who.isEmpty()) { c.state = 3; return }
+        for (n in who) { n.recruited = true; n.wantN = 0; n.lastWorkDay = g.day; n.home = 0L; g.bump("recruit"); val t = s.town; n.hutBuilt = t != null || g.pop() > 12; if (t == null) g.npcs.add(n) else { t.npcs.add(n); t.pop++; t.came += n.name; g.mobs.removeAll { it.npc === n } }; for (k in n.little ?: emptyList<Little>()) if (t != null) g.mobs.removeAll { it.npc === k.npc } }
+        c.people.clear(); c.state = 3; c.to = 0L; c.trouble = NONE; g.bump("camps_home"); g.bump("camps_came"); g.gainXp(6 * who.size); g.saveRequested = true
+        val names = if (who.size > 1) "${who.dropLast(1).joinToString(", ") { it.first }} and ${who.last().first}" else who[0].first; g.kin.tell("$names saw the smoke, and walked to ${s.name} to live there.")
+        if (s.town != null || g.dist2(s.x, s.z, g.player.x, g.player.z) > 70f * 70f) { g.say("$names ${if (who.size > 1) "have" else "has"} walked in to ${s.name}, and ${if (who.size > 1) "are" else "is"} staying."); return }
+        g.sound(Sfx.QUEST); g.score.later(0.6f, Sfx.CHEER, 1f, 0.6f); g.say("$names ${if (who.size > 1) "have" else "has"} come out of the wild to live in ${s.name}: ${who.joinToString(", ") { it.trade.title.lowercase() }}.")
+        g.mobs.firstOrNull { it.npc === who[0] }?.let { m -> m.attend = 4f; g.townlife.say(m, listOf("We saw your smoke.", "Is this it? It's lovely.", "Is there room?", "We've walked all day.").random(r)) }
+        if (g.stat("camps_came") == 1 && g.dialog == null) g.dialog = Dialog("At the edge of the firelight", "They stop a little way off, the way people do when they aren't sure. ${many2(who)}, with everything they own on their backs.\n\n\"We saw the smoke,\" says ${who[0].first}. \"We thought, that's not a campfire. That's somebody staying.\"\n\nNobody says anything for a moment. Then somebody puts a pack down, and that's that.\n\n(${who.joinToString(", ") { "${it.first}, ${g.towns.article(it.trade.title.lowercase())}" }}: going to live in ${s.name}. Anyone camped near a new Hearth will come to it by themselves.)", listOf("You're home" to { q: Game -> q.dialog = null }), 0xFF7AD86A)
+    }
+    private fun many2(l: List<Npc>) = if (l.size == 1) "One of them" else listOf("", "", "Two of them", "Three of them", "Four of them", "Five of them").getOrElse(l.size) { "${l.size} of them" }
+    /** Each morning, somebody camped within sight of one of your towns makes up their mind. */
+    private fun drift() {
+        for (s in mine()) { val t = s.town; val lv = t?.level ?: max(0, Settlement.level(g)); val pop = t?.pop ?: g.pop(); val beds = t?.beds ?: g.housing(); if (pop >= beds + 4 && pop > 12) continue
+            val reach = min(460f, REACH + 34f * lv); val c = all.filter { it.state < 3 && it.to == 0L && it.trouble != BESET && g.dist2(it.cx, it.cz, s.x, s.z) < reach * reach }.minByOrNull { g.dist2(it.cx, it.cz, s.x, s.z) } ?: continue
+            if (r.nextFloat() > (if (pop < 6) 0.8f else 0.45f)) continue; off(c, s.key, 10f + r.nextFloat() * 50f); g.say("Somebody camped to the ${g.dirName(c.cx - s.x, c.cz - s.z)} of ${s.name} has seen its lights: ${many(c)}, on their way in.") }
+    }
+
     // ------------------------------------------------------------------ hearing of them
     /** The nearest fire you haven't heard of. If there's truly nobody about, somebody arrives. */
     private fun nearest(reach: Float): Camp? {
@@ -128,7 +196,8 @@ class Camps(private val g: Game) {
     }
     fun dawn() {
         // people move on, in the end, and others come
-        for (c in all) { val d = g.dist2(c.cx, c.cz, g.player.x, g.player.z); if (c.state < 3 && g.day - c.day > (if (c.state == 0) 14 else 24) && d > 120f * 120f || c.state == 3 && g.day - c.day > 30) { all.remove(c); if (g.hasPin && abs(g.pinX - c.cx) < 1f && abs(g.pinZ - c.cz) < 1f) g.hasPin = false } }
+        if (!g.worlds.away) drift()
+        for (c in all) { if (c.to != 0L) continue; val d = g.dist2(c.cx, c.cz, g.player.x, g.player.z); if (c.state < 3 && g.day - c.day > (if (c.state == 0) 14 else 24) && d > 120f * 120f || c.state == 3 && g.day - c.day > 30) { all.remove(c); if (g.hasPin && abs(g.pinX - c.cx) < 1f && abs(g.pinZ - c.cz) < 1f) g.hasPin = false } }
         if (!g.worlds.away && g.hasHome && known().none { g.dist2(it.cx, it.cz, g.homeX.toFloat(), g.homeZ.toFloat()) < 420f * 420f } && r.nextFloat() < 0.6f) { val c = nearest(420f) ?: return; c.state = 1; g.say("Someone in ${g.townName()} has seen smoke in the distance, ${far(c)}. It's on your map."); g.kin.tell("Smoke has been seen to the ${g.dirName(c.cx - g.homeX, c.cz - g.homeZ)}: people, camping."); tip() }
     }
     private fun tip() = g.tip("camps", "Other people are out there, camped in twos and threes and fives. Their fires are marked with a tent on your map. Go and talk to any of them: most will come and live in your town if you ask. In the Journal, under Cities, you can always ask where people have been seen.")
@@ -147,8 +216,10 @@ class Camps(private val g: Game) {
         look@ for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(ax + dx, az + dz); val was = rolled[k]; if (was != null && was >= era) continue; rolled[k] = era
             if (was != null && all.any { it.state < 3 && cell(it.cx) == ax + dx && cell(it.cz) == az + dz }) continue
             if (r.nextFloat() < (if (was == null) 0.66f else 0.5f)) roll(ax + dx, az + dz, false); break@look }
+        for (c in all) if (c.to != 0L && c.state < 3) road(c, 0.7f)
         if (g.underground) return
         for (c in all) { val d = g.dist2(c.cx, c.cz, p.x, p.z)
+            if (c.to != 0L && c.wait <= 0f) continue
             if (c.state == 0 && d < 135f * 135f && !g.isNight || c.state == 0 && d < 90f * 90f) { c.state = 1; if (d > 26f * 26f) { g.say((if (g.isNight) "Firelight" else "Smoke") + ", ${far(c)}. Somebody's camped there."); g.sound(Sfx.CHIME, pitch = 0.8f) }; tip() }
             if (d < 62f * 62f && !c.built && g.world.ready(c.x - 8, c.z - 8) && g.world.ready(c.x + 8, c.z + 8) && g.world.ready(c.x - 8, c.z + 8) && g.world.ready(c.x + 8, c.z - 8)) build(c)
             if (c.state < 3 && c.built && d < 58f * 58f) people(c)
@@ -177,7 +248,7 @@ class Camps(private val g: Game) {
     /** A thread of smoke, straight up, that you can see over the trees. */
     private fun smoke() {
         if (g.worlds.away || g.underground || g.deep.active || g.space.active || g.particles.size > 380) return
-        val p = g.player; for (c in all) { if (c.state !in 1..2 || !c.built) continue; val d = g.dist2(c.cx, c.cz, p.x, p.z); if (d > 74f * 74f) continue
+        val p = g.player; for (c in all) { if (c.state !in 1..2 || !c.built || c.to != 0L && c.wait <= 0f) continue; val d = g.dist2(c.cx, c.cz, p.x, p.z); if (d > 74f * 74f) continue
             g.particles.add(Particle(c.cx + r.nextFloat() * 0.4f - 0.2f, c.y + 1f, c.cz + r.nextFloat() * 0.4f - 0.2f, 0.25f, 2.2f + r.nextFloat() * 0.5f, 0.1f, 6.5f, 0xFFB8B4B0.toInt(), 0.3f + r.nextFloat() * 0.14f, -0.04f))
             if (d < 30f * 30f && r.nextFloat() < 0.5f) g.particles.add(Particle(c.cx, c.y + 0.5f, c.cz, r.nextFloat() - 0.5f, 1.4f, r.nextFloat() - 0.5f, 0.8f, 0xFFFFA040.toInt(), 0.07f, -0.3f, true)) }
     }
@@ -208,6 +279,8 @@ class Camps(private val g: Game) {
     // ------------------------------------------------------------------ talking
     fun talk(m: Mob, n: Npc) {
         val c = of(n) ?: return; val k = kinds[c.kind]; val o = ArrayList<Pair<String, (Game) -> Unit>>(); m.attend = 5f; if (c.state < 2) c.state = 2
+        if (c.to != 0L) { val s = bound(c); val d = if (s == null) 0 else sqrt(g.dist2(s.x, s.z, m.x, m.z)).toInt()
+            g.dialog = Dialog("${n.name}, ${n.trade.title.lowercase()}", "\"${listOf("We saw the smoke. We thought we'd come and see whose it was.", "Is it true there's a town? With a roof? More than one?", "We didn't wait to be asked. I hope that's all right.")[Math.floorMod(n.look, 3)]}\"\n\n(${many(c)}, on the way to ${s?.name ?: "town"}: $d paces to go.)", listOf("Not far now. I'll see you there" to { q: Game -> q.dialog = null; m.attend = 0f }), 0xFFFFB060); return }
         val need = c.trouble in HUNGRY..COLD; val have = if (need) g.inv.count(c.item) else 0
         if (need) { if (have >= c.n) o += "Here: ${I.many(c.n, c.item)}" to { q: Game -> if (q.inv.remove(c.item, c.n)) { c.trouble = NONE; q.gainXp(12); q.sound(Sfx.QUEST); q.bump("camps_saved"); q.needs.stale(); talk(m, n) } }
             else o += "I'll find ${I.many(c.n, c.item)}" to { q: Game -> q.dialog = null; q.needs.stale(); q.say("It's on your list. They'll be here.") } }
@@ -246,19 +319,20 @@ class Camps(private val g: Game) {
     private val small = listOf("\"Are you a bear? Mama said there might be bears. You can be one if you like.\"", "\"I've got a stick. It's the best one. I looked at all of them.\"", "\"Is it true there's towns? With stairs? Can you go up them as many times as you want?\"", "\"We counted all the way here. We got to a hundred and then we started again.\"")
     fun childTalk(n: Npc) { g.dialog = Dialog(n.first, small[Math.floorMod(n.look + n.talks++, small.size)], listOf(ok("Quite right")), 0xFFFFC890) }
 
-    fun markers(out: ArrayList<Game.Place>) { if (g.worlds.away) return; for (c in all) if (c.state in 1..2) out += Game.Place(if (c.state == 1) "Smoke: somebody's camped here" else "${c.title} (${many(c)})", "⛺", c.cx, c.cz, 0xFFFFC890, Game.PlaceKind.CACHE) }
+    fun markers(out: ArrayList<Game.Place>) { if (g.worlds.away) return; for (c in all) if (c.to != 0L && c.state < 3) out += Game.Place("${many(c)}, on the way to ${boundFor(c)}", "⛺", c.wx, c.wz, 0xFF9AE08A, Game.PlaceKind.CACHE) else if (c.state in 1..2) out += Game.Place(if (c.state == 1) "Smoke: somebody's camped here" else "${c.title} (${many(c)})", "⛺", c.cx, c.cz, 0xFFFFC890, Game.PlaceKind.CACHE) }
 
     // ------------------------------------------------------------------ kept in the save
     fun write(o: DataOutputStream) {
-        o.writeInt(1); o.writeInt(next); val m = rolled.toMap(); o.writeInt(m.size); for ((k, v) in m) { o.writeLong(k); o.writeInt(v) }
+        o.writeInt(2); o.writeInt(next); val m = rolled.toMap(); o.writeInt(m.size); for ((k, v) in m) { o.writeLong(k); o.writeInt(v) }
         val l = all.toList(); o.writeInt(l.size)
         for (c in l) { for (v in intArrayOf(c.id, c.x, c.z, c.kind, c.day, c.state, c.y, c.trouble, c.item, c.n, c.sat)) o.writeInt(v); o.writeBoolean(c.built); o.writeBoolean(c.asked); o.writeBoolean(c.foes); val p = c.people.toList(); o.writeInt(p.size)
-            for (n in p) { o.writeUTF(n.name); o.writeInt(n.trade.ordinal); o.writeInt(n.look); o.writeInt(n.talks); o.writeInt(n.mate?.let { p.indexOf(it) } ?: -1); val k = (n.little ?: emptyList<Little>()).toList(); o.writeInt(if (n.little == null) -1 else k.size); for (q in k) { o.writeUTF(q.name); o.writeBoolean(q.girl); o.writeInt(q.look); o.writeInt(q.born) } } }
+            for (n in p) { o.writeUTF(n.name); o.writeInt(n.trade.ordinal); o.writeInt(n.look); o.writeInt(n.talks); o.writeInt(n.mate?.let { p.indexOf(it) } ?: -1); val k = (n.little ?: emptyList<Little>()).toList(); o.writeInt(if (n.little == null) -1 else k.size); for (q in k) { o.writeUTF(q.name); o.writeBoolean(q.girl); o.writeInt(q.look); o.writeInt(q.born) } }
+            o.writeLong(c.to); o.writeFloat(c.wx); o.writeFloat(c.wz) }
     }
     fun read(i: DataInputStream) {
-        all.clear(); rolled.clear(); i.readInt(); next = i.readInt(); repeat(i.readInt()) { val k = i.readLong(); rolled[k] = i.readInt() }
+        all.clear(); rolled.clear(); val ver = i.readInt(); next = i.readInt(); repeat(i.readInt()) { val k = i.readLong(); rolled[k] = i.readInt() }
         repeat(i.readInt()) { val v = IntArray(11) { i.readInt() }; val c = Camp(v[0], v[1], v[2], v[3].coerceIn(0, kinds.size - 1), v[4]); c.state = v[5]; c.y = v[6]; c.trouble = v[7]; c.item = v[8]; c.n = v[9]; c.sat = v[10]; c.built = i.readBoolean(); c.asked = i.readBoolean(); c.foes = i.readBoolean(); val mates = ArrayList<Int>()
             repeat(i.readInt()) { val n = Npc(i.readUTF(), Trade.entries[i.readInt().coerceIn(0, Trade.entries.size - 1)], i.readInt(), 0, 0); n.talks = i.readInt(); mates += i.readInt(); val k = i.readInt(); if (k >= 0) { n.little = CopyOnWriteArrayList(); repeat(k) { n.little!!.add(Little(i.readUTF(), i.readBoolean(), i.readInt(), i.readInt())) } }; c.people += n }
-            for ((k, q) in mates.withIndex()) c.people.getOrNull(q)?.let { c.people[k].mate = it }; all += c }
+            for ((k, q) in mates.withIndex()) c.people.getOrNull(q)?.let { c.people[k].mate = it }; if (ver >= 2) { c.to = i.readLong(); c.wx = i.readFloat(); c.wz = i.readFloat() }; all += c }
     }
 }

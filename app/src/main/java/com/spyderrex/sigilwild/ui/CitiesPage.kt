@@ -69,7 +69,9 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
 
     if (!g.worlds.away) {
         Head("PEOPLE OUT THERE")
-        val l = g.camps.known()
+        val l = g.camps.known(); val on = g.camps.coming()
+        for (c in on.take(6)) Text("➜ ${g.camps.many(c)}, on the way to ${g.camps.boundFor(c)}  ·  ${sqrt(g.dist2(c.wx, c.wz, g.mapX, g.mapZ)).toInt()}m ${g.dirName(c.wx - g.mapX, c.wz - g.mapZ)}", color = Leaf, fontSize = 13.sp, lineHeight = 17.sp)
+        Text("Anyone camped within ${com.spyderrex.sigilwild.game.Camps.REACH.toInt()} paces of a new Hearth sees its smoke and walks to it. Bigger towns are seen from farther off.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
         Text(if (l.isEmpty()) "People are camped in the wild, in twos and threes and fives. Ask, and somebody will know where there's been smoke." else "Go and talk to anyone at the fire. Most will come and live with you if you ask.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
         for (c in l.take(6)) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0x22000000), RoundedCornerShape(8.dp)).border(1.dp, Color(0x44FFC890), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
