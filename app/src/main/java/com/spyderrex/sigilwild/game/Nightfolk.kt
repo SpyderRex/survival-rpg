@@ -94,7 +94,7 @@ class Nightfolk(private val g: Game) {
                 if (m.skillA <= 0f && d in 3f..17f) { m.skillA = 3.4f * pace; m.attackAnim = 1f; pot(m, p.x + p.vx * 0.5f, p.z + p.vz * 0.5f, 2.0f, m.damage * 1.3f) } }
             MobType.GAZER -> gaze(m, d, dt)
             MobType.WARDEN -> { if (m.tele > 0f) { m.tele -= dt; m.vx = 0f; m.vz = 0f; return }
-                if (m.aggro && m.skillA <= 0f && d < 4.4f) { m.skillA = 5.5f * pace; val a = toward(m); m.yaw = a; m.tele = g.hazards.line(m.x, m.y, m.z, a, 4.8f, 0.95f, 0.95f, m.damage * 1.25f, m.title, 0xFFC09AFF).wait; warn(m) } }
+                if (m.aggro && m.skillA <= 0f && d < 4.4f) { m.skillA = 7f * pace; val a = toward(m); m.yaw = a; m.tele = g.hazards.line(m.x, m.y, m.z, a, 4.8f, 0.95f, 0.95f, m.damage * 1.05f, m.title, 0xFFC09AFF).wait; warn(m) } }
             MobType.CUTTER -> { if (dash(m, dt, 0f)) return; if (g.difficulty >= 2 && m.aggro && m.windT <= 0f && m.skillB <= 0f && d < 2.6f && g.input.attack && r.nextFloat() < 0.35f) { m.skillB = 4f; spring(m, toward(m) + PI.toFloat() + (r.nextFloat() - 0.5f), 9f, 0.22f, 2.5f) } }
             MobType.STALKER -> stranger(m, d, dt, pace)
             else -> {}
@@ -102,7 +102,7 @@ class Nightfolk(private val g: Game) {
     }
     internal fun gas(x: Float, y: Float, z: Float, rad: Float, dmg: Float) { g.hazards.pool(x, y, z, rad, 0f, 4.5f, dmg, "the spores", 0xFF9AD040, Hazard.VENOM).wild = true }
     /** A pot of fire, thrown high enough that you can see it coming. */
-    internal fun pot(m: Mob, x: Float, z: Float, rad: Float, dmg: Float, wait: Float = 1.05f) { val h = g.hazards.burst(x, p.y, z, rad, wait, dmg, "${m.title}'s fire", 0xFFFF8030, Hazard.BURN); h.from = floatArrayOf(m.x, m.y + m.height * 0.8f, m.z); h.wild = true; h.then = { q -> g.hazards.pool(q.x, q.y, q.z, rad * 0.9f, 0f, 3.4f, dmg * 0.28f, "the fire", 0xFFFF7020, Hazard.BURN) }; g.sound(Sfx.SWING, m.x, m.z, 0.8f) }
+    internal fun pot(m: Mob, x: Float, z: Float, rad: Float, dmg: Float, wait: Float = 1.05f) { val h = g.hazards.burst(x, p.y, z, rad, wait, dmg, "${m.title}'s fire", 0xFFFF8030, Hazard.BURN); h.from = floatArrayOf(m.x, m.y + m.height * 0.8f, m.z); h.wild = true; h.then = { q -> g.hazards.pool(q.x, q.y, q.z, rad * 0.9f, 0f, 3.4f, dmg * 0.2f, "the fire", 0xFFFF7020, Hazard.BURN) }; g.sound(Sfx.SWING, m.x, m.z, 0.8f) }
     internal fun boulder(m: Mob, d: Float) { val sy = m.y + m.height * 0.85f; val tm = d / 16f; g.projectiles.add(Projectile(m.x, sy, m.z, (p.x - m.x) / tm, (p.y + 0.8f - sy) / tm + 4.5f * tm, (p.z - m.z) / tm, (m.damage * 0.9f).toInt(), 0xFF8A8478, arrow = true, gravity = 9f, hostile = true, by = "a boulder").also { it.big = true }); g.sound(Sfx.SWING, m.x, m.z, 0.5f); val h = g.hazards.burst(p.x, p.y, p.z, 1.5f, tm / (0.55f + 0.45f * tell), 0f, "a boulder", 0xFFC8B090); h.done = true }
     /** They don't do mornings. */
     private fun petrify(m: Mob) { m.dead = true; m.hp = 0; m.deathT = 0.2f; puff(m.x, m.y + 1.2f, m.z, 30, 0xFF9A9690, 4f, 0.16f); g.sound(Sfx.STONES, m.x, m.z, 0.6f); if (m.distTo(p) < 40f) { g.say("The sun touches the troll, and it stops, and it's a rock. There's something shiny in the rock."); g.dropAt(m.x, m.y + 0.8f, m.z, B.COBBLE, 8); g.dropAt(m.x + 0.4f, m.y + 0.8f, m.z, I.GLIMMER, 2 + r.nextInt(3)); g.dropAt(m.x - 0.4f, m.y + 0.8f, m.z, if (r.nextFloat() < 0.4f) I.GOLD else I.SILVER, 3 + r.nextInt(5)); g.bump("troll_stone"); g.gainXp(6 + m.level) } }

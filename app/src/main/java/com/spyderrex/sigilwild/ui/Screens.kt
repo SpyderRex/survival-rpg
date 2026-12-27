@@ -1072,7 +1072,7 @@ private fun HeroMenu(vm: GameVM) {
                 stat("Attacks / s", "%.1f".format(1f / s.interval))
                 stat("Critical", "%.0f%%".format(s.crit * 100))
                 stat("Armor", "%.1f".format(s.armor))
-                stat("Damage taken", "-%.0f%%".format(((s.armor * 0.045f).coerceAtMost(0.7f)) * 100))
+                stat("Damage taken", "-%.0f%%".format(g.armorHolds() * 100))
                 if (s.block > 0f) stat("Block", "%.0f%%".format(s.block * 100))
                 stat("Spell power", "x%.2f".format(g.wandPower()))
                 if (s.move != 0f) stat("Speed", "%+.0f%%".format(s.move * 100))
@@ -1633,7 +1633,7 @@ private fun SettingsMenu(vm: GameVM) {
                 if (g != null) {
                     Text("Difficulty (this world)", color = Bone)
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { for (d in 0..3) OutlinedButton(onClick = { vm.changeDifficulty(d) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (g.difficulty == d) Gold else Bone, fontSize = 10.sp) } }
-                    Text(com.spyderrex.sigilwild.game.Difficulty.desc[g.difficulty], color = Dim, fontSize = 10.sp, lineHeight = 13.sp)
+                    Spacer(Modifier.height(4.dp)); Levels(g.difficulty)
                     Spacer(Modifier.height(6.dp))
                 }
                 Text("Camera", color = Bone)
@@ -2007,13 +2007,28 @@ UNDERGROUND MAPS
 Below ground the minimap turns into a floor plan of the passages you have walked (it says BELOW). Green marks the way out, and an arrow on the edge points to it; the distance shows under the minimap. Ladders are yellow, chests orange. Tap it for the full underground map. Back on the surface, the world map returns.
 
 DIFFICULTY
-Peaceful, Gentle, Normal or Hard. Change it any time in Settings. You never lose your things when you fall.
+Peaceful, Easy, Normal or Hard. Change it any time in Settings. It decides how many monsters there are, how strong and how quick, how fast hunger, thirst and cold come on, and what it costs to fall. Harder levels teach you more and turn up finer things.
+
+IF YOU FALL
+You wake at your Hearth. On Peaceful you keep everything. On Easy your pack stays where you fell, and you keep what you wear and your quick access. On Normal everything you carry stays there. On Hard, so does what you're wearing. It's tied up in a bundle, marked on your map, with a thread of light over it. Walk up to it and it all goes back where it was. You can send somebody from home to fetch it instead: tap the Hearth. Things in chests and your stockpile are always safe, so leave at home what you can't bear to lose.
+
+FIGHTING
+Nearly everything winds up before it hits you: a red mark shows over its head. Step back, or roll just as it swings, and it loses its footing. Hit it while there are stars over it, and it hurts far more. Heavy weapons and lucky blows can break a swing off halfway. Big attacks are marked on the ground first, and the mark fills up: when it's full, don't be there. Rings that roll outward can be jumped.
+
+RED NIGHTS
+Every week or so the sun comes up red. That night everything in the dark is stronger, there's more of it, and it carries more. By your Hearth you're as safe as ever, and you can sleep through it. See it through to dawn outside, and there's a prize. Sooner or later somebody comes riding.
+
+TRIALS
+Tap your Hearth and ask if there's anything worth fighting. The Ring of Stones sends wave after wave for as long as you can stand it, with something bigger every tenth. Red hood strongholds have a chest and a prisoner. At the Undone Place, put out the three black candles. Ravens bring word of them too.
+
+GUARDIANS
+There are seven who might be waiting at the bottom of a Catacomb, or on every fifth floor of the Deep, and somebody you know on the twenty-fifth. Each has a trick to it. The first time you beat any great thing, it leaves its mark: more life and more will, for good.
 
 SHELTER
 Campfires warm you, cook, and keep Hollows away. Thatch, planks, logs, stone bricks and doors (two blocks tall, tap to open) make a home. Tap a ladder to climb it from end to end; push the stick back to change direction.
 
 SURVIVAL
-You start with a stone blade, hide cap, coat and boots, a buckler, a bow with arrows, a knife, torches, a campfire and some food. Rain and night only make you chilly; real cold comes in the snow, high peaks, icy water and winter, and a roof over your head halves it. On Peaceful and Gentle, hunger, thirst and cold can weaken you but never kill you.
+You start with a stone blade, hide cap, coat and boots, a buckler, a bow with arrows, a knife, torches, a campfire and some food. Rain and night only make you chilly; real cold comes in the snow, high peaks, icy water and winter, and a roof over your head halves it. On Peaceful and Easy, hunger, thirst and cold can weaken you but never kill you.
 Watch your life, food, water, warmth and will. Drink by aiming at water and tapping Use, or carry a waterskin. Cook meat at a furnace. Cold lands and nights chill you; stand near a torch to warm up. A bedroll sets where you wake if you fall, and lets you sleep through the night.
 
 THE NIGHT

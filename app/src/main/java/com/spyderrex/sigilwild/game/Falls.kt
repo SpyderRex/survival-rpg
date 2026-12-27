@@ -38,6 +38,7 @@ class Falls(private val g: Game) {
     private fun solid(x: Float, y: Float, z: Float): Boolean { val b = g.world.get(floor(x).toInt(), floor(y - 0.3f).toInt(), floor(z).toInt()); return b > 0 && B.solid[b] && b != B.EMBER_VENT && b != B.SPIKES }
     fun step(dt: Float) {
         st -= dt; if (st > 0f) return; st = 0.4f
+        if (fresh && g.started && g.dialog == null && g.reading == null && !g.dead && g.realms.field == null) tellNews()
         val p = g.player
         if (p.onGround && !p.inWater && !g.dead && g.sea.layer == 0 && !g.deep.active && !g.space.active && !g.aloft && !g.rail.riding && solid(p.x, p.y, p.z)) { sx = p.x; sy = p.y; sz = p.z; sw = g.worlds.id }
         if (list.isEmpty() || g.dead) return
@@ -178,13 +179,21 @@ class Falls(private val g: Game) {
     inline fun near(camX: Float, camZ: Float, r: Float, f: (Bundle) -> Unit) { for (b in list) if (b.fetch == 0 && (b.x - camX) * (b.x - camX) + (b.z - camZ) * (b.z - camZ) < r * r) f(b) }
 
     // ------------------------------------------------------------------ remembering it
+    var loaded = false
+    /** A world from before there was anything to lose: say so, once, and let them choose. */
+    fun news() { if (loaded || g.day < 2) return; fresh = true }
+    private var fresh = false
+    private fun tellNews() {
+        fresh = false; g.dialog = Dialog("The world has grown some teeth", "There are new things out there: fourteen new kinds of creature, seven new guardians, three more Great Beasts, and nights when the moon comes up red. Everything keeps pace with you now, and shows you what it's about to do before it does it.\n\nFalling means something too: some of what you carry stays where you fell, until you go back for it or send somebody. How much depends on the difficulty. Yours is ${rule.name}.\n\n" + Difficulty.levels.joinToString("\n") { "${it.name}: ${it.fallText}" },
+            listOf(g.difficulty, 0, 1, 2, 3).distinct().map { d -> (if (d == g.difficulty) "Stay on ${Difficulty.names[d]}" else "${Difficulty.names[d]}: ${Difficulty.of(d).short.replaceFirstChar { it.lowercase() }}") to { q: Game -> q.dialog = null; if (d != q.difficulty) q.turnTo(d) else q.say("You can change it any time, in Settings.") } }, 0xFFFFC070)
+    }
     fun write(o: DataOutputStream) {
         o.writeInt(1); o.writeInt(list.size)
         for (b in list) { o.writeLong(b.world); o.writeFloat(b.x); o.writeFloat(b.y); o.writeFloat(b.z); o.writeInt(b.day); o.writeUTF(b.by); o.writeInt(b.foe); o.writeInt(b.level); o.writeBoolean(b.met); o.writeInt(b.fetch); o.writeUTF(b.who)
             val th = b.things.toList(); o.writeInt(th.size); for (t in th) { o.writeInt(t.id); o.writeInt(t.n); o.writeInt(t.meta); o.writeInt(t.wear); o.writeInt(t.slot) } }
     }
     fun read(i: DataInputStream) {
-        i.readInt(); list.clear()
+        i.readInt(); list.clear(); loaded = true
         repeat(i.readInt()) { val b = Bundle(i.readLong(), i.readFloat(), i.readFloat(), i.readFloat(), i.readInt(), i.readUTF()); b.foe = i.readInt(); b.level = i.readInt(); b.met = i.readBoolean(); b.fetch = i.readInt(); b.who = i.readUTF()
             repeat(i.readInt()) { b.things += Thing(i.readInt(), i.readInt(), i.readInt(), i.readInt(), i.readInt()) }; list.add(b) }
     }

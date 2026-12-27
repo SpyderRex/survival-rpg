@@ -87,10 +87,10 @@ It begins as a survival game: you, a field, and about ten minutes of daylight. I
 # What to expect
 · It doesn't end: There's a story to follow, about the nine Weavers and the Sigils they left, and it finishes. The world doesn't, and there are sixty-three more Sigils in it that nobody carved.
 · It waits for you: Nothing has to be done today, and nothing is lost by putting it off.
-· Falling isn't the end: You wake at your Hearth with everything you were carrying.
+· Falling isn't the end: You wake at your Hearth. Some of what you were carrying may be waiting for you where you fell. How much is up to you: it's part of the difficulty.
 · Your people are safe: Towns can be raided, and lose some of their stores. Nobody who lives in one is ever killed.
 · It carries on: Your towns grow and work while you're away from them. They'll tell you all about it.
-· As hard as you like: Peaceful, Gentle, Normal or Hard. Change it whenever you want, in Settings.
+· As hard as you like: Peaceful, Easy, Normal or Hard. Change it whenever you want, in Settings.
 · Nothing to buy: No ads, no timers to pay your way past, no account. It doesn't need a connection.
 · It saves itself: Every minute or two, and whenever you leave. There's room for four games.
 
@@ -218,9 +218,11 @@ Hold the phone sideways. When you start a new game, a small light called Glim of
 · Use the stockpile: Tap the Hearth. Whatever's in it, or in chests nearby, counts when you craft and build.
 
 # Staying alive
-· Life, food, water, warmth: They're at the top left. When one of them is low, see to it. You can't starve to death on Peaceful or Gentle.
+· Life, food, water, warmth: They're at the top left. When one of them is low, see to it. You can't starve to death on Peaceful or Easy.
 · Will: The purple bar. Spells use it, and it comes back by itself.
-· Dodge: Roll out of the way when something's about to hit you. Nothing can touch you while you roll.
+· Dodge: A red mark shows over anything that's about to swing. Roll just as it does, and it loses its footing. Nothing can touch you while you roll.
+· Marks on the ground: They fill up, and when they're full, something lands there. Be somewhere else.
+· If you fall: You'll wake at home. What you left behind is marked on your map, with a thread of light over it. Go back for it, or ask at the Hearth for somebody to fetch it.
 · Better gear: Wear it from your Pack. The color shows how fine it is.
 
 # Going down

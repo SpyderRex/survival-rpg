@@ -1090,11 +1090,14 @@ class Game(val homeSeed: Int) {
         return false
     }
 
+    /** How much of a blow your armor takes, here. */
+    fun armorHolds(): Float { val a = gs.armor; return if (a <= 0f) 0f else a / (a + 14f + 1.3f * levelHere()) }
     fun hurt(d: Float, by: String, melee: Boolean = false) {
         if (dead || graceT > 0f) return
         if (dodgeT > 0f) { if (!dodged) { dodged = true; pop(player.x, player.y + 2f, player.z, "Dodged!", 0xFF9AE0FF.toInt()); burst.add(8f) }; return }
         val guard = skillLv(Skill.GUARD)
-        var dmg = d * (1f - (gs.armor * 0.045f).coerceAtMost(0.7f)) * (1f - (guard * 0.008f).coerceAtMost(0.3f))
+        // armor is always worth having more of, and the further out you go the more of it you'll want
+        var dmg = d * (1f - armorHolds()) * (1f - (guard * 0.008f).coerceAtMost(0.3f))
         if (perk(Skill.HEAVY, 30)) dmg *= 0.9f
         if (perk(Skill.GUARD, 30)) dmg *= 0.9f
         if (peoples.knows(com.spyderrex.sigilwild.engine.Art.WARPLATE)) dmg *= 0.9f

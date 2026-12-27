@@ -32,6 +32,7 @@ class Hazard(val kind: Int, var x: Float, var y: Float, var z: Float, val r: Flo
 class Hazards(private val g: Game) {
     val list = CopyOnWriteArrayList<Hazard>()
     private val r get() = g.rnd
+    private var lastBy = ""; private var lastAt = -9f; private var clock = 0f
     private fun y(x: Float, z: Float, near: Float): Float { // the floor under it, close to where it was asked for
         val bx = floor(x).toInt(); val bz = floor(z).toInt(); val y0 = floor(near + 0.6f).toInt()
         for (d in intArrayOf(0, -1, 1, -2, 2, -3)) { val yy = y0 + d; val b = g.world.get(bx, yy - 1, bz); val a = g.world.get(bx, yy, bz); if (b > 0 && com.spyderrex.sigilwild.engine.B.solid[b] && (a <= 0 || !com.spyderrex.sigilwild.engine.B.solid[a])) return yy.toFloat() }
@@ -48,7 +49,7 @@ class Hazards(private val g: Game) {
         val c = cos(h.turn); val s = sin(h.turn); val u = dx * c + dz * s; val v = -dx * s + dz * c; return u > -pad && u < h.long + pad && abs(v) < h.r + pad }
 
     fun step(dt: Float) {
-        if (list.isEmpty()) return; val p = g.player
+        clock += dt; if (list.isEmpty()) return; val p = g.player
         for (h in list) {
             h.t += dt; val o = h.of; if (o != null) { if (o.dead) { if (!h.live) { list.remove(h); continue } } else if (h.chase <= 0f) { h.x = o.x; h.z = o.z; h.y = o.y } }
             if (h.chase > 0f && !h.live && h.full < 0.72f) { val k = min(1f, dt * h.chase); h.x += (p.x - h.x) * k; h.z += (p.z - h.z) * k; h.y = y(h.x, h.z, p.y) }
@@ -72,6 +73,8 @@ class Hazards(private val g: Game) {
     private fun others(h: Hazard, k: Float) { for (o in g.mobs) if (!o.dead && !o.hid && !o.tame && !o.type.person && !o.type.boss && o !== h.of && abs(o.y - h.y) < 3f && inside(h, o.x, o.z, o.halfW)) { o.hp -= max(1, (h.dmg * k * 0.8f).toInt()); o.hurt = 0.3f; if (h.effect == Hazard.BURN) o.burned = max(o.burned, 3f); if (o.hp <= 0) g.kill(o) } }
     private fun bite(h: Hazard, k: Float) {
         if (g.graceT > 0f || g.dead) return
+        // several of the same thing landing at once is still only one blow
+        if (h.kind != Hazard.POOL) { if (h.by == lastBy && clock - lastAt < 0.45f) return; lastBy = h.by; lastAt = clock }
         if (h.dmg > 0f) g.hurt(h.dmg * k, h.by)
         val p = g.player; when (h.effect) { Hazard.CHILL -> { g.slowT = max(g.slowT, 1.2f); g.warmth = max(0f, g.warmth - 9f * k) }; Hazard.ROOT -> { if (g.slowT < 0.5f) g.say("Something has hold of your boots."); g.slowT = max(g.slowT, 1.8f) }; Hazard.VENOM -> g.slowT = max(g.slowT, 0.6f); Hazard.TOSS -> { val a = kotlin.math.atan2(p.z - h.z, p.x - h.x); p.vx += cos(a) * 7f; p.vz += sin(a) * 7f; p.vy = max(p.vy, 5.5f) }; Hazard.DRAIN -> g.mana = max(0f, g.mana - 14f * k) }
     }
