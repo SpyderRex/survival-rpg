@@ -63,7 +63,7 @@ class Signs(private val g: Game) {
     }
 
     /** People carry their names over their heads, updated as they walk. */
-    fun people(): List<Mob> = if (!on || g.rail.tunnel) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.distTo(g.player) < 9f }
+    fun people(): List<Mob> = if (!on || g.rail.tunnel) emptyList() else g.mobs.filter { it.type.person && !it.dead && it.perch == 0 && it.distTo(g.player) < 9f }
     fun personName(m: Mob): String { val n = m.npc; g.love.kid(n)?.let { return it.first }; if (g.love.isDear(n)) return "♥ ${n!!.name.substringBefore(' ')}"; return if (n == null || m.type == MobType.RAVEN) m.title else if (n.recruited) "${n.name.substringBefore(' ')}  ·  ${g.army.of(n)?.title ?: n.trade.title}" else m.title }
 
     /** A chest says what's in it: the two things it has most of. */
