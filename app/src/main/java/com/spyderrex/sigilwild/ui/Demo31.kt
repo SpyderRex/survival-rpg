@@ -33,6 +33,7 @@ fun demo31(vm: GameVM, g0: Game, n: String): Boolean {
             val p = Cosmos.system(g.homeSeed, 0, 0, 0)!!.planets.first { !it.isHome && it.soc != null && g.colonies.why(it) == null }; g.colonies.sail(p, 6, 0L, 0f, "Test Pike")?.let { it.due = 0; it.stage = 3; it.folk = 18f }
             val now = g.day + g.time; for ((i, k) in ShipKind.entries.withIndex()) g.ships.all += Skyship(40 + i, k, listOf("the Patient Heron", "the Long Lantern", "the Honest Teapot")[i], 0L, Game.pack(g.homeX, g.homeY, g.homeZ)).also { it.since = now; it.until = now + 5f; it.trips = 4 - i }
             Log.i("SigilTest", "pads ${g.buildings.count { it.plan == Plan.PAD }} ships ${g.ships.all.size} colony ${g.colonies.list.map { it.name }}") }
+        "solo" -> g0.post { g -> clean(g); for (n in g.party) n.following = false; g.mobs.clear() }
         "pad" -> { shut(); vm.setZoom(0.05f); g0.post { g -> clean(g); g.time = 0.2f; val s = g.ships.seen()[q[1].toInt()]; val a = s.yaw + 0.7f; g.player.x = s.x + cos(a) * 9f; g.player.z = s.z + sin(a) * 9f; g.player.y = s.y + 0.8f; g.camYaw = a + PI.toFloat() + 0.35f; g.camPitch = -0.14f } }
         "lift" -> g0.post { g -> clean(g); val s = g.ships.seen()[0].ship; s.state = 1; s.to = g.colonies.list[0].world; s.since = g.day + g.time; s.until = s.since + 0.2f; g.camPitch = 0.1f }
         "hail" -> { shut(); g0.post { g -> clean(g); g.ships.hail(g.ships.all[q[1].toInt()]) } }

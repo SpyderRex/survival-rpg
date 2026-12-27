@@ -14,11 +14,10 @@ sc nowp 3
 sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc sea_set 3; sc clr 5; sc nowp 1
 s() { sc $1 ${3:-10}; shot $2; mem $2; }
 sc co_set 14; sc clr 3; sc nowp 1
-sc sh_set 12; sc sh_pad_0 7; shot 01hauler; sc sh_pad_1 7; shot 02pathfinder; sc sh_pad_2 7; shot 03ark; sc sh_pad_0 6; sc sh_lift 3; shot 04lift; sc sh_page_19 4; shot 05ships; adb shell input swipe 800 600 800 200 300; sleep 2; shot 05ships2; sc sh_page_18 4; shot 06colonies; sc sh_hail_1 4; shot 07hail; sc sh_order 4; shot 08order
-sc sh_ride 28; sc clr 4; sc sh_town_0 14; shot 09town; sc sh_say 1; sc clr 4; sc sh_town_3 14; shot 10town; sc sh_say 1; mem 10town
-sc sh_space 8; shot 11space; sc sh_stars 4; shot 12stars
-sc ti_quit 9; shot 13title; tap 1277 325 3; shot 14games; tap 947 375 3; shot 15new; adb shell input keyevent 4; sleep 2
-sc ti_new2 3; shot 16create; sc ti_make 14; sc play 25; sc ti_log 2; sc ti_quit 9; sc ti_games 3; shot 17games; sc ti_play1 30; sc clr 3; shot 18back; sc ti_log 2
+sc sh_set 12; sc sh_solo 2; sc sh_pad_0 8; shot 01hauler; sc sh_pad_2 7; shot 03ark; sc sh_page_19 4; shot 05ships
+sc sh_ride 28; sc clr 4; sc sh_town_0 14; shot 09town; sc sh_say 1; sc clr 4; sc sh_town_3 16; shot 10town; sc sh_say 1; mem 10town
+sc sh_space 3; sc clr 2; sc sh_space 2; shot 11space
+sc ti_quit 9; shot 13title; sc ti_new2 3; shot 16create; sc ti_make 14; sc play 25; shot 17play; sc ti_log 2
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
