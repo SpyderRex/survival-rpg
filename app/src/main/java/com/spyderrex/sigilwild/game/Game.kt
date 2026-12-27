@@ -93,19 +93,6 @@ object Sfx {
         "cute", "stomp", "hum", "clock", "lamp", "fuse", "sonar", "whale", "bubbles", "creak")
 }
 
-object Difficulty {
-    val names = listOf("Peaceful", "Gentle", "Normal", "Hard")
-    val desc = listOf("No hostile creatures roam the land (Sanctum guardians still wake, weakly). Hunger and thirst come slowly.",
-        "Fewer, weaker foes; they hit softly. Hunger and thirst are forgiving. For exploring and building.",
-        "The world as it is: the night is dangerous, but fair.",
-        "More foes, tougher and fiercer. For those who want the dark to bite.")
-    val hp = floatArrayOf(0.5f, 0.75f, 1f, 1.35f)
-    val dmg = floatArrayOf(0.4f, 0.55f, 1f, 1.4f)
-    val drain = floatArrayOf(0.5f, 0.7f, 1f, 1.15f)
-    val chill = floatArrayOf(0.15f, 0.3f, 0.5f, 0.8f)
-    val hostileCap = intArrayOf(0, 4, 7, 10)
-}
-
 /** Everything the HUD needs, captured once per frame. */
 class Hud(
     val hp: Int, val maxHp: Int, val hunger: Int, val thirst: Int, val warmth: Int, val mana: Int, val maxMana: Int, val air: Float,
@@ -425,7 +412,10 @@ class Game(val homeSeed: Int) {
     /** The music, the sounds of the place, and everybody's voices. */
     val score = Score(this)
 
-    fun applyDifficulty() { Mob.hpMul = Difficulty.hp[difficulty]; Mob.dmgMul = Difficulty.dmg[difficulty] }
+    fun applyDifficulty() { val k = rule; Mob.hpMul = k.hp; Mob.dmgMul = k.dmg; Mob.tellMul = k.tell; Mob.eyeMul = k.eye }
+    /** Changed your mind? It takes hold at once: go gentler, and whatever was after you thinks better of it. */
+    fun turnTo(d: Int) { val was = difficulty; difficulty = d.coerceIn(0, 3); applyDifficulty(); if (difficulty == 0) mobs.removeIf { it.type.hostile && !it.type.boss && it.side == 0 && it.fin == null && it.quarry == 0L } else if (difficulty < was) for (m in mobs) if (m.type.hostile && !m.dead && m.fin == null) m.hp = min(m.hp, max(1, (m.maxHp * rule.hp / Difficulty.of(was).hp).toInt()))
+        say("Difficulty: ${rule.name}. ${rule.short}") }
 
     fun pop(x: Float, y: Float, z: Float, text: String, color: Int) { pops.add(Pop(x, y, z, text, color)); while (pops.size > 24) pops.removeAt(0) }
     fun sound(id: Int, x: Float = player.x, z: Float = player.z, pitch: Float = 1f, loud: Float = 1f) {
@@ -514,6 +504,8 @@ class Game(val homeSeed: Int) {
 
     // quests and counters
     val stats = ConcurrentHashMap<String, Int>()
+    val falls = Falls(this); val hazards = Hazards(this); val nightfolk = Nightfolk(this); val guardians = Guardians(this); val nights = Nights(this); val trials = Trials(this)
+    val rule get() = Difficulty.of(difficulty)
     val deep = Deep(this); val sky = Sky(this); val skim = Sky(this, Craft.SKIMMER); val travel = Travel(this); val timber = Timber(this); val army = Army(this); val love = Love(this); val riders = Riders(this); val together = Together(this); val colonies = Colonies(this); val ships = Skyships(this); val neighbors = Neighbors(this); val townlife = Townlife(this); val biz = Business(this); val rail = Rail(this)
     /** In the air, on whichever of them. */
     val flying get() = sky.flying || skim.flying
@@ -642,6 +634,8 @@ class Game(val homeSeed: Int) {
         for (k in 0 until Slot.COUNT) if (k != Slot.WEAPON && equip[k] != 0) Gear.addStats(equip[k], equipMeta[k], s)
         val w = weaponId()
         if (w != 0) Gear.addStats(w, weaponMeta(), s) else { s.damage = 3f; s.wclass = WClass.NONE; s.interval = WClass.interval[0]; s.reach = WClass.reach[0]; s.crit += WClass.critBase[0] }
+        // every great thing you've put down has left its mark
+        s.maxHp += 5f * guardians.marked; s.mana += 2f * guardians.marked
         // what the woken worlds have given you
         s.maxHp += 8f * worlds.healedCount
         s.damage *= 1f + 0.06f * gift(com.spyderrex.sigilwild.engine.WorldKind.EMBER); s.mana += 20f * gift(com.spyderrex.sigilwild.engine.WorldKind.CRYSTAL); s.crit += 0.04f * gift(com.spyderrex.sigilwild.engine.WorldKind.AXIOM)
@@ -766,7 +760,7 @@ class Game(val homeSeed: Int) {
             }
         }
         if (wasAir && player.onGround && player.fallSpeed > 15f && !player.inWater) {
-            val dmg = ((player.fallSpeed - 15f) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.FEATHERSTEP)) 2.2f else 4.5f)).toInt()
+            val dmg = ((player.fallSpeed - 15f) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.FEATHERSTEP)) 2.2f else 4.5f) * rule.fall).toInt()
             if (dmg > 0) { hurt(dmg.toFloat(), "the fall") }
         }
         } else rideBoat(dt, wantX, wantZ, mag)
@@ -799,7 +793,7 @@ class Game(val homeSeed: Int) {
         picture.step(dt)
         burst.step(dt); arcana.step(dt)
         sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); neighbors.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
-        deep.step(dt)
+        deep.step(dt); falls.step(dt); nights.step(dt); trials.step(dt)
         worlds.step(dt); peoples.step(dt)
         voyage.step(dt); needs.step(dt)
         if (space.active) { publishHud(dt); return }
@@ -821,6 +815,7 @@ class Game(val homeSeed: Int) {
         Sense.tokens = 1
         val inHand = hotbarItem()
         val quick = dt; val slow = dt * arcana.pace
+        turns(dt); nightfolk.tick(dt); guardians.tick(dt); hazards.step(slow)
         for (m in mobs) {
             if (m === mount) continue
             // slow time is slow for everything but you and yours
@@ -837,6 +832,7 @@ class Game(val homeSeed: Int) {
                 if (m.dotAcc >= 1f) { val k = m.dotAcc.toInt(); m.dotAcc -= k; m.hp -= k; m.hurt = 0.15f; if (m.hp <= 0) { kill(m); continue } }
             }
             if (m.hex != null && !m.dead && arcana.hold(m, dt)) { if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt); if (!m.tame && dist2(m.x, m.z, player.x, player.z) > 80f * 80f) mobs.remove(m); continue }
+            if (m.hid && !m.dead && !foes.moves(m)) { nightfolk.lurk(m, dt); if (dist2(m.x, m.z, player.x, player.z) > 70f * 70f) mobs.remove(m); continue }
             val prey = if (m.type.hostile || m.aggro) arcana.prey(m) else player
             val sr = safeRadius()
             val atHome = hasHome && m.type.hostile && !m.raider && dist2(m.x, m.z, homeX + 0.5f, homeZ + 0.5f) < sr * sr
@@ -850,15 +846,17 @@ class Game(val homeSeed: Int) {
                 else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
                 else score.alert(m)
             }
+            // rolled clean under it? It's off balance, and that's your chance
+            if (d > 0 && prey === player && dodgeT > 0f && !m.type.boss && !foes.moves(m)) { m.stun = max(m.stun, 1.0f); pop(m.x, m.y + m.height + 0.6f, m.z, "Open!", 0xFFFFE070.toInt()); tip("open", "Roll out of the way just as something swings, and it's thrown off balance. Hit it while there are stars over its head: it hurts a great deal more.") }
             if (d > 0 && prey is Spirit) arcana.bitten(prey, m, d) else if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (hero.calling == Calling.BONECHANTER && (m.type == MobType.HOLLOW || m.type == MobType.BONEGUARD || m.type == MobType.HOLLOW_KING || m.type == MobType.BONE_MATRIARCH)) 0.75f else 1f) * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
             if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt)
             if (!m.dead && (m.archer || m.type.boss) && !foes.moves(m)) specialAttacks(m, dt)
-            if (!m.dead && m.type.hostile) foes.extras(m, dt)
+            if (!m.dead && (m.type.hostile || m.type == MobType.IMP)) foes.extras(m, dt)
             if (m.champion && !m.dead && rnd.nextFloat() < dt * 12) particles.add(Particle(m.x + rnd.nextFloat() - 0.5f, m.y + rnd.nextFloat() * m.height, m.z + rnd.nextFloat() - 0.5f, 0f, 1.2f, 0f, 0.7f, 0xFFE05AFF.toInt(), 0.07f, -1f, true))
             if (m.inWater != m.wasWet) { m.wasWet = m.inWater; if (!m.type.swimmer && dist2(m.x, m.z, player.x, player.z) < 500f) splash(m) }
             else if (m.inWater && !m.onGround && !m.type.swimmer && rnd.nextFloat() < dt * 7 && m.vx * m.vx + m.vz * m.vz > 0.5f && particles.size < 500) particles.add(Particle(m.x - m.vx * 0.12f, m.y + m.height * Sense.draft(m.type) + 0.03f, m.z - m.vz * 0.12f, -m.vx * 0.15f + rnd.nextFloat() - 0.5f, 0.5f, -m.vz * 0.15f + rnd.nextFloat() - 0.5f, 0.5f, 0xFFD0E8F4.toInt(), 0.05f, 3f))
             if (m.dead && m.deathT > 0.8f) mobs.remove(m)
-            else if (!m.tame && dist2(m.x, m.z, player.x, player.z) > (if (m.type in Foes.big) 110f * 110f else 80f * 80f)) mobs.remove(m)
+            else if (!m.tame && dist2(m.x, m.z, player.x, player.z) > (if (m.type in Foes.big) 110f * 110f else 80f * 80f)) { if (m.type == MobType.MIMIC) shut(m); mobs.remove(m) }
         }
         // ---- projectiles, particles, glows
         stepProjectiles(dt)
@@ -1042,7 +1040,7 @@ class Game(val homeSeed: Int) {
     // ================================================================= survival
     private fun survival(dt: Float, sprint: Boolean, mag: Float) {
         lookAfterYourself(dt)
-        val drain = Difficulty.drain[difficulty] * (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
+        val drain = rule.drain * (if (sprint) 1.8f else if (mag > 0.05f) 1.15f else 1f) * (1f - skillLv(Skill.SURVIVAL) * 0.006f) * (if (perk(Skill.SURVIVAL, 20)) 0.8f else 1f)
         hunger = (hunger - dt / 13f * drain).coerceAtLeast(0f)
         thirst = (thirst - dt / 9.5f * drain * (if (hero.calling == Calling.TIDECALLER) 0.5f else 1f) * (if (landHere() == Biome.DESERT) 1.6f else 1f)).coerceAtLeast(0f)
         // warmth: cold biomes, night, water; warmed by lights, the sun and a coat
@@ -1056,8 +1054,8 @@ class Game(val homeSeed: Int) {
         worlds.planet?.let { w -> cold = if (w.heat < 0) 0.75f * -w.heat * (1f - 0.25f * gift(com.spyderrex.sigilwild.engine.WorldKind.ICE)) + (if (isNight) 0.4f else 0f) else if (w.heat > 0) -1f else if (isNight) 0.3f else 0f; if (w.heat > 1) thirst = (thirst - dt / 24f * drain).coerceAtLeast(0f) }
         // shelter cuts the chill; the land is gentler in the first days
         val harsh = bio == Biome.TUNDRA || (bio == Biome.PEAKS && player.y > 60) || season == 3 || player.inWater && !sea.fins
-        if (cold > 0f) cold *= Difficulty.chill[difficulty] * (if (!exposed) 0.35f else 1f) * (if (day <= 3) 0.6f else 1f)
-        val floor = when { harsh -> 0f; day <= 3 || difficulty <= 1 -> 45f; else -> 25f }   // rain and night only make you chilly
+        if (cold > 0f) cold *= rule.chill * (if (!exposed) 0.35f else 1f) * (if (day <= 3) 0.6f else 1f)
+        val floor = when { harsh -> 0f; day <= 3 || !rule.mortal -> 45f; else -> 25f }   // rain and night only make you chilly
         if (wet && (lw == Weather.RAIN || lw == Weather.STORM)) thirst = min(100f, thirst + dt * 0.25f)
         val nearFire = nearLight(5) || blessT > 0f
         val coat = gs.warmth * 0.15f
@@ -1068,13 +1066,14 @@ class Game(val homeSeed: Int) {
         warmth = warmth.coerceIn(if (perk(Skill.SURVIVAL, 30)) 1f else 0f, 100f)
         // breath
         if (hero.calling == Calling.THORNWARDEN && daylight > 0.5f && exposed && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.5f)
-        if (player.headInWater) { air -= dt * 10f / sea.breath * (if (hero.calling == Calling.TIDECALLER) 0.35f else 1f); if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
+        if (player.headInWater) { air -= dt * 10f / (sea.breath * rule.breath) * (if (hero.calling == Calling.TIDECALLER) 0.35f else 1f); if (air < 0f) { air = 0f; regen += dt; if (regen > 1f) { regen = 0f; hurt(6f, "the water") } } } else air = min(10f, air + dt * 3)
         // starving, parched, freezing
         var starve = 0f
         if (hunger <= 0f) starve += 0.6f; if (thirst <= 0f) starve += 0.8f; if (warmth <= 0f) starve += 0.35f
-        // on Peaceful and Gentle, hunger, thirst and cold wear you down but never kill you
-        if (starve > 0f) { if (difficulty <= 1 && hp - starve * dt < maxHp * 0.15f) { if (hp > maxHp * 0.15f) hp = maxHp * 0.15f; tip("lowhp", "You are weak from hunger, thirst or cold. Eat, drink, and get warm by a fire or torch.") } else hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold") }
-        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * (0.55f + (if (difficulty <= 1) 0.35f else 0f)) * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.QUICKMEND)) 2f else 1f))
+        // on Peaceful and Easy, hunger, thirst and cold wear you down but never kill you
+        starve *= rule.starve
+        if (starve > 0f) { if (!rule.mortal && hp - starve * dt < maxHp * 0.15f) { if (hp > maxHp * 0.15f) hp = maxHp * 0.15f; tip("lowhp", "You are weak from hunger, thirst or cold. Eat, drink, and get warm by a fire or torch.") } else hurtQuiet(starve * dt, if (thirst <= 0f) "thirst" else if (hunger <= 0f) "hunger" else "the cold") }
+        else if (hunger > 55f && thirst > 55f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.6f * rule.mend * (if (peoples.knows(com.spyderrex.sigilwild.engine.Art.QUICKMEND)) 2f else 1f))
         if (hasHome && thirst < 100f) for (b in buildings) if (b.plan == Plan.WELL && b.done && dist2(player.x, player.z, b.cx, b.cz) < 30f * 30f) { thirst = min(100f, thirst + dt * 2f); break }
         val mend = gift(com.spyderrex.sigilwild.engine.WorldKind.FUNGAL); if (mend > 0 && hunger > 25f && hp < maxHp) hp = min(maxHp.toFloat(), hp + dt * 0.35f * mend)
         if (blessT > 0f) { blessT -= dt; hp = min(maxHp.toFloat(), hp + dt * 1.2f) }
@@ -1126,10 +1125,11 @@ class Game(val homeSeed: Int) {
 
     private fun die(by: String) {
         ground(); riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; climb.stop(true); cancelAct()
-        hp = 0f; dead = true; deathTimer = 4f
+        hp = 0f; dead = true; deathTimer = if (rule.loses == 0) 3.5f else 5f
         sound(Sfx.MOB_DIE, pitch = 0.7f)
         if (dist2(player.x, player.z, lastDeathX, lastDeathZ) < 20f * 20f) deathsHere++ else deathsHere = 1
         lastDeathX = player.x; lastDeathZ = player.z
+        falls.fell(by)
         say("You were undone by $by. The thread in your chest pulls you back...")
     }
 
@@ -1159,10 +1159,11 @@ class Game(val homeSeed: Int) {
         mobs.removeIf { it.type.hostile && !it.type.boss && (dist2(it.x, it.z, x, z) < 40f * 40f || dist2(it.x, it.z, lastDeathX, lastDeathZ) < 25f * 25f) }
         graceT = 8f; wardT = max(wardT, 8f); wardX = x; wardZ = z
         say(if (hasHome) "You wake by your Hearth. For a little while, nothing will touch you." else "You wake again. For a little while, nothing will touch you.")
+        falls.woke()
     }
 
     fun gainXp(n1: Int) {
-        val n0 = if (n1 > 0) (n1 * wits.lift + 0.001f).toInt().coerceAtLeast(n1) else n1
+        val n0 = if (n1 > 0) (n1 * wits.lift * rule.xp + rnd.nextFloat() * 0.5f).toInt().coerceAtLeast(n1) else n1
         val n = if (buildings.any { it.plan == Plan.ACADEMY && it.done }) (n0 * 1.25f).toInt().coerceAtLeast(n0) else n0
         xp += n
         while (xp >= level * 12) { xp -= level * 12; level++; say("Attunement deepens. Level $level: more health and will."); hp = maxHp.toFloat(); mana = maxMana.toFloat(); sound(Sfx.LEVEL) }
@@ -1183,7 +1184,7 @@ class Game(val homeSeed: Int) {
         talkMob = null
         if (lastTalkT > 0f) lastTalkT -= frameDt
         for (m in mobs) {
-            if (m.dead || m.perch == 1 || m.perch >= Riders.BEHIND) continue
+            if (m.dead || m.hid || m.perch == 1 || m.perch >= Riders.BEHIND) continue
             val t = rayBox(m.x - m.halfW, m.y, m.z - m.halfW, m.x + m.halfW, m.y + m.height, m.z + m.halfW)
             if (m.type.person) { if (t in 0f..best + 1f && m.distTo(player) < 5.5f) { talkMob = m; lastTalk = m; lastTalkT = 1.3f; if (m.heed >= 0f && (m.npc?.following != true || player.vx * player.vx + player.vz * player.vz < 1f)) { m.attend = 1.6f; m.heed += frameDt; if (m.heed > (if (m.tool != 0 || m.load != 0) 2.5f else 5f) && m.npc?.recruited == true) { m.heed = -12f; m.attend = 0f } } }; continue }
             if (t in 0f..best && m.distTo(player) - m.halfW < gs.reach.coerceAtMost(7f) + 0.4f) { best = t; targetMob = m }
@@ -1203,7 +1204,7 @@ class Game(val homeSeed: Int) {
         if (WClass.shoots(gs.wclass)) {
             var rb = if (ray.hit) ray.dist else 60f
             for (m in mobs) {
-                if (m.dead || m.type.person || m.tame || m.distTo(player) > 45f) continue
+                if (m.dead || m.hid || m.type.person || m.tame || m.distTo(player) > 45f) continue
                 val t = rayBox(m.x - m.halfW - 0.2f, m.y, m.z - m.halfW - 0.2f, m.x + m.halfW + 0.2f, m.y + m.height, m.z + m.halfW + 0.2f)
                 if (t in 0f..rb) { rb = t; rangedMob = m }
             }
@@ -1345,7 +1346,7 @@ class Game(val homeSeed: Int) {
 
     /** One blow (or arrow, or bolt) landing on a creature. */
     fun strike(m: Mob, base: Float, src: Int, main: Boolean) {
-        if (m.tame) return      // never your own
+        if (m.tame || m.hid) return      // never your own
         var dmg = base
         val skill = when { WClass.isBlade(src) -> Skill.BLADES; WClass.isHeavy(src) -> Skill.HEAVY; src == WClass.BOW || src == WClass.GUN -> Skill.ARCHERY; src == WClass.WAND || src < 0 -> Skill.SORCERY; else -> null }
         val lv = if (skill != null) skillLv(skill) else 0
@@ -1385,7 +1386,7 @@ class Game(val homeSeed: Int) {
         val kb = (when (src) { WClass.MACE -> 8f; WClass.AXE -> 5f; WClass.SPEAR -> 5f; WClass.SWORD -> 3.5f; WClass.DAGGER, WClass.NONE -> 2f; WClass.GUN -> 0.6f; else -> 2f }) * (if (m.champion) 0.4f else 1f)
         if (!foes.moves(m)) { m.vx += kx / kl * kb; m.vz += kz / kl * kb }; if (!foes.moves(m) && main && src != WClass.BOW && src != WClass.GUN && src != WClass.DAGGER) m.vy = 3f
         // a solid hit staggers them for a moment
-        if (src != WClass.GUN) m.attackCd = max(m.attackCd, 0.35f)
+        if (src != WClass.GUN) { if (m.windT > 0f && (isCrit || sneak || WClass.isHeavy(src) && !m.champion)) { m.windT = 0f; m.attackCd = max(m.attackCd, 0.7f) } else if (m.windT <= 0f) m.attackCd = max(m.attackCd, 0.3f) }
         pop(m.x, m.y + m.height + 0.2f, m.z, if (isCrit) "$dealt!" else "$dealt", if (isCrit) 0xFFFFD040.toInt() else 0xFFFFFFFF.toInt())
         sound(if (isCrit) Sfx.CRIT else if (src == WClass.SWORD || src == WClass.DAGGER || src == WClass.AXE) Sfx.SLASH else Sfx.HIT, m.x, m.z); score.hurt(m)
         m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
@@ -1527,7 +1528,8 @@ class Game(val homeSeed: Int) {
 
     fun kill(m: Mob) {
         m.dead = true; m.hp = 0; m.deathT = 0f
-        if (m.type.hostile) burst.add(5f)
+        if (m.type.hostile) { burst.add(5f); bump("slain_all") }
+        if (m.grudge) falls.avenged(m)
         when (m.type) {
             MobType.MOSSBACK -> { give(I.RAW_MEAT, 1 + rnd.nextInt(2)); give(I.HIDE, 1) }
             MobType.HOLLOW -> { give(I.BONE, 1); if (rnd.nextFloat() < 0.35f) give(I.GLIMMER, 1); gainXp(2) }
@@ -1564,11 +1566,14 @@ class Game(val homeSeed: Int) {
             MobType.SOLDIER -> { if (rnd.nextFloat() < 0.4f) give(I.SILVER, 3 + rnd.nextInt(6)); if (rnd.nextFloat() < 0.12f) give(I.IRON, 1); gainXp(4) }
             MobType.DRONE -> { if (rnd.nextFloat() < 0.5f) give(I.BRASS_INGOT, 1); if (rnd.nextFloat() < 0.08f) give(I.SHEAR_CORE, 1); gainXp(5) }
             MobType.TROOPER -> { if (rnd.nextFloat() < 0.12f) give(I.SHEAR_CORE, 1); if (rnd.nextFloat() < 0.35f) give(I.STAR_METAL, 1); if (rnd.nextFloat() < 0.3f) give(I.SILVER, 8); gainXp(8) }
-            MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER -> { if (m.type == MobType.WALKER) { give(I.SHEAR_CORE, 2); give(I.STAR_METAL, 3) }; bump("boss"); sound(Sfx.ROAR, m.x, m.z, 0.45f); shake = max(shake, 0.6f) }
+            MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER, MobType.SANDMAW, MobType.GALLOWROOT, MobType.WINTER -> { if (m.type == MobType.WALKER) { give(I.SHEAR_CORE, 2); give(I.STAR_METAL, 3) }; bump("boss"); sound(Sfx.ROAR, m.x, m.z, 0.45f); shake = max(shake, 0.6f) }
             MobType.SEALIFE, MobType.SEAHUNTER, MobType.DEEPKING -> sea.life.caught(m)
             MobType.MERROW -> {}
             MobType.STRIDER -> { give(I.FEATHER, 4); give(I.RAW_MEAT, 2); gainXp(2) }
             MobType.BONEGUARD -> { give(I.BONE, 2 + rnd.nextInt(3)); if (rnd.nextFloat() < 0.3f) give(I.ARROW, 4); gainXp(4) }
+            MobType.DUNE_RIPPER, MobType.GALESHRIEK, MobType.CANDLE, MobType.SKITTERLING, MobType.BLOATCAP, MobType.DROWNED, MobType.RIMEWRAITH, MobType.BRIARBACK, MobType.TROLL, MobType.GRAVECALLER, MobType.BRUTE, MobType.FIREBRAND, MobType.MIMIC, MobType.IMP, MobType.GAZER -> nightfolk.spoils(m)
+            MobType.CHANDLER, MobType.TOLLER, MobType.LOOMKEEPER, MobType.SNIP, MobType.SEVER, MobType.UNRAVELED -> { if (guardians.over(m)) { (dungeon ?: com.spyderrex.sigilwild.engine.Dungeon.at(seed, floor(m.x).toInt(), floor(m.z).toInt(), world.gen))?.let { bossesDown.add(it.key) }; say("${guardians.barTitle(m)} ${if (m.type == MobType.SNIP || m.type == MobType.SEVER) "are" else "is"} no more!" + (if (deep.active) "" else " The chest is unbound.")) }; guardians.spoils(m) }
+            MobType.HUNTSMAN -> nights.huntsman(m)
             MobType.HOLLOW_KING, MobType.BONE_MATRIARCH, MobType.THORN_MOTHER -> {
                 (dungeon ?: com.spyderrex.sigilwild.engine.Dungeon.at(seed, floor(m.x).toInt(), floor(m.z).toInt(), world.gen))?.let { bossesDown.add(it.key) }
                 bump("boss"); gainXp(60 + m.level * 5)
@@ -1581,7 +1586,7 @@ class Game(val homeSeed: Int) {
                 mobs.filter { !it.dead && it.type.hostile && it.distTo(m) < 14f }.forEach { it.dead = true; it.deathT = 0f }
             }
         }
-        bump("kill_${m.type.name}"); arcana.fell(m)
+        bump("kill_${m.type.name}"); arcana.fell(m); nightfolk.fell(m)
         deep.onKill(m); worlds.onKill(m); towns.slain(m)
         score.died(m)
         if (m.type.animal) { bump("kill_animal"); train(Skill.SURVIVAL, 2) }
@@ -1590,19 +1595,21 @@ class Game(val homeSeed: Int) {
         val gearChance = when {
             m.fin != null -> if (m.type.boss) 1f else 0f
             m.champion -> 1f
-            m.type == MobType.WARDEN -> 0.4f
+            m.type == MobType.WARDEN || m.type == MobType.MIMIC || m.type == MobType.TROLL -> 0.4f
+            m.type == MobType.SKITTERLING -> 0.02f; m.type == MobType.CANDLE -> 0f
             m.type == MobType.CUTTER -> 0.25f
             m.type == MobType.BONEGUARD -> 0.15f
             m.raider -> 0.12f
-            m.type.hostile -> 0.14f + m.level * 0.015f
+            m.type.hostile -> 0.14f + m.level * 0.012f + rule.luck * 0.3f
             m.type == MobType.BEAR -> 0.12f
             m.type == MobType.BOAR || m.type == MobType.FROSTWOLF -> 0.04f
             else -> 0f
         }
-        if (gearChance > 0f && m.type.hostile) gearPity++
-        if (rnd.nextFloat() < gearChance || (gearChance > 0f && m.type.hostile && gearPity >= 5)) {
+        if (gearChance > 0.05f && m.type.hostile) gearPity++
+        val lucky = if (rnd.nextFloat() < rule.luck) 1 else 0
+        if (rnd.nextFloat() < gearChance || (gearChance > 0.05f && m.type.hostile && gearPity >= 5)) {
             gearPity = 0
-            val (gid, gm) = Gear.loot(rnd, tier + (if (m.champion) 1 else 0), if (m.champion) 1 else 0, if (m.champion) 2 else 0)
+            val (gid, gm) = Gear.loot(rnd, tier + (if (m.champion) 1 else 0), (if (m.champion) 1 else 0) + lucky, if (m.champion) 2 else 0)
             if (m.fin != null) give(gid, 1, false, gm) else dropAt(m.x, m.y + 0.5f, m.z, gid, 1, gm)
         }
         if (m.champion) {
@@ -1633,6 +1640,15 @@ class Game(val homeSeed: Int) {
     private var lastTalk: Mob? = null
     private var lastTalkT = 0f
     private var frameDt = 0f
+    /** They come at you a few at a time, and the rest wait their turn. How many depends on the difficulty. */
+    private var turnT = 0f; private val closing = ArrayList<Mob>()
+    private fun turns(dt: Float) {
+        turnT -= dt; if (turnT > 0f) return; turnT = 0.25f; closing.clear()
+        for (m in mobs) { if (!m.type.hostile || m.dead || !m.aggro || m.type.boss || m.target != null || m.side != 0 || m.hid) { m.turn = true; continue }; if (m.distTo(player) < 7f) closing.add(m) else m.turn = true }
+        if (closing.isEmpty()) return
+        closing.sortBy { (if (it.windT > 0f) -100f else 0f) + (if (it.champion) -2f else 0f) + (if (it.attackCd > 0.4f) 3f else 0f) + it.distTo(player) }
+        val n = rule.turns + (if (closing.size > 6) 1 else 0); for ((i, m) in closing.withIndex()) m.turn = i < n
+    }
     private var actItem = false
     /** Who you'd talk to: under the crosshair, or who was there a moment ago (people move; your thumb is slower). */
     private fun talkTarget(): Mob? = talkMob ?: lastTalk?.takeIf { lastTalkT > 0f && !it.dead && it.distTo(player) < 7.5f && mobs.contains(it) }
@@ -1660,6 +1676,8 @@ class Game(val homeSeed: Int) {
         if (riding != null) return WorldAct("Ashore") { dismount() }
         if (person != null) return WorldAct(if (person.type == MobType.RAVEN) "Letter" else "Talk") { lastTalkT = 0f; talk(person) }
         targetMob?.let { m -> wild.act(m)?.let { return it } }
+        falls.act()?.let { return it }
+        trials.act()?.let { return it }
         if (block) { val x = ray.x; val y = ray.y; val z = ray.z; val id = ray.block; return WorldAct(peoples.errands.label(x, z, id) ?: gateLabel(x, z, id) ?: blockLabel(id) ?: "Touch") { interact(x, y, z, id) } }
         voyage.act()?.let { return it }
         ships.act()?.let { return it }
@@ -1837,7 +1855,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("arcana", arcana::write, arcana::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("arcana", arcana::write, arcana::read), Triple("falls", falls::write, falls::read), Triple("trials", trials::write, trials::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -1892,6 +1910,7 @@ class Game(val homeSeed: Int) {
                 val k = pack(x, y, z)
                 val dgn = com.spyderrex.sigilwild.engine.Dungeon.at(seed, x, z, world.gen)
                 if (dgn != null && dgn.bossChest().let { it.first == x && it.second == y && it.third == z } && dgn.key !in bossesDown) { say("The chest is bound shut. Its guardian still stands."); return }
+                if (dgn != null && k !in opened || deep.active && k !in opened) { if (mimic(x, y, z, k)) return }
                 chestAt(x, y, z)
                 tip("chest", "Tap a stack to move it into your pack, or tap Take all. Things you take flash gold in your pack.")
                 openChest = k
@@ -2175,7 +2194,7 @@ class Game(val homeSeed: Int) {
             if (id == B.HEARTH && (hasHome && x == homeX && z == homeZ || towns.others.any { it.x == x && it.z == z })) continue
             out.add(Place(markName(id), markIcon(id), x + 0.5f, z + 0.5f, 0xFFE8D2A0, PlaceKind.STATION, k))
         }
-        camps.markers(out)
+        camps.markers(out); falls.places(out); trials.places(out)
         if (events.known() && events.kind != Events.BOUNTY) out.add(Place(events.title(), "✉", events.x + 0.5f, events.z + 0.5f, 0xFFFFD070, PlaceKind.MARK, -1L))
         if (rain.foot) out.add(Place("Rainbow's end", "◠", rain.footX, rain.footZ, 0xFFFFB0D0, PlaceKind.MARK, -1L))
         out.addAll(worlds.markers()); out.addAll(stars.markers())
@@ -2877,7 +2896,7 @@ class Game(val homeSeed: Int) {
         val hostiles = mobs.count { it.type.hostile }
         val people = mobs.count { it.type.person && it.npc?.recruited != true }
         val calm = mobs.size - hostiles - mobs.count { it.type.person || it.type == MobType.FISH || it.tame }
-        val cap = if (tutor.calm) 0 else Difficulty.hostileCap[difficulty]
+        val cap = if (tutor.calm) 0 else (Difficulty.hostileCap[difficulty] * nights.crowd).toInt()
         val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
         val a = rnd.nextFloat() * 6.283f; val d = 18f + rnd.nextFloat() * 18f
         val x = floor(player.x + cos(a) * d).toInt(); val z = floor(player.z + sin(a) * d).toInt()
@@ -2896,6 +2915,7 @@ class Game(val homeSeed: Int) {
                 val y = py + dy
                 if (world.get(x, y, z) == B.AIR && world.get(x, y + 1, z) == B.AIR && world.get(x, y - 1, z).let { it > 0 && B.solid[it] }) {
                     if (lightNear(x, y, z, 8)) return
+                    if (!inSanctum && nightfolk.below(x, y, z, levelHere(), min(6, cap) - hostiles)) return
                     val t = if (inSanctum) MobType.HOLLOW else if (rnd.nextFloat() < 0.55f) MobType.CRAWLER else MobType.HOLLOW
                     mobs.add(Mob(t, x + 0.5f, y.toFloat(), z + 0.5f, levelHere(), champion = rollChampion()))
                     return
@@ -2914,7 +2934,7 @@ class Game(val homeSeed: Int) {
         if (world.get(x, y, z) != B.AIR) return
         // other people: survivors, peddlers, pilgrims; the Lamplighter by night; Thread-Cutters far from home
         val far = sqrt(player.x * player.x + player.z * player.z)
-        if (!nearHome && hostiles < cap && foes.wander(x, y, z, bio, levelHere())) return
+        if (!nearHome && hostiles < cap && (nightfolk.wander(x, y, z, bio, levelHere(), cap - hostiles) || foes.wander(x, y, z, bio, levelHere()))) return
         if (people < 3 && !nearHome && rnd.nextFloat() < 0.14f) {
             if (isNight) {
                 if (lampNight != day && mobs.none { it.type == MobType.LAMPLIGHTER } && rnd.nextFloat() < 0.5f) { mobs.add(Mob(MobType.LAMPLIGHTER, x + 0.5f, y + 1f, z + 0.5f).also { it.npc = Npc("The Lamplighter", Trade.MYSTIC, 0, 0, 0) }); return }
@@ -2926,7 +2946,7 @@ class Game(val homeSeed: Int) {
                 return
             }
         }
-        if (cap > 0 && far > 140f && !nearHome && hostiles < cap && rnd.nextFloat() < (if (isNight) 0.05f else 0.03f) * (if (difficulty >= 3) 1.6f else 1f)) {
+        if (cap > 0 && far > 140f && !nearHome && hostiles < cap && rnd.nextFloat() < (if (isNight) 0.05f else 0.03f) * rule.rate) {
             val n = 1 + rnd.nextInt(if (difficulty >= 2) 3 else 2)
             repeat(n) { k -> mobs.add(Mob(MobType.CUTTER, x + 0.5f + k, y.toFloat(), z + 0.5f, levelHere(), champion = k == 0 && rollChampion()).also { it.archer = k > 0 && rnd.nextFloat() < 0.5f }) }
             return
@@ -2979,12 +2999,12 @@ class Game(val homeSeed: Int) {
         }
     }
 
-    private fun rollChampion(): Boolean = difficulty > 0 && day >= 2 && mobs.none { it.champion && !it.dead } && rnd.nextFloat() < 0.05f + levelHere() * 0.01f
+    private fun rollChampion(): Boolean = difficulty > 0 && day >= 2 && mobs.none { it.champion && !it.dead } && rnd.nextFloat() < (0.05f + levelHere() * 0.01f) * rule.champ * nights.crowd * nights.crowd
 
     fun levelHere(): Int {
         if (deep.active) return deep.mobLevel()
         val d = sqrt(player.x * player.x + player.z * player.z)
-        return (d / 500f).toInt().coerceAtMost(6) + (if (day > 6) 1 else 0)
+        return (d / 450f).toInt().coerceAtMost(7) + (if (day > 6) 1 else 0) + ((level - 1) * rule.pace).toInt()
     }
 
     private fun lightNear(x: Int, y: Int, z: Int, r: Int): Boolean {
@@ -3023,7 +3043,7 @@ class Game(val homeSeed: Int) {
                     if (!dead && abs(player.x - p.x) < 0.45f && p.y > player.y && p.y < player.y + 1.85f && abs(player.z - p.z) < 0.45f) { if (graceT <= 0f) hurt(p.damage.toFloat(), p.by, true); p.dead = true; break }
                     continue
                 }
-                for (m in mobs) if (!m.dead && !m.type.person && !m.tame && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
+                for (m in mobs) if (!m.dead && !m.hid && !m.type.person && !m.tame && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
                     if (p.flight != null) { if (arcana.met(p, m)) { p.dead = true; break } else continue }
                     if (p.src < 0) { val wk = if (p.arrow || p.src == Projectile.TOWER) 1f else Weak.mul(m.type, Weak.FIRE); val dd = (p.damage * wk).toInt(); m.hp -= dd; pop(m.x, m.y + m.height + 0.2f, m.z, if (wk > 1f) "$dd weak!" else "$dd", if (wk > 1f) 0xFFFF9A40.toInt() else 0xFFFFFFFF.toInt()); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
                     else strike(m, p.damage.toFloat(), p.src, true)
@@ -3541,6 +3561,8 @@ class Game(val homeSeed: Int) {
         if (towns.others.isEmpty()) opts += "Pack up the Hearth (to move your home)" to { g -> g.dialog = Dialog("Pack up the Hearth?", "The fire will go out and you'll carry the Hearthstone. Your buildings, chests and stockpile stay. Your people wait for you to place it again.", listOf(
             "Yes, pack it up" to { gg: Game -> gg.dialog = null; if (gg.inv.free() == 0 && gg.inv.count(B.HEARTH) == 0) gg.say("Make room in your pack first.") else { gg.world.set(x, y, z, B.AIR); gg.lights.remove(pack(x, y, z)); gg.marks.remove(pack(x, y, z)); gg.hasHome = false; gg.give(B.HEARTH, 1); gg.say("Your Hearth goes cold. Place it where you want your home to be.") } },
             "No, stay here" to { gg: Game -> gg.dialog = null })) }
+        trials.hearthOption()?.let { opts.add(min(2, opts.size), it) }
+        falls.hearthOption()?.let { opts.add(min(1, opts.size), it) }
         opts += "Warm yourself and leave" to { g -> g.warmth = 100f; g.dialog = null }
         dialog = Dialog(if (buildings.isEmpty()) "Your Hearth" else "The Hearth of ${townName()}", "The fire is warm and the stones hold the heat. $folk\n\nEach dawn, those who live here leave their work in the stockpile.", opts, 0xFFFF9A40)
     }
@@ -4078,6 +4100,16 @@ class Game(val homeSeed: Int) {
     }
 
     // ================================================================= dungeons and raids
+    /** Not every chest is one. */
+    private val mimics = HashMap<Int, IntArray>()
+    private fun mimic(x: Int, y: Int, z: Int, k: Long): Boolean {
+        if (difficulty == 0 || mobs.any { it.type == MobType.MIMIC }) return false; val h = abs(com.spyderrex.sigilwild.engine.Noise.hash(x, z, y, seed + 5150)); if (h > 0.06f + 0.03f * difficulty) return false
+        chestAt(x, y, z); world.set(x, y, z, B.AIR); val m = Mob(MobType.MIMIC, x + 0.5f, y.toFloat(), z + 0.5f, levelHere() + 1); m.aggro = true; m.skillA = 1.1f; m.attackCd = 1f; mobs.add(m); mimics[m.id] = intArrayOf(x, y, z)
+        for (i in 0 until 16) particles.add(Particle(x + 0.5f, y + 0.6f, z + 0.5f, rnd.nextFloat() * 5 - 2.5f, rnd.nextFloat() * 4, rnd.nextFloat() * 5 - 2.5f, 0.6f, 0xFF8A5A30.toInt(), 0.12f)); sound(Sfx.MONSTER, x + 0.5f, z + 0.5f, 1.3f); shake = max(shake, 0.25f); say("The chest has teeth!"); return true
+    }
+    /** It was sitting on the real one. */
+    internal fun shut(m: Mob) { val q = mimics.remove(m.id) ?: return; if (world.get(q[0], q[1], q[2]) == B.AIR) world.set(q[0], q[1], q[2], B.CHEST) }
+
     private fun dungeons(dt: Float) {
         dungeonTimer -= dt
         if (dungeonTimer > 0f) return
@@ -4091,19 +4123,18 @@ class Game(val homeSeed: Int) {
         val dg = dungeon ?: return
         tip("dungeon_in", "You are in a Catacomb. Rooms with chests hold loot. The guardian waits in the deepest hall; defeat it to open its chest. Climb the ladder to leave, or dig up through the bricks.")
         val inside = mobs.count { it.type.hostile && !it.dead && !it.type.boss && dg.contains(floor(it.x).toInt(), floor(it.z).toInt()) }
-        val cap = if (difficulty == 0) 2 else 4 + dg.tier + (if (difficulty >= 3) 2 else 0)
+        val cap = if (difficulty == 0) 0 else rule.cap / 2 + 2 + dg.tier
         if (inside < cap) {
             val i = rnd.nextInt(dg.n); val j = rnd.nextInt(dg.n)
             val (cx, cz) = dg.roomCentre(i, j)
             if (dist2(cx, cz, player.x, player.z) > 10f * 10f && !(i == dg.bossI && j == dg.bossJ) && !(i == 0 && j == 0)) {
-                val t = when (rnd.nextInt(5)) { 0, 1 -> MobType.BONEGUARD; 2 -> MobType.CRAWLER; else -> MobType.HOLLOW }
+                val t = nightfolk.hall(dg.tier * 4, if (rnd.nextInt(4) == 0) 2 else 0)?.takeIf { day > 3 } ?: when (rnd.nextInt(5)) { 0, 1 -> MobType.BONEGUARD; 2 -> MobType.CRAWLER; else -> MobType.HOLLOW }
                 mobs.add(Mob(t, cx + rnd.nextFloat() * 4 - 2, com.spyderrex.sigilwild.engine.Dungeon.FY.toFloat(), cz + rnd.nextFloat() * 4 - 2, levelHere() + dg.tier, champion = difficulty > 0 && rnd.nextFloat() < 0.06f))
             }
         }
         if (dg.isBossRoom(px, pz) && dg.key !in bossesDown && mobs.none { it.type.boss && !it.dead }) {
             val (cx, cz) = dg.roomCentre(dg.bossI, dg.bossJ)
-            val t = when (dg.bossKind) { 0 -> MobType.HOLLOW_KING; 1 -> MobType.BONE_MATRIARCH; else -> MobType.THORN_MOTHER }
-            mobs.add(Mob(t, cx, com.spyderrex.sigilwild.engine.Dungeon.FY.toFloat(), cz - 2f, dg.tier * 2 + levelHere()).also { it.aggro = true; it.homeX = cx; it.homeZ = cz })
+            guardians.raise(Guardians.halls[dg.bossKind], cx, com.spyderrex.sigilwild.engine.Dungeon.FY.toFloat(), cz - 2f, dg.tier * 2 + levelHere()).also { it.homeZ = cz }
             say("${dg.bossName} rises from the dark!"); sound(Sfx.ROAR_BIG, cx, cz, 0.8f)
             tip("boss", "A guardian. Keep moving, step out of the ring of light before it slams, and strike when it pauses. Its health is shown at the top of the screen.")
         }
@@ -4117,37 +4148,7 @@ class Game(val homeSeed: Int) {
             if (m.skillA <= 0f) { m.skillA = 2.2f + rnd.nextFloat(); shootAt(m, 0xFFB08A5A, max(4, m.damage - 2), true, "a Thread-Cutter's arrow") }
             if (d < 7f) { m.vx -= (player.x - m.x) / d * 6f * dt; m.vz -= (player.z - m.z) / d * 6f * dt }
         }
-        if (!m.type.boss) return
-        val rate = if (m.hp < m.maxHp / 2) 1.5f else 1f
-        m.skillA -= dt * rate; m.skillB -= dt * rate
-        if (dist2(m.x, m.z, m.homeX, m.homeZ) > 9f * 9f) { m.vx += (m.homeX - m.x) * dt * 4f; m.vz += (m.homeZ - m.z) * dt * 4f }
-        if (m.slamT >= 0f) {
-            m.slamT -= dt
-            if (rnd.nextFloat() < 0.6f) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(m.x + cos(a) * 4f, m.y + 0.1f, m.z + sin(a) * 4f, 0f, 0.6f, 0f, 0.5f, 0xFFFFE0A0.toInt(), 0.1f, 0f, true)) }
-            if (m.slamT < 0f) {
-                if (d < 4.6f) hurt(m.damage * 1.3f, m.title, false)
-                for (k in 0 until 40) { val a = k * 0.157f; particles.add(Particle(m.x, m.y + 0.2f, m.z, cos(a) * 8f, 1.5f, sin(a) * 8f, 0.5f, 0xFFC8B8A0.toInt(), 0.12f)) }
-                sound(Sfx.THUD, m.x, m.z, 0.8f)
-            }
-            return
-        }
-        when (m.type) {
-            MobType.HOLLOW_KING -> {
-                if (m.skillA <= 0f && d < 3.8f) { m.skillA = 4f; m.slamT = 0.9f; pop(m.x, m.y + m.height + 0.3f, m.z, "!", 0xFFFFE0A0.toInt()) }
-                if (m.skillB <= 0f) { m.skillB = 11f; repeat(2) { mobs.add(Mob(MobType.HOLLOW, m.x + rnd.nextFloat() * 4 - 2, m.y + 0.5f, m.z + rnd.nextFloat() * 4 - 2, m.level / 2).also { it.aggro = true }) }; say("The Hollow King calls his court!") }
-            }
-            MobType.BONE_MATRIARCH -> {
-                if (m.skillA <= 0f) { m.skillA = 2.6f; for (k in -1..1) shootAt(m, 0xFFE8E0C8, max(5, m.damage / 2), false, "a bone shard", k * 0.12f) }
-                if (m.skillB <= 0f) { m.skillB = 13f; repeat(2) { mobs.add(Mob(MobType.BONEGUARD, m.x + rnd.nextFloat() * 4 - 2, m.y + 0.5f, m.z + rnd.nextFloat() * 4 - 2, m.level / 2).also { it.aggro = true }) }; say("Bones knit themselves together around the Matriarch!") }
-                if (d < 3f && m.skillA < 1.2f) { m.slamT = 0.8f; m.skillA = 3.5f; pop(m.x, m.y + m.height + 0.3f, m.z, "!", 0xFFFFE0A0.toInt()) }
-            }
-            MobType.THORN_MOTHER -> {
-                if (m.skillA <= 0f && d < 14f) { m.skillA = 7f; slowT = 3f; hurt(6f, "thorns"); say("Thorns burst from the floor and bind you!"); for (k in 0 until 20) particles.add(Particle(player.x + rnd.nextFloat() - 0.5f, player.y, player.z + rnd.nextFloat() - 0.5f, 0f, 3f, 0f, 0.6f, 0xFF4A8A3A.toInt(), 0.1f)) }
-                if (m.skillB <= 0f) { m.skillB = 10f; repeat(2) { mobs.add(Mob(MobType.CRAWLER, m.x + rnd.nextFloat() * 4 - 2, m.y + 0.5f, m.z + rnd.nextFloat() * 4 - 2, m.level / 2).also { it.aggro = true }) } }
-                if (d < 3.2f && rnd.nextFloat() < dt * 0.3f) { m.slamT = 0.9f; pop(m.x, m.y + m.height + 0.3f, m.z, "!", 0xFFFFE0A0.toInt()) }
-            }
-            else -> {}
-        }
+        if (m.type.boss) guardians.step(m, dt)
     }
 
     private fun shootAt(m: Mob, color: Long, dmg: Int, arrow: Boolean, by: String, spread: Float = 0f) {
@@ -4168,7 +4169,7 @@ class Game(val homeSeed: Int) {
         val atHome = sqrt(dist2(player.x, player.z, homeX.toFloat(), homeZ.toFloat())) < townRadius()
         if (raidT < 0f && !raidActive && realms.field == null && realms.coming == null && raidDay != day && day >= 4 && Settlement.level(this) >= 1 && atHome && time in 0.70f..0.74f) {
             raidDay = day
-            if (rnd.nextFloat() < 0.3f + 0.06f * min(5, Settlement.level(this))) {
+            if (rnd.nextFloat() < (0.3f + 0.06f * min(5, Settlement.level(this))) * rule.raid) {
                 raidT = 25f
                 say("Drums in the dark. Something is coming for ${townName()}!"); sound(Sfx.DRUMS)
                 tip("raid", "A raid! Enemies will march on your Hearth. Your wardens and companion fight beside you. Defeat every raider to win their spoils.")
@@ -4178,13 +4179,13 @@ class Game(val homeSeed: Int) {
             raidT -= dt
             if (raidT < 0f) {
                 raidActive = true
-                val n = 4 + min(5, Settlement.level(this)) * 2 + (if (difficulty >= 3) 3 else 0)
+                val n = ((4 + min(5, Settlement.level(this)) * 2) * rule.raiders).toInt().coerceAtLeast(3)
                 val a0 = rnd.nextFloat() * 6.283f
                 for (k in 0 until n) {
                     val a = a0 + (k % 3) * 0.25f; val r = safeRadius() + 6f + k
                     val x = homeX + cos(a) * r; val z = homeZ + sin(a) * r
                     if (!world.ready(floor(x).toInt(), floor(z).toInt())) continue
-                    val t = when (rnd.nextInt(if (Settlement.level(this) >= 4 && difficulty >= 1) 6 else 4)) { 0 -> MobType.CUTTER; 1 -> MobType.BONEGUARD; 4 -> MobType.RUST_KNIGHT; 5 -> if (k % 3 == 0) MobType.GRAVEMAW else MobType.BONEGUARD; else -> MobType.HOLLOW }
+                    val t = when (rnd.nextInt(if (Settlement.level(this) >= 4 && difficulty >= 1) 9 else 5)) { 0 -> MobType.CUTTER; 1 -> MobType.BONEGUARD; 4 -> MobType.SKITTERLING; 5 -> MobType.RUST_KNIGHT; 6 -> if (k % 3 == 0) MobType.GRAVEMAW else MobType.BONEGUARD; 7 -> if (k % 2 == 0) MobType.BRUTE else MobType.FIREBRAND; 8 -> if (k % 4 == 0 && isNight) MobType.TROLL else MobType.CUTTER; else -> MobType.HOLLOW }
                     mobs.add(Mob(t, x, world.surfaceY(floor(x).toInt(), floor(z).toInt()) + 1f, z, levelHere(), champion = k == 0 && Settlement.level(this) >= 2).also { it.raider = true; it.hasGoal = true; it.goalX = homeX + 0.5f; it.goalZ = homeZ + 0.5f; it.archer = t == MobType.CUTTER && rnd.nextBoolean() })
                 }
                 say("The raiders come! $n of them, from the ${dirName(cos(a0), sin(a0))}.")
@@ -4236,9 +4237,9 @@ class Game(val homeSeed: Int) {
             tm?.let { (it.hp.toFloat() / it.maxHp).coerceIn(0f, 1f) } ?: -1f,
             worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(mapX, mapZ, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${(if (worlds.away) null else roads.quarterAt(mapX, mapZ))?.name ?: Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> "\nbuilding: ${b.plan.title.lowercase()}" } ?: "") else if (dungeon == null && !underground && !worlds.away) towns.hereFree()?.let { "${it.town.name} · a free town" } else null,
-            mobs.firstOrNull { it.type.boss && !it.dead }?.title, mobs.firstOrNull { it.type.boss && !it.dead }?.let { it.hp.toFloat() / it.maxHp } ?: -1f,
+            mobs.firstOrNull { it.type.boss && !it.dead }?.let { guardians.barTitle(it) }, mobs.firstOrNull { it.type.boss && !it.dead }?.let { guardians.barFrac(it) } ?: -1f,
             if (picture.wall != null) null else tipNow,      // nothing in front of the picture
-            realms.line ?: deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else stars.alert),
+            realms.line ?: trials.line ?: nights.line ?: deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else stars.alert),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, love.line() ?: rain.line() ?: events.line(),
             strider()?.takeIf { it !== mount && !underground }?.petName, dodgeCd <= 0f, delve.climbing || climb.on, burst.shield.toInt(), party.filter { !army.marching(it) }.sortedBy { if (love.isDear(it)) 0 else 1 }.map { it.first + (if (it.wait) " (waiting)" else if (love.isDear(it)) "" else " (${it.trade.title.substringBefore(' ')})") } + army.squad().size.let { if (it > 0) listOf("Squad of $it") else emptyList() },

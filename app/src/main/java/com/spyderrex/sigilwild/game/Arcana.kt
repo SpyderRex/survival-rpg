@@ -211,7 +211,7 @@ class Arcana(private val g: Game) {
     private fun bigOne(m: Mob) = m.type.boss || g.foes.moves(m)
     /** One spell, landing on one thing. */
     fun hurt(m: Mob, base: Float, c: Cast, school: School = c.s.school, status: Boolean = true, quiet: Boolean = false) {
-        if (m.dead || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) return; val h = hexOf(m); var d = base * (0.92f + r.nextFloat() * 0.16f)
+        if (m.dead || m.hid || m.tame || m.type.person || m.side == 1 || (m.hex?.kin ?: 0f) > 0f) return; val h = hexOf(m); var d = base * (0.92f + r.nextFloat() * 0.16f)
         if (node(school, 0)) d *= 1.15f; val wk = Weak.mul(m.type, school.elem); d *= wk; d *= g.foes.soften(m, true); if (m.type == MobType.WARDEN && school != School.THREAD && school != School.STONE) d *= 0.8f
         if (h.frozen > 0f && node(School.FROST, 3)) d *= 1.5f; if (h.curse > 0f) d *= 1.2f; if (buffs[WILD] > 0f) d *= 1.25f
         val w = if (status) react(m, h, school, d, c) else null

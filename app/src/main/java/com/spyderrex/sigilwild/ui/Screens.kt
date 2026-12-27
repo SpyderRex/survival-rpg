@@ -334,7 +334,13 @@ private fun PlayLayer(vm: GameVM) {
         }
         if (vm.wheel && !hud.dead) SpellWheel(vm, g, hud)
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
-            Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 40.dp)) {
+                Text(g.falls.words, color = Color(0xFFE8A090), fontFamily = FontFamily.Serif, fontSize = 22.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
+                Spacer(Modifier.height(10.dp))
+                Text(g.falls.after, color = Dim, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }

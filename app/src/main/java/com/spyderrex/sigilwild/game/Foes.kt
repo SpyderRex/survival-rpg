@@ -18,8 +18,8 @@ import kotlin.math.sqrt
  */
 class Foes(private val g: Game) {
     companion object {
-        val big = setOf(MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER)
-        private val own = big + setOf(MobType.DRAKE, MobType.DRONE)
+        val big = setOf(MobType.COLOSSUS, MobType.ASHWYRM, MobType.THUNDERHORN, MobType.BROODMOTHER, MobType.WALKER, MobType.SANDMAW, MobType.GALLOWROOT, MobType.WINTER)
+        private val own = big + setOf(MobType.DRAKE, MobType.DRONE, MobType.HUNTSMAN) + Nightfolk.own
     }
     /** Does this one move by its own rules? */
     fun moves(m: Mob) = m.type in own
@@ -47,8 +47,8 @@ class Foes(private val g: Game) {
         if (m.dead) { m.deathT += dt * (if (m.type in big) 0.35f else 1f); if (m.type in big && r.nextFloat() < dt * 12f) puff(m.x + r.nextFloat() * 3 - 1.5f, m.y + r.nextFloat() * 4, m.z + r.nextFloat() * 3 - 1.5f, 4, 0xFFFFE0A0.toInt(), 2f, 0.12f, true); return 0 }
         m.hurt -= dt; m.attackAnim = (m.attackAnim - dt * 2f).coerceAtLeast(0f); m.skillA -= dt; m.skillB -= dt; m.attackCd -= dt; m.slowT -= dt; m.hoverPhase += dt; m.allyCd -= dt
         val t: Body = m.target?.takeIf { !it.dead } ?: g.player; val dx = t.x - m.x; val dz = t.z - m.z; val d = sqrt(dx * dx + dz * dz) + 0.01f; if (!m.aggro && m.distTo(g.player) < 34f) m.aggro = true
-        if (!m.aggro && m.side == 0) return 0
-        return when (m.type) { MobType.ASHWYRM, MobType.DRAKE -> wing(m, t, d, dt); MobType.DRONE -> drone(m, t, d, dt); else -> giant(m, t, d, dt) }
+        if (!m.aggro && m.side == 0 && m.type !in Nightfolk.own) return 0
+        return when (m.type) { MobType.ASHWYRM, MobType.DRAKE -> wing(m, t, d, dt); MobType.DRONE -> drone(m, t, d, dt); MobType.SANDMAW -> maw(m, t, d, dt); in Nightfolk.own -> g.nightfolk.move(m, dt); else -> giant(m, t, d, dt) }
     }
 
     // ------------------------------------------------------------------ on foot, and very large
@@ -59,7 +59,7 @@ class Foes(private val g: Game) {
         if (m.stun > 0f) { m.stun -= dt; m.mark = m.hp; if (r.nextFloat() < dt * 8f) puff(m.x, m.y + m.height * 0.9f, m.z, 1, 0xFFFFE070.toInt(), 1f, 0.1f, true); settle(m, dt); return 0 }
         if (m.mark - m.hp > m.maxHp * 0.2f) { m.stun = 5f; m.tele = 0f; m.dashT = 0f; m.slamT = -1f; g.sound(Sfx.ROAR, m.x, m.z, 0.7f); g.pop(m.x, m.y + m.height + 0.5f, m.z, "Down! Hit it now!", 0xFFFFE070.toInt()); return 0 }
         if (m.tele > 0f) { m.tele -= dt; face(m, toward, dt * 5f); if (r.nextFloat() < dt * 20f) puff(m.x - cos(m.yaw) * 1.5f, m.y + 0.2f, m.z - sin(m.yaw) * 1.5f, 1, 0xFFC8B8A0.toInt(), 3f)
-            if (m.tele <= 0f) when (m.act) { 1 -> { m.dashT = 1.5f; m.dashA = toward; g.sound(Sfx.ROAR, m.x, m.z, 1.1f) }; 2 -> { m.dashT = 0.95f; m.dashA = toward; m.leap = min(16f, d); g.sound(Sfx.SWING, m.x, m.z, 0.5f) }; else -> { m.attackAnim = 1f; hit = quake(m, if (m.type == MobType.COLOSSUS) 6.4f else 4.6f, m.damage * 1.3f) } }
+            if (m.tele <= 0f) when (m.act) { 1 -> { m.dashT = 1.5f; m.dashA = toward; g.sound(Sfx.ROAR, m.x, m.z, 1.1f) }; 2 -> { m.dashT = 0.95f; m.dashA = toward; m.leap = min(16f, d); g.sound(Sfx.SWING, m.x, m.z, 0.5f) }; 5 -> {}; else -> { m.attackAnim = 1f; hit = quake(m, if (m.type == MobType.COLOSSUS) 6.4f else 4.6f, m.damage * 1.3f) } }
             settle(m, dt); return hit }
         if (m.dashT > 0f) { m.dashT -= dt
             if (m.act == 2) { val v = m.leap / 0.95f; m.x += cos(m.dashA) * v * dt; m.z += sin(m.dashA) * v * dt; val k = 1f - m.dashT / 0.95f; m.y = ground(m.x, m.z) + sin(k * PI.toFloat()) * 5f; if (m.dashT <= 0f) { m.y = ground(m.x, m.z); return quake(m, 4.2f, m.damage * 1.2f) }; return 0 }
@@ -78,6 +78,17 @@ class Foes(private val g: Game) {
             MobType.THUNDERHORN -> { if (d in 6f..26f && m.skillA <= 0f) { m.skillA = 6f / hot; m.act = 1; m.tele = 0.95f; warn(m); return 0 }; if (d < reach && m.skillB <= 0f) { m.skillB = 4f / hot; m.act = 0; m.tele = 0.8f; warn(m); return 0 } }
             MobType.WALKER -> { if (m.skillB <= 0f && d in 4f..32f) { m.shots = 8; m.skillB = 6f / hot; warn(m) }; if (m.shots > 0 && m.attackCd <= 0f) { m.attackCd = 0.16f; m.shots--; bolt(m, t, 30f, m.damage / 3, 0xFFFF5A4A, "a Shear walker's guns", 0.05f) }
                 if (d < reach + 1f && m.skillA <= 0f) { m.skillA = 5f / hot; m.act = 0; m.tele = 0.8f; warn(m); return 0 }; if (frac < 0.5f && m.calls == 0) { m.calls = 1; brood(m, MobType.DRONE, 3); g.say("Its back opens, and drones come out.") } }
+            MobType.HUNTSMAN -> { if (d in 6f..24f && m.skillA <= 0f) { m.skillA = 4.6f / hot; m.act = 1; m.tele = 0.75f * g.rule.tell; warn(m); return 0 }
+                if (m.skillB <= 0f && t === g.player) { m.skillB = 7f / hot; m.attackAnim = 1f; val h = g.hazards.burst(g.player.x, g.player.y, g.player.z, 1.8f, 0.95f, m.damage * 0.6f, "the Huntsman's snare", 0xFFB0E8FF, Hazard.ROOT); h.chase = 2.6f; h.from = floatArrayOf(m.x, m.y + 2.4f, m.z); if (frac < 0.5f) for (k in -1..1) bolt(m, t, 20f, m.damage / 2, 0xFFB0E8FF, "a pale arrow", 0.16f) }
+                if (frac < 0.6f && m.calls == 0) { m.calls = 1; brood(m, MobType.FROSTWOLF, 3); g.say("The Huntsman whistles, and his hounds come.") } }
+            MobType.GALLOWROOT -> { if (m.burned > 0f) m.memo = 5f; m.memo -= dt; if (m.memo <= 0f && m.hp < m.maxHp) { m.memo2 += m.maxHp * 0.004f * dt; if (m.memo2 >= 1f) { m.hp += m.memo2.toInt(); m.memo2 = 0f }; g.tip("gallow", "Gallowroot heals itself while it stands. Set it alight and it can't.") }
+                if (m.skillA <= 0f && d < 17f) { m.skillA = 6f / hot; m.attackAnim = 1f; warn(m); val n = if (frac < 0.5f) 3 else 2; for (k in -n..n) g.hazards.line(m.x, m.y, m.z, toward + k * 0.3f, 17f, 0.8f, 1.15f, m.damage * 0.95f, "Gallowroot's roots", 0xFF9AB04A, Hazard.ROOT); m.act = 5; m.tele = 1.1f; return 0 }
+                if (d < reach + 1f && m.skillB <= 0f) { m.skillB = 5f / hot; m.act = 0; m.tele = 0.9f; warn(m); return 0 }
+                if (frac < 0.66f && m.calls == 0 || frac < 0.33f && m.calls == 1) { m.calls++; brood(m, MobType.BRIARBACK, 2); g.say("Two of the bushes at its feet get up.") } }
+            MobType.WINTER -> { if (t === g.player && d < 12f) { g.warmth = max(0f, g.warmth - dt * 3f) }; if (r.nextFloat() < dt * 14f) puff(m.x + r.nextFloat() * 3 - 1.5f, m.y + r.nextFloat() * 5f, m.z + r.nextFloat() * 3 - 1.5f, 1, 0xFFE8F4FF.toInt(), 1f, 0.1f, true)
+                if (m.skillB <= 0f && t === g.player) { m.skillB = 6.5f / hot; m.attackAnim = 1f; warn(m); for (k in 0 until (if (frac < 0.5f) 8 else 5)) { val h = g.hazards.burst(g.player.x + r.nextFloat() * 9 - 4.5f, g.player.y, g.player.z + r.nextFloat() * 9 - 4.5f, 2.0f, 0.95f + k * 0.17f, m.damage * 0.8f, "Mother Winter's hail", 0xFFA8E0FF, Hazard.CHILL); h.sky = true } }
+                if (m.skillA <= 0f && d < 15f) { m.skillA = 7f / hot; warn(m); for (k in 0 until (if (frac < 0.5f) 2 else 1)) g.hazards.ring(m.x, m.y, m.z, 16f, 1.0f + k, m.damage * 0.9f, "Mother Winter", 0xFFC8ECFF, 7f); m.act = 5; m.tele = 0.9f; return 0 }
+                if (frac < 0.5f && m.calls == 0) { m.calls = 1; brood(m, MobType.RIMEWRAITH, 2); g.say("She breathes out, and two of her children step out of the breath.") } }
             else -> { if (d in 5f..18f && m.skillA <= 0f) { m.skillA = 6f / hot; m.act = 2; m.tele = 0.7f; warn(m); return 0 }
                 if (m.skillB <= 0f) { m.skillB = 9f / hot; if (r.nextBoolean() && t === g.player && d < 22f) { g.slowT = 3f; g.say("Web! Your boots are stuck."); puff(g.player.x, g.player.y + 0.4f, g.player.z, 14, 0xFFF0F0F0.toInt(), 2f, 0.08f) } else brood(m, MobType.CRAWLER, 3) } }
         }
@@ -86,6 +97,24 @@ class Foes(private val g: Game) {
             val was = (m.walkPhase / PI.toFloat()).toInt(); m.walkPhase += dt * v * 0.9f; if (m.type == MobType.COLOSSUS && (m.walkPhase / PI.toFloat()).toInt() != was) { g.sound(Sfx.STOMP, m.x, m.z, 0.6f); if (m.distTo(g.player) < 20f) g.shake = max(g.shake, 0.14f); puff(m.x, m.y + 0.2f, m.z, 5, 0xFFC8B8A0.toInt(), 3f) }; trample(m, if (m.type == MobType.COLOSSUS) 2 else 1) }
         else if (m.attackCd <= 0f) { m.attackCd = 1.5f; m.attackAnim = 1f; if (t === g.player) { if (g.dodgeT <= 0f && abs(g.player.y - m.y) < m.height) hit = m.damage } else (t as? Mob)?.let { g.realms.wound(it, m.damage) } }
         settle(m, dt); return hit
+    }
+    /** Mostly mouth, and all of it underneath you. */
+    private fun maw(m: Mob, t: Body, d: Float, dt: Float): Int {
+        val h = ground(m.x, m.z); val frac = m.hp.toFloat() / m.maxHp; val hot = if (frac < 0.45f) 1.35f else 1f; var hit = 0; val toward = atan2(t.z - m.z, t.x - m.x); if (m.mark == 0) m.mark = m.hp
+        if (m.act == 0) { // under
+            m.hid = true; m.y = h - 3.6f; m.dashT -= dt; val v = m.type.speed * hot; if (d > 1f) { m.x += cos(toward) * v * dt; m.z += sin(toward) * v * dt }; m.yaw = toward; if (r.nextFloat() < dt * 40f) puff(m.x + r.nextFloat() * 2 - 1f, h + 0.2f, m.z + r.nextFloat() * 2 - 1f, 1, 0xFFD8C08A.toInt(), 4f, 0.22f); if (m.distTo(g.player) < 22f) g.shake = max(g.shake, 0.08f)
+            if (d < 6f && m.dashT <= 0f) { m.act = 1; val q = g.hazards.burst(t.x, t.y, t.z, 4.4f, 1.45f / hot, m.damage * 1.2f, m.title, 0xFFE8C070, Hazard.TOSS); q.chase = 2.0f; g.sound(Sfx.STONES, m.x, m.z, 0.5f)
+                q.then = { z -> m.x = z.x; m.z = z.z; m.y = ground(m.x, m.z); m.hid = false; m.act = 2; m.dashT = 7.5f; m.mark = m.hp; m.skillA = 1.5f; g.sound(Sfx.ROAR_BIG, m.x, m.z, 0.7f); g.shake = max(g.shake, 0.5f); if (m.hp < m.maxHp / 2) { g.hazards.ring(m.x, m.y, m.z, 14f, 0.35f, m.damage * 0.8f, m.title, 0xFFE8C070, 7.5f) } } }
+            return 0 }
+        if (m.act == 1) { m.hid = true; m.y = h - 3.6f; m.memo += dt; if (m.memo > 5f) { m.memo = 0f; m.act = 0 }; return 0 }
+        m.memo = 0f; m.y += (h - m.y) * min(1f, dt * 10f); m.onGround = true; m.dashT -= dt; if (m.stun > 0f) { m.stun -= dt; if (m.stun <= 0f) m.dashT = min(m.dashT, 1f); return 0 }
+        if (m.mark - m.hp > m.maxHp * 0.14f) { m.stun = 4f; m.mark = m.hp; g.pop(m.x, m.y + m.height + 0.5f, m.z, "Down! Hit it now!", 0xFFFFE070.toInt()); g.sound(Sfx.ROAR, m.x, m.z, 0.6f); return 0 }
+        face(m, toward, dt * 2.2f * hot)
+        if (m.skillA <= 0f && d in 4f..22f) { m.skillA = 2.6f / hot; m.attackAnim = 1f; for (k in 0 until 3) { val q = g.hazards.burst(t.x + r.nextFloat() * 5 - 2.5f, t.y, t.z + r.nextFloat() * 5 - 2.5f, 1.7f, 0.95f + k * 0.15f, m.damage * 0.6f, "a mouthful of sand", 0xFFD8C08A); q.from = floatArrayOf(m.x, m.y + 2.6f, m.z) } }
+        if (d < m.halfW + 2.6f && m.attackCd <= 0f) { m.attackCd = 1.8f; m.attackAnim = 1f; val a = m.yaw; val q = g.hazards.burst(m.x + cos(a) * 2.6f, m.y, m.z + sin(a) * 2.6f, 2.4f, 0.6f, m.damage.toFloat(), m.title); q.wild = false }
+        if (frac < 0.5f && m.calls == 0) { m.calls = 1; brood(m, MobType.DUNE_RIPPER, 2); g.say("Two smaller furrows come racing in from the dark.") }
+        if (m.dashT <= 0f) { m.act = 0; m.dashT = 2.6f / hot; m.hid = true; for (k in 0 until 24) puff(m.x, h + 0.3f, m.z, 1, 0xFFD8C08A.toInt(), 6f, 0.2f); g.sound(Sfx.DIG, m.x, m.z, 0.5f) }
+        return hit
     }
     private fun warn(m: Mob) = g.pop(m.x, m.y + m.height + 0.4f, m.z, "!", 0xFFFFE0A0.toInt())
     private fun settle(m: Mob, dt: Float) { val h = ground(m.x, m.z); m.y += (h - m.y) * (dt * 7f).coerceAtMost(1f); m.onGround = true; m.vx = 0f; m.vz = 0f; m.vy = 0f }
@@ -130,6 +159,7 @@ class Foes(private val g: Game) {
 
     // ------------------------------------------------------------------ the ones that walk like everything else, with a trick each
     fun extras(m: Mob, dt: Float) {
+        g.nightfolk.extras(m, dt)
         val p = g.player; val d = m.distTo(p); if (m.stun > 0f) { m.stun -= dt; m.vx *= 0.6f; m.vz *= 0.6f; return }
         when (m.type) {
             MobType.GRAVEMAW -> {
@@ -149,7 +179,8 @@ class Foes(private val g: Game) {
     }
     /** How a blow lands on the awkward ones. */
     fun soften(m: Mob, heavy: Boolean): Float {
-        if (m.stun > 0f) return 1.6f
+        if (m.stun > 0f) return if (m.type in Guardians.all) 1.6f * g.guardians.soften(m, heavy).coerceAtLeast(0.1f).let { if (m.type == MobType.TOLLER) 1f else it } else 1.6f
+        if (m.type.boss) { val k = g.guardians.soften(m, heavy); if (k != 1f) return k }
         if (m.type == MobType.RUST_KNIGHT && !heavy) { var a = atan2(g.player.z - m.z, g.player.x - m.x) - m.yaw; while (a > PI) a -= (2 * PI).toFloat(); while (a < -PI) a += (2 * PI).toFloat(); if (abs(a) < 1.1f) { g.pop(m.x, m.y + m.height + 0.5f, m.z, "Clang!", 0xFFC8D0D8.toInt()); g.sound(Sfx.CLANG, m.x, m.z); g.tip("knight", "Its shield turns blows from the front. Dodge past and strike from behind, or use an axe, a mace, an arrow it isn't expecting, or magic."); return 0.2f } }
         return 1f
     }
@@ -157,7 +188,7 @@ class Foes(private val g: Game) {
     // ------------------------------------------------------------------ where they turn up
     /** Now and then, something worse than usual. */
     fun wander(x: Int, y: Int, z: Int, bio: Int, level: Int): Boolean {
-        if (g.difficulty < 1 || g.day < 5 || g.worlds.away) return false; val far = sqrt(g.dist2(x.toFloat(), z.toFloat(), 0f, 0f)); val worst = g.mobs.count { it.type in setOf(MobType.RUST_KNIGHT, MobType.GRAVEMAW, MobType.HEXER, MobType.SHADE, MobType.DRAKE) && !it.dead }; if (worst >= (if (g.difficulty >= 2) 2 else 1)) return false
+        if (g.difficulty < 1 || g.day < 4 || g.worlds.away) return false; val far = sqrt(g.dist2(x.toFloat(), z.toFloat(), 0f, 0f)); val worst = g.mobs.count { it.type in setOf(MobType.RUST_KNIGHT, MobType.GRAVEMAW, MobType.HEXER, MobType.SHADE, MobType.DRAKE) && !it.dead }; if (worst >= g.difficulty) return false
         val t = if (g.isNight) { val q = r.nextFloat(); if (q > 0.22f + level * 0.03f) return false; if (q < 0.08f) MobType.SHADE else if (q < 0.15f) MobType.RUST_KNIGHT else MobType.HEXER } else { if (far < 420f || r.nextFloat() > 0.025f + level * 0.004f) return false; if (bio == Biome.PEAKS || bio == Biome.ASHLANDS || r.nextFloat() < 0.35f) MobType.DRAKE else MobType.GRAVEMAW }
         g.mobs.add(Mob(t, x + 0.5f, y + (if (t == MobType.DRAKE) 8f else 0f), z + 0.5f, level)); return true
     }

@@ -90,6 +90,10 @@ object Models {
             }
         }
         drops(g, camX, camZ)
+        // what you left behind, tied up in a bundle, with a thread of light standing over it
+        if (g.sea.layer == 0) g.falls.near(camX, camZ, maxDist) { b -> val t = System.nanoTime() / 1e9f; begin(b.x, b.y, b.z, b.day * 0.7f, max(0.45f, lightAt(g, b.x, b.y + 0.6f, b.z)), 0f, 0f, 1f)
+            box(0f, 0.22f, 0f, 0.34f, 0.22f, 0.27f, 0f, 0x8A6A44L); box(0.02f, 0.47f, 0f, 0.2f, 0.07f, 0.16f, 0f, 0x7A5C3AL); box(0f, 0.3f, 0f, 0.36f, 0.035f, 0.29f, 0f, 0xD8B060L); box(-0.3f, 0.5f, 0.2f, 0.03f, 0.5f, 0.03f, 0.25f, 0xB8C0C8L); box(-0.33f, 0.86f, 0.2f, 0.12f, 0.03f, 0.04f, 0.25f, 0x6A4A2AL)
+            val wl = light; light = 1f; val s = 0.6f + 0.15f * sin(t * 2f); box(0f, 1.0f + sin(t * 1.7f) * 0.06f, 0f, 0.07f, 0.07f, 0.07f, t, 0xFFF0B0L, 1f); if (!g.plain) box(0f, 14f, 0f, 0.03f * s, 13f, 0.03f * s, 0f, 0xFFE0A0L, 1f); light = wl }
         // whatever's in the air: arrows, bolts, and now and then a boulder
         for (q in g.projectiles) { val dx = q.x - camX; val dz = q.z - camZ; if (dx * dx + dz * dz > maxDist * maxDist) continue
             val hv = sqrt(q.vx * q.vx + q.vz * q.vz); val tilt = kotlin.math.atan2(q.vy, hv); val yaw = kotlin.math.atan2(q.vz, q.vx)

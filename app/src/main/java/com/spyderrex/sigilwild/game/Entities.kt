@@ -144,17 +144,53 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
     SEAHUNTER("Something with teeth", 90, 12, 5f, true, 0.6f, 0.8f, swimmer = true),
     DEEPKING("Something enormous", 3000, 28, 4f, true, 2f, 3f, animal = false, boss = true, swimmer = true),
     MERROW("Merrow", 400, 0, 2f, false, 0.4f, 1.8f, animal = false, person = true, swimmer = true),
+    // every kind of place grows its own kind of trouble (see Nightfolk)
+    SKITTERLING("Skitterling", 12, 5, 5.3f, true, 0.3f, 0.45f, animal = false),
+    BLOATCAP("Bloatcap", 30, 14, 3.2f, true, 0.42f, 1.3f, animal = false),
+    DROWNED("Drowned One", 54, 10, 3.7f, true, 0.32f, 1.8f, animal = false),
+    DUNE_RIPPER("Dune Ripper", 74, 13, 6.4f, true, 0.6f, 1.5f, animal = false),
+    RIMEWRAITH("Rimewraith", 56, 9, 2.9f, true, 0.32f, 2.0f, animal = false),
+    GALESHRIEK("Galeshriek", 40, 9, 8f, true, 0.42f, 1.1f, animal = false),
+    BRIARBACK("Briarback", 88, 12, 3.1f, true, 0.5f, 1.25f, animal = false),
+    TROLL("Night Troll", 230, 19, 2.7f, true, 0.75f, 2.9f, animal = false),
+    GRAVECALLER("Gravecaller", 50, 8, 2.9f, true, 0.3f, 1.95f, animal = false),
+    BRUTE("Red Hood Brute", 120, 17, 3.1f, true, 0.45f, 2.2f, animal = false),
+    FIREBRAND("Firebrand", 46, 9, 3.4f, true, 0.3f, 1.8f, animal = false),
+    MIMIC("Mimic", 120, 16, 4.6f, true, 0.45f, 0.95f, animal = false),
+    IMP("Magpie Imp", 44, 0, 6.4f, false, 0.26f, 0.85f, animal = false, skittish = true),
+    GAZER("Lidless Eye", 66, 10, 2.6f, true, 0.45f, 1.1f, animal = false),
+    // the ones with a name and a room of their own (see Guardians)
+    CHANDLER("The Chandler", 520, 14, 2.6f, true, 0.5f, 2.8f, animal = false, boss = true),
+    CANDLE("Black Candle", 34, 0, 0f, true, 0.3f, 1.5f, animal = false),
+    TOLLER("The Tolling Knight", 620, 17, 2.4f, true, 0.6f, 3.0f, animal = false, boss = true),
+    LOOMKEEPER("The Loomkeeper", 480, 13, 2.6f, true, 0.5f, 3.0f, animal = false, boss = true),
+    SNIP("Snip", 300, 13, 4.4f, true, 0.4f, 2.3f, animal = false, boss = true),
+    SEVER("Sever", 340, 16, 3.0f, true, 0.5f, 2.5f, animal = false, boss = true),
+    UNRAVELED("The Unraveled", 720, 15, 4.2f, true, 0.35f, 1.8f, animal = false, boss = true),
+    HUNTSMAN("The Pale Huntsman", 900, 19, 5.2f, true, 0.8f, 2.8f, animal = false, boss = true),
+    SANDMAW("The Sandmaw", 5000, 30, 7f, true, 1.6f, 3.4f, animal = false, boss = true),
+    GALLOWROOT("Gallowroot", 5200, 28, 2.4f, true, 1.5f, 7.2f, animal = false, boss = true),
+    WINTER("Mother Winter", 4800, 26, 3.0f, true, 1.0f, 5.4f, animal = false, boss = true),
 }
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    var maxHp = ((type.hp + level * 10) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    var maxHp = ((type.hp * (1f + level * 0.09f) + level * 9) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
     /** What kind of sea creature it is, how many of them are swimming as one, and how far it's leaning into a turn. */
     var fin: Fin? = null; var shoal = 1; var bank = 0f
     var little: Little? = null
     /** In a battle: 1 on your side, 2 against you, 3 on their way home. Whose colors, a helmet or not, and how hard they hit. */
+    /** This one felled you once. */
+    var grudge = false
+    /** Winding up for a blow, whether it's this one's turn to come at you, and which way round it goes while it waits. */
+    var windT = 0f; var turn = true; private var round = if (Random.nextBoolean()) 1f else -1f; private var roundT = 0f
+    /** Down in the ground, or passing for a bush: nothing can be done to it, and there's nothing to see. */
+    var hid = false
+    /** How it goes about things, where there's more than one way; and two things it's keeping count of. */
+    var way = 0; var memo = 0f; var memo2 = 0f
+    private val swing = when (type) { MobType.SKITTERLING, MobType.CRAWLER, MobType.FROSTWOLF, MobType.CINDER_HOUND, MobType.SNIP, MobType.CRAB -> 0.34f; MobType.BEAR, MobType.WARDEN, MobType.RUST_KNIGHT, MobType.BRUTE, MobType.GRAVEMAW, MobType.TITAN, MobType.SEVER -> 0.66f; MobType.TROLL, MobType.TOLLER, MobType.COLOSSUS -> 0.8f; else -> 0.48f }
     var side = 0; var coat = -1L; var helm = false; var power = 0f
     /** Which of the peoples of the sky it's one of, when it's in arms. */
     var kin: com.spyderrex.sigilwild.engine.Race? = null
@@ -241,6 +277,9 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         @Volatile var tracker = false
         @Volatile var hpMul = 1f
         @Volatile var dmgMul = 1f
+        /** How long they take to swing, and how far they see: set by the difficulty. */
+        @Volatile var tellMul = 1f
+        @Volatile var eyeMul = 1f
         @Volatile var stealth = 1f
         private val GRAZES = BooleanArray(MobType.entries.size) { MobType.entries[it] in setOf(MobType.RAM, MobType.ELK, MobType.MOSSBACK, MobType.RABBIT, MobType.BOAR, MobType.STRIDER, MobType.GRAZER, MobType.DUSKFOWL) }
         val CHAMPION_NAMES = listOf("Dread", "Ancient", "Grim", "Blighted", "Ravenous", "Thrice-Woken", "Hollow-Crowned", "Feral", "Ashen", "Wailing")
@@ -432,7 +471,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         if (bait && flee <= 0f && !aggro && dist < 14f && abs(p.y - y) < 6f) lure = (lure + dt * (if (calmT > 0f || herd) 1.2f else if (ps < 1f) 0.45f else if (ps < 8f) 0.28f else 0.12f)).coerceAtMost(1f)
         else lure = (lure - dt * 0.2f).coerceAtLeast(0f)
         if (type.hostile || (type.neutral && aggro)) {
-            val sees = type.hostile && target == null && dist < (if (daylight < 0.3f) 22f else 14f) * stealth && abs(p.y - y) < 8f
+            val sees = type.hostile && target == null && dist < (if (daylight < 0.3f) 22f else 14f) * stealth * eyeMul && abs(p.y - y) < 8f
             if (sees) aggro = true
             if (dist > 40f) aggro = false
             if (wardActive) {
@@ -440,13 +479,22 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
                 val wd = sqrt(wdx * wdx + wdz * wdz)
                 if (wd < wardR) { aggro = false; wantX = wdx / (wd + 0.01f); wantZ = wdz / (wd + 0.01f); speed *= 1.3f }
             }
-            if (aggro && wantX == 0f && wantZ == 0f) {
-                wantX = dx / (dist + 0.01f); wantZ = dz / (dist + 0.01f)
-                if (dist < 1.2f + halfW && abs(p.y - y) < 1.8f + (if (champion) 0.5f else 0f)) {
-                    wantX = 0f; wantZ = 0f
-                    if (attackCd <= 0f) { attackCd = 1.1f; dealt = damage; attackAnim = 1f }
+            if (stun > 0f) { windT = 0f; wantX = 0.001f; speed = 0f }
+            else if (aggro && wantX == 0f && wantZ == 0f) {
+                val reach = 1.2f + halfW; val level = abs(p.y - y) < 1.8f + (if (champion) 0.5f else 0f); val ux = dx / (dist + 0.01f); val uz = dz / (dist + 0.01f)
+                if (windT > 0f) {
+                    // the arm goes back, and you've got that long to be somewhere else
+                    val whole = swing * tellMul; windT -= dt; attackAnim = (1f - windT / whole).coerceIn(0f, 1f); wantX = 0.001f; speed = 0f; face = atan2(dz, dx)
+                    if (windT <= 0f) { attackAnim = 1f; attackCd = 0.75f + 0.35f * tellMul; if (dist < reach + 0.5f && level) dealt = damage }
+                } else if (!turn && dist < 4.6f) {
+                    // not its turn: it goes round you, and waits for you to look the other way
+                    roundT -= dt; if (roundT <= 0f) { roundT = 1.2f + rnd.nextFloat() * 1.8f; if (rnd.nextFloat() < 0.4f) round = -round }
+                    val k = if (dist < 2.7f) -0.75f else if (dist > 3.8f) 0.55f else 0f; wantX = ux * k - uz * round * 0.62f; wantZ = uz * k + ux * round * 0.62f; face = atan2(dz, dx); speed *= 0.8f
+                } else {
+                    wantX = ux; wantZ = uz
+                    if (dist < reach && level) { wantX = 0f; wantZ = 0f; face = atan2(dz, dx); if (attackCd <= 0f && type.damage > 0 && type != MobType.BLOATCAP && type != MobType.GAZER) windT = swing * tellMul }
                 }
-            }
+            } else windT = 0f
         } else if (flee > 0f) {
             val s = scare; val ex = if (s != null) s.x - x else dx; val ez = if (s != null) s.z - z else dz; val ed = sqrt(ex * ex + ez * ez) + 0.01f
             wantX = -ex / ed; wantZ = -ez / ed; speed *= if (spent) 0.72f else 1.6f; shy = atan2(ez, ex)

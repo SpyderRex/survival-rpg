@@ -49,7 +49,10 @@ class Realms(private val g: Game) {
         Beast(0, MobType.THUNDERHORN, "Thunderhorn", 4, "It's been running since before there were roads, and it doesn't turn for anything. Get it to run into something harder than it is.", "The ground is shaking in even steps."),
         Beast(1, MobType.BROODMOTHER, "The Broodmother", 6, "Eight legs, each as long as a street, and more children than she can name. She leaps.", "There's silk between the trees, and the trees are leaning."),
         Beast(2, MobType.ASHWYRM, "The Ashwyrm", 8, "It burned a country and has been asleep on what was left. It lands when it's tired. That's your chance, and it's a short one.", "Every bird has stopped at once."),
-        Beast(3, MobType.COLOSSUS, "The Walking Hill", 10, "A hill that got up. There are still trees on it. Bring everybody.", "One of the hills on the horizon isn't where it was yesterday."))
+        Beast(3, MobType.COLOSSUS, "The Walking Hill", 10, "A hill that got up. There are still trees on it. Bring everybody.", "One of the hills on the horizon isn't where it was yesterday."),
+        Beast(4, MobType.SANDMAW, "The Sandmaw", 12, "Nobody has seen all of it. It comes up under whatever is walking, and it's not particular. Move when the ground marks, and hit it before it goes back down.", "The well has gone dry overnight, and there's a furrow in the field as wide as a barn."),
+        Beast(5, MobType.GALLOWROOT, "Gallowroot", 14, "The oldest tree in the wood, and it isn't in the wood any more. It mends as fast as you cut it, unless it's burning.", "The forest has moved a little closer to the road."),
+        Beast(6, MobType.WINTER, "Mother Winter", 16, "She's tall, and quite polite, and nothing near her is alive. Dress warmly. Jump when she breathes out.", "There's frost on the inside of the windows, and it's in the shape of a hand."))
     /** Whether anyone is allowed to pick a fight with you. */
     var peril: Boolean get() = g.stat("peril_off") == 0; set(v) { g.stats["peril_off"] = if (v) 0 else 1; g.saveRequested = true }
     private val r get() = g.rnd
