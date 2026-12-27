@@ -99,12 +99,13 @@ private fun Pointer(vm: GameVM, g: Game, c: Tutor.Card) {
                     drawLine(Spark.copy(alpha = 0.35f * a), Offset(size.width * 0.44f, y), Offset(x, y), 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round); thumb(x, y, a)
                 }
                 "stick" -> Marks.at("stick")?.let { r -> ring(r, t, true); val a = t * 1.1f; val go = 0.5f + 0.5f * sin(a); thumb(r.center.x, r.center.y - r.height * 0.32f * go, 0.9f) }
-                else -> Marks.at(key)?.let { r -> val round = key in setOf("strike", "use", "jump", "dodge", "hand"); ring(r, t, round); chevron(r, t) }
+                "use" -> if (vm.hud?.useLabel != null) Marks.at(key)?.let { r -> ring(r, t, true); chevron(r, t) }
+                else -> Marks.at(key)?.let { r -> val round = key in setOf("strike", "jump", "dodge", "hand"); ring(r, t, round); chevron(r, t) }
             }
         }
         // it's behind you
         if (play) g.tutor.off()?.let { d ->
-            val left = d < 0f; val x = if (left) size.width * 0.30f else size.width * 0.70f; val y = size.height * 0.44f; val b = (if (left) -1f else 1f) * (6.dp.toPx() * (0.5f + 0.5f * sin(t * 6f))); val w = 17.dp.toPx()
+            val left = d < 0f; val x = if (left) size.width * 0.30f else size.width * 0.70f; val y = size.height * 0.6f; val b = (if (left) -1f else 1f) * (6.dp.toPx() * (0.5f + 0.5f * sin(t * 6f))); val w = 17.dp.toPx()
             val p = Path().apply { moveTo(x + b + (if (left) -w else w), y); lineTo(x + b, y - w * 0.8f); lineTo(x + b, y + w * 0.8f); close() }; drawPath(p, Color(0xAA000000), style = Stroke(5f)); drawPath(p, Spark)
             paint.textSize = 12.dp.toPx(); val nc = drawContext.canvas.nativeCanvas; val say = "${c.view.label ?: "Glim"}: ${if (abs(d) > 2.2f) "behind you" else "this way"}"
             paint.color = 0xCC000000.toInt(); nc.drawText(say, x + 2f, y + w * 1.9f + 2f, paint); paint.color = 0xFFFFE6B0.toInt(); nc.drawText(say, x, y + w * 1.9f, paint)
