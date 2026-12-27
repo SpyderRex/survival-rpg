@@ -34,7 +34,7 @@ class Folk(private val g: Game) {
         timer -= dt; if (timer > 0f) return
         timer = 5f
         val w = workers(); if (w < 1) return
-        acc += w * PER_DAY * g.works.pace * 5f / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
+        acc += w * PER_DAY * g.works.pace * g.neighbors.help * 5f / (g.dayLength * g.dayMul()); if (acc >= 1f) { effort = min(store(), effort + acc); acc = 0f }
         if (g.buildings.any { !it.done }) return
         val p = next() ?: return
         if (effort < price(p)) return
@@ -80,6 +80,9 @@ class Folk(private val g: Game) {
         if (n(Plan.SKYLAMP) < 6) want += Plan.SKYLAMP
         if (g.towns.count >= 2 && !g.towns.stranger && !g.worlds.away) { if (n(Plan.MAGLEV) < 1) want += Plan.MAGLEV; if (n(Plan.UNDERTRAIN) < 1) want += Plan.UNDERTRAIN }
         if (n(Plan.LAMP) < 4 + min(20, pop / 3)) want += Plan.LAMP
+        // somewhere for ships to land, and then a yard to build them in
+        if (g.ships.open && !g.towns.stranger && lvl >= 3 && n(Plan.PAD) < 1 + (if (n(Plan.STARHARBOR) > 0) 1 else 0) + (if (lvl >= 6) 1 else 0)) want.add(min(2, want.size), Plan.PAD)
+        if (g.ships.able && !g.towns.stranger && lvl >= 4 && n(Plan.STARHARBOR) < 1) want.add(min(3, want.size), Plan.STARHARBOR)
         // light and power, and what a modern town does with them
         if (!g.towns.stranger && !g.worlds.away) { val w = g.works
             if (lvl >= 2 && (n(Plan.WINDTOWER) < 1 || w.short && n(Plan.WINDTOWER) < lvl)) want += Plan.WINDTOWER
@@ -190,7 +193,7 @@ class Folk(private val g: Game) {
                 val free = g.housing() - g.pop(); val lvl = Settlement.level(g)
                 repeat(min(free, if (lvl >= 5) 2 else 1)) { if (due > 0 || g.rnd.nextFloat() < (if (lvl >= 1) 0.55f else 0.25f) * thin(g.pop()) && g.npcs.isNotEmpty()) { if (due > 0) due--; val n = newcomer(); g.npcs.add(n); came += n; g.bump("recruit") } }
             }
-            if (on && built.size < 14) { effort = min(store(), effort + workers() * PER_DAY); var guard = 0
+            if (on && built.size < 14) { effort = min(store(), effort + workers() * PER_DAY * g.neighbors.help); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
             if (!asleep) g.roads.grow()
         }

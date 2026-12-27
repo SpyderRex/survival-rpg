@@ -38,6 +38,45 @@ object Strange {
             val x = g.stat("star_x") + 0.5f; val z = g.stat("star_z") + 0.5f; val dx = x - camX; val dz = z - camZ
             if (dx * dx + dz * dz < maxDist * maxDist) { fly(x, g.stat("star_y") + 0.9f, z, 0.6f, -0.24f, 0.32f, max(0.4f, Models.lightAt(g, x, g.stat("star_y") + 3f, z)), 1f); wren(false, false) }
         }
+        for (s in g.ships.seen()) { val dx = s.x - camX; val dz = s.z - camZ; val far = maxDist + (if (s.down) 4f else 14f); if (dx * dx + dz * dz > far * far) continue
+            val lx = -(dx * cos(s.yaw) + dz * sin(s.yaw)); val lz = -(-dx * sin(s.yaw) + dz * cos(s.yaw)); val ly = g.camPos[1] - s.y; if (s.down && abs(lx) < 4.4f && abs(lz) < 1.7f && ly < 2.8f && ly > -1f) continue
+            val li = max(0.42f, Models.lightAt(g, s.x, min(94f, s.y + 1.5f), s.z)); fly(s.x, s.y + 0.1f, s.z, s.yaw, if (s.hot && !s.down && s.ship.state != 0) 0.12f else 0f, 0f, li, 1f); vessel(s.ship, s.hot, s.down)
+            if (s.busy) { begin(s.x, s.y, s.z, s.yaw + 0.3f, li, 0f, 0f, 1f); cargo(s.ship.id) } }
+    }
+    /** One of the ships your cities build. */
+    fun vessel(q: Skyship, hot: Boolean, down: Boolean) { when (q.kind) { ShipKind.HAULER -> hauler(q.paint, hot, down, q.goods.isNotEmpty() || down); ShipKind.PATHFINDER -> pathfinder(q.paint, hot, down); ShipKind.ARK -> ark(q.paint, hot, down) } }
+    /** What's been taken off her, or is waiting to go on. */
+    private fun cargo(k: Int) { val c = longArrayOf(0x9A6A3AL, 0x7A5230L, 0x6A7A8AL); box(0.6f, 0.42f, 2.9f, 0.44f, 0.42f, 0.44f, 0.2f, c[k % 3]); box(-0.4f, 0.42f, 3.1f, 0.42f, 0.42f, 0.42f, 0f, c[(k + 1) % 3]); box(0.15f, 1.2f, 3.0f, 0.36f, 0.34f, 0.36f, 0f, c[(k + 2) % 3]); box(-1.6f, 0.36f, 2.7f, 0.5f, 0.36f, 0.36f, 0f, 0x8A8A92L); box(1.8f, 0.3f, 3.2f, 0.3f, 0.3f, 0.3f, 0f, 0xB08A50L); for (i in 0..2) box(0.6f - i * 1.0f, 0.42f, (if (i == 0) 2.9f else 3.1f), 0.46f, 0.05f, 0.46f, 0f, 0xC89A40L) }
+    /** All hold and no manners. */
+    private fun hauler(paint: Long, hot: Boolean, down: Boolean, full: Boolean) {
+        val iron = 0x5A5E68L; val brass = 0xC89A40L; val t = now(); val pale = 0xE6E0D0L
+        box(0f, 0.72f, 0f, 3.2f, 0.16f, 0.9f, 0f, iron); box(2.9f, 1.25f, 0f, 0.75f, 0.6f, 0.92f, 0f, paint); box(3.7f, 1.05f, 0f, 0.3f, 0.36f, 0.7f, 0f, pale); box(2.9f, 1.92f, 0f, 0.6f, 0.08f, 0.75f, 0f, pale)
+        lit { box(3.35f, 1.5f, 0f, 0.32f, 0.2f, 0.72f, 0f, 0x7AD0F4L, 0.6f) }
+        for (i in 0..2) { val x = 1.55f - i * 1.25f; if (full) { box(x, 1.42f, 0f, 0.56f, 0.55f, 0.92f, 0f, longArrayOf(0xB85A3AL, 0x4A7AA8L, 0xB8923AL)[(i + (paint and 3).toInt()) % 3]); box(x, 1.42f, 0f, 0.07f, 0.58f, 0.95f, 0f, iron) } else box(x, 0.94f, 0f, 0.56f, 0.06f, 0.88f, 0f, iron); box(x + 0.62f, 1.3f, 0f, 0.05f, 0.62f, 0.95f, 0f, brass) }
+        box(-2.75f, 1.2f, 0f, 0.55f, 0.55f, 0.85f, 0f, paint); box(-2.6f, 2.0f, 0f, 0.4f, 0.4f, 0.05f, 0.35f, paint)
+        for (s in intArrayOf(-1, 1)) { box(-2.4f, 1.0f, 1.35f * s, 0.7f, 0.3f, 0.3f, 0f, brass); box(1.6f, 0.85f, 1.25f * s, 0.45f, 0.22f, 0.24f, 0f, brass); box(-0.4f, 0.78f, 1.1f * s, 2.6f, 0.05f, 0.18f, 0f, iron)
+            lit { box(-3.2f, 1.0f, 1.35f * s, 0.12f + (if (hot) 0.5f + 0.12f * sin(t * 33f + s) else 0f), 0.2f, 0.2f, 0f, if (hot) 0xFFB050L else 0x4A7A9AL, 1f); if (hot) for (x in floatArrayOf(-2.4f, 1.6f)) box(x, 0.35f - 0.1f * sin(t * 29f + x), 1.3f * s, 0.16f, 0.35f, 0.16f, 0f, 0xFFC060L, 1f); box(2.9f, 1.3f, 0.93f * s, 0.3f, 0.16f, 0.02f, 0f, 0xFFE0A0L, 1f) }
+            if (down) for (x in floatArrayOf(-2.1f, 2.0f)) { box(x, 0.36f, 0.75f * s, 0.08f, 0.32f, 0.08f, 0f, iron); box(x, 0.05f, 0.78f * s, 0.28f, 0.05f, 0.2f, 0f, iron) } }
+    }
+    /** All eyes, and a tail like a kite's. */
+    private fun pathfinder(paint: Long, hot: Boolean, down: Boolean) {
+        val pale = 0xE8ECEEL; val brass = 0xD0A048L; val t = now()
+        box(0.2f, 0.95f, 0f, 1.9f, 0.3f, 0.44f, 0f, pale); box(2.4f, 0.92f, 0f, 0.5f, 0.2f, 0.3f, 0f, paint); box(3.05f, 0.9f, 0f, 0.3f, 0.09f, 0.12f, 0f, brass); lit { box(1.3f, 1.34f, 0f, 0.6f, 0.18f, 0.32f, 0f, 0x7AD8FFL, 0.6f) }; box(-0.3f, 1.32f, 0f, 0.8f, 0.1f, 0.36f, 0f, paint)
+        box(-0.6f, 1.75f, 0f, 0.05f, 0.4f, 0.05f, 0f, brass); for (k in 0 until 6) { val a = k * 1.047f + t * 0.5f; box(-0.6f + cos(a) * 0.32f, 2.2f, sin(a) * 0.32f, 0.12f, 0.05f, 0.12f, a, pale) }; lit { box(-0.6f, 2.28f, 0f, 0.1f, 0.1f, 0.1f, t, 0xFFE8A0L, 1f) }
+        for (s in intArrayOf(-1, 1)) { box(-0.5f, 0.92f, 1.1f * s, 0.85f, 0.05f, 0.75f, 0f, paint); box(-0.95f, 1.0f, 1.95f * s, 0.6f, 0.05f, 0.3f, 0f, pale); lit { box(-1.1f, 1.04f, 1.5f * s, 0.5f, 0.02f, 0.6f, 0f, 0x8AE8FFL, 0.5f + 0.1f * sin(t * 2f + s)); box(-2.05f, 0.95f, 0.34f * s, 0.1f + (if (hot) 0.5f + 0.15f * sin(t * 35f + s) else 0f), 0.14f, 0.13f, 0f, if (hot) 0x9AF0FFL else 0x4A7A9AL, 1f) }
+            box(-1.6f, 1.6f, 0.3f * s, 0.5f, 0.5f, 0.04f, 0.45f, paint); if (down) { box(-0.9f, 0.4f, 0.6f * s, 0.05f, 0.4f, 0.05f, 0f, brass); box(-0.9f, 0.04f, 0.62f * s, 0.2f, 0.04f, 0.12f, 0f, brass) } }
+        if (down) { box(1.7f, 0.38f, 0f, 0.05f, 0.4f, 0.05f, 0f, brass); box(1.7f, 0.04f, 0f, 0.2f, 0.04f, 0.12f, 0f, brass) }
+    }
+    /** Round, slow and full of windows, with somebody at every one of them. */
+    private fun ark(paint: Long, hot: Boolean, down: Boolean) {
+        val pale = 0xEEE6D4L; val brass = 0xD0A048L; val wood = 0x8A5E38L; val t = now()
+        box(0f, 1.3f, 0f, 3.3f, 0.75f, 1.25f, 0f, pale); box(0f, 1.3f, 0f, 2.9f, 0.95f, 0.95f, 0f, pale); box(0f, 0.62f, 0f, 2.7f, 0.2f, 0.9f, 0f, wood); box(3.6f, 1.25f, 0f, 0.5f, 0.5f, 0.85f, 0f, paint); box(-3.5f, 1.3f, 0f, 0.4f, 0.6f, 0.9f, 0f, paint); box(0f, 1.3f, 0f, 3.36f, 0.12f, 1.3f, 0f, paint)
+        lit { box(3.95f, 1.5f, 0f, 0.2f, 0.18f, 0.6f, 0f, 0x7AD0F4L, 0.7f); box(0.3f, 2.4f, 0f, 1.2f, 0.32f, 0.72f, 0f, 0x9AE8C8L, 0.35f) }; for (k in 0..3) box(-0.5f + k * 0.55f, 2.36f, 0.2f * (if (k % 2 == 0) 1f else -1f), 0.2f, 0.2f, 0.2f, k * 0.6f, 0x4E8A4AL); box(0.3f, 2.74f, 0f, 1.25f, 0.04f, 0.1f, 0f, brass)
+        for (s in intArrayOf(-1, 1)) { for (k in 0..6) lit { box(-2.4f + k * 0.8f, 1.62f, 1.27f * s, 0.14f, 0.14f, 0.02f, 0f, if ((k + (t * 0.3f).toInt()) % 6 == 0) 0x8A7A5AL else 0xFFE0A0L, 1f); if (k % 2 == 0) box(-2.4f + k * 0.8f, 1.0f, 1.27f * s, 0.11f, 0.11f, 0.02f, 0f, 0xFFE0A0L, 1f) }
+            box(-1.8f, 1.1f, 1.75f * s, 0.8f, 0.34f, 0.34f, 0f, brass); box(-0.4f, 1.25f, 1.6f * s, 0.9f, 0.05f, 0.4f, 0f, wood)
+            lit { box(-2.75f, 1.1f, 1.75f * s, 0.14f + (if (hot) 0.6f + 0.14f * sin(t * 31f + s) else 0f), 0.24f, 0.24f, 0f, if (hot) 0xFFC060L else 0x7AD8FFL, 1f); if (hot) for (x in floatArrayOf(-1.8f, 1.8f)) box(x, 0.3f - 0.1f * sin(t * 27f + x), 1.1f * s, 0.2f, 0.4f, 0.2f, 0f, 0xFFC060L, 1f) }
+            if (down) for (x in floatArrayOf(-2f, 2f)) { box(x, 0.3f, 0.8f * s, 0.1f, 0.28f, 0.1f, 0f, brass); box(x, 0.05f, 0.85f * s, 0.34f, 0.05f, 0.26f, 0f, brass) } }
+        box(-2.9f, 2.4f, 0f, 0.5f, 0.55f, 0.06f, 0.4f, paint)
     }
 
     /** Small, stubborn, and shaped like something that would rather be moving. */
@@ -91,6 +130,7 @@ object Strange {
         for (e in s.wing) { val v = sqrt(e.vx * e.vx + e.vz * e.vz); fly(e.x, e.y, e.z, atan2(e.vz, e.vx), atan2(e.vy, v), sin(e.t * 0.8f + e.seed) * 0.4f, 1f, 0.95f); fighter(if (e.hurt > 0f) 0xFFFFFFL else e.col, true, t + e.t) }
         for (b in s.bodies) { if (far(cam, b.x, b.y, b.z, 2400f) || hidden(b.x, b.y, b.z)) continue
             when (b.kind) { Orb.STATION -> station(b, t); Orb.HULK -> hulk(b, t); Orb.POST -> Orbital.draw(s, b, t, hidden); Orb.LAMP -> { fly(b.x, b.y, b.z, 0.7f + sin(t * 0.3f) * 0.4f, sin(t * 0.21f) * 0.3f, t * 0.1f, 1f, 1.1f); wren(false, true); lit { box(0f, 2.4f, 0f, 0.4f, 0.4f, 0.4f, t, if ((t % 3f).let { it < 0.9f || it in 1.3f..1.6f || it in 2f..2.3f }) 0xFFF0A0L else 0x4A4030L, 1f) } }; Orb.WHALE -> for (k in 0 until 3) whale(b, k, t) } }
+        for (l in s.traffic()) { if (far(cam, l.x, l.y, l.z, 1500f) || hidden(l.x, l.y, l.z)) continue; fly(l.x, l.y, l.z, l.yaw, l.pitch, sin(t * 0.6f + l.ship.id) * 0.06f, 1f, 1.5f); vessel(l.ship, true, false); lit { for (k in 1..5) box(-4f - k * 1.6f, 0.9f, 0f, 0.6f, 0.05f + 0.02f * k, 0.05f + 0.02f * k, 0f, l.ship.kind.color and 0xFFFFFF, 0.9f - k * 0.13f) } }
         for (h in s.shots) { val l = sqrt(h.vx * h.vx + h.vz * h.vz); fly(h.x, h.y, h.z, atan2(h.vz, h.vx), atan2(h.vy, l), 0f, 1f, 1f); if (h.boom > 0f) { box(0f, 0f, 0f, 1.1f, 0.26f, 0.26f, 0f, 0xE4E8ECL, 0.6f); box(-1.4f, 0f, 0f, 0.7f, 0.3f, 0.3f, t * 9f, 0xFFB050L, 1f) } else if (h.mine) box(0f, 0f, 0f, 1.7f, 0.09f, 0.09f, 0f, if (h.friend) 0x7AE8FFL else 0xFFE8A0L, 1f) else { box(0f, 0f, 0f, 0.55f, 0.34f, 0.34f, 0f, 0xE040FFL, 1f); box(0f, 0f, 0f, 0.3f, 0.18f, 0.18f, 0f, 0xFFFFFFL, 1f) } }
         for (l in s.loot) { begin(l.x, l.y, l.z, t * 2f, 1f, 0f, 0f, 1f); val c = if (l.id == I.SILVER) 0xFFE8A0L else I.def(l.id).color and 0xFFFFFF; box(0f, 0f, 0f, 0.38f, 0.38f, 0.38f, 0.785f, c, 0.7f) }
     }

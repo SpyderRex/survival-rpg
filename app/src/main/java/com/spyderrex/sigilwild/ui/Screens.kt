@@ -167,6 +167,7 @@ fun App(vm: GameVM) {
             Menu.HELP -> HelpMenu(vm)
             Menu.STARS -> StarMenu(vm)
             Menu.MUSIC -> MusicMenu(vm)
+            Menu.STORY -> StoryMenu(vm)
             Menu.NONE -> {}
         }
         if (vm.chestOpen) ChestOverlay(vm)
@@ -189,27 +190,25 @@ fun App(vm: GameVM) {
 // ===================================================================== title / intro
 @Composable
 private fun TitleScreen(vm: GameVM) {
+    // 0 the front page; 1 your four games; 2 straight on to a new one
+    val page = vm.titlePage
+    if (page > 0) { GamesPage(vm, if (page == 2) max(1, vm.emptySlot()) else 0) { vm.titlePage = 0 }; return }
     Row(Modifier.fillMaxSize().background(Color(0xFF07090C)).padding(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("SIGILWILD", color = Gold, fontSize = 52.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 8.sp)
             Text("an endless world, unwoven", color = Bone, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp)
             Spacer(Modifier.height(12.dp))
-            Text("Survive the nights. Build. Descend into the labyrinths, solve the Weavers' puzzles, and take back the nine Sigils.", color = Dim, fontSize = 14.sp, modifier = Modifier.width(420.dp))
+            Text("Survive the nights. Build a home, and then a city. Go down into the dark after nine lost Sigils, and up to the stars after everybody else.", color = Dim, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.width(420.dp))
         }
-        Column(Modifier.width(260.dp)) {
-            val m = Modifier.fillMaxWidth().height(50.dp)
-            if (vm.hasSave) { Button(onClick = { vm.continueGame() }, modifier = m) { Text("Continue", fontSize = 17.sp) }; Spacer(Modifier.height(10.dp)) }
-            Button(onClick = { vm.startCreate() }, modifier = m, colors = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)) { Text(if (vm.hasSave) "New world" else "Begin", fontSize = 17.sp) }
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (d in 0..3) Text(com.spyderrex.sigilwild.game.Difficulty.names[d], color = if (vm.newDifficulty == d) Gold else Dim, fontSize = 12.sp, fontWeight = if (vm.newDifficulty == d) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clickable { vm.changeNewDifficulty(d) }.padding(vertical = 4.dp), textAlign = TextAlign.Center)
-            }
-            Text(com.spyderrex.sigilwild.game.Difficulty.desc[vm.newDifficulty], color = Dim, fontSize = 10.sp, lineHeight = 13.sp)
-            if (vm.hasSave) Text("A new world replaces your saved one.", color = Dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) { Text("How to play", color = Bone) }
-                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.weight(1f).height(50.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) { Text("Music", color = Bone) }
-            }
+        Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            val m = Modifier.fillMaxWidth(); val dark = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)
+            if (vm.hasSave) {
+                val s = remember(vm.slotsRead, vm.slot) { vm.slotInfo(vm.slot).takeIf { it.used } ?: (1..Slots.COUNT).map { vm.slotInfo(it) }.firstOrNull { it.used } }
+                Button(onClick = { vm.continueGame() }, modifier = m.heightIn(min = 60.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Continue", fontSize = 18.sp, fontWeight = FontWeight.Bold); if (s != null) Text("${s.title}  ·  ${s.where.substringBefore("  ·  ")}", fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+                Button(onClick = { vm.audio.click(); vm.titlePage = 1 }, modifier = m.height(46.dp), colors = dark) { Text("Your games, and new ones", fontSize = 15.sp) }
+            } else Button(onClick = { vm.audio.click(); vm.titlePage = 2 }, modifier = m.height(56.dp)) { Text("Begin", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            Button(onClick = { vm.openMenu(Menu.STORY) }, modifier = m.height(46.dp), colors = dark) { Text("The story, and how to play", fontSize = 15.sp) }
+            OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = m.height(42.dp)) { Text("Music", color = Bone) }
         }
     }
 }
@@ -1235,7 +1234,7 @@ private fun JournalMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         val tabs = rememberScrollState(); var tabX by remember { mutableStateOf(-1f) }
         LaunchedEffect(tab, tabX) { if (tabX >= 0f) tabs.animateScrollTo((tabX - tabs.viewportSize * 0.4f).toInt().coerceAtLeast(0)) }
-        Row(Modifier.horizontalScroll(tabs)) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = (if (tab == i) Modifier.onGloballyPositioned { tabX = it.positionInParent().x } else Modifier).clickable { tab = i }.padding(10.dp)) }
+        Row(Modifier.horizontalScroll(tabs)) { for ((i, n) in listOf("Quests", "Needs", "Camp", "Animals", "Bestiary", "Tablets", "Riddles", "The World", "Log", "Cities", "Family", "Business", "Realms", "Stars", "Works", "Space", "Peoples", "Sea", "Colonies", "Ships").withIndex().sortedBy { if (it.index >= 9) 2f + (it.index - 8) * 0.1f else it.index.toFloat() }) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = (if (tab == i) Modifier.onGloballyPositioned { tabX = it.positionInParent().x } else Modifier).clickable { tab = i }.padding(10.dp)) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             when (tab) {
                 0 -> {
@@ -1292,6 +1291,7 @@ private fun JournalMenu(vm: GameVM) {
                 16 -> PeoplesTab(vm, g)
                 17 -> SeaTab(vm, g)
                 18 -> ColoniesTab(vm, g)
+                19 -> ShipsTab(vm, g)
                 4 -> {
                     Text("What you've beaten, and what it fears. Hitting a weakness does half again as much.", color = Dim, fontSize = 12.sp)
                     for (mt in com.spyderrex.sigilwild.game.MobType.entries) {
@@ -1708,7 +1708,7 @@ private fun SettingsMenu(vm: GameVM) {
                 }
                 Spacer(Modifier.height(6.dp))
                 if (vm.game != null) { OutlinedButton(onClick = { vm.closeMenu(); vm.bare = true }, modifier = Modifier.fillMaxWidth()) { Text("Hide everything, to take a picture", color = Bone) }; Spacer(Modifier.height(6.dp)) }
-                OutlinedButton(onClick = { vm.openMenu(Menu.HELP) }, modifier = Modifier.fillMaxWidth()) { Text("How to play", color = Bone) }
+                OutlinedButton(onClick = { vm.openMenu(Menu.STORY) }, modifier = Modifier.fillMaxWidth()) { Text("The story, and how to play", color = Bone) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(onClick = { vm.toTitle() }, modifier = Modifier.fillMaxWidth()) { Text("Save and quit to title", color = Bone) }
             }

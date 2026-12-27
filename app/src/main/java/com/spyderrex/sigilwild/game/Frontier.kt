@@ -214,7 +214,7 @@ class Frontier(private val g: Game) {
     /** Somebody has given you a map with a star on it. */
     fun charted(w: Long) { val s = fresh(Cosmos.pack(Cosmos.galaxyOf(w), Cosmos.sxOf(w), Cosmos.syOf(w), 0), 1, 7); if (s == null) { g.say("It's a drawing of a house, with a star next to it. It's a nice drawing."); return }; g.stats["sys_${s.key}"] = 1; g.bump("charted"); g.say("${s.name} is on your star map now: ${s.star.title.lowercase()}, ${s.planets.size} ${if (s.planets.size == 1) "world" else "worlds"}.") }
     /** A star near this one that nobody of yours has been to. */
-    private fun fresh(from: Long, near: Int, far: Int): StarSystem? { val gx = Cosmos.galaxyOf(from); val sx = Cosmos.sxOf(from); val sy = Cosmos.syOf(from); for (d in near..far) { val l = ArrayList<StarSystem>(); for (y in -d..d) for (x in -d..d) if (max(abs(x), abs(y)) == d) Cosmos.system(g.homeSeed, gx, sx + x, sy + y)?.let { if (!it.isHome && g.stat("sys_${it.key}") == 0) l += it }; if (l.isNotEmpty()) return l.random(r) }; return null }
+    fun fresh(from: Long, near: Int, far: Int): StarSystem? { val gx = Cosmos.galaxyOf(from); val sx = Cosmos.sxOf(from); val sy = Cosmos.syOf(from); for (d in near..far) { val l = ArrayList<StarSystem>(); for (y in -d..d) for (x in -d..d) if (max(abs(x), abs(y)) == d) Cosmos.system(g.homeSeed, gx, sx + x, sy + y)?.let { if (!it.isHome && g.stat("sys_${it.key}") == 0) l += it }; if (l.isNotEmpty()) return l.random(r) }; return null }
 
     // ------------------------------------------------------------------ trouble
     fun guard(key: Long) = fleet[2] * 16 + g.stars.wing() * 5 + at(key).sumOf { (if (it.has(Fitting.GUNS)) 26 else 0) + it.stage * 4 }
@@ -339,7 +339,7 @@ class Frontier(private val g: Game) {
         if (g.day > last) { val n = min(20, g.day - last); last = g.day; if (open || posts.isNotEmpty()) repeat(n) { dawn() } }
         val on = aboard; if (on != null) crowd(on)
         val quiet = g.dialog == null && g.reading == null && !g.dead
-        if (quiet && (g.space.active && g.space.foes.isEmpty() && g.space.warpT <= 0f || on != null && g.player.onGround)) (news() ?: g.colonies.news())?.let { g.dialog = it; return }
+        if (quiet && (g.space.active && g.space.foes.isEmpty() && g.space.warpT <= 0f || on != null && g.player.onGround)) (news() ?: g.colonies.news() ?: g.ships.news())?.let { g.dialog = it; return }
         val j = job ?: return; if (!quiet) return
         val fin = when (j.kind) { CHART -> g.space.active && g.space.sys.key == j.key && g.space.warpT <= 0f; HAUL, LOST -> false; else -> progress(j).let { it.first >= it.second } }; if (fin && g.space.foes.isEmpty()) paid(j)
     }
