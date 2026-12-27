@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         if (com.spyderrex.sigilwild.ui.demo31t(vm, n)) return
         val g = vm.game ?: return
         if (com.spyderrex.sigilwild.ui.demo31(vm, g, n)) return
+        if (com.spyderrex.sigilwild.ui.demo32(vm, g, n)) return
         if (n == "warn") { android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen} menu ${vm.menu}"); return }
         if (com.spyderrex.sigilwild.ui.demo29(vm, g, n)) return; if (com.spyderrex.sigilwild.ui.demo30(vm, g, n)) return
         if (com.spyderrex.sigilwild.ui.demo28(vm, g, n)) return

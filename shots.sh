@@ -9,15 +9,20 @@ mem() { adb shell dumpsys meminfo com.spyderrex.sigilwild | grep -E "TOTAL PSS|T
 adb shell am start -n $A; sleep 12
 adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
-shot 00title; tap 1277 373 3; shot 00about; tap 274 146 2; shot 00story; adb shell input swipe 800 600 800 150 300; sleep 2; shot 00story2; tap 457 146 2; shot 00guide; adb shell input keyevent 4; sleep 2
-sc nowp 3
-sc start 8; sc play 50; adb shell cmd statusbar collapse; sc closed 2; sc notips 1; sc sea_set 3; sc clr 5; sc nowp 1
-s() { sc $1 ${3:-10}; shot $2; mem $2; }
-sc co_set 14; sc clr 3; sc nowp 1
-sc sh_set 12; sc sh_solo 2; sc sh_pad_0 8; shot 01hauler; sc sh_pad_2 7; shot 03ark; sc sh_page_19 4; shot 05ships
-sc sh_ride 28; sc clr 4; sc sh_town_0 14; shot 09town; sc sh_say 1; sc clr 4; sc sh_town_3 16; shot 10town; sc sh_say 1; mem 10town
-sc sh_space 3; sc clr 2; sc sh_space 2; shot 11space
-sc ti_quit 9; shot 13title; sc ti_new2 3; shot 16create; sc ti_make 14; sc play 25; shot 17play; sc ti_log 2
+sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
+sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_say 1; shot 01offer
+sc tu_yes 4; shot 02look; sw 700 400 1100 400 500; sw 700 400 1100 400 500; sw 700 400 1100 400 500; sc tu_say 1; shot 03praise; sleep 4; shot 04walk
+sw 190 540 190 440 5000 1; sc tu_say 1; sleep 5; sc tu_say 1; shot 05next
+sc tu_to_stones 5; shot 06stones; sc tu_stand 6; shot 07near; sc tu_say 1; tap 800 400 6; sc tu_say 1; shot 08after
+sc tu_to_tree 5; shot 09tree; sc tu_stand 6; shot 10tree
+sc tu_to_bench 5; shot 11craft; tap 1010 38 4; shot 12bench; sc tu_say 1
+sc tu_to_put 4; shot 13put; sc tu_down 2; tap 800 430 5; sc tu_say 1; shot 14placed
+sc tu_to_eat 5; shot 15eat; tap 420 690 3; shot 16quick; sc tu_say 1
+sc tu_to_hearth 4; shot 17hearth; sc tu_home 5; sc tu_to_store 5; sc tu_hearth 4; shot 18store; sc tu_to_cabin 5; tap 1075 38 4; shot 19cabin; sc tu_say 1
+sc tu_to_meet 5; shot 20meet; sc tu_to_fight 6; shot 21fight; sc tu_to_map 4; shot 22map; sc tu_to_quests 4; shot 23quests; sc tu_say 1
+sc tu_folk_9 30; sc tu_wide 4; shot 30town; sc tu_look_1 3; shot 31hammer; sleep 12; sc tu_wide_2.4 4; shot 32town; sc tu_look_2 3; shot 33axe; sc tu_look_9 2; shot 34carry; sleep 20; sc tu_look_4 3; shot 35hoe; sc tu_look_9 2; shot 36carry; sleep 25; sc tu_wide_4 4; shot 37town; sc tu_look_3 3; shot 38pick
+sc tu_hearth 3; sc tu_plans 3; shot 39plans; tap 1560 60 2; sc tu_look_1 2; mem end
+adb shell am start -n $A --activity-single-top --es scene shut >/dev/null; sleep 1; tap 1420 38 4; shot 40settings
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
