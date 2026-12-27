@@ -184,7 +184,7 @@ class Falls(private val g: Game) {
     fun news() { if (loaded || g.day < 2) return; fresh = true }
     private var fresh = false
     private fun tellNews() {
-        fresh = false; g.dialog = Dialog("The world has grown some teeth", "There are new things out there: fourteen new kinds of creature, seven new guardians, three more Great Beasts, and nights when the moon comes up red. Everything keeps pace with you now, and shows you what it's about to do before it does it.\n\nFalling means something too: some of what you carry stays where you fell, until you go back for it or send somebody. How much depends on the difficulty. Yours is ${rule.name}.\n\n" + Difficulty.levels.joinToString("\n") { "${it.name}: ${it.fallText}" },
+        fresh = false; g.dialog = Dialog("The world has grown some teeth", "There are new things out there: fourteen new kinds of creature, five new guardians, three more Great Beasts, and nights when the moon comes up red. Everything keeps pace with you now, and shows you what it's about to do before it does it.\n\nFalling means something too: some of what you carry stays where you fell, until you go back for it or send somebody. How much depends on the difficulty. Yours is ${rule.name}.\n\n" + Difficulty.levels.joinToString("\n") { "${it.name}: ${it.fallText}" },
             listOf(g.difficulty, 0, 1, 2, 3).distinct().map { d -> (if (d == g.difficulty) "Stay on ${Difficulty.names[d]}" else "${Difficulty.names[d]}: ${Difficulty.of(d).short.replaceFirstChar { it.lowercase() }}") to { q: Game -> q.dialog = null; if (d != q.difficulty) q.turnTo(d) else q.say("You can change it any time, in Settings.") } }, 0xFFFFC070)
     }
     fun write(o: DataOutputStream) {

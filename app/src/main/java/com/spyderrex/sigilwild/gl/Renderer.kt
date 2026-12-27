@@ -332,7 +332,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (hv != null) { zen = hv.zen; hor = hv.hor }
         val tun = g.rail.tunnel; val underground = tun || g.buried(g.player.x.toInt(), g.player.z.toInt(), 6f) && g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
         val eyeWet = g.sea.eyeWet; val murk = g.sea.murk(dl); val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (eyeWet) murk else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
-        var sunLight = mix3(floatArrayOf(0.17f, 0.2f, 0.32f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
+        var sunLight = mix3(floatArrayOf(0.21f, 0.25f, 0.40f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
@@ -519,6 +519,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (lastHp >= 0f && g.hp < lastHp - 0.5f || g.hurtFlashAsk) { hurtFlash = 0.6f; g.hurtFlashAsk = false }
         lastHp = g.hp
         hurtFlash = max(0f, hurtFlash - dt * 1.5f)
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, intArrayOf(GL_DEPTH_ATTACHMENT), 0)      // how far away things were is nobody's business now: don't write it down
         // the glow: a quarter of the size, brightest parts only, softened once each way
         val glow = glowing && settings.quality != 1
         if (glow) { ensureGlow(); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glActiveTexture(GL_TEXTURE0); glViewport(0, 0, glowW, glowH)

@@ -175,7 +175,9 @@ enum class MobType(val title: String, val hp: Int, val damage: Int, val speed: F
 
 class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, val champion: Boolean = false) : Body(x, y, z, type.halfW * (if (champion) 1.25f else 1f), type.height * (if (champion) 1.25f else 1f)) {
     val id = nextId++
-    var maxHp = ((type.hp * (1f + level * (if (type.boss) 0.10f else 0.22f)) + level * 11) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
+    /** Somebody's army: they come in numbers, and it's the numbers that count. */
+    private val ranks = type == MobType.SOLDIER || type == MobType.TROOPER || type == MobType.DRONE
+    var maxHp = ((type.hp * (1f + level * (if (type.boss || ranks) 0.10f else 0.22f)) + level * 11) * (if (champion) 3 else 1) * (if (type.hostile) hpMul else 1f)).toInt().coerceAtLeast(1)
     init { doors = type.person }
     var npc: Npc? = null
     /** What kind of sea creature it is, how many of them are swimming as one, and how far it's leaning into a turn. */
@@ -394,7 +396,7 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
         return 0
     }
 
-    val damage get() = ((type.damage * (1f + level * (if (type.boss) 0.05f else 0.09f)) + level * (if (type.boss) 1.5f else 2f)) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
+    val damage get() = ((type.damage * (1f + level * (if (type.boss || ranks) 0.05f else 0.09f)) + level * (if (type.boss) 1.5f else 2f)) * (if (champion) 1.5f else 1f) * dmgMul).toInt().coerceAtLeast(1)
 
     /** One AI + physics step. Returns damage dealt to the player this step. */
     fun think(w: World, p: Body, dt: Float, daylight: Float, rnd: Random, wardActive: Boolean, wardX: Float, wardZ: Float, wardR: Float = 6f): Int {
