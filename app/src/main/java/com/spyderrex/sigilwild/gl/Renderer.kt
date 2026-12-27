@@ -332,7 +332,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (hv != null) { zen = hv.zen; hor = hv.hor }
         val tun = g.rail.tunnel; val underground = tun || g.buried(g.player.x.toInt(), g.player.z.toInt(), 6f) && g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
         val eyeWet = g.sea.eyeWet; val murk = g.sea.murk(dl); val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (eyeWet) murk else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
-        var sunLight = mix3(floatArrayOf(0.09f, 0.1f, 0.17f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
+        var sunLight = mix3(floatArrayOf(0.17f, 0.2f, 0.32f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
         if (g.flash > 0f) sunLight = mix3(sunLight, floatArrayOf(1.6f, 1.6f, 1.8f), g.flash.coerceIn(0f, 1f))
@@ -423,8 +423,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
             skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); skyP.f("uBelowT", blT); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, noiseTex); skyP.i("uNoise", 0); val wind = (g.day + g.time) * 1.7f; skyP.v4("uCloud", cover, gloom, wind % 32f, wind * 0.37f % 32f) }
-            glDisable(GL_CULL_FACE); drawQuad(); glEnable(GL_CULL_FACE)
-            glDepthMask(true)
+            drawQuad(); glDepthMask(true)
         }
         // what they stand on is a little darker for it
         shadeP?.let { sp -> com.spyderrex.sigilwild.game.Shades.build(g, shades, cp[0], cp[2]); if (shades.n > 0 && !tun) {
@@ -486,12 +485,12 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             off(2)
         }
         // particles: chips and dust first, then the lights, which add up
-        parts.clear(); soft.clear()
+        parts.clear(); soft.clear(); val bright = if (g.underground) 0.9f else 0.9f - 0.42f * dl      // sunlight drowns small lights
         for (pt in g.particles) {
             val a = (pt.life / pt.maxLife).coerceIn(0f, 1f); val c = pt.color; val o = if (pt.glow) soft else parts
-            o.add(pt.x); o.add(pt.y); o.add(pt.z); o.add(if (pt.glow) -pt.size * 2.1f * (0.5f + 0.5f * a) else pt.size * (0.5f + 0.5f * a))
+            o.add(pt.x); o.add(pt.y); o.add(pt.z); o.add(if (pt.glow) -pt.size * 1.7f * (0.5f + 0.5f * a) else pt.size * (0.5f + 0.5f * a))
             val lit = if (pt.glow) 1f else Models.lightAt(g, pt.x, pt.y, pt.z)
-            o.add(((c shr 16) and 255) / 255f * lit); o.add(((c shr 8) and 255) / 255f * lit); o.add((c and 255) / 255f * lit); o.add(if (pt.glow) a else 1f)
+            o.add(((c shr 16) and 255) / 255f * lit); o.add(((c shr 8) and 255) / 255f * lit); o.add((c and 255) / 255f * lit); o.add(if (pt.glow) a * bright else 1f)
         }
         // a soft halo round every flame and lamp, once it's dark enough to need one
         val dim = if (g.underground) 0.85f else (1f - dl * 1.25f).coerceIn(0f, 1f)
@@ -528,7 +527,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             glBindFramebuffer(GL_FRAMEBUFFER, glowFbo[0]); glClear(GL_COLOR_BUFFER_BIT); glBindTexture(GL_TEXTURE_2D, glowTex[1]); blurP.v2("uStep", 0f, 1.6f / glowH); drawQuad() }
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glViewport(0, 0, vw, vh)
-        blitP.use(); blitP.f("uGlow", if (glow) 0.42f else 0f); blitP.f("uRed", if (g.space.active) 0f else g.nights.red); if (glow) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, glowTex[0]); blitP.i("uGlowTex", 1) } else blitP.i("uGlowTex", 0)
+        blitP.use(); blitP.f("uGlow", if (glow) 0.26f + 0.16f * (1f - g.daylight) else 0f); blitP.f("uRed", if (g.space.active) 0f else g.nights.red); if (glow) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, glowTex[0]); blitP.i("uGlowTex", 1) } else blitP.i("uGlowTex", 0)
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, fboTex); blitP.i("uTex", 0)
         blitP.f("uHurt", hurtFlash + (if (g.dead) 0.5f else 0f)); blitP.f("uWater", if (g.sea.eyeWet && !g.space.active) 0.22f else 0f); blitP.f("uSoft", if (settings.soft) 1f else 0f)
         drawQuad()

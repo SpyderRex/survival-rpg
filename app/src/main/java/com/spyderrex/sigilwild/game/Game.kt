@@ -339,7 +339,10 @@ class Game(val homeSeed: Int) {
             explored.add(exploredKey(px + dx, py, pz + dz))
         }
     }
-    fun tip(key: String, text: String) { if (tipsOn && !tutor.on && tipsShown.add(key)) tipNow = text }
+    fun tip(key: String, text: String) { if (tipsOn && !tutor.on && tipsShown.add(key)) { if (fighting) say(text) else tipNow = text } }
+    /** Something's coming at you: this is no time for a card in the middle of the screen. */
+    @Volatile var fighting = false; private set
+    private var foughtT = 0f
     fun townName() = towns.name.ifEmpty { Settlement.name(seed + homeX * 31 + homeZ) }
     /** Who lives in this town (friends on the road with you count; friends from your other towns don't). */
     /** What's standing here and who lives here: counted once, and good until something changes. */
@@ -1648,6 +1651,7 @@ class Game(val homeSeed: Int) {
     private fun turns(dt: Float) {
         turnT -= dt; if (turnT > 0f) return; turnT = 0.25f; closing.clear()
         for (m in mobs) { if (!m.type.hostile || m.dead || !m.aggro || m.type.boss || m.target != null || m.side != 0 || m.hid) { m.turn = true; continue }; if (m.distTo(player) < 7f) closing.add(m) else m.turn = true }
+        foughtT = if (closing.isNotEmpty() || mobs.any { it.type.boss && !it.dead && it.side != 1 && it.distTo(player) < 26f }) 3f else foughtT - 0.25f; fighting = foughtT > 0f
         if (closing.isEmpty()) return
         closing.sortBy { (if (it.windT > 0f) -100f else 0f) + (if (it.champion) -2f else 0f) + (if (it.attackCd > 0.4f) 3f else 0f) + it.distTo(player) }
         val n = rule.turns + (if (closing.size > 6) 1 else 0); for ((i, m) in closing.withIndex()) m.turn = i < n
@@ -4241,7 +4245,7 @@ class Game(val homeSeed: Int) {
             worldAct()?.label, hotbarItem().takeIf { it != 0 && planMode == null }?.let { itemAct() }, planMode?.let { "${it.title}" + (if (planRot != 0) "  (turned ${planRot * 90}°)" else "") }, planOk, planWhy,
             if (dungeon == null && hasHome && sqrt(dist2(mapX, mapZ, homeX.toFloat(), homeZ.toFloat())) < townRadius()) "${townName()} · ${(if (worlds.away) null else roads.quarterAt(mapX, mapZ))?.name ?: Settlement.levels[max(0, Settlement.level(this))]}" + (buildings.firstOrNull { !it.done }?.let { b -> "\nbuilding: ${b.plan.title.lowercase()}" } ?: "") else if (dungeon == null && !underground && !worlds.away) towns.hereFree()?.let { "${it.town.name} · a free town" } else null,
             mobs.firstOrNull { it.type.boss && !it.dead }?.let { guardians.barTitle(it) }, mobs.firstOrNull { it.type.boss && !it.dead }?.let { guardians.barFrac(it) } ?: -1f,
-            if (picture.wall != null) null else tipNow,      // nothing in front of the picture
+            if (picture.wall != null || fighting || dead) null else tipNow,      // nothing in front of the picture
             realms.line ?: trials.line ?: nights.line ?: deep.floor?.let { it.bandName } ?: dungeon?.let { "Catacomb" + (if (it.key in bossesDown) " (guardian slain)" else " · ${it.bossName} waits below") } ?: (if (raidActive) "RAID: ${mobs.count { it.raider && !it.dead }} raiders left" else if (raidT >= 0f) "A raid is coming..." else stars.alert),
             if (worlds.away && !hasHome) null else campLine(), if (worlds.away) null else guideNow, actLabel,
             delve.objective, sneaking, burst.gauge, burst.chosen.let { if (it == Aspect.WEAPON) "Burst" else it.title.substringAfterLast(' ') }, love.line() ?: rain.line() ?: events.line(),
