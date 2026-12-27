@@ -296,10 +296,10 @@ object Models {
 
     fun lightAt(g: Game, x: Float, y: Float, z: Float): Float {
         val surf = g.world.surfaceY(floor(x).toInt(), floor(z).toInt())
-        var l = if (y >= surf) 0.25f + 0.85f * g.daylight else 0.18f * g.daylight + 0.05f
+        var l = if (y >= surf) 0.32f + 0.78f * g.daylight else 0.18f * g.daylight + 0.05f
         // under a tree or a roof with open sides, daylight still reaches in from the edge
         if (y < surf && g.daylight > 0.1f) {
-            val bx = floor(x).toInt(); val by = floor(y).toInt(); val bz = floor(z).toInt(); val full = 0.25f + 0.85f * g.daylight
+            val bx = floor(x).toInt(); val by = floor(y).toInt(); val bz = floor(z).toInt(); val full = 0.32f + 0.78f * g.daylight
             for (d in 0 until 4) for (k in 1..7) {
                 val qx = bx + (if (d == 0) k else if (d == 1) -k else 0); val qz = bz + (if (d == 2) k else if (d == 3) -k else 0)
                 val id = g.world.get(qx, by, qz); if (id < 0 || B.opaque[id]) break

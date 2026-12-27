@@ -286,7 +286,7 @@ void main(){
     if (d > 1.0) discard;
     float edge = smoothstep(0.84, 0.93, d) * (1.0 - smoothstep(0.96, 1.0, d));
     float fill = 1.0 - smoothstep(k - 0.05, k, d);
-    a = 0.13 + 0.30 * fill + 0.75 * edge; hot = smoothstep(0.82, 1.0, k);
+    a = 0.20 + 0.36 * fill + 0.8 * edge; hot = smoothstep(0.82, 1.0, k);
   } else if (vS.x < 1.5) {     // a ring, rolling out
     if (d > 1.0) discard;
     float at = max(vS.y - 1.0, 0.0);
@@ -295,7 +295,7 @@ void main(){
   } else if (vS.x < 2.5) {     // a line
     float u = vUV.x * 0.5 + 0.5; float ex = 1.0 - abs(vUV.y); float ey = min(u, 1.0 - u) * 2.0 * vS.z;
     float edge = 1.0 - smoothstep(0.06, 0.16, min(ex, ey));
-    a = 0.14 + 0.32 * (1.0 - smoothstep(k - 0.04, k, u)) + 0.6 * edge; hot = smoothstep(0.82, 1.0, k);
+    a = 0.22 + 0.38 * (1.0 - smoothstep(k - 0.04, k, u)) + 0.75 * edge; hot = smoothstep(0.82, 1.0, k);
   } else {                     // a pool
     float g = atan(vUV.y, vUV.x); float r = 0.86 + 0.07 * sin(g * 5.0 + uTime * 1.3) + 0.05 * sin(g * 9.0 - uTime * 1.9);
     if (d > r) discard;

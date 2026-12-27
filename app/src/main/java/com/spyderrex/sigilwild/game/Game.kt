@@ -1917,7 +1917,7 @@ class Game(val homeSeed: Int) {
                 val k = pack(x, y, z)
                 val dgn = com.spyderrex.sigilwild.engine.Dungeon.at(seed, x, z, world.gen)
                 if (dgn != null && dgn.bossChest().let { it.first == x && it.second == y && it.third == z } && dgn.key !in bossesDown) { say("The chest is bound shut. Its guardian still stands."); return }
-                if (dgn != null && k !in opened || deep.active && k !in opened) { if (mimic(x, y, z, k)) return }
+                if (dgn != null && k !in opened && dgn.bossChest().let { it.first != x || it.third != z } || deep.active && k !in opened) { if (mimic(x, y, z, k)) return }
                 chestAt(x, y, z)
                 tip("chest", "Tap a stack to move it into your pack, or tap Take all. Things you take flash gold in your pack.")
                 openChest = k
@@ -3766,7 +3766,7 @@ class Game(val homeSeed: Int) {
                 m.skillA -= dt
                 if (n.trade == Trade.MYSTIC && m.skillA <= 0f && hp < maxHp * 0.7f && m.distTo(player) < 16f) { m.skillA = 9f; val k = 18 + level * 2; hp = min(maxHp.toFloat(), hp + k); pop(player.x, player.y + 2.1f, player.z, "+$k", 0xFF8AE07A.toInt()); sound(Sfx.CHIME, m.x, m.z); for (q in 0 until 12) particles.add(Particle(player.x + rnd.nextFloat() - 0.5f, player.y + rnd.nextFloat() * 1.6f, player.z + rnd.nextFloat() - 0.5f, 0f, 1.3f, 0f, 0.9f, 0xFF8AE07A.toInt(), 0.08f, -0.4f, true)) }
                 if (n.trade == Trade.COOK && hunger < 45f && n.lastServiceDay != day) { n.lastServiceDay = day; hunger = min(100f, hunger + 45f); say("${n.name} hands you something hot, wrapped in a leaf.") }
-                if (n.trade == Trade.HUNTER && m.skillA <= 0f) mobs.filter { !it.dead && it.type.hostile && (it.aggro || it.distTo(player) < 9f) && it.distTo(m) in 2.5f..14f }.minByOrNull { it.distTo(m) }?.let { f ->
+                if (n.trade == Trade.HUNTER && m.skillA <= 0f) mobs.filter { !it.dead && !it.hid && it.type.hostile && (it.aggro || it.distTo(player) < 9f) && it.distTo(m) in 2.5f..14f }.minByOrNull { it.distTo(m) }?.let { f ->
                     m.skillA = 1.5f; m.yaw = atan2(f.z - m.z, f.x - m.x); m.attackAnim = 1f
                     val dx = f.x - m.x; val dy = f.y + f.height * 0.6f - m.y - 1.4f; val dz = f.z - m.z; val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.1f)
                     projectiles.add(Projectile(m.x + dx / l * 0.5f, m.y + 1.4f, m.z + dz / l * 0.5f, dx / l * 28f, dy / l * 28f, dz / l * 28f, 9 + level * 2, 0xFFB08A5A, arrow = true, gravity = 0f)); sound(Sfx.BOW, m.x, m.z)
@@ -3774,7 +3774,7 @@ class Game(val homeSeed: Int) {
             }
             // what they're doing
             val arms = army.of(n)
-            val foe = if (n.following || arms != null || n.trade == Trade.GUARD || n.trade == Trade.HUNTER) mobs.firstOrNull { it.type.hostile && !it.dead && it.distTo(m) < (if (n.following) (if (n.trade == Trade.HUNTER) 4f else 10f) else if (arms != null) 30f else 16f) && (n.following || (hasHome && dist2(it.x, it.z, homeX.toFloat(), homeZ.toFloat()) < (safeRadius() + 2f).let { r -> r * r })) } else null
+            val foe = if (n.following || arms != null || n.trade == Trade.GUARD || n.trade == Trade.HUNTER) mobs.firstOrNull { it.type.hostile && !it.dead && !it.hid && it.distTo(m) < (if (n.following) (if (n.trade == Trade.HUNTER) 4f else 10f) else if (arms != null) 30f else 16f) && (n.following || (hasHome && dist2(it.x, it.z, homeX.toFloat(), homeZ.toFloat()) < (safeRadius() + 2f).let { r -> r * r })) } else null
             if (foe != null) {
                 m.hasGoal = true; m.goalX = foe.x; m.goalZ = foe.z; m.goalR = 1.6f
                 if (m.distTo(foe) < 1.8f + foe.halfW && m.allyCd <= 0f) {

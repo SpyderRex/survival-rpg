@@ -229,7 +229,7 @@ class Nightfolk(private val g: Game) {
     fun wander(x: Int, y: Int, z: Int, bio: Int, level: Int, room: Int): Boolean {
         val k = g.rule; if (k.cap == 0 || g.day < 3 || room <= 0) return false; val night = g.isNight
         if (g.mobs.none { it.type == MobType.IMP } && r.nextFloat() < 0.0035f) { put(MobType.IMP, x, y, z, level).also { g.sound(Sfx.PICKUP, it.x, it.z, 1.6f) }; return true }
-        if (r.nextFloat() > (if (night) 0.15f * g.nights.crowd * g.nights.crowd else 0.03f) * k.rate) return false
+        if (r.nextFloat() > (if (night) 0.27f * g.nights.crowd * g.nights.crowd else 0.045f) * k.rate) return false
         fun has(t: MobType) = g.mobs.count { it.type == t && !it.dead }
         val q = r.nextFloat(); val near = g.dist2(x.toFloat(), z.toFloat(), 0f, 0f) < 170f * 170f && level < 3
         // each place has its own; and by night there are things that aren't particular
@@ -263,5 +263,6 @@ class Nightfolk(private val g: Game) {
     }
     /** For halls and deep places: something to go with the usual. */
     fun hall(depth: Int, band: Int): MobType? { val q = r.nextFloat(); if (q > 0.3f + min(0.2f, depth * 0.01f)) return null
-        return when (band) { 0 -> if (q < 0.12f) MobType.GRAVECALLER else MobType.SKITTERLING; 1 -> if (q < 0.16f) MobType.FIREBRAND else MobType.BRUTE; 2 -> if (q < 0.14f) MobType.BRIARBACK else MobType.BLOATCAP; 3 -> if (q < 0.2f) MobType.RIMEWRAITH else MobType.SKITTERLING; else -> if (q < 0.18f) MobType.GAZER else MobType.GRAVECALLER } }
+        val t = when (band) { 0 -> if (q < 0.12f) MobType.GRAVECALLER else MobType.SKITTERLING; 1 -> if (q < 0.16f) MobType.FIREBRAND else MobType.BRUTE; 2 -> if (q < 0.14f) MobType.BRIARBACK else MobType.BLOATCAP; 3 -> if (q < 0.2f) MobType.RIMEWRAITH else MobType.SKITTERLING; else -> if (q < 0.18f) MobType.GAZER else MobType.GRAVECALLER }
+        val most = when (t) { MobType.GRAVECALLER, MobType.GAZER, MobType.RIMEWRAITH -> 2; MobType.BRIARBACK, MobType.BRUTE, MobType.FIREBRAND -> 3; else -> 6 }; return if (g.mobs.count { it.type == t && !it.dead && it.distTo(p) < 30f } >= most) null else t }
 }
