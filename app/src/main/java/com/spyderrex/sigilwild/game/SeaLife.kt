@@ -184,7 +184,7 @@ class SeaLife(private val g: Game) {
         val f = m.fin ?: return; if (f.herd > 4 && m.shoal > 3) { m.shoal -= 3; m.hp = m.maxHp; m.dead = false; m.flee = 6f }
         for ((id, n) in f.drops) { val k = if (n <= 2) n else max(1, n - r.nextInt(n / 2 + 1)); g.give(id, k) }
         if (f.plan == Body3.FISH || f.plan == Body3.EEL) g.bump("fish"); g.gainXp(if (f.mood == Fin.BOSS) 160 else if (f.giant) 20 else if (f.mood == Fin.HUNTER) 12 else 2)
-        if (f.mood == Fin.BOSS) { g.bump("boss"); g.bump("sea_boss"); g.sound(Sfx.VICTORY); g.shake = 0.6f; g.say("${f.name} sinks, a coil at a time, and the dark lets go of it."); g.kin.tell("${f.name} is dead. They're singing about it in the harbor already.") }
+        if (f.mood == Fin.BOSS) { if (g.stat("sea_boss") < 3 || g.rnd.nextFloat() < 0.4f) g.arcana.find(Where.SEA, "It had been lying on it for longer than there've been boats.") else g.arcana.rune("It was among the stones, where it slept."); g.bump("boss"); g.bump("sea_boss"); g.sound(Sfx.VICTORY); g.shake = 0.6f; g.say("${f.name} sinks, a coil at a time, and the dark lets go of it."); g.kin.tell("${f.name} is dead. They're singing about it in the harbor already.") }
         else if (f.plan == Body3.WHALE) { g.say("The singing stops. For a long way round, nothing down here will look at you."); g.stats["whales_killed"] = g.stat("whales_killed") + 1 }
     }
 }

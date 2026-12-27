@@ -162,7 +162,7 @@ fun App(vm: GameVM) {
             Menu.HERO -> HeroMenu(vm)
             Menu.BUILD -> BuildMenu(vm)
             Menu.SHOP -> ShopMenu(vm)
-            Menu.SPELLS -> SpellMenu(vm)
+            Menu.SPELLS -> SpellPage(vm)
             Menu.JOURNAL -> JournalMenu(vm)
             Menu.MAP -> MapMenu(vm)
             Menu.SETTINGS -> SettingsMenu(vm)
@@ -201,7 +201,7 @@ private fun TitleScreen(vm: GameVM) {
             Text("SIGILWILD", color = Gold, fontSize = 52.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 8.sp)
             Text("an endless world, unwoven", color = Bone, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp)
             Spacer(Modifier.height(12.dp))
-            Text("Survive the nights. Build a home, and then a city. Go down into the dark after nine lost Sigils, and up to the stars after everybody else.", color = Dim, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.width(420.dp))
+            Text("Survive the nights. Build a home, and then a city. Go down into the dark after the lost Sigils, and up to the stars after everybody else.", color = Dim, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.width(420.dp))
         }
         Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             val m = Modifier.fillMaxWidth(); val dark = ButtonDefaults.buttonColors(containerColor = Panel2, contentColor = Bone)
@@ -278,6 +278,7 @@ private fun PlayLayer(vm: GameVM) {
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Cover("bars") { Bars(vm, hud, Modifier) }; if (!g.tutor.on || g.tutor.card == null) Cover("chip") { QuestChip(vm, hud) } }
+            Boons(hud)
             if (!g.tutor.on || g.tutor.card == null) Cover("tracker") { Column { QuestTracker(vm, hud) } }
         }
         TopInfo(hud, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 46.dp))
@@ -331,6 +332,7 @@ private fun PlayLayer(vm: GameVM) {
                 CardButton("Arrive now", Gold) { vm.audio.click(); vm.post { it.rail.skip() } }
             }
         }
+        if (vm.wheel && !hud.dead) SpellWheel(vm, g, hud)
         if (hud.dead) Box(Modifier.fillMaxSize().background(Color(0x88000000)).blockTouches(), contentAlignment = Alignment.Center) {
             Text("The thread pulls you back...", color = Bone, fontFamily = FontFamily.Serif, fontSize = 24.sp, fontStyle = FontStyle.Italic)
         }
@@ -695,11 +697,10 @@ private fun ActionButtons(vm: GameVM, g: Game, h: Hud, modifier: Modifier) {
         else at(188, 92, 54, "dodge") { HoldButton("Dodge", 54, if (h.dodgeReady) Color(0xFF5A5A6A) else Color(0xFF2A2A30), small = true, onDown = { g.input.taps.add("dodge") }) }
         // what's in your hand has a button of its own, only while you hold something
         h.item?.let { hand -> at(206, 32, 60, "hand") { HandButton(vm, g, hand) } }
-        h.spell?.let { sp ->
-            val col = Color(sp.color)
-            at(48, 134, 60) { HoldButton(sp.title, 60, col.copy(red = col.red * 0.6f, green = col.green * 0.6f, blue = col.blue * 0.6f), small = true, onDown = { g.input.taps.add("cast") })
-                if (h.spellReady < 1f) Canvas(Modifier.fillMaxSize()) { drawArc(Color(0xAA000000), -90f, 360f * (1f - h.spellReady), true) } }
-        }
+        // three spells within reach; the rest are on the wheel
+        h.spells.getOrNull(0)?.let { (s, r) -> if (s != null) at(48, 134, 62, "cast") { SpellButton(vm, g, 0, s, r, 62, h.mana) } }
+        h.spells.getOrNull(1)?.let { (s, r) -> if (s != null) at(170, 152, 46) { SpellButton(vm, g, 1, s, r, 46, h.mana) } }
+        h.spells.getOrNull(2)?.let { (s, r) -> if (s != null) at(222, 142, 46) { SpellButton(vm, g, 2, s, r, 46, h.mana) } }
         // the Threadburst gauge fills around its button, which glows when it's ready
         val full = h.burst >= 100f
         if (h.burst > 0.5f) at(112, 172, 56) {
@@ -1152,50 +1153,6 @@ private fun CostRow(vm: GameVM, g: Game, cost: List<Pair<Int, Int>>) {
     }
 }
 
-@Composable
-private fun SpellMenu(vm: GameVM) {
-    val g = vm.game ?: return
-    @Suppress("UNUSED_VARIABLE") val t = vm.tick
-    FullPanel("Spellbook", onClose = { vm.closeMenu() }) {
-        @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
-        LazyColumn(Modifier.fillMaxSize()) {
-            item {
-                @Suppress("UNUSED_VARIABLE") val fresh = vm.tick      // each row looks for itself: without this a choice never shows
-                Text("THREADBURST  ·  ${g.burst.gauge.toInt()}%", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Fighting fills the gauge. When it's full, tap the glowing button. Choose what answers:", color = Dim, fontSize = 12.sp)
-                for (a in com.spyderrex.sigilwild.game.Aspect.entries) {
-                    val has = g.burst.known(a); val on = g.burst.chosen == a
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (on) Color(0x55E8C46A) else Color(0x22000000), RoundedCornerShape(8.dp)).border(if (on) 2.dp else 1.dp, if (on) Gold else Color(0x18FFFFFF), RoundedCornerShape(8.dp)).clickable(enabled = has) { vm.audio.click(); vm.post { it.burst.chosen = a } }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(28.dp).background(if (has) Color(a.color) else Color(0xFF333333), CircleShape), contentAlignment = Alignment.Center) { Text(if (has) (if (on) "✓" else "✦") else "?", color = Color.Black, fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.width(10.dp))
-                        Column { Text(if (has) "${a.title}: ${a.move}" else a.title, color = if (has) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (has) a.desc else a.how, color = Dim, fontSize = 12.sp) }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("SIGILS", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Won from the altars at the heart of each Sanctum. Tap a known sigil to ready it.", color = Dim, fontSize = 12.sp)
-            }
-            items(Sigil.entries.toList()) { s ->
-                val rank = g.ranks[s.ordinal]
-                @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
-                val active = g.spell == s.ordinal && rank > 0
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(if (active) Color(0x66A060FF) else Color(0x22000000), RoundedCornerShape(8.dp)).border(if (active) 2.dp else 1.dp, if (active) Color(0xFFD8B0FF) else Color(0x18FFFFFF), RoundedCornerShape(8.dp)).clickable(enabled = rank > 0) { vm.audio.click(); vm.post { it.spell = s.ordinal } }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).background(if (rank > 0) Color(s.color) else Color(0xFF333333), CircleShape), contentAlignment = Alignment.Center) { Text(if (rank > 0) s.title.take(1) else "?", color = Color.Black, fontWeight = FontWeight.Bold) }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        if (rank > 0) {
-                            Text("${s.title}: ${s.spell}" + (if (rank > 1) "  (rank $rank)" else ""), color = Bone, fontWeight = FontWeight.Bold)
-                            Text(s.desc, color = Dim, fontSize = 12.sp)
-                        } else Text("An unknown sigil. A Sanctum still holds it.", color = Dim)
-                    }
-                    if (active) Text("✓ READY", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp).background(Color(0xFFD8B0FF), RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 3.dp))
-                    if (rank > 0) Text("${s.cost} will", color = Violet, fontSize = 12.sp)
-                }
-            }
-        }
-    }
-}
-
 /** Your companions and your herd: how close you are, where they are, and a whistle for each. */
 @Composable
 private fun AnimalsTab(vm: GameVM, g: com.spyderrex.sigilwild.game.Game) {
@@ -1314,7 +1271,7 @@ private fun JournalMenu(vm: GameVM) {
                 8 -> LogTab(vm, g)
                 else -> {
                     Text("Day ${g.day}  ·  Attunement level ${g.level}", color = Bone)
-                    Text("Sanctums solved: ${g.solved.size}  ·  Sigils known: ${g.ranks.count { it > 0 }}/9", color = Bone)
+                    Text("Sanctums solved: ${g.solved.size}  ·  Sigils known: ${g.ranks.count { it > 0 }} of 72", color = Bone)
                     Spacer(Modifier.height(8.dp))
                     Text("Lands you have walked:", color = Gold)
                     for (b in g.biomesSeen.sorted()) Text("· ${Biome.nameOf(b)}", color = Bone)
@@ -1722,6 +1679,9 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· Magic has grown. There are seventy-two sigils now, in eight schools, and they're all over: in Sanctums, Catacombs, the Deep, the sea, and on other worlds. Open Spells to see them, and read MAGIC, below. If you'd come a long way already, some of them are yours from the start.
+· Three spell buttons, and a wheel: press and hold the big one.
+· Your cities build three new kinds of ship: Prospectors, who dig; Builders, who put up mines and stations; and Warships, who hunt black ships and guard your worlds. They get on with it by themselves, or you can tell them what to do, on the Ships page of the Journal. The War table is where you send your warships against somebody.
 · Your ship stays exactly where you leave it. It used to be moved to a new town's landing pad without a word. Now you're told when a town has a landing pad, and asked if you'd like your ship brought to it.
 · You can call your ship to any landing pad: stand on the pad, and tap Call ship. Or send it to any pad on this world from the map, or from the Journal, under Ships. Both say where it is now. When you step through a gate to another world, it follows you.
 · People who come to live at a Hearth get straight to work. They put a roof up within the first minute, then a well, then something to eat, and they fell trees, dig stone and cut grass in between. You'll see them hammering, and carrying things home on their shoulders. The stockpile fills up with what they bring.
@@ -1913,7 +1873,7 @@ TAP TO ACT: tap anything you see. Tap a tree to chop it, a loose stone or bush t
 Punch trees for logs. Logs make planks, planks make sticks and a Workbench. A Workbench unlocks tools; a Furnace (from cobblestone) smelts ore, cooks food and makes glass. Coal and sticks make torches.
 
 QUESTS
-The tracker at the top left shows your current quest; tap it for the full Journal. The main quests walk you from your first tree to the Sanctums and all nine Sigils. Each dawn brings three Hearth tasks with rewards.
+The tracker at the top left shows your current quest; tap it for the full Journal. The main quests walk you from your first tree to the Sanctums and the Weavers' own nine Sigils. Each dawn brings three Hearth tasks with rewards.
 
 HUNTING AND FOOD
 Hares, duskfowl, elk, boar, foxes, toads, skinks and great ashen bears roam different lands. Boar and bears fight back. Craft a Hunting Bow (sticks and fiber) and arrows (stick and flint, from gravel; feathers make more). With the bow in hand, hold Strike to shoot where you aim. A fishing rod catches fish: hold it, aim at water and tap Fish, then wait. Cook at a campfire or furnace.
@@ -2058,10 +2018,17 @@ Beneath rings of mossy pillars, spiral stairs lead down into labyrinths. At the 
 · Picture walls: watch the gold picture, then touch the same stones. Wait, and it shows again.
 · Runes: a tablet's riddle names the order to wake them. Read the rune names as you aim at them.
 · Echoes: three echoes sit on pedestals in the maze's dead ends. Lift all three and the seal opens by itself.
-Beware the pressure plates. Each altar gives you a Sigil: a new spell. Further Sanctums are harder, and deepen the spells you know.
+Beware the pressure plates. The first nine altars give you the Weavers' own Sigils. After that, an altar shows you three, and you choose one, or make one you know stronger.
 
 MAGIC
-Open the Spellbook to choose a spell, then tap its button. Spells cost will, which returns over time. A wand makes them stronger and cheaper."""
+There are seventy-two Sigils, in eight schools, and each is a different spell. Your Spellbook shows them all. Tap one to read about it; if it isn't yours yet, it says where it's waiting.
+· Casting: the big spell button casts the first of your eight. The two small ones beside it cast the second and third. Press and hold the big one for the wheel, with all eight: the world waits while you choose.
+· To put a spell on a button, tap it in the Spellbook, and then tap a place under Put it on a button.
+· Spells cost will, which comes back by itself. A wand makes them stronger and cheaper.
+· A sigil gets better the more you cast it. At ranks 2, 5 and 8 there's a place in it for a rune, which changes how it behaves: splits it, echoes it, makes it wider, cheaper or stronger.
+· Spells react. Freeze something, then hit it with Stone. Poison it, then set it alight. There are twelve of these, on the page called Reactions.
+· The Loom is where you spend threads. You get one for every sigil you learn, and more as you get better.
+· Sigils are kept in Sanctums, by the guardians of the Catacombs, in the Deep, at the bottom of the sea, on other worlds, by your allies, by the Riddlemaster, and by things too big to fight alone. A Mystic in one of your towns can teach you some."""
 
 @Composable
 private fun HelpMenu(vm: GameVM) {

@@ -26,6 +26,9 @@ enum class ShipKind(val title: String, val plural: String, val desc: String, val
     HAULER("Hauler", "Haulers", "Carries whatever's wanted between your worlds, round and round, without being asked", listOf(B.HULL to 16, I.STEEL to 6, B.PLANKS to 40), 0xFFE0B060),
     PATHFINDER("Pathfinder", "Pathfinders", "Goes where nobody's been, and comes home with a story", listOf(B.HULL to 10, I.BRASS_INGOT to 6, I.STARGLASS to 2), 0xFF9AE8FF),
     ARK("Ark", "Arks", "Takes people to live on a new world, and comes back for more of them", listOf(B.HULL to 24, I.STEEL to 8, B.PLANKS to 60, I.CLOTH to 8), 0xFF9AE8B0),
+    PROSPECTOR("Prospector", "Prospectors", "Digs in the asteroids and on empty worlds, and brings home what it finds", listOf(B.HULL to 14, I.STEEL to 8, I.BRASS_INGOT to 4), 0xFFE8905A),
+    BUILDER("Builder", "Builders", "Puts up mines, stations, skyhooks and mirrors out there, and helps your colonies grow", listOf(B.HULL to 26, I.STEEL to 12, I.BRASS_INGOT to 6, B.PLANKS to 40), 0xFFFFD84A),
+    WARSHIP("Warship", "Warships", "Hunts black ships, guards your worlds, and fights beside you", listOf(B.HULL to 26, I.STEEL to 14, I.STAR_METAL to 8), 0xFFFF7A6A),
 }
 
 /** A town of yours that ships come and go from. A landing pad lets them land; a Star Harbor builds them. */
@@ -42,6 +45,14 @@ class Skyship(val id: Int, val kind: ShipKind, var name: String, var world: Long
     @Volatile var to = 0L; var goods: List<Pair<Int, Int>> = emptyList(); var trips = 0
     /** Lent for one trip; loaded with something you asked for; told where to go next. */
     var hired = false; var asked = false; var sent = 0L; var late = false; var souls = 0
+    /** For ships that work: what it's gone to do; what it's been told to do next, and whether you were the one who told it. */
+    var job = 0; var aim = 0L; var aimJob = 0; var fixed = false
+    /** For ships that fight: whom it's gone to fight, what they're called, and when it's fit to go out again. */
+    @Volatile var foe = ""; var word = ""; var mend = 0f
+    /** Does it come down where it's going? Some only ever get as far as the star. */
+    val lands get() = kind == ShipKind.HAULER || kind == ShipKind.ARK || kind == ShipKind.PROSPECTOR && job == Fleets.WORLD || kind == ShipKind.BUILDER && job == Fleets.HELP
+    /** Is it bound for a star, and not for one of its worlds? */
+    val adrift get() = !lands && kind != ShipKind.PATHFINDER && !(kind == ShipKind.BUILDER && job == Berth.HOOK.ordinal)
     val captain: Npc by lazy { Npcs.make(Random(id * 7919L + 17)) }
     val paint get() = PAINT[Math.floorMod(id * 5 + kind.ordinal * 3, PAINT.size)]
     companion object { private val PAINT = longArrayOf(0xB8483AL, 0x3F6F9CL, 0x4E8A5AL, 0xC89A38L, 0x7A5AA0L, 0x3A8A8AL, 0xD07A3AL) }
@@ -73,6 +84,9 @@ class Skyships(private val g: Game) {
     /** Good places to live that a pathfinder has found, and which one found it. */
     val finds = CopyOnWriteArrayList<Long>(); val by = ConcurrentHashMap<Long, String>()
     private val letters = java.util.ArrayDeque<Dialog>(); fun news(): Dialog? = letters.poll()
+    internal fun post(d: Dialog) { letters += d }
+    /** The ones that dig, build and fight. */
+    val crews = Fleets(g, this)
     private val r get() = g.rnd; private var next = 1; private var last = -1
     private val now get() = g.day + g.time
     private val ok = "Good" to { z: Game -> z.dialog = null }
@@ -85,7 +99,7 @@ class Skyships(private val g: Game) {
     val open get() = g.voyage.tier > 0 && g.stat("launches") > 0
     /** They can only build what somebody's shown them how to build. */
     val able get() = open && g.voyage.tier >= 2
-    fun cap(s: Slip) = if (!s.harbor || !able) 0 else (s.level - 3).coerceIn(1, 5)
+    fun cap(s: Slip) = if (!s.harbor || !able) 0 else (2 + (s.level - 4) * 3 / 2).coerceIn(2, 8)
     fun at(s: Slip) = all.filter { !it.hired && it.world == s.world && it.port == s.key }
     fun of(k: ShipKind) = all.count { it.kind == k && !it.hired }
     fun slip(q: Skyship) = slips.firstOrNull { it.world == q.world && it.key == q.port }
@@ -123,8 +137,12 @@ class Skyships(private val g: Game) {
     // ------------------------------------------------------------------ building them
     private fun christen(): String { val used = all.map { it.name }; repeat(40) { val n = "the ${A.random(r)} ${B1.random(r)}"; if (n !in used) return n }; return "Number ${next}" }
     /** What a town would build next, left to itself. */
-    fun fancies(s: Slip): ShipKind { val w = worlds().size - 1; val h = of(ShipKind.HAULER); val p = of(ShipKind.PATHFINDER); val a = of(ShipKind.ARK)
-        return if (w > 0 && h < min(2, w)) ShipKind.HAULER else if (p < 1) ShipKind.PATHFINDER else if (a < 1) ShipKind.ARK else if (h < w + w / 2) ShipKind.HAULER else if (p < 3) ShipKind.PATHFINDER else if (a < 2) ShipKind.ARK else ShipKind.HAULER }
+    fun fancies(s: Slip): ShipKind {
+        val w = worlds().size - 1; val war = g.stars.stage in 1..2 || g.stars.stage > 0 && g.difficulty > 0
+        val want = listOf(ShipKind.HAULER to min(2, w), ShipKind.PATHFINDER to 1, ShipKind.PROSPECTOR to 1, ShipKind.WARSHIP to (if (war) 1 else 0), ShipKind.ARK to 1, ShipKind.BUILDER to 1, ShipKind.WARSHIP to 1, ShipKind.HAULER to w + w / 2, ShipKind.PROSPECTOR to 2, ShipKind.WARSHIP to 3,
+            ShipKind.PATHFINDER to 2, ShipKind.ARK to 2, ShipKind.BUILDER to 2, ShipKind.PROSPECTOR to 4, ShipKind.WARSHIP to 6, ShipKind.PATHFINDER to 3, ShipKind.BUILDER to 4)
+        return want.firstOrNull { of(it.first) < it.second }?.first ?: ShipKind.PROSPECTOR
+    }
     fun order(s: Slip, k: ShipKind) {
         lacks(s)?.let { g.say(it); return }; if (s.order >= 0) { g.say("The yard at ${s.name} is busy with ${g.towns.article(ShipKind.entries[s.order].title.lowercase())} already."); return }
         if (at(s).size >= cap(s)) { g.say("${s.name} has all the ships it can look after. As it grows, it'll have room for more."); return }
@@ -133,7 +151,7 @@ class Skyships(private val g: Game) {
     }
     private fun launch(s: Slip, k: ShipKind) {
         val q = Skyship(next++, k, christen(), s.world, s.key); q.since = now; q.until = now + 0.12f; all += q; s.work = 0f; s.order = -1; g.bump("skyships"); g.bump("sky_${k.name}"); g.gainXp(40); g.saveRequested = true
-        g.kin.tell("${s.name} has built ${g.towns.article(k.title.lowercase())}, ${q.name}."); val here = s.world == g.worlds.id && !g.space.active; if (here) g.sound(Sfx.FANFARE)
+        g.kin.tell("${s.name} has built ${g.towns.article(k.title.lowercase())}, ${q.name}."); g.tip("kind_${k.name}", "${k.title}: ${k.desc.replaceFirstChar { it.lowercase() }}. They work by themselves. To tell this one what to do, tap its button on the Ships page in the Journal, or stand beside it and tap Hail ship."); val here = s.world == g.worlds.id && !g.space.active; if (here) g.sound(Sfx.FANFARE)
         if (g.stat("skyships") == 1) letters += Dialog("${cap(q.name)}", "They didn't tell you. They wanted it to be a surprise, and it's quite hard to hide a starship, so for a week now everybody in ${s.name} has been standing in front of it whenever you came by.\n\n\"She's ours,\" says ${q.captain.first}, who's going to be the captain, and hasn't stopped polishing. \"I mean, she's yours. But we built her. She's ${g.towns.article(k.title.lowercase())}. She's called ${q.name}. We voted.\"\n\n(Cities with a Landing Pad and a Star Harbor build ships of their own now. ${k.desc}. The Ships page in the Journal shows them all: where they are, what they're carrying, and what you could ask of them.)", listOf("She's beautiful" to { z: Game -> z.dialog = null }), k.color)
         else g.say("The yard at ${s.name} has launched ${g.towns.article(k.title.lowercase())}: ${q.name}.")
     }
@@ -172,10 +190,10 @@ class Skyships(private val g: Game) {
     private fun advance(q: Skyship) {
         var guard = 0
         while (now >= q.until && guard++ < 30) { val t = max(q.until, now - 2f)
-            when (q.kind) { ShipKind.HAULER -> haul(q, t); ShipKind.PATHFINDER -> roam(q, t); ShipKind.ARK -> settle(q, t) }
+            when (q.kind) { ShipKind.HAULER -> haul(q, t); ShipKind.PATHFINDER -> roam(q, t); ShipKind.ARK -> settle(q, t); ShipKind.PROSPECTOR -> crews.dig(q, t); ShipKind.BUILDER -> crews.build(q, t); ShipKind.WARSHIP -> crews.wage(q, t) }
             if (q !in all || q.state == 0 && q.until > now) return; if (q.state == 0 && q.until <= now) q.until = now + 0.1f }
     }
-    private fun home(q: Skyship, t: Float, rest: Float) { if (q.hired) { all.remove(q); return }; q.state = 0; q.since = t; q.until = t + rest; q.trips++; q.asked = false; q.late = false; q.souls = 0; q.goods = emptyList() }
+    internal fun home(q: Skyship, t: Float, rest: Float) { if (q.hired) { all.remove(q); return }; q.state = 0; q.since = t; q.until = t + rest; q.trips++; q.asked = false; q.late = false; q.souls = 0; q.goods = emptyList() }
     private fun haul(q: Skyship, t: Float) { when (q.state) {
         0 -> { if (asks.isNotEmpty() && q.world == 0L) { val a = asks.removeAt(0); q.goods = a.goods; q.asked = true; q.state = 1; q.to = a.world; q.since = t; q.until = t + leg(q.world, a.world); return }
             if (!hauling) { q.until = now + 0.1f; return }
@@ -204,7 +222,7 @@ class Skyships(private val g: Game) {
     /** Not every ship that comes in needs announcing. */
     private var toldAt = -9f
     private fun tell(q: Skyship, s: String) { if (!q.asked && now - toldAt < 0.22f && now >= toldAt) return; toldAt = now; g.say(s) }
-    private fun deliver(q: Skyship, w: Long, goods: List<Pair<Int, Int>>) {
+    internal fun deliver(q: Skyship, w: Long, goods: List<Pair<Int, Int>>) {
         if (goods.isEmpty()) return; val here = w == g.worlds.id && !g.space.active && g.hasHome
         if (w == 0L) { for ((i, n) in goods) g.works.put(i, n); if (here && g.dist2(g.homeX.toFloat(), g.homeZ.toFloat(), g.player.x, g.player.z) < 130f * 130f) tell(q, "${cap(q.name)} is in from ${worldName(q.to)}: ${list(goods)}, to the Yard.") }
         else if (here) { stow(w, goods); tell(q, "${cap(q.name)} is down, from ${worldName(q.world)}: ${list(goods)}, for ${g.townName()}'s stockpile.") }
@@ -221,7 +239,7 @@ class Skyships(private val g: Game) {
 
     private fun overdue(q: Skyship) {
         q.late = true; q.until += 1f; g.stats["ship_quiet"] = g.day + 5; val o = ArrayList<Pair<String, (Game) -> Unit>>(); val at = worldName(q.to)
-        if (g.frontier.fleet[2] > 0) o += "Send the escorts to look" to { z: Game -> z.dialog = null; q.until = z.day + z.time + 0.15f; z.works.put(I.STAR_METAL, 4); z.gainXp(30); z.say("They found her behind a moon, with every light out and everybody aboard holding their breath. The black ships didn't stay to be introduced. 4 Star Metal, to the Yard.") }
+        if (g.frontier.fleet[2] > 0 || crews.idle().isNotEmpty()) o += "Send ${if (g.frontier.fleet[2] > 0) "the escorts" else "a warship"} to look" to { z: Game -> z.dialog = null; q.until = z.day + z.time + 0.15f; z.works.put(I.STAR_METAL, 4); z.gainXp(30); z.say("They found her behind a moon, with every light out and everybody aboard holding their breath. The black ships didn't stay to be introduced. 4 Star Metal, to the Yard.") }
         val p = all.firstOrNull { it.kind == ShipKind.PATHFINDER && it.state == 0 }; if (p != null) o += "Ask ${p.name} to go and see" to { z: Game -> z.dialog = null; q.until = z.day + z.time + 0.3f; z.gainXp(20); z.say("\"Found them,\" says ${p.captain.first}. \"They'd stopped to help somebody push. Nobody's sure what it was they were pushing.\"") }
         o += "Light the lamps, and wait" to { z: Game -> z.dialog = null; z.say(if (z.rnd.nextFloat() < 0.6f) "She came in a day late with a dent in her, and wouldn't say how she got it." else "She came in a day late, and three crates short. \"They looked hungry,\" says ${q.captain.first}, and won't say who."); if (q.goods.isNotEmpty()) q.goods = q.goods.map { it.first to max(1, it.second * 2 / 3) } }
         letters += Dialog("${cap(q.name)} is late", "She should have been over $at by now. She isn't.\n\n${q.captain.first}'s sister has come to stand by the landing pad. She says she was passing.", o, 0xFFFFB060)
@@ -310,20 +328,20 @@ class Skyships(private val g: Game) {
     fun seen(): List<Seen> {
         if (all.isEmpty() || g.space.active || g.deep.active || !g.hasHome) return emptyList(); val w = g.worlds.id; val t = now; val out = ArrayList<Seen>(); val used = HashSet<Long>(); val v = g.voyage
         for (q in all) {
-            val up = if (q.state == 1 && q.world == w) secs(t - q.since) else if (q.state == 3 && q.to == w && q.kind != ShipKind.PATHFINDER) secs(t - q.since) else 99f
-            val dn = if (q.state == 1 && q.to == w && q.kind != ShipKind.PATHFINDER) secs(q.until - t) else if (q.state == 3 && q.world == w) secs(q.until - t) else 99f
-            val on = q.state == 0 && q.world == w || q.state == 2 && q.to == w && q.kind != ShipKind.PATHFINDER; if (!on && up > LIFT && dn > LIFT) continue
+            val up = if (q.state == 1 && q.world == w) secs(t - q.since) else if (q.state == 3 && q.to == w && q.lands) secs(t - q.since) else 99f
+            val dn = if (q.state == 1 && q.to == w && q.lands) secs(q.until - t) else if (q.state == 3 && q.world == w) secs(q.until - t) else 99f
+            val on = q.state == 0 && q.world == w || q.state == 2 && q.to == w && q.lands; if (!on && up > LIFT && dn > LIFT) continue
             val s = slips.filter { it.world == w && it.pads.isNotEmpty() }.let { l -> l.firstOrNull { it.key == q.port && q.world == w } ?: l.maxByOrNull { it.level } }
             val pad = s?.pads?.firstOrNull { p -> val k = Game.pack(floor(p[0]).toInt(), 0, floor(p[2]).toInt()); k !in used && !(v.parkedHere && abs(v.x - p[0]) < 6f && abs(v.z - p[2]) < 6f || v.landing && abs(v.x - p[0]) < 6f && abs(v.z - p[2]) < 6f) }
             val yaw = q.id * 1.7f % 6.28f; val k = min(up, dn).coerceIn(0f, LIFT); val lift = if (on) 0f else k * k * 2.1f; val slide = if (on) 0f else k * k * 0.9f; val hot = !on
-            if (pad != null) { used += Game.pack(floor(pad[0]).toInt(), 0, floor(pad[2]).toInt()); out += Seen(q, pad[0] + cos(yaw) * slide, pad[1] + 0.05f + lift, pad[2] + sin(yaw) * slide, yaw, hot, on, on && q.kind != ShipKind.PATHFINDER) }
-            else { val p = s?.pads?.firstOrNull(); val n = out.count { !it.down && it.ship !== q }; val bx = p?.get(0) ?: (g.homeX + 0.5f); val bz = p?.get(2) ?: (g.homeZ + 0.5f); val by = (p?.get(1) ?: g.homeY.toFloat()) + (if (p == null) 34f else 19f) + n * 9f; out += Seen(q, bx + cos(yaw) * slide, by + lift + sin(t * 900f + q.id) * 0.2f, bz + sin(yaw) * slide, yaw, true, false, false) } }
+            if (pad != null) { used += Game.pack(floor(pad[0]).toInt(), 0, floor(pad[2]).toInt()); out += Seen(q, pad[0] + cos(yaw) * slide, pad[1] + 0.05f + lift, pad[2] + sin(yaw) * slide, yaw, hot, on, on && q.kind != ShipKind.PATHFINDER && q.kind != ShipKind.WARSHIP) }
+            else { val p = s?.pads?.firstOrNull(); val n = out.count { !it.down && it.ship !== q }; if (n >= 3 && on) continue; val bx = p?.get(0) ?: (g.homeX + 0.5f); val bz = p?.get(2) ?: (g.homeZ + 0.5f); val by = (p?.get(1) ?: g.homeY.toFloat()) + (if (p == null) 34f else 19f) + n * 9f; out += Seen(q, bx + cos(yaw) * slide, by + lift + sin(t * 900f + q.id) * 0.2f, bz + sin(yaw) * slide, yaw, true, false, false) } }
         return out
     }
     private val lit = HashSet<Int>()
     private fun flames(dt: Float) {
         for (s in seen()) { val q = s.ship; val near = g.dist2(s.x, s.z, g.player.x, g.player.z) < 90f * 90f; val moving = q.state == 1 || q.state == 3
-            if (moving && near && lit.add(q.id * 4 + q.state)) g.sound(if (q.state == 1 && q.world == g.worlds.id || q.state == 3 && q.to == g.worlds.id) Sfx.LAUNCH else Sfx.THRUST, s.x, s.z, 0.9f)
+            if (moving && near && lit.add(q.id * 4 + q.state)) g.sound(if (q.state == 1 && q.world == g.worlds.id || q.state == 3 && q.lands && q.to == g.worlds.id) Sfx.LAUNCH else Sfx.THRUST, s.x, s.z, 0.9f)
             if (!moving) { if (lit.removeAll { it / 4 == q.id } && near && s.down) { g.sound(Sfx.THUD, s.x, s.z, 0.7f); g.sound(Sfx.STEAM, s.x, s.z, 0.8f) } }
             if (s.hot && near) for (i in 0 until (if (moving) 2 else 1)) if (moving || r.nextFloat() < dt * 8f) g.particles.add(Particle(s.x + r.nextFloat() * 1.8f - 0.9f, s.y - 0.1f, s.z + r.nextFloat() * 1.8f - 0.9f, r.nextFloat() * 3 - 1.5f, -4f - r.nextFloat() * 4, r.nextFloat() * 3 - 1.5f, 0.6f, if (i == 0) 0xFFFFFFE0.toInt() else 0xFFFFA040.toInt(), 0.15f, 0f, true)) }
     }
@@ -331,12 +349,16 @@ class Skyships(private val g: Game) {
     class Lane(val ship: Skyship, val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
     fun lanes(): List<Lane> {
         val sp = g.space; if (!sp.active || all.isEmpty()) return emptyList(); val out = ArrayList<Lane>()
-        for (q in all) { if (q.state != 1 && q.state != 3) continue; val fromW = if (q.state == 1) q.world else q.to; val toW = if (q.state == 1) q.to else q.world
+        val here = sp.sys.key; fun off(q: Skyship): FloatArray { val b = sp.bodies.firstOrNull { it.fleet != null && it.fleet!!.key == q.foe } ?: if (q.kind == ShipKind.PROSPECTOR) sp.bodies.firstOrNull { it.kind == Orb.ROCKS } else null; if (b != null) return floatArrayOf(b.x, b.y + 30f, b.z); val a = q.id * 2.4f; return floatArrayOf(cos(a) * 900f, 40f, sin(a) * 900f) }
+        for (q in all) { if (q.state == 2 && q.adrift && q.to == here) { val o = off(q); val a = now * 260f + q.id * 1.3f; out += Lane(q, o[0] + cos(a) * 95f, o[1] + sin(a * 0.7f) * 14f, o[2] + sin(a) * 95f, a + PI.toFloat() / 2f, 0f); continue }
+            if (q.state != 1 && q.state != 3) continue; val fromW = if (q.state == 1) q.world else q.to; val toW = if (q.state == 1) q.to else q.world
             fun place(w: Long, o: FloatArray?): FloatArray? { val b = sp.bodies.firstOrNull { it.planet != null && it.planet.id == w }; if (b != null) return floatArrayOf(b.x, b.y, b.z); if (o == null) return null; val a = (w xor (w ushr 17)).toInt() % 628 / 100f; return floatArrayOf(o[0] + cos(a) * 1500f, o[1] + 60f, o[2] + sin(a) * 1500f) }
-            var a = place(fromW, null); var b = place(toW, null); if (a == null && b == null) continue; if (a == null) a = place(fromW, b); if (b == null) b = place(toW, a); if (a == null || b == null) continue
+            val there = if (q.adrift && q.to == here) off(q) else null; var a = if (q.adrift && q.state == 3) there else place(fromW, null); var b = if (q.adrift && q.state == 1) there else place(toW, null); if (a == null && b == null) continue; if (a == null) a = place(fromW, b); if (b == null) b = place(toW, a); if (a == null || b == null) continue
             val u = ((now - q.since) / (q.until - q.since).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
             fun at(v: Float): FloatArray { val x = a[0] + (b[0] - a[0]) * v; val z = a[2] + (b[2] - a[2]) * v; val y = a[1] + (b[1] - a[1]) * v + sin(v * PI.toFloat()) * 46f; val l = sqrt(x * x + z * z).coerceAtLeast(1f); val k = sin(v * PI.toFloat()) * max(0f, 330f - l); return floatArrayOf(x + x / l * k, y, z + z / l * k) }
-            val p = at(u); val f = at(min(1f, u + 0.01f)); val h = at(max(0f, u - 0.01f)); val dx = f[0] - h[0]; val dy = f[1] - h[1]; val dz = f[2] - h[2]; out += Lane(q, p[0], p[1], p[2], atan2(dz, dx), atan2(dy, sqrt(dx * dx + dz * dz))) }
+            val p = at(u); val f = at(min(1f, u + 0.01f)); val h = at(max(0f, u - 0.01f)); val dx = f[0] - h[0]; val dy = f[1] - h[1]; val dz = f[2] - h[2]
+            // several going the same way go side by side
+            val w = if (q.kind == ShipKind.WARSHIP) (q.id % 5 - 2) * 17f else 0f; val dl = sqrt(dx * dx + dz * dz).coerceAtLeast(0.01f); out += Lane(q, p[0] - dz / dl * w, p[1] + abs(w) * 0.2f, p[2] + dx / dl * w, atan2(dz, dx), atan2(dy, sqrt(dx * dx + dz * dz))) }
         return out
     }
     private fun wave() { if (!g.space.active || g.space.foes.isNotEmpty()) return; val s = g.space
@@ -345,16 +367,20 @@ class Skyships(private val g: Game) {
     // ------------------------------------------------------------------ on the pad
     fun act(): Game.WorldAct? { if (all.isEmpty() || !g.player.onGround) return null; val s = seen().filter { it.down && g.dist2(it.x, it.z, g.player.x, g.player.z) < 42f && abs(g.player.y - it.y) < 4f }.minByOrNull { g.dist2(it.x, it.z, g.player.x, g.player.z) } ?: return null; return Game.WorldAct("Hail\nship") { hail(s.ship) } }
     /** Where she's off to next, if anybody knows. */
-    fun bound(q: Skyship): Long? = when { q.state == 2 -> q.world; q.state == 0 && q.kind == ShipKind.HAULER -> worlds().filter { it != q.world }.minByOrNull { g.stat("fed_$it") }; else -> null }
-    fun line(q: Skyship): String { val w = worldName(q.to); val h = worldName(q.world); val d = q.until - now
+    fun bound(q: Skyship): Long? = when { q.state == 2 && q.lands -> q.world; q.state == 0 && q.kind == ShipKind.HAULER -> worlds().filter { it != q.world }.minByOrNull { g.stat("fed_$it") }; else -> null }
+    fun line(q: Skyship): String { if (q.kind > ShipKind.ARK) return crews.line(q); val w = worldName(q.to); val h = worldName(q.world); val d = q.until - now
         return when (q.kind) {
             ShipKind.PATHFINDER -> { val s = star(q.to)?.name ?: "somewhere"; when (q.state) { 0 -> if (q.sent != 0L) "Off to ${star(q.sent)?.name} any moment" else "In port${slip(q)?.let { ", at ${it.name}" } ?: ""}${if (roaming) ", choosing where to go" else ", waiting for you to say where"}"; 1 -> "On her way to $s: there ${inTime(d)}"; 2 -> "Having a look round $s"; else -> "Coming home from $s: back ${inTime(d)}" } }
             ShipKind.ARK -> when (q.state) { 0 -> "In port${slip(q)?.let { ", at ${it.name}" } ?: ""}" + (if (g.colonies.spare(q.world) < 4) ", until there are enough people to spare" else if (free) ", packing" else ", hoping you'll say yes"); 1 -> "On the way to $w with ${q.souls} ${if (q.souls == 1) "person" else "people"}: there ${inTime(d)}"; 2 -> "Down on $w, saying goodbye"; else -> "On her way home from $w: back ${inTime(d)}" }
-            ShipKind.HAULER -> when (q.state) { 0 -> "In port${slip(q)?.let { ", at ${it.name}" } ?: ""}" + (if (!hauling) ", with nothing to do" else if (worlds().size < 2) ", until you've people on another world to fly to" else ", loading"); 1 -> "On the way to $w${if (q.goods.isEmpty()) "" else " with ${list(q.goods)}"}: there ${inTime(d)}"; 2 -> "Unloading on $w"; else -> "On her way back${if (q.world == 0L) " home" else " to $h"}${if (q.goods.isEmpty()) "" else " with ${list(q.goods)}"}: there ${inTime(d)}" } } }
+            ShipKind.HAULER -> when (q.state) { 0 -> "In port${slip(q)?.let { ", at ${it.name}" } ?: ""}" + (if (!hauling) ", with nothing to do" else if (worlds().size < 2) ", until you've people on another world to fly to" else ", loading"); 1 -> "On the way to $w${if (q.goods.isEmpty()) "" else " with ${list(q.goods)}"}: there ${inTime(d)}"; 2 -> "Unloading on $w"; else -> "On her way back${if (q.world == 0L) " home" else " to $h"}${if (q.goods.isEmpty()) "" else " with ${list(q.goods)}"}: there ${inTime(d)}" }
+            else -> crews.line(q) } }
     fun hail(q: Skyship) {
         val c = q.captain; val o = ArrayList<Pair<String, (Game) -> Unit>>(); val to = bound(q)
         if (to != null && to != g.worlds.id && !q.hired) o += "Ride along to ${worldName(to)}" to { z: Game -> z.ships.ride(q, to) }
         if (q.kind == ShipKind.PATHFINDER && q.state == 0) o += "There's somewhere I'd like you to look" to { z: Game -> z.ships.point(q) }
+        if (q.kind == ShipKind.PROSPECTOR) o += "There's something I'd like you to dig for" to { z: Game -> z.ships.crews.pickLode(q) }
+        if (q.kind == ShipKind.BUILDER) o += "There's something I'd like you to build" to { z: Game -> z.ships.crews.pickSite(q) }
+        if (q.kind == ShipKind.WARSHIP) o += "Show me the war table" to { z: Game -> z.ships.crews.table() }
         if (q.kind == ShipKind.ARK && q.state == 0 && !q.hired && able) o += "Would you take people somewhere?" to { z: Game -> val k = min(8, g.colonies.spare(q.world)); val l = choices(q.world); if (k < 4 || l.isEmpty()) z.dialog = Dialog(c.first, if (l.isEmpty()) "\"I would. But I don't know anywhere to take them. Send somebody to look first.\"" else "\"I would. But there aren't enough of them who want to go, just now. When the town's bigger, ask me again.\"", listOf("Fair enough" to { y: Game -> y.dialog = null }), q.kind.color) else { g.stats["ark_quiet"] = 0; invite(q, l, k); z.dialog = letters.pollLast() } }
         if (g.stars.canCall) o += "Have you seen my own ship?" to { z: Game -> z.voyage.callDialog() }
         o += (if (q.hired) "Safe journey" else "Carry on, captain") to { z: Game -> z.dialog = null }
@@ -385,7 +411,7 @@ class Skyships(private val g: Game) {
         if (asks.isNotEmpty() && all.none { it.kind == ShipKind.HAULER && it.state == 0 && it.world == 0L && !it.hired && it.until < now + 0.02f }) dispatch()
         unpack()
     }
-    private fun dawn() { if (!able || all.size >= 40) return; for (s in slips) { val n = at(s).size; if (s.order >= 0 || s.pads.isEmpty() || n >= cap(s) || all.count { !it.hired } >= 24) continue; s.work += 1f + (s.level - 4) * 0.2f; if (s.work >= LAID + n * 2f) launch(s, fancies(s)) } }
+    private fun dawn() { if (!able || all.size >= 48) return; for (s in slips) { val n = at(s).size; if (s.order >= 0 || s.pads.isEmpty() || n >= cap(s) || all.count { !it.hired } >= 32) continue; s.work += 1f + (s.level - 4) * 0.2f; if (s.work >= LAID + n * 1.5f) launch(s, fancies(s)) } }
     /** One line about what's next. */
     fun next(): String { val v = g.voyage; val h = slips.filter { it.harbor && it.pads.isNotEmpty() }
         return when { !open -> "Once you have a ship that flies, your towns will want some too."; v.tier < 2 -> "Build a starship at a Star Harbor: the Longthread. After that, your cities will know how to build their own."
@@ -397,17 +423,19 @@ class Skyships(private val g: Game) {
     private fun goods(o: DataOutputStream, l: List<Pair<Int, Int>>) { o.writeInt(l.size); for ((i, n) in l) { o.writeInt(i); o.writeInt(n) } }
     private fun goods(i: DataInputStream) = (0 until i.readInt()).map { i.readInt() to i.readInt() }
     fun write(o: DataOutputStream) {
-        o.writeInt(1); o.writeInt(next); o.writeInt(last); val sl = slips.toList(); o.writeInt(sl.size)
+        o.writeInt(2); o.writeInt(next); o.writeInt(last); val sl = slips.toList(); o.writeInt(sl.size)
         for (s in sl) { o.writeLong(s.world); o.writeLong(s.key); o.writeUTF(s.name); o.writeInt(s.level); o.writeBoolean(s.harbor); o.writeFloat(s.work); o.writeInt(s.order); o.writeFloat(s.ready); val p = s.pads; o.writeInt(p.size); for (q in p) for (v in q) o.writeFloat(v) }
         val l = all.toList(); o.writeInt(l.size); for (q in l) { o.writeInt(q.id); o.writeInt(q.kind.ordinal); o.writeUTF(q.name); o.writeLong(q.world); o.writeLong(q.port); o.writeInt(q.state); o.writeFloat(q.since); o.writeFloat(q.until); o.writeLong(q.to); goods(o, q.goods); o.writeInt(q.trips); o.writeBoolean(q.hired); o.writeBoolean(q.asked); o.writeLong(q.sent); o.writeBoolean(q.late); o.writeInt(q.souls) }
         val a = asks.toList(); o.writeInt(a.size); for (q in a) { o.writeLong(q.world); goods(o, q.goods) }; val c = crates.keys.toList(); o.writeInt(c.size); for (w in c) { o.writeLong(w); goods(o, waiting(w)) }
         val f = finds.toList(); o.writeInt(f.size); for (w in f) { o.writeLong(w); o.writeUTF(by[w] ?: "") }
+        o.writeInt(l.size); for (q in l) { o.writeInt(q.id); o.writeInt(q.job); o.writeLong(q.aim); o.writeInt(q.aimJob); o.writeBoolean(q.fixed); o.writeUTF(q.foe); o.writeUTF(q.word); o.writeFloat(q.mend) }
     }
     fun read(i: DataInputStream) {
-        i.readInt(); next = i.readInt(); last = i.readInt(); slips.clear(); all.clear(); asks.clear(); crates.clear(); finds.clear(); by.clear()
+        val v = i.readInt(); next = i.readInt(); last = i.readInt(); slips.clear(); all.clear(); asks.clear(); crates.clear(); finds.clear(); by.clear()
         repeat(i.readInt()) { val s = Slip(i.readLong(), i.readLong(), i.readUTF()); s.level = i.readInt(); s.harbor = i.readBoolean(); s.work = i.readFloat(); s.order = i.readInt().coerceIn(-1, ShipKind.entries.size - 1); s.ready = i.readFloat(); s.pads = (0 until i.readInt()).map { floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat()) }; slips += s }
         repeat(i.readInt()) { val q = Skyship(i.readInt(), ShipKind.entries[i.readInt().coerceIn(0, ShipKind.entries.size - 1)], i.readUTF(), i.readLong(), i.readLong()); q.state = i.readInt(); q.since = i.readFloat(); q.until = i.readFloat(); q.to = i.readLong(); q.goods = goods(i); q.trips = i.readInt(); q.hired = i.readBoolean(); q.asked = i.readBoolean(); q.sent = i.readLong(); q.late = i.readBoolean(); q.souls = i.readInt(); all += q }
         repeat(i.readInt()) { asks += Ask(i.readLong(), goods(i)) }; repeat(i.readInt()) { val w = i.readLong(); val m = LinkedHashMap<Int, Int>(); for ((a, n) in goods(i)) m[a] = n; crates[w] = m }
         repeat(i.readInt()) { val w = i.readLong(); val n = i.readUTF(); finds += w; if (n.isNotEmpty()) by[w] = n }
+        if (v >= 2) repeat(i.readInt()) { val k = i.readInt(); val j = i.readInt(); val a = i.readLong(); val b = i.readInt(); val c = i.readBoolean(); val d = i.readUTF(); val e = i.readUTF(); val m = i.readFloat(); all.firstOrNull { it.id == k }?.let { it.job = j; it.aim = a; it.aimJob = b; it.fixed = c; it.foe = d; it.word = e; it.mend = m } }
     }
 }

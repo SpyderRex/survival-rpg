@@ -85,7 +85,7 @@ It begins as a survival game: you, a field, and about ten minutes of daylight. I
 · Much later: Other worlds, with towns of yours on them, and ships going round between them that you never had to ask for.
 
 # What to expect
-· It doesn't end: There's a story to follow, with nine Sigils to find, and it finishes. The world doesn't.
+· It doesn't end: There's a story to follow, about the nine Weavers and the Sigils they left, and it finishes. The world doesn't, and there are sixty-three more Sigils in it that nobody carved.
 · It waits for you: Nothing has to be done today, and nothing is lost by putting it off.
 · Falling isn't the end: You wake at your Hearth with everything you were carrying.
 · Your people are safe: Towns can be raided, and lose some of their stores. Nobody who lives in one is ever killed.

@@ -189,7 +189,7 @@ class Realms(private val g: Game) {
         plan = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; after(m.who, m.name, holds(t, m.n * 5), t)
     }
     /** Does a town keep its gates shut without you? Null: the one you live in. */
-    fun holds(t: Town?, theirs: Int): Boolean { val b = t?.buildings ?: g.buildings; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + b.count { it.plan == Plan.WATCHTOWER } * 14 + g.stars.guard(b) + (if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.LIVINGWALL)) 60 else 0) + 12; return r.nextInt(mine + theirs) < mine }
+    fun holds(t: Town?, theirs: Int): Boolean { val b = t?.buildings ?: g.buildings; val mine = strength(t?.npcs ?: g.npcs) + (t?.pop ?: g.pop()) / 2 + b.count { it.plan == Plan.WATCHTOWER } * 14 + g.stars.guard(b) + g.ships.crews.guns(g.worlds.id) * 18 + (if (g.peoples.knows(com.spyderrex.sigilwild.engine.Art.LIVINGWALL)) 60 else 0) + 12; return r.nextInt(mine + theirs) < mine }
     /** A quarter of whatever's in the stockpile, gone over the hill. */
     fun plunder(t: Town?) { val st = t?.stock ?: g.stockpile; for (i in 0 until st.size) if (st.counts[i] > 3) st.counts[i] -= st.counts[i] / 4 }
     /** There's something worse overhead: everyone puts down what they were holding. */
@@ -235,6 +235,7 @@ class Realms(private val g: Game) {
         begin(Field(b.name, b.x + 0.5f, b.z + 0.5f, 0xFFC070L, 0, n, lv, false, m, emptyList()) { won -> if (won) slain(b, m) else { b.back = g.day + 1; g.mobs.remove(m); g.say("${b.name} loses interest in you, and goes back to sleep.") } })
     }
     private fun slain(b: Beast, m: Mob) {
+        g.arcana.find(Where.BEAST, "It was under the skin, just behind the ear, and it's still warm.")
         b.fallen++; b.back = g.day + 14; g.bump("beasts"); g.gainXp(220 + b.need * 25); g.sound(Sfx.VICTORY)
         repeat(2 + b.id / 2) { k -> val (id, mt) = Gear.loot(r, 5, 2, if (k == 0) 4 else 3); g.dropAt(m.x + k - 1f, m.y + 1f, m.z, id, 1, mt) }; g.dropAt(m.x, m.y + 1f, m.z + 1f, I.AETHER, 8 + b.id * 3); g.dropAt(m.x, m.y + 1f, m.z - 1f, I.ECHO, 3 + b.id); g.give(I.SILVER, 300 + b.id * 150)
         for (q in all) if (q.met && !q.war) feel(q, 12); g.kin.tell("${b.name} is dead. You were there.")

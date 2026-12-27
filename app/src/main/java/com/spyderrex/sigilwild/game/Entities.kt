@@ -217,6 +217,8 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
     var dip = 0f
     val mood: String get() = when { flee > 0f && spent -> "tired out"; flee > 0f -> "running"; spent -> "out of breath"; calmT > 0f && trust > 0f -> "content"; lure > 0.35f -> "coming closer"; lure > 0.05f -> "curious"; type.skittish -> "wary"; else -> "watching you" }
     var burned = 0f; var slowT = 0f; var bleedT = 0f; var dotAcc = 0f
+    /** What spells have left on it, if anything. */
+    @JvmField var hex: Hex? = null
     var epithet: String? = null
     var genome: Genome? = null
     val title: String get() = epithet ?: npc?.name ?: (if (tame) petName else baseTitle)

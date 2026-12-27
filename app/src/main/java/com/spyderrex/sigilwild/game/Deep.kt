@@ -72,7 +72,7 @@ class Deep(private val g: Game) {
         }, 0xFFB08AFF, must = true)
     }
 
-    private fun enter(d: Int) {
+    private fun enter(d: Int) { g.arcana.clear()
         clear()
         put("slot", (get("slot") + 1) % (DeepFloor.SLOTS * DeepFloor.SLOTS)); put("depth", d); put("open", 0); put("found", 0)
         load(true)
@@ -104,7 +104,7 @@ class Deep(private val g: Game) {
     }
 
     /** Back to the surface, with everything you carry. */
-    fun leave(home: Boolean = false) {
+    fun leave(home: Boolean = false) { g.arcana.clear()
         val f = floor ?: return
         clear()
         val d = f.depth
@@ -170,6 +170,7 @@ class Deep(private val g: Game) {
         if (f.depth % 5 == 0 && g.stat(mile) == 0) {
             g.stats[mile] = 1
             val (id, m) = Gear.loot(g.rnd, 3, 2, min(4, 2 + f.depth / 10)); g.give(id, 1, false, m)
+            if (f.depth % 10 == 0) g.arcana.find(Where.DEEP, "Floor ${f.depth}. It was scratched into the wall, by somebody who got this far.", min(5, 3 + f.depth / 20)) else g.arcana.rune("Floor ${f.depth}. It was lying in the dust, face up.")
             g.say("First time past floor ${f.depth}: the Deep gives up something fine.")
         }
     }

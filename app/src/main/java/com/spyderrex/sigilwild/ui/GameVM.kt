@@ -121,6 +121,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                     u.ui = if (screen != Screen.PLAY || reading != null) "READ" else if (board != null) "PUZZLE" else if (dialog != null) "DIALOG" else if (chestOpen) "CHEST" else if (menu != Menu.NONE) menu.name else "PLAY"
                     if (u.want != 0 && menu == Menu.CRAFT && craftItemFocus != u.want) { craftItemFocus = u.want; craftTab = 0 }; u.plan?.let { if (menu == Menu.BUILD && buildFocus != it) buildFocus = it } }
                 if (g.wantStars) { g.wantStars = false; openMenu(Menu.STARS) }
+                if (g.wantSpells) { g.wantSpells = false; spellTab = 0; openMenu(Menu.SPELLS) }
                 if (g.openShop) { g.openShop = false; openMenu(Menu.SHOP) }
                 if (g.openBuild) { g.openBuild = false; buildFocus = g.buildFocus; g.buildFocus = null; openMenu(Menu.BUILD) }
                 g.tipsOn = tipsOn; g.plain = bare
@@ -238,6 +239,10 @@ class GameVM(app: Application) : AndroidViewModel(app) {
         audio.ui(when (m) { Menu.MAP, Menu.STARS -> Sfx.MAP; Menu.JOURNAL, Menu.HELP -> Sfx.PAGE; Menu.SPELLS -> Sfx.BOOK; else -> Sfx.MENU_OPEN }) }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
+    var spellTab by mutableIntStateOf(0); var spellPick by mutableStateOf<com.spyderrex.sigilwild.game.Sigil?>(null); var wheel by mutableStateOf(false)
+    /** Your eight spells, in a ring. The world waits while it's open. */
+    fun openWheel() { val g = game ?: return; if (menu != Menu.NONE || dialog != null) return; audio.ui(Sfx.MENU_OPEN); wheel = true; g.paused = true }
+    fun closeWheel() { if (!wheel) return; wheel = false; game?.let { it.paused = menu != Menu.NONE || chestOpen || reading != null || dialog != null } }
     /** Nothing on the screen but the world, for taking a picture. A tap brings it all back. */
     var bare by mutableStateOf(false)
     /** Which of the small cards beside your stats is opened out to be read in full: "quest", "camp", "goal", or none. */

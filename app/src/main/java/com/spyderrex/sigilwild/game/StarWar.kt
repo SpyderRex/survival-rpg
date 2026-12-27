@@ -61,7 +61,7 @@ class StarWar(private val g: Game) {
     // ------------------------------------------------------------------ who flies with you
     private fun all(): List<Building> = g.buildings + g.towns.others.flatMap { it.buildings }
     /** Fighters who'd come: two from each hangar, one from each free world, and a couple more if the banners are called. */
-    fun wing() = min(9, min(4, g.stat("hangars") * 2) + min(3, free) + (if (g.realms.called) 1 else 0) + max(0, g.voyage.tier - 2) * 2 + min(4, g.frontier.fleet[2]) + min(3, g.peoples.allies))
+    fun wing() = min(9, min(4, g.stat("hangars") * 2) + min(3, free) + (if (g.realms.called) 1 else 0) + max(0, g.voyage.tier - 2) * 2 + min(4, g.frontier.fleet[2]) + min(4, g.ships.crews.near(g.frontier.here.key)) + min(3, g.peoples.allies))
     fun wingColor(k: Int): Long { g.peoples.comrade()?.let { if (k % 3 == 2) return if (it == Race.GRUMM) it.trim else it.skin }; val f = fronts.filter { state(it) == 3 && race(it) != null }; val own = min(4, g.stat("hangars") * 2); return if (k < own || f.isEmpty()) 0x5AA8E8L else race(f[(k - own) % f.size])!!.let { if (it == Race.GRUMM) it.trim else it.skin } }
     /** What the guns and the shield are worth to a town when you aren't there. */
     fun guard(b: List<Building>) = b.sumOf { if (!it.done) 0 else when (it.plan) { Plan.TURRET -> 22; Plan.SHIELDSPIRE -> 45; Plan.HANGAR -> 18; else -> 0 } as Int }
@@ -91,6 +91,17 @@ class StarWar(private val g: Game) {
             else -> { g.stats["rem_${a.near}"] = g.day; g.bump("remnants"); g.gainXp(60 + a.lvl * 12); g.give(I.SILVER, 80 + a.lvl * 25); g.give(I.STAR_METAL, 2 + a.lvl / 3); if (r.nextFloat() < 0.5f) { val (id, m) = Gear.loot(r, 5, 1, 2); g.give(id, 1, false, m) }; Cosmos.planet(g.homeSeed, a.near)?.race?.let { like(it, 6) }; g.say("The last black ship folds up small and goes out. ${Cosmos.planet(g.homeSeed, a.near)?.name ?: "That world"} is still tied to the rest of the sky.") }
         }
         if (stage == 1) check(); g.space.refresh(); g.saveRequested = true
+    }
+    /** Your warships have seen to a fleet by themselves. Everything that follows from it does, and this says what. */
+    fun settled(a: Armada): String {
+        val s = when (a.kind) {
+            Armada.NATION -> g.peoples.routed(a); Armada.RAID -> { g.frontier.routed(); "Everything of yours there is safe, and has sent a cake." }
+            Armada.BLOCKADE -> { val f = fronts.first { it.id == a.near }; set(f, 2); "The sky over ${name(f)} is open. The spire's still standing on the ground: land there when you're ready, and finish it." }
+            Armada.LANDING -> { val n = landing?.name ?: "home"; landing = null; "The landing fleet never landed. $n is having a quiet evening." }
+            Armada.QUARREL -> quarrel?.let { q -> quarrel = null; val (w, l) = if (q.side == 0) q.a to q.b else q.b to q.a; like(w, 12); like(l, -6); g.bump("quarrels"); "The ${w.folk} have sent a letter so grateful it's hard to follow. The ${l.folk} have sent a bill." } ?: ""
+            else -> { g.stats["rem_${a.near}"] = g.day; g.bump("remnants"); val p = Cosmos.planet(g.homeSeed, a.near); p?.race?.let { like(it, 5) }; "${p?.name ?: "That world"} is still tied to the rest of the sky." }
+        }
+        if (stage == 1) check(); g.saveRequested = true; return s
     }
     private fun like(q: Race, by: Int) { g.worlds.standing[q.name] = max(-20, (g.worlds.standing[q.name] ?: 0) + by) }
 
@@ -147,8 +158,9 @@ class StarWar(private val g: Game) {
         val here = !g.worlds.away && g.hasHome && (if (m.key == 0L) g.townName() == m.name else Game.pack(g.homeX, g.homeY, g.homeZ) == m.key || g.townName() == m.name)
         if (here && g.atCamp() && !g.underground && !g.dead && g.day == m.day) { if (g.dialog != null || g.aloft) return; landing = null; val a = r.nextFloat() * 6.283f; val x = g.homeX + cos(a) * 24f; val z = g.homeZ + sin(a) * 24f; val lv = g.levelHere() + 1 + free / 2
             val boss = if (Settlement.level(g) >= 5 && g.level >= 8) Mob(MobType.WALKER, x, g.foes.ground(x, z), z, lv).also { it.side = 2; it.aggro = true; it.epithet = "Shear Walker"; it.maxHp = (it.maxHp * (0.35f + g.level * 0.03f)).toInt(); it.hp = it.maxHp } else null; if (boss != null) g.mobs.add(boss)
-            g.realms.begin(Field("The Shear, in ${m.name}", x, z, 0x2E3440L, min(30, m.n), g.realms.muster().let { if (g.realms.called) it else min(6, it) }, lv, false, null, listOf(MobType.TROOPER, MobType.TROOPER, MobType.DRONE)) { won -> after(m, won, null) }); g.say("Barges come down out of the evening, one after another, and their doors fall open."); g.sound(Sfx.ALARM); g.sound(Sfx.THRUST, pitch = 0.6f); return }
-        landing = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; if (g.worlds.away) { after(m, r.nextInt(100) < 45 + g.stat("sw_guard").coerceAtMost(45), null); return }
+            val up = g.ships.crews.guns(0L); if (up > 0) g.say("${if (up == 1) "Your warship is" else "Your warships are"} up there among them already. Not all of the barges are getting through.")
+            g.realms.begin(Field("The Shear, in ${m.name}", x, z, 0x2E3440L, max(min(m.n, 5), min(30, m.n) - up * 3), g.realms.muster().let { if (g.realms.called) it else min(6, it) }, lv, false, null, listOf(MobType.TROOPER, MobType.TROOPER, MobType.DRONE)) { won -> after(m, won, null) }); g.say("Barges come down out of the evening, one after another, and their doors fall open."); g.sound(Sfx.ALARM); g.sound(Sfx.THRUST, pitch = 0.6f); return }
+        landing = null; val t = g.towns.others.firstOrNull { it.key == m.key || it.name == m.name }; if (g.worlds.away) { after(m, r.nextInt(100) < 45 + (g.stat("sw_guard") + g.ships.crews.guns(0L) * 12).coerceAtMost(48), null); return }
         after(m, g.realms.holds(t, m.n * 6), t)
     }
     private fun after(m: Landing, won: Boolean, t: Town?) {
@@ -200,7 +212,7 @@ class StarWar(private val g: Game) {
     }
     private var patrolSaid = -1
     private fun freed(f: Front) {
-        set(f, 3); g.stats["sw_day${f.idx}"] = g.day; tower(sx(f), base(), sz(f), false); g.bump("worlds_freed"); g.gainXp(160 + f.idx * 40); g.sound(Sfx.VICTORY); g.flash = 1f; race(f)?.let { like(it, 20) }
+        set(f, 3); g.stats["sw_day${f.idx}"] = g.day; tower(sx(f), base(), sz(f), false); g.bump("worlds_freed"); g.arcana.find(Where.SHEAR, "It was inside the spire, behind the red light. They'd cut it out of somewhere."); g.gainXp(160 + f.idx * 40); g.sound(Sfx.VICTORY); g.flash = 1f; race(f)?.let { like(it, 20) }
         g.give(I.SHEAR_CORE, 3 + f.idx); g.give(I.STAR_METAL, 5 + f.idx * 2); g.give(I.SILVER, 150 + f.idx * 80); val (id, m) = Gear.loot(r, 5, 2, 3); g.give(id, 1, false, m); g.kin.tell("${name(f)} is free.")
         g.dialog = Dialog("${name(f)} is free", "The red light at the top goes out. A blue one comes on instead, of its own accord, and nobody can tell you why.\n\n${f.loose}\n\n(${name(f)} is with you now" + (race(f)?.let { ": the ${it.folk} will fight beside you, and one of them has a ship" } ?: "") + ". " + (if (gated) "Your Star Gate can open onto it." else "Build a Star Gate at home, and you can step across whenever you like.") + ")", listOf(ok), 0xFF7AE8FF); check()
     }
