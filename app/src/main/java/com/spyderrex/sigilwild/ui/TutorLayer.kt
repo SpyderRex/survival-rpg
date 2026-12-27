@@ -91,7 +91,7 @@ private fun Pointer(vm: GameVM, g: Game, c: Tutor.Card) {
     Canvas(Modifier.fillMaxSize()) {
         val t = frame / 1e9f; val s = c.view.spot
         if (s != null) {
-            val key = if (s.startsWith("quick:")) { val id = s.substringAfter(':').toInt(); val i = (0..7).firstOrNull { g.inv.ids[it] == id && g.inv.counts[it] > 0 }; if (vm.quickOpen && i != null) "q$i" else "quick" } else s
+            val key = if (s.startsWith("quick:")) { val id = s.substringAfter(':').toInt(); val i = (0..7).firstOrNull { g.inv.ids[it] == id && g.inv.counts[it] > 0 }; if (vm.quickOpen && i != null) "q$i" else "quick" } else s.substringBefore('=')
             when (key) {
                 "look" -> if (play) {
                     // a thumb, sliding across the open part of the screen
@@ -99,7 +99,7 @@ private fun Pointer(vm: GameVM, g: Game, c: Tutor.Card) {
                     drawLine(Spark.copy(alpha = 0.35f * a), Offset(size.width * 0.44f, y), Offset(x, y), 6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round); thumb(x, y, a)
                 }
                 "stick" -> Marks.at("stick")?.let { r -> ring(r, t, true); val a = t * 1.1f; val go = 0.5f + 0.5f * sin(a); thumb(r.center.x, r.center.y - r.height * 0.32f * go, 0.9f) }
-                "use" -> if (vm.hud?.useLabel != null) Marks.at(key)?.let { r -> ring(r, t, true); chevron(r, t) }
+                "use" -> if (vm.hud?.useLabel == s.substringAfter('=')) Marks.at(key)?.let { r -> ring(r, t, true); chevron(r, t) }
                 else -> Marks.at(key)?.let { r -> val round = key in setOf("strike", "jump", "dodge", "hand"); ring(r, t, round); chevron(r, t) }
             }
         }

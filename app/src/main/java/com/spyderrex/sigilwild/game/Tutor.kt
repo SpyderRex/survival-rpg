@@ -79,7 +79,8 @@ class Tutor(private val g: Game) {
     private fun folk() = g.mobs.filter { !it.dead && it.type == MobType.SURVIVOR && it.npc != null && it.little == null && it.quarry == 0L && !g.camps.going(it) }
     /** The way to put down whatever's in your hand, wherever you've got to with it. */
     private fun place(id: Int, how: String): View = when {
-        g.hotbarItem() == id -> View(if (taps) "$how Tap the ground where you'd like it. (Or look at the spot, and tap the gold button.)" else "$how Look down at the ground where you'd like it, and tap the gold button.", "hand", want = id)
+        g.hotbarItem() == id -> if (g.itemAct()?.ready == true) View(if (taps) "$how Tap the ground where you'd like it, or look at the spot and tap the gold button." else "$how Look down at the ground where you'd like it, and tap the gold button.", "hand", want = id)
+            else View("$how Look at an open bit of ground, a few steps in front of you. The gold button lights up when there's room.", null, want = id)
         ui == "PACK" -> View("Tap the ${I.name(id)}, then choose Hold.", null)
         else -> View("Tap Quick, down at the bottom, and then the ${I.name(id)}. That takes it in your hand.", "quick:$id")
     }
@@ -101,7 +102,7 @@ class Tutor(private val g: Game) {
             val w = if (made(I.STONE_AXE) > 0 || has(I.STONE_AXE) > 0 || has(I.IRON_AXE) > 0) I.STONE_PICK else I.STONE_AXE; val s = spotNear(B.BENCH, 9)
             if (ui == "CRAFT") { if (Recipes.BENCH in g.stationsNear()) View(if (w == I.STONE_AXE) "Make a Stone Axe first." else "And now a Stone Pick.", "make", want = w) else View("The Workbench is too far off to reach. Tap Close, and stand next to it.", "close", want = w) }
             else if (s == null) View("Go back to your Workbench. Better things can only be made beside one.", null, near(intArrayOf(B.BENCH), 48, 1.2f), "Workbench", want = w)
-            else View("Better things need a Workbench. I've put some more stones and sticks in your pack. Tap the bench to open it.", if (g.dist2(s[0], s[2], g.player.x, g.player.z) < 9f) "use" else null, s, "Workbench", want = w) },
+            else View("Better things need a Workbench. I've put some more stones and sticks in your pack. Tap the bench to open it.", "use=Craft", s, "Workbench", want = w) },
         Lesson("eat", "Food and water", { g.hunger = min(g.hunger, 72f); if (has(I.COOKED_FISH) == 0) g.give(I.COOKED_FISH, 1); quick(I.COOKED_FISH); ate = false }, setOf("PACK"), "Better. When you're thirsty, a waterskin works the same way, or look down at a river and tap Drink.", { ate }) { View("At the top left is how you're doing: FOOD, WATER and WARM. You could do with a bite. Tap Quick, then the fish.", "quick:${I.COOKED_FISH}") },
         Lesson("fire", "Light a fire", { need(B.CAMPFIRE to 1); quick(B.CAMPFIRE); mark("place_${B.CAMPFIRE}") }, setOf("PACK"), "It keeps you warm, and what comes out at night doesn't like it. Tap it when you've something to cook.", { since("place_${B.CAMPFIRE}") > 0 }) { place(B.CAMPFIRE, "Now the campfire.") },
         Lesson("grass", "Gather fiber", { mark("gather_${I.FIBER}") }, well = "That's string, and thatch, and rope, once you know how.", done = { since("gather_${I.FIBER}") >= 3 }) { val n = min(3, since("gather_${I.FIBER}")); val s = near(intArrayOf(B.TALL_GRASS, B.REED), 32, 1.2f)
@@ -113,7 +114,7 @@ class Tutor(private val g: Game) {
         Lesson("store", "The stockpile", { need(B.LOG to 2); opened = false }, setOf("CHEST", "DIALOG"), "Your people build from the stockpile, and put what they gather into it.", { opened && ui == "PLAY" }) { val s = floatArrayOf(g.homeX + 0.5f, g.homeY + 1.5f, g.homeZ + 0.5f)
             if (ui == "CHEST") View("This belongs to the whole town. Tap Store all to put away what you don't need to carry, then Close.", "store")
             else if (ui == "DIALOG") View("Choose Open the stockpile.", "opt", opt = "Open the stockpile")
-            else View("Tap the Hearth. It keeps the town's stockpile.", if (g.dist2(s[0], s[2], g.player.x, g.player.z) < 9f) "use" else null, s, "Hearth") },
+            else View("Tap the Hearth. It keeps the town's stockpile.", "use=Hearth", s, "Hearth") },
         Lesson("cabin", "Build a cabin", { val p = Plan.CABIN; for ((i, n) in p.cost) { val k = n - g.have(i); if (k > 0) g.stockpile.add(i, k) }; mark("plan_CABIN") }, setOf("BUILD"), "Watch it go up! Stay near, and it builds itself. Later on, your people will do it.", { since("plan_CABIN") > 0 }) {
             if (g.planMode != null) { if (g.planOk) View("It fits here. Tap Build here. Rotate turns it, if you'd like the door on another side.", "here", plan = Plan.CABIN) else View("That's the shape of it, on the ground. Look at a flat, empty bit of grass until it turns green, or walk a little.", "look", plan = Plan.CABIN) }
             else if (ui == "BUILD") View("Tap Plan beside the Cabin. Everything it needs is in the stockpile: I saw to that, just this once.", "plan", plan = Plan.CABIN)
@@ -122,7 +123,7 @@ class Tutor(private val g: Game) {
             val p = g.player; val f = folk().minByOrNull { it.distTo(p) }; if (f == null && age > 45f && guest == null) visitor()
             if (ui == "DIALOG") View("Tap what you'd like to say. Nobody minds which.", null)
             else if (f == null) View("There are others out there, and a new Hearth makes smoke. Somebody will have seen it. Give them a minute to walk over.", null, floatArrayOf(g.homeX + 0.5f, g.homeY + 2.3f, g.homeZ + 0.5f))
-            else View("There's someone now! Tap them, and you'll walk over and talk. Or go up to them, and tap Talk.", if (f.distTo(p) < 4f) "use" else null, floatArrayOf(f.x, f.y + f.height + 0.75f, f.z), f.npc?.name) },
+            else View("There's someone now! Tap them, and you'll walk over and talk. Or go up to them, and tap Talk.", "use=Talk", floatArrayOf(f.x, f.y + f.height + 0.75f, f.z), f.npc?.name) },
         Lesson("fight", "If it comes to a fight", { rolled = false; foe = null; mark("kill_HOLLOW") }, well = "Well struck. The real ones hit back, so keep out of the way of their arms. Better weapons are out there.", done = { foe?.dead == true && rolled }) { val f = foe
             if (f == null || f.dead && !rolled || !f.dead && !g.mobs.contains(f)) { if (age > 1f) smoke(); View("Not everything out there wants to talk. I'll make you one out of smoke. It can't hurt you.", null) }
             else if (!rolled) View("When something comes at you, tap Dodge while you're moving. For a moment, nothing can touch you.", "dodge", floatArrayOf(f.x, f.y + 2.6f, f.z), "Made of smoke")
@@ -158,7 +159,7 @@ class Tutor(private val g: Game) {
         tidy(); state = DONE; card = null; at = list.size
         val first = g.stat("lessons") == 0; g.stats["lessons"] = g.stat("lessons") + 1; g.sound(Sfx.FANFARE)
         val gifts = listOf(B.TORCH to 8, I.BREAD to 4, I.HEAL_DRAUGHT to 2, I.HEARTH_TOKEN to 1, I.SILVER to 25)
-        g.dialog = Dialog("Glim", "\"Well, you've got a fire and a roof, and somebody to share them with. That's further than most people get.\n\nFrom here it's yours. The orange card on the left always has the next thing in it, and its blue button will show you how. When you've settled in, there's a stair under the mossy pillars that nobody's gone down in a long time.\n\nI'll be in the Hearth. I like it there.\"" + (if (first) "\n\nIt's left you a few things: ${gifts.joinToString(", ") { I.many(it.second, it.first) }}." else ""),
+        g.dialog = Dialog("Glim", (if (g.hasHome && g.buildings.isNotEmpty() && g.npcs.isNotEmpty()) "\"Well, you've got a fire and a roof, and somebody to share them with. That's further than most people get." else "\"Well, that's everything I know.") + "\n\nFrom here it's yours. The orange card on the left always has the next thing in it, and its blue button will show you how. When you've settled in, there's a stair under the mossy pillars that nobody's gone down in a long time.\n\nI'll be in the Hearth. I like it there.\"" + (if (first) "\n\nIt's left you a few things: ${gifts.joinToString(", ") { I.many(it.second, it.first) }}." else ""),
             listOf("Thank you, Glim" to { q: Game -> q.dialog = null; if (first) { for ((i, n) in gifts) q.give(i, n); q.gainXp(25) }; seen = false; q.say("The spark drops into the fire, and the fire looks pleased about it.") }), 0xFFFFD27AL)
     }
 
