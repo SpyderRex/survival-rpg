@@ -204,7 +204,7 @@ Hold the phone sideways. The game teaches you as you go, and a card at the top l
 · Get wood: Tap a tree. Every kind falls the same way, and gives you logs.
 · Make a Workbench: Open Craft. Logs make planks, planks make sticks and a Workbench. Put it down and tap it.
 · Make tools: An axe, a pickaxe, a sword. Loose stones and sticks are lying about everywhere.
-· Eat and drink: Berries are safe. Tap water to drink it. Cook meat before you eat it.
+· Eat and drink: Berries are safe. Look down at water, and the green button says Drink. Cook meat before you eat it.
 · Be ready for dark: Torches and a campfire keep Hollows off. A Lean-to Tent, from the Build menu, gives you somewhere to sleep until morning.
 · If you aren't sure what's next: Look at the card at the top left, and tap Show me. A blue line leads the way.
 
