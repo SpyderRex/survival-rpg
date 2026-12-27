@@ -40,7 +40,7 @@ class Input {
     val taps = ConcurrentLinkedQueue<String>()
 }
 
-class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f, val hostile: Boolean = false, val by: String = "") { var big = false; /** How far it reaches when it goes off. */ var boom = 0f; companion object { /** Fired by a town, not by a person. */ const val TOWER = -2 }; var life = 2.5f; var dead = false }
+class Projectile(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val damage: Int, val color: Long, val arrow: Boolean = false, val src: Int = -1, val gravity: Float = 9f, val hostile: Boolean = false, val by: String = "") { var big = false; /** How far it reaches when it goes off. */ var boom = 0f; companion object { /** Fired by a town, not by a person. */ const val TOWER = -2 }; var life = 2.5f; var dead = false; /** For one that's a spell. */ var flight: Flight? = null }
 /** Something lying on the ground, waiting to be picked up. */
 class Drop(var x: Float, var y: Float, var z: Float, val id: Int, val n: Int, val meta: Int) { var vy = 4f; var life = 900f; var t = 0f; /** Gathered, not bought or won: it counts toward what you've gathered. */ var found = false }
 class Particle(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, var life: Float, val color: Int, val size: Float, val gravity: Float = 9f, val glow: Boolean = false) { val maxLife = life }
@@ -122,6 +122,8 @@ class Hud(
     val callName: String? = null, val dodgeReady: Boolean = true, val climbing: Boolean = false, val shield: Int = 0, val party: List<String> = emptyList(), val hidden: Boolean = true, val below: Boolean = false, val flying: Boolean = false, val shipCall: Boolean = false, val autopilot: String? = null, val gifts: String? = null,
     val space: SpaceHud? = null, val need: Track? = null, val skyQuest: String? = null, val breath: Float = -1f, val riding: Boolean = false, val skimCall: Boolean = false, val train: String? = null,
     val sea: SeaHud? = null, val subCall: Boolean = false, val sailCall: Boolean = false,
+    /** The spells on your buttons, and how close each is to being ready; and what's on you at the moment, with the seconds left. */
+    val spells: List<Pair<Sigil?, Float>> = emptyList(), val boons: List<Triple<String, Int, Long>> = emptyList(),
 )
 
 class Game(val homeSeed: Int) {
@@ -444,7 +446,7 @@ class Game(val homeSeed: Int) {
     var deathTimer = 0f
     val ranks = IntArray(Sigil.entries.size)       // 0 = unknown
     @Volatile var spell = -1
-    var spellCd = 0f
+    val arcana = Arcana(this); @Volatile var wantSpells = false
     var wispT = 0f; var wardT = 0f; var wardX = 0f; var wardZ = 0f; var sightT = 0f
     var sightText: String? = null
     var slowT = 0f
@@ -652,7 +654,7 @@ class Game(val homeSeed: Int) {
         }
         gs = s
         Mob.tracker = perk(Skill.SURVIVAL, 10)
-        Mob.stealth = (if (hero.calling == Calling.THREADRUNNER) 0.65f else 1f) * (if (sneaking) 0.4f else 1f) * (1f - 0.12f * gift(com.spyderrex.sigilwild.engine.WorldKind.WATCHER))
+        Mob.stealth = (if (hero.calling == Calling.THREADRUNNER) 0.65f else 1f) * (if (sneaking) 0.4f else 1f) * (1f - 0.12f * gift(com.spyderrex.sigilwild.engine.WorldKind.WATCHER)) * arcana.unseen
     }
 
     // ================================================================= frame
@@ -715,6 +717,7 @@ class Game(val homeSeed: Int) {
         sneaking = mag in 0.06f..0.55f && player.onGround && mount == null && !aloft && actKind == Act.NONE && !player.inWater
         if (mount != null) speed *= 1.6f
         if (slowT > 0f) speed *= 0.5f
+        speed *= arcana.haste
         if (player.inWater) speed *= if (hero.calling == Calling.TIDECALLER) 1.15f else if (sea.fins) 0.85f else 0.55f
         val fwX = cos(camYaw); val fwZ = sin(camYaw)
         val rtX = -sin(camYaw); val rtZ = cos(camYaw)
@@ -784,7 +787,7 @@ class Game(val homeSeed: Int) {
         survival(dt, sprint, mag)
         // ---- targeting / actions
         aim()
-        attackCd -= dt; spellCd -= dt; eatCd -= dt; if (hotT > 0f) { hotT -= dt; heat = max(0f, hotT / 1.7f) } else if (attackCd < -0.05f) heat = max(0f, heat - dt * 0.55f)
+        attackCd -= dt; eatCd -= dt; if (hotT > 0f) { hotT -= dt; heat = max(0f, hotT / 1.7f) } else if (attackCd < -0.05f) heat = max(0f, heat - dt * 0.55f)
         if (input.attack && sea.aboard) sea.fire()
         else if (input.attack) {
             // nothing under the crosshair? swing at the nearest thing in front of you
@@ -794,7 +797,7 @@ class Game(val homeSeed: Int) {
         actPerform(dt)
         delve.step(dt)
         picture.step(dt)
-        burst.step(dt)
+        burst.step(dt); arcana.step(dt)
         sky.idle(dt); skim.idle(dt); travel.step(dt); rail.step(dt); timber.step(dt); love.step(dt); roads.step(dt); kin.step(dt); wits.step(dt); realms.step(dt); stars.step(dt); works.step(dt); if (inWay) makeWay(); camps.step(dt); frontier.step(dt); colonies.step(dt); ships.step(dt); neighbors.step(dt); sea.step(dt); if (shake > 0f) shake = max(0f, shake - dt)
         deep.step(dt)
         worlds.step(dt); peoples.step(dt)
@@ -806,7 +809,7 @@ class Game(val homeSeed: Int) {
         if (markT > 0f) markT -= dt
         while (true) {
             val t = input.taps.poll() ?: break
-            when (t) { "use" -> useWorld(); "item" -> useItem(); "cast" -> cast(); "dodge" -> dodge(); "burst" -> burst.unleash(); "drop" -> {} }
+            when (t) { "use" -> useWorld(); "item" -> useItem(); "cast" -> cast(); "cast1" -> arcana.castSlot(1); "cast2" -> arcana.castSlot(2); "dodge" -> dodge(); "burst" -> burst.unleash(); "drop" -> {} }
         }
         // ---- magic timers
         if (wispT > 0) wispT -= dt
@@ -817,10 +820,13 @@ class Game(val homeSeed: Int) {
         spawning(dt)
         Sense.tokens = 1
         val inHand = hotbarItem()
+        val quick = dt; val slow = dt * arcana.pace
         for (m in mobs) {
             if (m === mount) continue
+            // slow time is slow for everything but you and yours
+            val dt = if (m.tame || m.type.person || m.side == 1) quick else slow
             if (m.fin != null) {
-                val d = sea.life.swim(m, dt); if (d > 0) sea.struck(m, d); if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt)
+                val d = if (m.hex != null && arcana.hold(m, dt)) 0 else sea.life.swim(m, dt); if (d > 0) sea.struck(m, d); if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt)
                 if (m.dead && m.deathT > 0.8f || dist2(m.x, m.z, player.x, player.z) > (if (m.fin!!.giant) 105f * 105f else 66f * 66f) || abs(m.y - player.y) > 70f) mobs.remove(m); continue
             }
             if (m.type == MobType.RAVEN && underground) continue      // ravens wait for you up in the light
@@ -830,19 +836,21 @@ class Game(val homeSeed: Int) {
                 m.dotAcc += dt * 9f; m.slowT = maxOf(m.slowT, 0.5f)
                 if (m.dotAcc >= 1f) { val k = m.dotAcc.toInt(); m.dotAcc -= k; m.hp -= k; m.hurt = 0.15f; if (m.hp <= 0) { kill(m); continue } }
             }
+            if (m.hex != null && !m.dead && arcana.hold(m, dt)) { if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt); if (!m.tame && dist2(m.x, m.z, player.x, player.z) > 80f * 80f) mobs.remove(m); continue }
+            val prey = if (m.type.hostile || m.aggro) arcana.prey(m) else player
             val sr = safeRadius()
             val atHome = hasHome && m.type.hostile && !m.raider && dist2(m.x, m.z, homeX + 0.5f, homeZ + 0.5f) < sr * sr
             val wasAggro = m.aggro
             // nothing in the Deep follows you into the first room: a place to catch your breath
             val haven = deep.floor?.takeIf { m.type.hostile && !m.type.boss }
             if (m.side == 3) realms.straggle(m)
-            val d = if (foes.moves(m)) foes.move(m, dt) else if (haven != null) m.think(world, player, dt, daylight, rnd, true, haven.startX, haven.startZ, 6.4f) else if (atHome) m.think(world, player, dt, daylight, rnd, true, homeX + 0.5f, homeZ + 0.5f, sr) else m.think(world, player, dt, daylight, rnd, wardT > 0, wardX, wardZ)
+            val d = if (foes.moves(m)) foes.move(m, dt) else if (haven != null) m.think(world, prey, dt, daylight, rnd, true, haven.startX, haven.startZ, 6.4f) else if (atHome) m.think(world, prey, dt, daylight, rnd, true, homeX + 0.5f, homeZ + 0.5f, sr) else m.think(world, prey, dt, daylight, rnd, wardT > 0, wardX, wardZ)
             if (!wasAggro && m.aggro && m.type.hostile) {
                 if (m.champion) { sound(Sfx.ROAR, m.x, m.z); say("${m.title} has seen you!") }
                 else if (m.type == MobType.CUTTER) { if (m.barkT <= 0f) { m.barkT = 20f; pop(m.x, m.y + 2.1f, m.z, Npcs.cutterBarks.random(rnd), 0xFFE06A6A.toInt()) } }
                 else score.alert(m)
             }
-            if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (hero.calling == Calling.BONECHANTER && (m.type == MobType.HOLLOW || m.type == MobType.BONEGUARD || m.type == MobType.HOLLOW_KING || m.type == MobType.BONE_MATRIARCH)) 0.75f else 1f) * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
+            if (d > 0 && prey is Spirit) arcana.bitten(prey, m, d) else if (d > 0 && graceT <= 0f) hurt(d.toFloat() * (if (hero.calling == Calling.BONECHANTER && (m.type == MobType.HOLLOW || m.type == MobType.BONEGUARD || m.type == MobType.HOLLOW_KING || m.type == MobType.BONE_MATRIARCH)) 0.75f else 1f) * (if (wardT > 0 && dist2(m.x, m.z, wardX, wardZ) < 36) 0.5f else 1f), m.title, true)
             if (!m.dead && (m.burned > 0f || m.bleedT > 0f)) tickDots(m, dt)
             if (!m.dead && (m.archer || m.type.boss) && !foes.moves(m)) specialAttacks(m, dt)
             if (!m.dead && m.type.hostile) foes.extras(m, dt)
@@ -1104,15 +1112,17 @@ class Game(val homeSeed: Int) {
         if (melee && gs.armor > 0f) train(Skill.GUARD, 1)
         if (inParty(Trade.GUARD)) dmg *= 0.82f
         if (inParty(Trade.MASON)) dmg *= 0.9f
+        dmg = arcana.shield(dmg, by)
         if (burst.shield > 0f) { val k = min(dmg, burst.shield); burst.shield -= k; dmg -= k }
         burst.add(dmg * 0.6f)
         hp -= dmg
         if (dmg >= 1f) sound(Sfx.HURT)
         if (dmg >= 1f) for (i in 0 until 6) particles.add(Particle(player.x, player.y + 1f, player.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 4, rnd.nextFloat() * 4 - 2, 0.5f, 0xFFD04040.toInt(), 0.08f))
+        if (hp <= 0f && arcana.saved()) return
         if (hp <= 0f && perk(Skill.GUARD, 20) && secondWindCd <= 0f) { hp = maxHp * 0.25f; secondWindCd = 240f; say("Second Wind! You refuse to fall.") }
         if (hp <= 0f) die(by)
     }
-    private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f) die(by) }
+    private fun hurtQuiet(d: Float, by: String) { hp -= d; if (hp <= 0f && !arcana.saved()) die(by) }
 
     private fun die(by: String) {
         ground(); riding = null; mount?.let { it.sitting = false }; mount = null; delve.climbing = false; climb.stop(true); cancelAct()
@@ -1361,6 +1371,7 @@ class Game(val homeSeed: Int) {
         val wk = if (elem != 0) Weak.mul(m.type, elem) else 1f
         dmg *= wk
         if (inParty(Trade.SMITH)) dmg *= 1.1f
+        if (src >= 0 && main) dmg *= arcana.blade(m)
         // a foe that hasn't noticed you takes the full weight of the blow
         val sneak = main && src >= 0 && !m.aggro && m.type.hostile && !m.type.boss
         if (sneak) dmg *= if (WClass.shoots(src)) 2f else 3f
@@ -1378,6 +1389,8 @@ class Game(val homeSeed: Int) {
         pop(m.x, m.y + m.height + 0.2f, m.z, if (isCrit) "$dealt!" else "$dealt", if (isCrit) 0xFFFFD040.toInt() else 0xFFFFFFFF.toInt())
         sound(if (isCrit) Sfx.CRIT else if (src == WClass.SWORD || src == WClass.DAGGER || src == WClass.AXE) Sfx.SLASH else Sfx.HIT, m.x, m.z); score.hurt(m)
         m.aggro = m.type.hostile || m.type.neutral; m.flee = 4f
+        if (src >= 0 && main && m.hp > 0) arcana.struck(m, dealt)
+        if (m.dead) return
         for (i in 0 until 5) particles.add(Particle(m.x, m.y + m.height * 0.6f, m.z, rnd.nextFloat() * 3 - 1.5f, rnd.nextFloat() * 3, rnd.nextFloat() * 3 - 1.5f, 0.4f, if (m.type == MobType.HOLLOW) 0xFF6A5A8A.toInt() else 0xFFD04040.toInt(), 0.08f))
         if (gs.fire > 0f && src >= 0) for (i in 0 until 4) particles.add(Particle(m.x, m.y + m.height * 0.5f, m.z, rnd.nextFloat() * 2 - 1, rnd.nextFloat() * 3, rnd.nextFloat() * 2 - 1, 0.5f, 0xFFFF8030.toInt(), 0.08f, -1f, true))
         if (skill != null && main) train(skill, if (skill == Skill.SORCERY) 1 else 3)
@@ -1563,11 +1576,12 @@ class Game(val homeSeed: Int) {
                 dropAt(m.x, m.y + 0.5f, m.z + 0.6f, I.AETHER, 4 + rnd.nextInt(3)); dropAt(m.x, m.y + 0.5f, m.z - 0.6f, I.ECHO, 1)
                 say("${m.title} is destroyed!" + (if (deep.active) "" else " Its chest is unbound.")); sound(Sfx.VICTORY)
                 val asp = when (m.type) { MobType.HOLLOW_KING -> Aspect.KING; MobType.BONE_MATRIARCH -> Aspect.MATRIARCH; else -> Aspect.THORN }
+                if (stat("kill_${m.type.name}") == 0 || rnd.nextFloat() < 0.4f) arcana.find(Where.CATACOMB, "It was in the guardian's keeping, and the guardian isn't keeping anything now.") else arcana.rune("It was set in the floor, under where the guardian stood.")
                 if (stat("kill_${m.type.name}") == 0) reading = "${asp.title.uppercase()}\n\nThe guardian comes apart into threads of light, and the threads don't fade. They wind around your wrist and stay.\n\nYou can now call this Aspect: ${asp.move}. ${asp.desc}\n\nWhen your Threadburst gauge is full, it answers. Choose it in Spells."
                 mobs.filter { !it.dead && it.type.hostile && it.distTo(m) < 14f }.forEach { it.dead = true; it.deathT = 0f }
             }
         }
-        bump("kill_${m.type.name}")
+        bump("kill_${m.type.name}"); arcana.fell(m)
         deep.onKill(m); worlds.onKill(m); towns.slain(m)
         score.died(m)
         if (m.type.animal) { bump("kill_animal"); train(Skill.SURVIVAL, 2) }
@@ -1823,7 +1837,7 @@ class Game(val homeSeed: Int) {
         b.x + b.halfW > bx && b.x - b.halfW < bx + 1 && b.y + b.height > by && b.y < by + 1 && b.z + b.halfW > bz && b.z - b.halfW < bz + 1
 
     /** What's kept in the save beyond the old order of things: a name, how to write it, how to read it. */
-    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
+    fun pages(): List<Triple<String, (java.io.DataOutputStream) -> Unit, (java.io.DataInputStream) -> Unit>> = listOf(Triple("army", army::write, army::read), Triple("love", love::write, love::read), Triple("riders", riders::write, riders::read), Triple("together", together::write, together::read), Triple("colonies", colonies::write, colonies::read), Triple("skyships", ships::write, ships::read), Triple("arcana", arcana::write, arcana::read), Triple("neighbors", neighbors::write, neighbors::read), Triple("tutor", tutor::write, tutor::read), Triple("business", biz::write, biz::read), Triple("roads", roads::write, roads::read), Triple("kin", kin::write, kin::read), Triple("wits", wits::write, wits::read), Triple("realms", realms::write, realms::read), Triple("stars", stars::write, stars::read), Triple("works", works::write, works::read), Triple("sea", sea::write, sea::read), Triple("camps", camps::write, camps::read), Triple("frontier", frontier::write, frontier::read), Triple("peoples", peoples::write, peoples::read), Triple("score", score::write, score::read))
     /** Which building of yours this spot belongs to. */
     fun buildingAt(x: Int, z: Int): Building? = buildings.firstOrNull { x in it.x until it.x + it.plan.footW(it.rot) && z in it.z until it.z + it.plan.footD(it.rot) }
     /** A counter: who's behind it depends on whose it is. */
@@ -1956,17 +1970,9 @@ class Game(val homeSeed: Int) {
 
     private fun claimAltar(s: Sanctum?, x: Int, y: Int, z: Int) {
         world.set(x, y, z, B.ALTAR_USED)
-        val next = Sigil.entries.firstOrNull { ranks[it.ordinal] == 0 }
-        if (next != null) {
-            ranks[next.ordinal] = 1
-            if (spell < 0) spell = next.ordinal
-            say("A Sigil burns into your palm: ${next.title}. You can cast ${next.spell}.")
-            reading = "THE SIGIL OF ${next.title.uppercase()}\n\n${next.desc}\n\nOpen the Spellbook to choose it, then tap the spell button. Spells cost will."
-        } else {
-            val pick = Sigil.entries[rnd.nextInt(Sigil.entries.size)]
-            ranks[pick.ordinal]++
-            say("Your mastery of ${pick.title} deepens (rank ${ranks[pick.ordinal]}).")
-        }
+        // the Weavers' own nine come first, in order; after that, you're shown three, and choose
+        val next = Sigil.all.firstOrNull { it.first && ranks[it.ordinal] == 0 }
+        if (next != null) { say("A Sigil burns into your palm: ${next.title}. You can cast ${next.spell}."); arcana.learn(next) } else arcana.altar(s?.tier ?: 1)
         mana = maxMana.toFloat(); hp = maxHp.toFloat()
         gainXp(8)
         saveRequested = true
@@ -2775,37 +2781,18 @@ class Game(val homeSeed: Int) {
     }
 
     // ================================================================= magic
-    fun cast() {
-        if (spell < 0) { say("You know no sigils yet. Find a Sanctum."); return }
-        val sg = Sigil.entries[spell]
-        val rank = ranks[spell]
-        if (rank <= 0) return
-        if (spellCd > 0) return
-        val power = wandPower()
-        val cost = sg.cost / power.coerceAtLeast(1f) * 1.15f * (1f - skillLv(Skill.SORCERY) * 0.01f).coerceAtLeast(0.6f) * (if (perk(Skill.SORCERY, 20)) 0.85f else 1f)
-        if (mana < cost) { say("Not enough will."); return }
-        val col = sg.color.toInt()
-        val p = power * (1f + (rank - 1) * 0.25f)
-        when (sg) {
-            Sigil.LUMEN -> { wispT = 120f + 60f * rank; say("A wisp of light kindles at your shoulder.") }
-            Sigil.KINDLE -> projectiles.add(Projectile(camPos[0] + camDir[0] * (if (fpView) 0.6f else camBack), camPos[1] + camDir[1] * (if (fpView) 0.6f else camBack), camPos[2] + camDir[2] * (if (fpView) 0.6f else camBack), camDir[0] * 24f, camDir[1] * 24f, camDir[2] * 24f, (12 * p).toInt(), sg.color))
-            Sigil.MEND -> { hp = min(maxHp.toFloat(), hp + 25f * p); hunger = min(100f, hunger + 6f) }
-            Sigil.STRIDE -> { player.vx = camDir[0] * 15f * min(p, 1.6f); player.vz = camDir[2] * 15f * min(p, 1.6f); player.vy = 7.5f; player.onGround = false }
-            Sigil.ROOT -> if (!rootBridge(rank)) { say("Point at the ground or a wall."); return }
-            Sigil.RIME -> rime(p, rank)
-            Sigil.SIGHT -> { sightT = 60f * rank; sightText = computeSight() }
-            Sigil.WARD -> { wardT = 30f + 15f * rank * min(power, 2f); wardX = player.x; wardZ = player.z; say("A circle of violet light. The unraveled cannot cross it.") }
-            Sigil.UNMAKE -> if (!unmake(rank)) { say("Point at something to unmake."); return }
-        }
-        mana -= cost
-        bump("cast")
-        sound(when (sg) { Sigil.KINDLE -> Sfx.FIRE; Sigil.MEND -> Sfx.HEAL; Sigil.RIME -> Sfx.ICE; Sigil.WARD -> Sfx.WARD; Sigil.STRIDE -> Sfx.SWING; Sigil.UNMAKE -> Sfx.PORTAL; Sigil.ROOT -> Sfx.RUSTLE; else -> Sfx.CAST })
-        train(Skill.SORCERY, 3)
-        spellCd = sg.cooldown * (if (perk(Skill.SORCERY, 30)) 0.5f else 1f)
-        for (i in 0 until 14) { val a = rnd.nextFloat() * 6.283f; particles.add(Particle(player.x + cos(a) * 0.5f, player.y + 1.2f, player.z + sin(a) * 0.5f, cos(a) * 1.5f, rnd.nextFloat() * 2f, sin(a) * 1.5f, 0.8f, col, 0.09f, -1f, true)) }
-    }
+    fun cast() { if (spell < 0) { say("You know no sigils yet. Find a Sanctum."); return }; if (arcana.slots[0] != spell) arcana.slots[0] = spell; arcana.cast(Sigil.all[spell]) }
 
-    private fun rootBridge(rank: Int): Boolean {
+    /** Water near you turns to ice you can walk on. */
+    internal fun iceOver(r: Int) {
+        val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
+        for (dz in -r..r) for (dx in -r..r) { if (dx * dx + dz * dz > r * r) continue; for (dy in -3..1) { val x = px + dx; val y = py + dy; val z = pz + dz; if (world.get(x, y, z) == B.WATER && world.get(x, y + 1, z) == B.AIR) world.set(x, y, z, B.ICE) } }
+        for (i in 0 until 40) { val a = rnd.nextFloat() * 6.283f; val d = rnd.nextFloat() * r; particles.add(Particle(player.x + cos(a) * d, player.y + 0.3f, player.z + sin(a) * d, 0f, 1.5f, 0f, 1.2f, 0xFFE0F4FF.toInt(), 0.1f, -0.3f, true)) }
+    }
+    /** Everything you've planted within so many paces is ready. How many that was. */
+    internal fun ripen(r: Int): Int { var n = 0; for ((k, _) in planted) { val (x, y, z) = unpack(k); if (dist2(x + 0.5f, z + 0.5f, player.x, player.z) > r * r || !world.ready(x, z)) continue; val id = world.get(x, y, z); if (id != B.SPROUT_WHEAT && id != B.SPROUT_ROOT) continue; world.set(x, y, z, if (id == B.SPROUT_WHEAT) B.CROPS else B.ROOTS); planted.remove(k); n++; for (i in 0 until 5) particles.add(Particle(x + rnd.nextFloat(), y + 0.6f, z + rnd.nextFloat(), 0f, 1.2f, 0f, 0.9f, 0xFFB8E860.toInt(), 0.07f, 0f, true)) }; return n }
+
+    internal fun rootBridge(rank: Int): Boolean {
         if (!ray.hit) return false
         var x = ray.x + ray.nx; var y = ray.y + ray.ny; var z = ray.z + ray.nz
         val len = 4 + rank * 2
@@ -2820,24 +2807,12 @@ class Game(val homeSeed: Int) {
             if (cur >= 0 && B.def(cur).replaceable && !overlaps(player, x, y, z)) { world.set(x, y, z, B.COBBLE); placed++; chips(x + 0.5f, y + 0.5f, z + 0.5f, B.COBBLE, 3) }
             if (upward) y++ else { x += fx; z += fz }
         }
+        // flat ground, with nothing to bridge: a wall comes up instead
+        if (placed == 0 && ray.ny == 1) for (w in -1..1) for (h in 1..2) { val wx = ray.x + (if (fx == 0) w else 0); val wz = ray.z + (if (fz == 0) w else 0); val wy = ray.y + h; val cur = world.get(wx, wy, wz); if (cur >= 0 && B.def(cur).replaceable && !overlaps(player, wx, wy, wz)) { world.set(wx, wy, wz, B.COBBLE); placed++; chips(wx + 0.5f, wy + 0.5f, wz + 0.5f, B.COBBLE, 3) } }
         return placed > 0
     }
 
-    private fun rime(p: Float, rank: Int) {
-        val r = 4 + rank
-        val px = floor(player.x).toInt(); val py = floor(player.y).toInt(); val pz = floor(player.z).toInt()
-        for (dz in -r..r) for (dx in -r..r) {
-            if (dx * dx + dz * dz > r * r) continue
-            for (dy in -3..1) {
-                val x = px + dx; val y = py + dy; val z = pz + dz
-                if (world.get(x, y, z) == B.WATER && world.get(x, y + 1, z) == B.AIR) world.set(x, y, z, B.ICE)
-            }
-        }
-        for (m in mobs) if (!m.dead && !m.type.person && m.distTo(player) < r + 1) { val wk = Weak.mul(m.type, Weak.ICE); val dd = (10 * p * wk).toInt(); m.hp -= dd; pop(m.x, m.y + m.height + 0.2f, m.z, if (wk > 1f) "$dd weak!" else "$dd", 0xFFB8E8FF.toInt()); m.slowT = 3f; m.vx = 0f; m.vz = 0f; m.attackCd = 2f; m.aggro = true; if (m.hp <= 0) kill(m) }
-        for (i in 0 until 50) { val a = rnd.nextFloat() * 6.283f; val d = rnd.nextFloat() * r; particles.add(Particle(player.x + cos(a) * d, player.y + 0.3f, player.z + sin(a) * d, 0f, 1.5f, 0f, 1.2f, 0xFFE0F4FF.toInt(), 0.1f, -0.3f, true)) }
-    }
-
-    private fun unmake(rank: Int): Boolean {
+    internal fun unmake(rank: Int): Boolean {
         if (!ray.hit) return false
         val r = 1.3f + rank * 0.5f
         val ri = r.toInt() + 1
@@ -2851,7 +2826,7 @@ class Game(val homeSeed: Int) {
         return n > 0
     }
 
-    private fun computeSight(): String {
+    internal fun computeSight(): String {
         val px = floor(player.x).toInt(); val pz = floor(player.z).toInt()
         var best: Sanctum? = null; var bd = Float.MAX_VALUE
         val rx = Sanctum.regionOf(px); val rz = Sanctum.regionOf(pz)
@@ -3036,6 +3011,7 @@ class Game(val homeSeed: Int) {
             val p = it.next()
             p.life -= dt
             if (p.arrow) p.vy -= p.gravity * dt
+            if (p.flight != null) arcana.steer(p, dt)
             val steps = 4
             for (s in 0 until steps) {
                 p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.z += p.vz * dt / steps
@@ -3046,6 +3022,7 @@ class Game(val homeSeed: Int) {
                     continue
                 }
                 for (m in mobs) if (!m.dead && !m.type.person && !m.tame && abs(m.x - p.x) < m.halfW + 0.3f && p.y > m.y && p.y < m.y + m.height && abs(m.z - p.z) < m.halfW + 0.3f) {
+                    if (p.flight != null) { if (arcana.met(p, m)) { p.dead = true; break } else continue }
                     if (p.src < 0) { val wk = if (p.arrow || p.src == Projectile.TOWER) 1f else Weak.mul(m.type, Weak.FIRE); val dd = (p.damage * wk).toInt(); m.hp -= dd; pop(m.x, m.y + m.height + 0.2f, m.z, if (wk > 1f) "$dd weak!" else "$dd", if (wk > 1f) 0xFFFF9A40.toInt() else 0xFFFFFFFF.toInt()); m.hurt = 0.3f; m.aggro = m.type.hostile || m.type.neutral; m.flee = 3f; if (m.hp <= 0) kill(m) }
                     else strike(m, p.damage.toFloat(), p.src, true)
                     if (p.arrow) { m.vx += p.vx * 0.08f; m.vz += p.vz * 0.08f }
@@ -3054,6 +3031,7 @@ class Game(val homeSeed: Int) {
                 if (p.dead) break
             }
             if (!p.arrow && rnd.nextFloat() < 0.9f) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() - 0.5f, rnd.nextFloat(), rnd.nextFloat() - 0.5f, 0.35f, p.color.toInt(), 0.08f, -1f, true))
+            if (p.flight != null && (p.dead || p.life <= 0)) { arcana.spent(p); it.remove(); continue }
             if (p.boom > 0f && (p.dead || p.life <= 0)) { explode(p); it.remove(); continue }
             if ((p.src == WClass.GUN || p.src == Projectile.TOWER) && (p.dead || p.life <= 0)) { if (particles.size < 600) for (i in 0 until 4) particles.add(Particle(p.x, p.y, p.z, rnd.nextFloat() * 4 - 2, rnd.nextFloat() * 3, rnd.nextFloat() * 4 - 2, 0.35f, p.color.toInt(), 0.07f, 3f, true)); it.remove(); continue }
             if (p.big && (p.dead || p.life <= 0)) { chips(p.x, p.y, p.z, B.COBBLE, 14); sound(Sfx.STONES, p.x, p.z, 0.9f); sound(Sfx.THUD, p.x, p.z, 0.8f); if (dist2(p.x, p.z, player.x, player.z) < 400f) shake = max(shake, 0.2f); if (p.hostile && !dead && graceT <= 0f && dodgeT <= 0f && dist2(p.x, p.z, player.x, player.z) < 4f && abs(p.y - player.y) < 2.5f) hurt(p.damage * 0.5f, p.by); it.remove(); continue }
@@ -3638,7 +3616,7 @@ class Game(val homeSeed: Int) {
         val served = n.lastServiceDay == day
         when (n.trade) {
             Trade.SMITH -> opts += (if (served) "(Repairs done for today)" else "Repair my gear") to { g -> if (!served) { n.lastServiceDay = g.day; for (k in 0 until Slot.COUNT) g.equipWear[k] = 0; for (i in 0 until g.inv.size) if (Gear.isGear(g.inv.ids[i])) g.inv.wear[i] = 0; g.say("${n.name} hammers your gear true. Everything is repaired.") }; g.dialog = null }
-            Trade.MYSTIC -> opts += (if (served) "(Blessed today)" else "Bless me") to { g -> if (!served) { n.lastServiceDay = g.day; g.blessT = 180f; g.mana = g.maxMana.toFloat(); g.say("${n.name} draws a sigil on your brow. You feel the Loom's warmth.") }; g.dialog = null }
+            Trade.MYSTIC -> { if (arcana.known > 0 && arcana.lesson() != null) opts += "Teach me something" to { g -> g.arcana.teach(n.first) }; opts += (if (served) "(Blessed today)" else "Bless me") to { g -> if (!served) { n.lastServiceDay = g.day; g.blessT = 180f; g.mana = g.maxMana.toFloat(); g.say("${n.name} draws a sigil on your brow. You feel the Loom's warmth.") }; g.dialog = null } }
             Trade.COOK -> opts += (if (served) "(Fed today)" else "Anything hot?") to { g -> if (!served) { n.lastServiceDay = g.day; g.give(I.STEW, 2) }; g.dialog = null }
             else -> {}
         }
@@ -4241,8 +4219,8 @@ class Game(val homeSeed: Int) {
         val now = System.currentTimeMillis()
         hud = Hud(
             hp.toInt().coerceAtLeast(0), maxHp, hunger.toInt(), thirst.toInt(), warmth.toInt(), mana.toInt(), maxMana, air,
-            "Day $day" + (if (worlds.away || space.active) "" else " · ${Seasons.names[season]}") + (if (weatherAmt > 0.3f) " · ${Weather.names[localWeather()]}" else "") + " · %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.entries[spell] else null,
-            if (spell >= 0) (1f - spellCd / Sigil.entries[spell].cooldown).coerceIn(0f, 1f) else 0f, dead, !started,
+            "Day $day" + (if (worlds.away || space.active) "" else " · ${Seasons.names[season]}") + (if (weatherAmt > 0.3f) " · ${Weather.names[localWeather()]}" else "") + " · %02d:%02d".format(hh, mm), place, target, mineT, selected, if (spell >= 0) Sigil.all[spell] else null,
+            if (spell >= 0) arcana.ready(Sigil.all[spell]) else 0f, dead, !started,
             if (sightT > 0) sightText else null, chart, level, xp / (level * 12f), player.headInWater, daylight,
             messages.filter { now - it.at < 9000 }.map { it.text },  "${floor(mapX).toInt()}, ${floor(player.y - sea.layer * com.spyderrex.sigilwild.engine.Under.STEP).toInt()}, ${floor(mapZ).toInt()}",
             if (worlds.away) worlds.tale?.title ?: worlds.planet?.takeIf { peoples.errands.on(it) }?.goal?.title else currentQuest()?.title, if (worlds.away) worlds.objective()?.let { o -> o.first + (o.second?.let { questTarget = it; "  ·  ${sqrt(dist2(mapX, mapZ, it[0], it[1])).toInt()}m ${dirName(it[0] - mapX, it[1] - mapZ)}" } ?: "") } ?: worlds.planet?.takeIf { peoples.errands.on(it) }?.let { "Done. " + peoples.errands.after(it) } ?: (if (worlds.planet?.kind == com.spyderrex.sigilwild.engine.WorldKind.ORBIT) "" else "Its Heart is awake. Stay, build, or fly on.") else currentQuest()?.let { q -> "${q.goal} (${q.progress(this).coerceAtMost(q.target)}/${q.target})" } ?: Quests.FINALE.takeIf { questIndex >= Quests.main.size }?.let { "Explore the endless weave." },
@@ -4266,6 +4244,7 @@ class Game(val homeSeed: Int) {
             flying, sky.callable, if (!flying) null else if (craft.auto) "Flying to ${craft.toName} ✕" else if (hasPin) "Fly to $pinName" else if (towns.main() != null) "Fly home" else null,
             if (deep.active) Boon.entries.filter { deep.boon(it) > 0 && it != Boon.BLESSING }.joinToString("  ") { it.title + (if (deep.boon(it) > 1) " ×${deep.boon(it)}" else "") }.ifEmpty { null } else null,
             if (space.active) space.hud() else null, if (space.active || deep.active) null else needs.track, if (space.active || needs.trackKey == "wren") null else skyLine(), if (worlds.airless && !space.active) worlds.breath else -1f, voyage.lifting || voyage.landing || rail.riding, skim.callable, rail.line(), sea.hud(), sea.callable, sea.port.callable,
+            List(3) { i -> val k = arcana.slots[i]; if (k < 0) null to 0f else Sigil.all[k].let { it to arcana.ready(it) } }, arcana.status(),
         )
     }
 

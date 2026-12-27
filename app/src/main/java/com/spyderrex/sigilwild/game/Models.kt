@@ -190,7 +190,7 @@ object Models {
         if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
             if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
         Fleet.draw(g, camX, camZ, maxDist); trees(g, camX, camZ, maxDist)
-        Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
+        Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); ArcanaModels.all(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist || m.perch == 1 && g.fpView || m.perch == Riders.INSIDE && m.hop <= 0f) continue
@@ -202,7 +202,7 @@ object Models {
             if (m.fin != null) { val fn = m.fin!!; begin(m.x, m.y, m.z, m.yaw, if (g.sea.layer > 0) 1f else lightAt(g, m.x, min(94f, m.y + 1f), m.z).coerceAtLeast(0.6f), if (fn.giant) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.dead) min(1.6f, m.deathT * 2.4f) else m.bank, fn.len * (if (m.dead) max(0.2f, 1f - m.deathT * 0.5f) else 1f)); SeaModels.draw(m); continue }
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
-            if (FoeModels.draw(m)) { } else when (m.type) {
+            if ((m.hex?.hare ?: 0f) > 0f) hare(m) else if (FoeModels.draw(m)) { } else when (m.type) {
                 MobType.MOSSBACK -> mossback(m)
                 MobType.HOLLOW -> hollow(m)
                 MobType.HOLLOW_KING -> { hollow(m); val wl = light; light = 1f; for (k in 0 until 5) { val a = k * 1.256f; box(cos(a) * 0.16f, 1.98f, sin(a) * 0.16f, 0.035f, 0.08f, 0.035f, 0f, 0xD8B040L, 0.6f) }; light = wl }

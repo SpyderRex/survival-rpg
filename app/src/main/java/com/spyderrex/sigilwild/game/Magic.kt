@@ -1,18 +1,5 @@
 package com.spyderrex.sigilwild.game
 
-/** The nine Sigils of the Loom, in the order the sanctums give them up. */
-enum class Sigil(val title: String, val spell: String, val cost: Int, val cooldown: Float, val color: Long, val desc: String) {
-    LUMEN("Lumen", "Wisp-light", 12, 2f, 0xFFFFF0A0, "Calls a mote of light that follows you and holds back the dark."),
-    KINDLE("Kindle", "Ember Bolt", 10, 0.6f, 0xFFFF8A3A, "Hurls a bolt of fire. Burns Hollows; lights the way."),
-    MEND("Mend", "Mending", 22, 4f, 0xFF8AE07A, "Knits flesh. Heals, and eases hunger a little."),
-    STRIDE("Stride", "Gale Step", 14, 1.5f, 0xFFB0E8FF, "A burst of wind carries you forward and up."),
-    ROOT("Root", "Rootbridge", 16, 1f, 0xFF9A7A50, "The ground rises where you point: a bridge, a stair, a wall."),
-    RIME("Rime", "Rime Nova", 20, 3f, 0xFFB8E8FF, "A ring of frost: slows and wounds foes, freezes water to walkable ice."),
-    SIGHT("Sight", "Far Sight", 18, 8f, 0xFFE8C46A, "For a while you sense the nearest Sanctum and the nearest aether vein."),
-    WARD("Ward", "Warding Circle", 30, 20f, 0xFFC89BFF, "A circle Hollows cannot cross. Wounds bite less inside it."),
-    UNMAKE("Unmake", "Unmaking", 34, 2f, 0xFFFF5A8A, "Unweaves the blocks where you point. What breaks is yours."),
-}
-
 object Lore {
     val intro = listOf(
         "Once, the world was woven.\n\nNine Weavers held the Loom, and every hill and river was a thread they had chosen. Then the Weavers stopped. No one remembers why.",

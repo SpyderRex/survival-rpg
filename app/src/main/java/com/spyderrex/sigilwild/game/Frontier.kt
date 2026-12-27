@@ -134,11 +134,16 @@ class Frontier(private val g: Game) {
         for (p in s.planets) if (!p.isHome && l.none { it.kind == Berth.HOOK && it.world == p.id }) out += Berth.HOOK to p
         if (s.star != StarKind.HOLE && l.none { it.kind == Berth.SUN }) out += Berth.SUN to null; return out
     }
+    /** One more of them, wherever it is and whoever's put it up. */
+    fun raise(k: Berth, s: StarSystem, p: Planet?): Post? {
+        if (sites(s).none { it.first == k && it.second?.id == p?.id }) return null
+        val q = Post(next++, k, s.key, p?.id ?: 0L, g.day); q.name = when (k) { Berth.STATION -> names(s); Berth.ROCKS -> "${star(s)} Rocks"; Berth.HOOK -> "${p!!.name} Skyhook"; Berth.SUN -> "${star(s)} Mirrors" }; posts += q; sync(); g.space.posted()
+        g.bump("posts"); g.bump("post_${k.name}"); g.stats["sys_${s.key}"] = max(1, g.stat("sys_${s.key}")); g.saveRequested = true; return q
+    }
     fun found(k: Berth, p: Planet?) {
         val s = here; if (!open) { g.say("You'd need a ship that flies, first."); return }; if (sites(s).none { it.first == k && it.second?.id == p?.id }) return
         if (!pay(k.cost)) { want("berth|${k.ordinal}", k.title); return }
-        g.needs.finished("berth|${k.ordinal}"); val q = Post(next++, k, s.key, p?.id ?: 0L, g.day); q.name = when (k) { Berth.STATION -> names(s); Berth.ROCKS -> "${star(s)} Rocks"; Berth.HOOK -> "${p!!.name} Skyhook"; Berth.SUN -> "${star(s)} Mirrors" }; posts += q; sync(); g.space.posted()
-        g.bump("posts"); g.bump("post_${k.name}"); g.gainXp(60); g.sound(Sfx.FANFARE); g.saveRequested = true; g.kin.tell("${q.name} is open: ${g.towns.article(k.title.lowercase())}, ${if (s.isHome) "under your own suns" else "at ${s.name}"}."); g.stats["sys_${s.key}"] = max(1, g.stat("sys_${s.key}"))
+        g.needs.finished("berth|${k.ordinal}"); val q = raise(k, s, p) ?: return; g.gainXp(60); g.sound(Sfx.FANFARE); g.saveRequested = true; g.kin.tell("${q.name} is open: ${g.towns.article(k.title.lowercase())}, ${if (s.isHome) "under your own suns" else "at ${s.name}"}."); g.stats["sys_${s.key}"] = max(1, g.stat("sys_${s.key}"))
         val t = when (k) { Berth.STATION -> "It starts as a lamp, a lock and a kettle, in that order.\n\nBy evening there are ${people(q)} people aboard, and somebody has already hung up a sign that says MIND YOUR HEAD, at a height that shows they learned it the hard way.\n\n(Dock with it to fill up, rest, trade, find work, or walk about. Add to it, and it'll grow by itself.)"
             Berth.ROCKS -> "The first drill bites, and slips, and bites again. You can't hear it, of course. You can see them all cheering, though, with nothing coming out.\n\n(What it digs up goes to the Yard at home, every day, wherever you are.)"
             Berth.HOOK -> "They let the cable down for most of an hour. Then, a very long way below, a very small voice on the radio says: \"Got it.\"\n\n(What ${p!!.name} is rich in goes up the cable and home to the Yard, every day.)"
@@ -174,8 +179,8 @@ class Frontier(private val g: Game) {
 
     /** So that the insides match the outsides. */
     fun sync() {
-        Deck.plans.clear(); Cosmos.deckNames.clear(); for (p in posts) if (p.kind == Berth.STATION) { Deck.plans[p.deck] = intArrayOf(p.stage, p.fits); Cosmos.deckNames[p.deck] = p.name }
-        val a = aboard ?: return; val w = g.world; val e = w.edits.toMap(); g.worlds.become(Cosmos.planet(g.homeSeed, a.deck)); g.world.edits.putAll(e); g.started = false
+        val was = aboard?.let { Deck.plans[it.deck] }; Deck.plans.clear(); Cosmos.deckNames.clear(); for (p in posts) if (p.kind == Berth.STATION) { Deck.plans[p.deck] = intArrayOf(p.stage, p.fits); Cosmos.deckNames[p.deck] = p.name }
+        val a = aboard ?: return; if (was != null && was.contentEquals(Deck.plans[a.deck] ?: was)) return; val w = g.world; val e = w.edits.toMap(); g.worlds.become(Cosmos.planet(g.homeSeed, a.deck)); g.world.edits.putAll(e); g.started = false
     }
 
     // ------------------------------------------------------------------ what comes of it
@@ -217,7 +222,7 @@ class Frontier(private val g: Game) {
     fun fresh(from: Long, near: Int, far: Int): StarSystem? { val gx = Cosmos.galaxyOf(from); val sx = Cosmos.sxOf(from); val sy = Cosmos.syOf(from); for (d in near..far) { val l = ArrayList<StarSystem>(); for (y in -d..d) for (x in -d..d) if (max(abs(x), abs(y)) == d) Cosmos.system(g.homeSeed, gx, sx + x, sy + y)?.let { if (!it.isHome && g.stat("sys_${it.key}") == 0) l += it }; if (l.isNotEmpty()) return l.random(r) }; return null }
 
     // ------------------------------------------------------------------ trouble
-    fun guard(key: Long) = fleet[2] * 16 + g.stars.wing() * 5 + at(key).sumOf { (if (it.has(Fitting.GUNS)) 26 else 0) + it.stage * 4 }
+    fun guard(key: Long) = fleet[2] * 16 + g.ships.crews.near(key) * 16 + g.stars.wing() * 5 + at(key).sumOf { (if (it.has(Fitting.GUNS)) 26 else 0) + it.stage * 4 }
     private fun raids() {
         strike?.let { s -> val p = post(s.post); if (p == null) { strike = null; return }; if (g.day <= s.day + 1) return; strike = null; g.space.refresh(); val won = guard(p.key) + r.nextInt(30) >= s.n * 6
             if (won) { g.bump("strikes_held"); g.works.put(I.STAR_METAL, 2 + s.n / 4); g.kin.tell("${p.name} saw off the black ships by itself."); letters += Dialog("${p.name} held", "The report is one line long. It says: \"Black ships. Not any more.\"\n\nUnderneath, in different handwriting: \"We've kept some of the bits. They're shiny.\"", listOf(ok), 0xFF9AE8B0) }
@@ -227,6 +232,8 @@ class Frontier(private val g: Game) {
         letters += Dialog("Black ships at ${p.name}", "\"$n of them,\" says the voice on the radio, \"sitting just outside the lamplight. They're not doing anything. I don't like how they're not doing it.\"\n\n(${p.name} is ${if (p.key == 0L) "under your own suns" else "at ${s?.name}"}. Go there and see them off before tomorrow night, or trust to the guns and the escorts.)", listOf("I'm on my way" to { z: Game -> z.dialog = null; if (z.space.active && z.space.sys.key == p.key) z.space.bodies.firstOrNull { it.fleet?.kind == Armada.RAID }?.let { z.space.flyTo(it) } else z.say(if (p.key == 0L) "Lift off: they're near ${p.name}." else "${s?.name} is on the star map.") }, "They can look after themselves" to { z: Game -> z.dialog = null }), 0xFFFF8A9A)
     }
     fun raiders(s: StarSystem): Armada? { val k = strike ?: return null; val p = post(k.post)?.takeIf { it.key == s.key } ?: return null; return Armada("s${k.day}", Armada.RAID, "Raiders at ${p.name}", -p.id.toLong(), k.n, k.n / 4, if (k.n >= 14) 1 else 0, 0xFF3A6AL, min(12, 2 + p.stage + (abs(Cosmos.sxOf(s.key)) + abs(Cosmos.syOf(s.key))) / 2), "Black ships, sizing up something that belongs to you.") }
+    /** Somebody else has seen them off. */
+    fun routed() { strike = null; g.bump("strikes_held") }
     fun beaten() { val k = strike ?: return; val p = post(k.post); strike = null; g.bump("strikes_won"); g.gainXp(60 + k.n * 6); g.give(I.SILVER, 80 + k.n * 20); g.give(I.STAR_METAL, 2 + k.n / 5); g.kin.tell("You saw the black ships off from ${p?.name ?: "your works"} yourself."); g.dialog = Dialog("All clear", "Every window on ${p?.name ?: "the place"} has somebody in it, waving. One of them has a saucepan, for reasons that must have made sense at the time.\n\n\"Same again next week?\" says the radio.", listOf(ok), 0xFF9AE8B0) }
 
     // ------------------------------------------------------------------ work going

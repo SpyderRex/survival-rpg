@@ -80,7 +80,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        g.realms.quit(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
+        g.arcana.clear(); g.realms.quit(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); if (id == 0L && g.hasHome) g.colonies.leavingHome(); g.mobs.removeAll(pets.toSet())
@@ -341,7 +341,7 @@ class Worlds(private val g: Game) {
         g.mobs.add(m); g.say("${t.titan} rises to see who's asking."); g.sound(Sfx.ROAR_BIG, m.x, m.z, 0.8f)
     }
     private fun wake(p: Planet, t: Tale, n: WorldNote, x: Int, y: Int, z: Int) {
-        n.healed = true; g.bump("heart"); g.give(I.WORLD_HEART, 1); g.give(I.STARFUEL, 6); g.give(I.SILVER, 60 + p.danger * 10); g.gainXp(80 + p.danger * 10); g.sound(Sfx.LEVEL); p.race?.let { befriend(it, 5) }
+        if (!n.healed) g.arcana.find(Where.WORLD, "${p.name} is well again. It's given you something to remember it by."); n.healed = true; g.bump("heart"); g.give(I.WORLD_HEART, 1); g.give(I.STARFUEL, 6); g.give(I.SILVER, 60 + p.danger * 10); g.gainXp(80 + p.danger * 10); g.sound(Sfx.LEVEL); p.race?.let { befriend(it, 5) }
         val (id2, m) = Gear.loot(r, 3, 2, 3); g.give(id2, 1, false, m); g.stats.merge("gift_${p.kind.name}", 1, Int::plus); g.refreshGear(); g.hp = g.maxHp.toFloat()
         for (i in 0 until 90) { val a = r.nextFloat() * 6.283f; g.particles.add(Particle(x + 0.5f, y + 1.5f, z + 0.5f, cos(a) * (2 + r.nextFloat() * 6), 1f + r.nextFloat() * 6, sin(a) * (2 + r.nextFloat() * 6), 2.2f, 0xFFFF9AD0.toInt(), 0.1f, 1f, true)) }
         g.reading = "${t.title.uppercase()}\n\n${t.heart}\n\nThe Heart of ${p.name} is awake, and gives you a thread of itself. +8 life.\n${t.gift}."

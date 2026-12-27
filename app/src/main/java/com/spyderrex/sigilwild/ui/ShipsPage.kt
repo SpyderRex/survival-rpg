@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,9 +85,11 @@ internal fun ShipsTab(vm: GameVM, g: Game) {
     val s = g.ships
     Text("➜ " + s.next(), color = Amber, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
     if (g.voyage.tier > 0) MyShip(vm, g)
-    if (!s.open) { Text("Your cities will build ships of their own one day: haulers to carry things between your worlds, pathfinders to go and look, and arks to take people to live out there.", color = Bone, fontSize = 14.sp, lineHeight = 19.sp); return }
+    if (!s.open) { Text("Your cities will build ships of their own one day: haulers to carry things between your worlds, pathfinders to go and look, arks to take people to live out there, prospectors to dig, builders to build, and warships to look after everybody.", color = Bone, fontSize = 14.sp, lineHeight = 19.sp); return }
     val mine = s.all.filter { !it.hired }; val lent = s.all.filter { it.hired }
-    if (mine.isNotEmpty()) { Title("SHIPS  ·  ${mine.size}"); for (q in mine) ShipCard(vm, g, q) }
+    if (mine.isNotEmpty()) { Title("SHIPS  ·  ${mine.size}")
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("Tap a ship's button to tell it what to do. Otherwise they all get on with it by themselves.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f)); Spacer(Modifier.width(8.dp)); CardButton("War table", Color(ShipKind.WARSHIP.color)) { vm.audio.click(); vm.closeMenu(); vm.post { it.ships.crews.table() } } }
+        for (q in mine.sortedBy { it.kind }) ShipCard(vm, g, q) }
     if (lent.isNotEmpty()) { Title("BORROWED FOR ONE TRIP"); for (q in lent) Text("${s.cap(q.name)}: ${s.line(q).replaceFirstChar { it.lowercase() }}.", color = Bone, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 2.dp)) }
     val w = s.worlds().filter { it != 0L }
     if (w.isNotEmpty()) {
@@ -98,6 +104,9 @@ internal fun ShipsTab(vm: GameVM, g: Game) {
     Habit(s.hauling, "Haulers make supply runs", "Round and round between your worlds, with whatever's short, and home again with what each world's rich in.") { vm.audio.click(); vm.post { it.ships.hauling = !it.ships.hauling; it.saveRequested = true } }
     Habit(s.roaming, "Pathfinders go where they like", "Off, they wait in port for you to choose a star.") { vm.audio.click(); vm.post { it.ships.roaming = !it.ships.roaming; it.saveRequested = true } }
     Habit(s.free, "Arks may found towns without asking", "Off, they'll come and ask you first, and you choose the world.") { vm.audio.click(); vm.post { it.ships.free = !it.ships.free; it.saveRequested = true } }
+    Habit(s.crews.digging, "Prospectors dig where they like", "They go after whatever you've least of. Off, they wait to be told.") { vm.audio.click(); vm.post { it.ships.crews.digging = !it.ships.crews.digging; it.saveRequested = true } }
+    Habit(s.crews.building, "Builders build without asking", "Mines, stations, skyhooks and mirrors, at stars where you have people. Then they help your colonies grow.") { vm.audio.click(); vm.post { it.ships.crews.building = !it.ships.crews.building; it.saveRequested = true } }
+    Habit(s.crews.guarding, "Warships hunt black ships by themselves", "Only when they're likely to win. They never start a war with anybody: that's for you to decide, at the war table.") { vm.audio.click(); vm.post { it.ships.crews.guarding = !it.ships.crews.guarding; it.saveRequested = true } }
     if (s.slips.isNotEmpty()) { Title("WHERE THEY SAIL FROM"); for (p in s.slips.sortedWith(compareByDescending<Slip> { s.cap(it) }.thenByDescending { it.level }).take(14)) PortCard(vm, g, p) }
     if (s.finds.isNotEmpty()) { Title("GOOD PLACES THEY'VE FOUND"); for (id in s.finds) com.spyderrex.sigilwild.engine.Cosmos.planet(g.homeSeed, id)?.let { p -> Text("★ ${p.name}: ${p.kind.title.lowercase()}, ${g.colonies.easeSays(p)}. Found by ${s.by[id] ?: "one of yours"}.", color = Leaf3, fontSize = 12.sp, lineHeight = 16.sp) } }
     Spacer(Modifier.height(16.dp))
@@ -111,6 +120,9 @@ private fun ShipCard(vm: GameVM, g: Game, q: Skyship) {
         Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(10.dp).background(Color(0xFF000000 or q.paint), CircleShape)); Spacer(Modifier.width(7.dp)); Named(vm, s.cap(q.name), col) { z, t -> z.ships.rename(q, t) }; Text("  ${q.kind.title.lowercase()}, Captain ${q.captain.name}", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f)); if (q.trips > 0) Text("${q.trips} ${if (q.trips == 1) "trip" else "trips"}", color = Dim, fontSize = 11.sp) }
         Text(s.line(q) + "." + (if (q.late) " She's late." else ""), color = Bone, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
         if (q.state == 1 || q.state == 3) { val u = ((now - q.since) / max(0.001f, q.until - q.since)).coerceIn(0f, 1f); Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).background(Color(0x44FFFFFF), RoundedCornerShape(2.dp))) { Box(Modifier.fillMaxWidth(if (q.state == 1) u else 1f - u).fillMaxHeight().background(col, RoundedCornerShape(2.dp))) } }
+        val order = when (q.kind) { ShipKind.PROSPECTOR -> "Choose where they dig"; ShipKind.BUILDER -> "Choose what they build"; else -> null }
+        if (order != null) Row(Modifier.padding(top = 5.dp)) { CardButton(order, col) { vm.audio.click(); vm.closeMenu(); vm.post { if (q.kind == ShipKind.PROSPECTOR) it.ships.crews.pickLode(q) else it.ships.crews.pickSite(q) } } }
+        if (q.kind == ShipKind.WARSHIP && s.crews.ready(q)) Row(Modifier.padding(top = 5.dp)) { CardButton("Give them orders", col) { vm.audio.click(); vm.closeMenu(); vm.post { it.ships.crews.table() } } }
         if (q.kind == ShipKind.PATHFINDER && q.state == 0) Row(Modifier.padding(top = 5.dp)) { CardButton("Choose where she goes", col) { vm.audio.click(); vm.closeMenu(); vm.post { it.ships.point(q) } } }
     }
 }
@@ -124,8 +136,10 @@ private fun PortCard(vm: GameVM, g: Game, p: Slip) {
         Text((if (p.pads.isNotEmpty()) "${p.pads.size} landing ${if (p.pads.size == 1) "pad" else "pads"}" else "No landing pad yet") + (if (p.harbor) ", and a Star Harbor. $n of $c ships." else "."), color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
         if (lack != null) Text(lack, color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
         else if (p.order >= 0) Text("Building ${g.towns.article(ShipKind.entries[p.order].title.lowercase())}: ready ${s.inTime(p.ready - g.day - g.time)}.", color = Amber, fontSize = 12.sp)
-        else if (n < c) { Text("They're building ${g.towns.article(s.fancies(p).title.lowercase())} by themselves. You can pay to have one sooner:", color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
-            for (k in ShipKind.entries) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.title, color = Color(k.color), fontSize = 13.sp); Text("${k.desc}. ${k.cost.joinToString(", ") { "${it.second} ${I.name(it.first)} (${min(g.frontier.have(it.first), it.second)})" }}", color = Dim, fontSize = 11.sp, lineHeight = 14.sp) }; Spacer(Modifier.width(8.dp)); CardButton("Build", if (g.frontier.can(k.cost)) Color(k.color) else Dim) { vm.audio.click(); vm.post { it.ships.order(p, k) } } } }
+        else if (n < c) { Text("They're building ${g.towns.article(s.fancies(p).title.lowercase())} by themselves.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
+            var open by remember { mutableStateOf(false) }
+            Row(Modifier.padding(top = 5.dp)) { CardButton(if (open) "Never mind" else "Order one now", Amber) { vm.audio.click(); open = !open } }
+            if (open) for (k in ShipKind.entries) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.title, color = Color(k.color), fontSize = 13.sp); Text("${k.desc}. ${k.cost.joinToString(", ") { "${it.second} ${I.name(it.first)} (${min(g.frontier.have(it.first), it.second)})" }}", color = Dim, fontSize = 11.sp, lineHeight = 14.sp) }; Spacer(Modifier.width(8.dp)); CardButton("Build", if (g.frontier.can(k.cost)) Color(k.color) else Dim) { vm.audio.click(); vm.post { it.ships.order(p, k) } } } }
         else Text("That's as many as it can look after. It'll have room for more as it grows.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
     }
 }

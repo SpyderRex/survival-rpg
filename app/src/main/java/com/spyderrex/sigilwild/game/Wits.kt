@@ -31,7 +31,7 @@ class Wits(private val g: Game) {
     /** What a good head is worth in the field: a little more learned from everything. */
     val lift get() = 1f + rank * 0.03f
     fun tier() = min(6, 1 + rank)
-    private fun earn(n: Int) { val was = rank; insight += n; if (rank > was) { g.sound(Sfx.LEVEL); g.say("They call you ${ranks[rank].first} now. You learn ${rank * 3}% faster from everything you do."); g.give(I.AETHER, rank); g.saveRequested = true } }
+    private fun earn(n: Int) { val was = rank; insight += n; if (rank > was) { if (rank % 2 == 0) g.arcana.find(Where.RIDDLE, "The Riddlemaster has been waiting to see if anybody would get this far.") else g.arcana.rune("The Riddlemaster gives it to you without a word, which isn't like him."); g.sound(Sfx.LEVEL); g.say("They call you ${ranks[rank].first} now. You learn ${rank * 3}% faster from everything you do."); g.give(I.AETHER, rank); g.saveRequested = true } }
 
     // ------------------------------------------------------------------ questions
     private val seen = ArrayDeque<String>()

@@ -49,7 +49,42 @@ object Strange {
             if (s.busy) { begin(s.x, s.y, s.z, s.yaw + 0.3f, li, 0f, 0f, 1f); cargo(s.ship.id) } }
     }
     /** One of the ships your cities build. */
-    fun vessel(q: Skyship, hot: Boolean, down: Boolean) { when (q.kind) { ShipKind.HAULER -> hauler(q.paint, hot, down, q.goods.isNotEmpty() || down); ShipKind.PATHFINDER -> pathfinder(q.paint, hot, down); ShipKind.ARK -> ark(q.paint, hot, down) } }
+    fun vessel(q: Skyship, hot: Boolean, down: Boolean) { when (q.kind) { ShipKind.HAULER -> hauler(q.paint, hot, down, q.goods.isNotEmpty() || down); ShipKind.PATHFINDER -> pathfinder(q.paint, hot, down); ShipKind.ARK -> ark(q.paint, hot, down)
+        ShipKind.PROSPECTOR -> prospector(q.paint, hot, down, q.state == 2, q.state == 3 || down); ShipKind.BUILDER -> builder(q.paint, hot, down, q.state == 2); ShipKind.WARSHIP -> warship(q.paint, hot, down) } }
+    /** Mostly drill, with a small cross cabin sat on top of it. */
+    private fun prospector(paint: Long, hot: Boolean, down: Boolean, busy: Boolean, full: Boolean) {
+        val iron = 0x5E626CL; val brass = 0xC89A40L; val t = now(); val dark = 0x3A3E48L; val spin = if (busy) t * 9f else 0.4f
+        box(-0.2f, 1.0f, 0f, 1.9f, 0.42f, 0.8f, 0f, paint); box(-0.2f, 0.55f, 0f, 1.7f, 0.12f, 0.6f, 0f, iron); box(0.5f, 1.75f, 0f, 0.55f, 0.36f, 0.5f, 0f, paint); box(0.5f, 2.14f, 0f, 0.6f, 0.05f, 0.55f, 0f, brass); lit { box(0.95f, 1.8f, 0f, 0.14f, 0.2f, 0.4f, 0f, 0x7AD0F4L, 0.6f) }
+        // the drill: rings that get smaller, and turn
+        box(2.0f, 0.95f, 0f, 0.35f, 0.5f, 0.5f, 0f, iron); for (k in 0..4) { val w = 0.46f - k * 0.09f; val a = spin + k * 0.5f; for (j in 0..1) { val b = a + j * 1.571f; box(2.5f + k * 0.34f, 0.95f + sin(b) * w * 0.4f, cos(b) * w * 0.4f, 0.17f, w * 0.72f, w * 0.72f, 0f, if ((k + j) % 2 == 0) brass else 0xD8DCE2L) } }; if (busy) lit { box(4.3f, 0.95f, 0f, 0.12f + 0.06f * sin(t * 40f), 0.14f, 0.14f, t * 9f, 0xFFC060L, 1f) }
+        // hoppers, and what's in them
+        for (i in 0..1) { val x = -0.75f - i * 1.0f; box(x, 1.62f, 0f, 0.44f, 0.24f, 0.72f, 0f, dark); if (full) { box(x - 0.12f, 1.9f, 0.2f, 0.22f, 0.14f, 0.26f, 0.5f, 0x7A6A5AL); box(x + 0.14f, 1.9f, -0.22f, 0.2f, 0.16f, 0.24f, 1.1f, 0x8A8A92L); lit { box(x, 1.98f, 0.02f, 0.1f, 0.1f, 0.1f, 0.7f, if (i == 0) 0xFFB05AL else 0x9AF0FFL, 0.8f) } } }
+        for (s in intArrayOf(-1, 1)) { box(-1.2f, 0.95f, 1.15f * s, 0.7f, 0.26f, 0.28f, 0f, brass); box(1.2f, 1.0f, 0.9f * s, 0.7f, 0.08f, 0.1f, 0f, iron); lit { box(1.95f, 1.5f, 0.5f * s, 0.08f, 0.1f, 0.1f, 0f, 0xFFF0B0L, 1f); box(-1.98f, 0.95f, 1.15f * s, 0.1f + (if (hot) 0.5f + 0.12f * sin(t * 34f + s) else 0f), 0.18f, 0.18f, 0f, if (hot) 0xFFB050L else 0x4A7A9AL, 1f) }
+            if (down) for (x in floatArrayOf(-1.4f, 1.0f)) { box(x, 0.32f, 0.7f * s, 0.07f, 0.3f, 0.07f, 0f, iron); box(x, 0.04f, 0.74f * s, 0.26f, 0.05f, 0.2f, 0f, iron) } }
+    }
+    /** A crane that has learned to fly, with a shed on it. */
+    private fun builder(paint: Long, hot: Boolean, down: Boolean, busy: Boolean) {
+        val iron = 0x666A74L; val wood = 0x9A6A3AL; val yellow = 0xF0BE3AL; val t = now(); val swing = if (busy) sin(t * 0.8f) * 0.7f else 0.12f
+        box(0f, 0.8f, 0f, 3.0f, 0.2f, 1.0f, 0f, yellow); box(0f, 0.5f, 0f, 2.6f, 0.12f, 0.7f, 0f, iron); for (i in 0..5) box(-2.5f + i * 1.0f, 0.8f, 0f, 0.16f, 0.21f, 1.01f, 0f, 0x2E2E34L)
+        box(2.2f, 1.5f, 0f, 0.6f, 0.52f, 0.85f, 0f, paint); box(2.2f, 2.06f, 0f, 0.7f, 0.06f, 0.95f, 0f, wood); lit { box(2.72f, 1.6f, 0f, 0.12f, 0.24f, 0.7f, 0f, 0x7AD0F4L, 0.6f) }
+        // timber, stone and glass, lashed down
+        for (k in 0..2) box(0.55f, 1.12f + k * 0.2f, -0.45f, 0.95f, 0.09f, 0.4f, 0f, if (k == 1) 0xB07E48L else wood); box(0.6f, 1.2f, 0.5f, 0.5f, 0.2f, 0.36f, 0f, 0x9A9CA2L); box(0.9f, 1.5f, 0.45f, 0.26f, 0.12f, 0.26f, 0.3f, 0x9A9CA2L)
+        // the crane
+        box(-1.4f, 1.2f, 0f, 0.4f, 0.22f, 0.4f, 0f, iron); box(-1.4f, 2.3f, 0f, 0.12f, 0.95f, 0.12f, 0f, yellow); val cx = cos(swing); val cz = sin(swing); for (k in 0..5) { val d = -0.5f + k * 0.55f; box(-1.4f + cx * d, 3.25f, cz * d, 0.3f, 0.09f, 0.09f, -swing, if (k % 2 == 0) yellow else 0x2E2E34L) }; box(-1.4f - cx * 0.9f, 3.1f, -cz * 0.9f, 0.22f, 0.26f, 0.22f, -swing, iron)
+        val hx = -1.4f + cx * 2.1f; val hz = cz * 2.1f; val dn = if (busy) 0.7f + 0.3f * sin(t * 0.6f) else 0.5f; box(hx, 3.2f - dn, hz, 0.02f, dn, 0.02f, 0f, 0x2E2E34L); box(hx, 3.15f - dn * 2f, hz, 0.34f, 0.05f, 0.12f, t * 0.4f, wood); lit { box(-1.4f, 3.42f, 0f, 0.09f, 0.09f, 0.09f, 0f, if ((t % 1.4f) < 0.7f) 0xFF7A5AL else 0x6A3A30L, 1f) }
+        for (s in intArrayOf(-1, 1)) { box(-2.3f, 0.95f, 1.3f * s, 0.75f, 0.28f, 0.28f, 0f, paint); box(1.7f, 0.8f, 1.3f * s, 0.45f, 0.22f, 0.24f, 0f, paint); lit { box(-3.12f, 0.95f, 1.3f * s, 0.1f + (if (hot) 0.5f + 0.12f * sin(t * 32f + s) else 0f), 0.2f, 0.2f, 0f, if (hot) 0xFFB050L else 0x4A7A9AL, 1f); if (hot) for (x in floatArrayOf(-2.3f, 1.7f)) box(x, 0.35f - 0.1f * sin(t * 28f + x), 1.3f * s, 0.15f, 0.32f, 0.15f, 0f, 0xFFC060L, 1f) }
+            if (down) for (x in floatArrayOf(-2.0f, 1.9f)) { box(x, 0.3f, 0.75f * s, 0.09f, 0.28f, 0.09f, 0f, iron); box(x, 0.04f, 0.8f * s, 0.32f, 0.05f, 0.24f, 0f, iron) } }
+    }
+    /** Lean, dark, and lit at both ends. */
+    private fun warship(paint: Long, hot: Boolean, down: Boolean) {
+        val steel = 0x4A5262L; val pale = 0xC8D0DAL; val brass = 0xD0A048L; val t = now()
+        box(0f, 0.95f, 0f, 2.8f, 0.34f, 0.62f, 0f, steel); box(0f, 1.3f, 0f, 2.3f, 0.12f, 0.44f, 0f, pale); box(3.0f, 0.92f, 0f, 0.7f, 0.24f, 0.42f, 0f, steel); box(3.9f, 0.88f, 0f, 0.5f, 0.13f, 0.2f, 0f, paint); box(4.5f, 0.86f, 0f, 0.26f, 0.05f, 0.06f, 0f, brass)
+        box(-0.5f, 1.65f, 0f, 0.7f, 0.28f, 0.34f, 0f, steel); lit { box(0.1f, 1.72f, 0f, 0.2f, 0.16f, 0.28f, 0f, 0xFFD890L, 0.8f) }; box(-0.7f, 2.0f, 0f, 0.4f, 0.1f, 0.26f, 0f, paint); box(-0.9f, 2.4f, 0f, 0.04f, 0.4f, 0.04f, 0f, brass)
+        for (x in floatArrayOf(1.5f, -1.7f)) { box(x, 1.55f, 0f, 0.34f, 0.16f, 0.3f, 0f, pale); for (s in intArrayOf(-1, 1)) box(x + (if (x > 0) 0.6f else -0.55f), 1.6f, 0.14f * s, 0.45f, 0.05f, 0.05f, 0f, brass) }
+        for (s in intArrayOf(-1, 1)) { box(-0.6f, 0.9f, 1.15f * s, 1.15f, 0.08f, 0.55f, 0f, paint); box(-1.2f, 0.92f, 1.95f * s, 0.75f, 0.07f, 0.35f, 0f, steel); box(-0.2f, 0.92f, 2.25f * s, 0.9f, 0.09f, 0.07f, 0f, brass); lit { box(0.78f, 0.92f, 2.25f * s, 0.1f, 0.1f, 0.1f, 0f, 0x7AE8FFL, 1f); for (k in 0..3) box(-1.6f + k * 0.9f, 1.0f, 0.63f * s, 0.1f, 0.07f, 0.02f, 0f, 0xFFE0A0L, 1f) }
+            box(-2.7f, 0.95f, 0.42f * s, 0.5f, 0.24f, 0.22f, 0f, brass); box(-2.3f, 1.65f, 0.35f * s, 0.45f, 0.42f, 0.05f, 0.4f, paint); lit { box(-3.3f, 0.95f, 0.42f * s, 0.12f + (if (hot) 0.7f + 0.16f * sin(t * 39f + s) else 0f), 0.17f, 0.16f, 0f, if (hot) 0x9AF0FFL else 0x4A7A9AL, 1f) }
+            if (down) for (x in floatArrayOf(-1.8f, 1.8f)) { box(x, 0.32f, 0.5f * s, 0.07f, 0.3f, 0.07f, 0f, steel); box(x, 0.04f, 0.55f * s, 0.26f, 0.05f, 0.18f, 0f, steel) } }
+    }
     /** What's been taken off her, or is waiting to go on. */
     private fun cargo(k: Int) { val c = longArrayOf(0x9A6A3AL, 0x7A5230L, 0x6A7A8AL); box(0.6f, 0.42f, 2.9f, 0.44f, 0.42f, 0.44f, 0.2f, c[k % 3]); box(-0.4f, 0.42f, 3.1f, 0.42f, 0.42f, 0.42f, 0f, c[(k + 1) % 3]); box(0.15f, 1.2f, 3.0f, 0.36f, 0.34f, 0.36f, 0f, c[(k + 2) % 3]); box(-1.6f, 0.36f, 2.7f, 0.5f, 0.36f, 0.36f, 0f, 0x8A8A92L); box(1.8f, 0.3f, 3.2f, 0.3f, 0.3f, 0.3f, 0f, 0xB08A50L); for (i in 0..2) box(0.6f - i * 1.0f, 0.42f, (if (i == 0) 2.9f else 3.1f), 0.46f, 0.05f, 0.46f, 0f, 0xC89A40L) }
     /** All hold and no manners. */
