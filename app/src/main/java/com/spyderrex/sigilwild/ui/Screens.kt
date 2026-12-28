@@ -1499,7 +1499,7 @@ private fun ShopMenu(vm: GameVM) {
     val lvl = g.shopLevel()
     // the row you've just dealt with lights up
     var litId by remember { mutableIntStateOf(-1) }; val glow = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = rememberCoroutineScope()
-    fun light(id: Int) { litId = id; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(800)) } }
+    fun light(id: Int) { litId = id; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(800, 250)) } }
     FullPanel("Market shop  ·  ${g.inv.count(I.SILVER)} silver", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Buy", "Sell").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
@@ -2199,7 +2199,7 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
             // the last choice is the way out, and it never leaves the screen, however long the list above it is
             @Composable fun choice(i: Int) {
                 val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("("); val lit = if (litAt == i) glow.value else 0f
-                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(androidx.compose.ui.graphics.lerp(if (dim) Color(0x22000000) else Color(0x33E8C46A), if (dim) Color(0xAAC06A4A) else Color(0xE0E8C46A), lit), RoundedCornerShape(8.dp)).border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color.White, lit), RoundedCornerShape(8.dp)).clickable { litAt = i; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(650)) }; vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(androidx.compose.ui.graphics.lerp(if (dim) Color(0x22000000) else Color(0x33E8C46A), if (dim) Color(0xAAC06A4A) else Color(0xE0E8C46A), lit), RoundedCornerShape(8.dp)).border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color.White, lit), RoundedCornerShape(8.dp)).clickable { litAt = i; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(750, 250)) }; vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!d.must) Text("✕", color = Bone, fontSize = 18.sp, modifier = Modifier.align(Alignment.End).background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.leaveDialog() }.padding(horizontal = 13.dp, vertical = 5.dp))
