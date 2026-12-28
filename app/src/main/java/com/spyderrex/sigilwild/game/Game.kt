@@ -523,6 +523,8 @@ class Game(val homeSeed: Int) {
     val craft get() = if (skim.flying) skim else sky
     private fun ground() { sky.drop(); skim.drop(); rail.stop(); sea.drop() }
      val signs = Signs(this)
+    /** The far hills against the sky, and whether there's any sky to see. */
+    val skyline = Skyline(this)
     val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this); val picture = Picture(this); val rain = Rain(this); val needs = Needs(this); val making = Making(this)
     fun dayMul() = worlds.planet?.dayMul ?: 1f
     /** Blessings of the worlds whose Hearts you've woken. */

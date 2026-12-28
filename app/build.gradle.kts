@@ -12,8 +12,8 @@ android {
         applicationId = "com.spyderrex.sigilwild"
         minSdk = 24
         targetSdk = 34
-        versionCode = 36
-        versionName = "0.33.0"
+        versionCode = 37
+        versionName = "0.34.0"
     }
 
     // One fixed key so every new APK installs over the previous one.

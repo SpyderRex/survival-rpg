@@ -38,7 +38,7 @@ vec4 fogAt(vec3 wp){
   vec3 v = wp - uCam; float d = max(length(v), 0.001);
   float s = max(dot(v / d, uSunAt), 0.0); s *= s; s *= s;       // to the fourth
   float s2 = s * s; float s4 = s2 * s2;
-  return vec4(uFogCol + uHaze * (s * 0.16 + s4 * s4 * 0.55), smoothstep(uFog.x, uFog.y, d));
+  return vec4(uFogCol + uHaze * (s * 0.16 + s4 * s4 * 0.30), smoothstep(uFog.x, uFog.y, d));
 }
 // the shadows of clouds, going over the land
 float clouded(vec3 p){
@@ -419,6 +419,24 @@ layout(location = 0) in vec2 aPos;
 out vec2 vP;
 void main(){ vP = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }
 """
+    private const val LAND = """
+uniform sampler2D uRidge;    // the line of the far hills, all the way round: how steeply you'd look up to see over them
+uniform vec3 uRise;          // the steepest of them, how much daylight there is where you are, and how soft the line is
+uniform vec3 uHaze;
+uniform vec3 uLand;          // what distance makes of it
+// how much of the sky is clear of the land in this direction
+float clearOf(vec3 d){
+  float t = d.y * inversesqrt(max(dot(d.xz, d.xz), 1e-5));
+  if (t > uRise.x) return 1.0;
+  float r = texture(uRidge, vec2(atan(d.z, d.x) * 0.15915494, 0.5)).r;
+  return smoothstep(r - uRise.z, r + uRise.z, t);
+}
+// hills too far off to be more than a shape in the haze: the same color the haze has made of the last land you can see
+const vec3 DARK = vec3(0.02, 0.02, 0.03);      // what's behind everything, underground
+// deep water has only more of itself behind it
+vec3 sea(vec3 d, vec3 c){ return d.y < 0.0 && uBelow.w > 0.0 ? mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y)) : c; }
+vec3 farLand(vec3 d){ float s = max(dot(d, uSunDir), 0.0); s *= s; s *= s; float s4 = s * s; s4 *= s4; return uLand + uHaze * (s * 0.16 + s4 * s4 * 0.30); }
+"""
     val SKY_FS = """
 uniform mat4 uInvVP;
 uniform vec3 uZenith;
@@ -431,6 +449,7 @@ uniform float uTime;
 uniform vec4 uBow;      // the middle of the rainbow, and how bright it is
 uniform sampler2D uNoise;
 uniform vec4 uCloud;    // how much of the sky they cover, how gray they are, and how far the wind has taken them
+""" + LAND + """
 in vec2 vP;
 out vec4 fragColor;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -455,6 +474,8 @@ void main(){
   vec3 d = normalize(a.xyz / a.w);
   float up = clamp(d.y, -1.0, 1.0);
   float night = 1.0 - uDaylight;
+  float clr = clearOf(d); vec3 land = farLand(d);
+  if (clr <= 0.0) { fragColor = vec4(mix(DARK, sea(d, land), uRise.y), 1.0); return; }
   vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, up));
   c *= mix(vec3(1.0), vec3(0.96, 0.9, 1.1), 0.6);                 // a faintly violet alien sky
   // night: stars and a drifting nebula
@@ -538,8 +559,7 @@ void main(){
       c = mix(c, dayc * (0.22 + 0.78 * smoothstep(0.0, 0.6, uDaylight)) + vec3(0.02, 0.022, 0.035), cov * 0.92);
     }
   }
-  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y));      // deep water has only more of itself behind it
-  fragColor = vec4(c, 1.0);
+  fragColor = vec4(mix(DARK, sea(d, mix(land, c, clr)), uRise.y), 1.0);
 }
 """
 
@@ -575,6 +595,7 @@ uniform vec4 uMoon2;
 uniform vec3 uMoonCol;
 uniform vec3 uRing;         // the world's own ring, as an arch across the sky (0: none)
 uniform vec4 uAurora;
+""" + LAND + """
 in vec2 vP;
 out vec4 fragColor;
 vec2 orb(vec3 d, vec3 P, float R, vec3 L, out vec3 n){
@@ -588,6 +609,8 @@ void main(){
   vec4 a = uInvVP * vec4(vP, 1.0, 1.0);
   vec3 d = normalize(a.xyz / a.w);
   float up = d.y;
+  float clr = clearOf(d); vec3 land = farLand(d);
+  if (clr <= 0.0) { fragColor = vec4(mix(DARK, sea(d, land), uRise.y), 1.0); return; }
   vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, up));
   if (uStars > 0.02) {
     float n = vn(d * 3.0) * 0.6 + vn(d * 7.0 + 4.0) * 0.4;
@@ -620,8 +643,7 @@ void main(){
     if (uBigRing > 0.5 && tR > 0.0) { float rr = length(d * tR - uBig.xyz) / uBig.w; float bb = dot(d, uBig.xyz); float dsc = bb * bb - (1.0 - uBig.w * uBig.w); float tP = dsc > 0.0 ? bb - sqrt(dsc) : 1e9;
       if (rr > 1.35 && rr < 2.3 && tR < tP) c = mix(c, mix(uBigA, vec3(1.0, 0.94, 0.84), 0.6), (0.55 + 0.4 * sin(rr * 38.0)) * smoothstep(1.35, 1.45, rr) * (1.0 - smoothstep(2.15, 2.3, rr))); }
   }
-  if (d.y < 0.0 && uBelow.w > 0.0) c = mix(c, uBelow.rgb, uBelow.w * smoothstep(uBelowT, uBelowT * 2.0 + 0.04, -d.y));      // deep water has only more of itself behind it
-  fragColor = vec4(c, 1.0);
+  fragColor = vec4(mix(DARK, sea(d, mix(land, c, clr)), uRise.y), 1.0);
 }
 """
 

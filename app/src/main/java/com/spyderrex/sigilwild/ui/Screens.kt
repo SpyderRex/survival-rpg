@@ -1695,6 +1695,7 @@ const val HELP = """NEW IN THIS VERSION
 · Colonies look after themselves. Shuttles bring more people out, a few at a time, with what they need from home; they build a Gathering Works, and bring in whatever their world has that yours hasn't.
 · The goal about living on another world counts what you've really done, and says exactly what's still missing.
 · Young towns send envoys to your big cities for what they're short of, once there's a road, a railway, wagon yards or a pair of Waygates between them. You can meet them on the way.
+· You can see the far hills before you reach them, as shapes in the haze, and the suns and moons go behind them like they should. Below ground there's no sky, and no names from the world above.
 · Four clear levels of difficulty, many new creatures, red nights, trials, and a say in what happens when you fall. Change the difficulty in Settings, whenever you like.
 · Seventy-two sigils, in eight schools, and three spell buttons with a wheel: press and hold the big one. Read MAGIC, below.
 · Your cities build ships of their own: haulers, pathfinders, arks, prospectors, builders and warships. The Ships page in the Journal shows all of them.

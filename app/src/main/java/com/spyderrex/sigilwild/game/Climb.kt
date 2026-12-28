@@ -57,7 +57,7 @@ class Climb(private val g: Game) {
     fun depth(): Float { val x = floor(g.player.x).toInt(); val z = floor(g.player.z).toInt(); return (if (g.worlds.away && g.world.ready(x, z)) max(g.world.gen.height(x, z), g.world.surfaceY(x, z)) else g.world.gen.height(x, z)) + 1 - g.player.y }
     private var offerT = 0f; private var offered = false
     /** Is this somewhere you might want to climb out of? */
-    fun offer(): Boolean { val now = System.nanoTime() / 1e9f; if (abs(now - offerT) > 0.4f) { offerT = now; offered = !on && !seeking && g.player.onGround && depth() > 3.5f && allowed() && !g.raiding }; return offered }
+    fun offer(): Boolean { val now = System.nanoTime() / 1e9f; if (abs(now - offerT) > 0.4f) { offerT = now; offered = !on && !seeking && g.player.onGround && depth() > 3.5f && g.caves.here == null && allowed() && !g.raiding }; return offered }
 
     private var hunt: Hunt? = null
     fun start() {
