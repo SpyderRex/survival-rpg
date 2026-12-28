@@ -256,10 +256,13 @@ class Peoples(private val g: Game) {
     /** What they send, every day. */
     fun goods(p: Planet): List<Pair<Int, Int>> { val e = era(p); val n = note(p); val m = (0.6f + e * 0.25f) * (if ((n?.v?.get(JOINED) ?: 0) > 0) 2f else if ((n?.v?.get(ALLY) ?: 0) > 0) 1.4f else 1f); return listOf(I.SILVER to (22 + e * 10) * (if ((n?.v?.get(JOINED) ?: 0) > 0) 2 else 1)) + g.frontier.lodeOf(p.kind).map { it.first to max(1, (it.second * m).toInt()) } }
     private var today = -1; private val letters = java.util.ArrayDeque<Dialog>(); fun news(): Dialog? = letters.poll()
+    fun pass() { today = g.day; dawn() }
+    fun holdOff(n: Int) { for (q in g.worlds.notes.values) { if (q.v[WAR] > 0) q.v[RAID] += n; if (q.v[FLEET] > 0) q.v[FLEET] += n } }
     private fun dawn() {
         val sum = LinkedHashMap<Int, Int>(); var from = 0
         for ((p, n) in known()) { val s = p.soc!!; if (n.v[TRADE] > 0 && n.v[WAR] == 0) { from++; for ((i, k) in goods(p)) { g.works.put(i, k); sum.merge(i, k, Int::plus) }; if (n.v[MOOD] < 60 && (g.day % 2 == 0 || embassies)) n.v[MOOD]++ } else if (n.v[WAR] == 0 && n.v[ALLY] == 0 && g.day % 4 == 0) { val b = max(base(s), -10); n.v[MOOD] += Integer.signum(b - n.v[MOOD]) }
             // what a war does when you're not looking
+            if (g.meanwhile.on) continue
             if (n.v[WAR] > 0 && g.realms.peril && g.difficulty > 0 && n.v[RAID] <= g.day && p.id == g.worlds.id && g.hasHome) { if (n.v[RAID] == g.day) g.say("Scouts: ${s.name} are on the move. They'll be at ${g.townName()} by dusk.") }
             else if (n.v[WAR] > 0 && g.realms.peril && g.difficulty > 0 && n.v[RAID] <= g.day) { n.v[RAID] = g.day + 5; val held = (0..2).filter { n.v[FORTS] and (1 shl it) != 0 }; val men = (if (n.level >= 0) 3 + n.pop / 4 else 0) + allies * 2 + (if (n.v[FLEET] > 0 && n.v[FLEET] + 8 > g.day) 6 else 0)
                 if (held.isNotEmpty() && p.id != g.worlds.id) { if (r.nextInt(10 + men) < 4) { val k = held.random(r); n.v[FORTS] = n.v[FORTS] and (1 shl k).inv(); g.say("Word from ${p.name}: ${s.name} have taken back one of the forts.") } else { n.v[MIGHT] = max(20, n.v[MIGHT] - 6); g.say("Word from ${p.name}: ${s.name} came for the forts in the night, and went home without them.") } } } }

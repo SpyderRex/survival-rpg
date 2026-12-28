@@ -71,7 +71,7 @@ It begins as a survival game: you, a field, and about ten minutes of daylight. I
 # What you'll do
 · Stay alive: Gather, hunt, fish and cook. Keep warm. Be somewhere with a light in it by dark.
 · Build: A hut, then a house, then a village. People come to live in it, and after a while they build without you, until there are streets and trains and towers.
-· Explore: The land has no edge. There are forests, glass deserts, marshes, mountains and oceans, with ruins and caves and strangers all through them.
+· Explore: The land has no edge. There are forests, glass deserts, marshes, mountains and oceans, with ruins and strangers all through them, and caves in the hills with people living in them.
 · Fight: In real time, with blades, bows, axes, wands and spells. Dodge, look for weak spots, and find better gear.
 · Work things out: The Weavers' labyrinths are full of puzzles, and there are riddles all over the wild.
 · Meet people: They have names, trades and opinions. Some will travel with you. You can fall in love, marry and raise a family, or never bring it up.
@@ -89,7 +89,7 @@ It begins as a survival game: you, a field, and about ten minutes of daylight. I
 · It waits for you: Nothing has to be done today, and nothing is lost by putting it off.
 · Falling isn't the end: You wake at your Hearth. Some of what you were carrying may be waiting for you where you fell. How much is up to you: it's part of the difficulty.
 · Your people are safe: Towns can be raided, and lose some of their stores. Nobody who lives in one is ever killed.
-· It carries on: Your towns grow and work while you're away from them. They'll tell you all about it.
+· It carries on: Your towns grow and work while you're away from them, and even while the game is closed. They'll tell you all about it.
 · As hard as you like: Peaceful, Easy, Normal or Hard. Change it whenever you want, in Settings.
 · Nothing to buy: No ads, no timers to pay your way past, no account. It doesn't need a connection.
 · It saves itself: Every minute or two, and whenever you leave. There's room for four games.
@@ -232,6 +232,7 @@ Rings of mossy pillars mark the Sanctums. Take torches, food and a weapon. A thr
 · A village: Five people, three homes, a farm and a well.
 · Further than that: The Journal's Cities page shows what each town still wants.
 · Getting about: Tame a Strider, build an airship or a skimmer, ride the trains, or step through a Waygate.
+· Look in the hills: There are caves you can walk into. Ask at your Hearth, and somebody will know of one.
 · Something will fall out of the sky: Go and look. That's how the rest of it starts.
 
 # When you're stuck

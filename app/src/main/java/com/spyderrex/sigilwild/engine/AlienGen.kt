@@ -33,7 +33,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         val cell = when (twist) { 3 -> 64; 6 -> 30; 7 -> 26; 9 -> 34; 11 -> 40; else -> return }; val m = 14; val x0 = c.cx * 16; val z0 = c.cz * 16
         for (gz in Math.floorDiv(z0 - m, cell)..Math.floorDiv(z0 + 15 + m, cell)) for (gx in Math.floorDiv(x0 - m, cell)..Math.floorDiv(x0 + 15 + m, cell)) {
             if (Noise.hash(gx, gz, 61, s) > 0.62f) continue; val x = gx * cell + Noise.hashInt(gx, gz, 62, s) % cell; val z = gz * cell + Noise.hashInt(gx, gz, 63, s) % cell; if (x * x + z * z < 900 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 16) * (it.r + 16) }) continue
-            val h = height(x, z); if (gen.seas.any && gen.seas.drowns(x, z, 16f)) continue; val k = Noise.hashInt(gx, gz, 64, s); if (sea > 0 && h <= sea && twist != 9) continue
+            val h = height(x, z); if (gen.seas.any && gen.seas.drowns(x, z, 16f) || gen.grottos.hill(x, z, 9f)) continue; val k = Noise.hashInt(gx, gz, 64, s); if (sea > 0 && h <= sea && twist != 9) continue
             fun put(dx: Int, y: Int, dz: Int, id: Int) { val lx = x + dx - x0; val lz = z + dz - z0; if (lx in 0..15 && lz in 0..15 && y in 1 until Chunk.H - 1) c.setRaw(lx, y, lz, id) }
             val rock = when (p.kind) { WorldKind.EMBER -> B.BASALT; WorldKind.ICE -> B.ICE; WorldKind.CRYSTAL -> B.SANDSTONE; WorldKind.WATCHER -> B.FLESH; WorldKind.AXIOM -> B.MARBLE; WorldKind.CLOCKWORK -> B.BRASS; else -> B.STONE }
             when (twist) {
@@ -115,12 +115,12 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
     fun generate(c: Chunk) {
         if (p.kind == WorldKind.ORBIT) { Deck.build(c, p); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
-        val green = p.green; val hs = IntArray(18 * 18); for (z in -1..16) for (x in -1..16) hs[(z + 1) * 18 + x + 1] = bed(x0 + x, z0 + z)
+        val green = p.green; val hs = IntArray(18 * 18); for (z in -1..16) for (x in -1..16) hs[(z + 1) * 18 + x + 1] = gen.bed(x0 + x, z0 + z)
         val near = IntArray(256)
         for (z in 0 until 16) for (x in 0 until 16) {
             val wx = x0 + x; val wz = z0 + z; val h = hs[(z + 1) * 18 + x + 1]; val wl = waterLevel(wx, wz); near[z * 16 + x] = if (wl > 0) wl else if (sea > 0 && h < sea + 3) sea else -1
             if (p.kind == WorldKind.ISLES) { isleColumn(c, x, z, wx, wz); continue }
-            val steep = max(abs(h - hs[(z + 1) * 18 + x]), abs(h - hs[z * 18 + x + 1])); val zn = zone(wx, wz)
+            val steep = max(abs(h - hs[(z + 1) * 18 + x]), abs(h - hs[z * 18 + x + 1])) + (if (gen.grottos.crag(wx, wz)) 2 else 0); val zn = zone(wx, wz)
             val (top, sub, rock) = ground(wx, wz, h, steep, zn)
             for (y in 0 until Chunk.H) {
                 val id = if (y == 0 && h > 0) B.BEDROCK else if (y > h) (if (y <= wl) (if (gen.seas.any && p.kind == WorldKind.EMBER && gen.seas.drowns(wx, wz, Basin.BANK)) B.WATER else if (y == wl && p.kind == WorldKind.ICE && abs(fbm(wx.toFloat(), wz.toFloat(), 46f, 2, 78)) < 0.06f && gen.seas.drowns(wx, wz, 0f)) B.WATER else liquid(y, wl)) else B.AIR) else if (y == h) (if (wl > 0) bed() else if (green && lush(wx, wz)) B.GRASS else top) else if (h - y < 4) sub else rock
@@ -188,7 +188,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         val x0 = c.cx * 16; val z0 = c.cz * 16; val m = 9
         for (gz in Math.floorDiv(z0 - m, cell)..Math.floorDiv(z0 + 15 + m, cell)) for (gx in Math.floorDiv(x0 - m, cell)..Math.floorDiv(x0 + 15 + m, cell)) {
             val x = gx * cell + Noise.hashInt(gx, gz, 31, s) % cell; val z = gz * cell + Noise.hashInt(gx, gz, 32, s) % cell
-            if (p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 5) * (it.r + 5) }) continue
+            if (p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 5) * (it.r + 5) } || gen.grottos.hill(x, z, 7f)) continue
             val h = bed(x, z); if (gen.seas.any && h < 200 && gen.seas.drowns(x, z) || h < sea - 22) continue; val r = Noise.hash(gx, gz, 33, s); val k = Noise.hashInt(gx, gz, 34, s); val zn = zone(x, z)
             fun put(dx: Int, y: Int, dz: Int, id: Int, force: Boolean = true) { val lx = x + dx - x0; val lz = z + dz - z0; if (lx !in 0..15 || lz !in 0..15 || y !in 1 until Chunk.H - 1) return; if (force || c.get(lx, y, lz).let { it == B.AIR || B.def(it).replaceable && it != B.WATER }) c.setRaw(lx, y, lz, id) }
             fun ball(cy: Int, rad: Float, id: (Int, Int, Int) -> Int) { val n = rad.toInt() + 1; for (dy in -n..n) for (dz in -n..n) for (dx in -n..n) if (dx * dx + dy * dy + dz * dz <= rad * rad) put(dx, cy + dy, dz, id(dx, dy, dz)) }
@@ -246,7 +246,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         if (Noise.hash(gx, gz, 41, s) > 0.62f) return null
         val x = gx * RC + 16 + Noise.hashInt(gx, gz, 42, s) % (RC - 32); val z = gz * RC + 16 + Noise.hashInt(gx, gz, 43, s) % (RC - 32)
         if (x * x + z * z < 40 * 40 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 12) * (it.r + 12) }) return null
-        if (gen.seas.any && gen.seas.drowns(x, z, 14f)) return null; if (p.kind != WorldKind.ISLES && height(x, z) <= sea + 1) return null; if (p.kind == WorldKind.ISLES && height(x, z) < 20) return null
+        if (gen.grottos.hill(x, z, 7f)) return null; if (gen.seas.any && gen.seas.drowns(x, z, 14f)) return null; if (p.kind != WorldKind.ISLES && height(x, z) <= sea + 1) return null; if (p.kind == WorldKind.ISLES && height(x, z) < 20) return null
         return Ruin(x, z, Noise.hashInt(gx, gz, 44, s) % 3)
     }
     fun ruinChest(x: Int, y: Int, z: Int): Boolean = ruin(Math.floorDiv(x, RC), Math.floorDiv(z, RC))?.let { it.x == x && it.z == z && y == height(x, z) + 1 } == true

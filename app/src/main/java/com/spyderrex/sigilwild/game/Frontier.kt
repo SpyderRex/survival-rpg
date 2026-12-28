@@ -200,9 +200,11 @@ class Frontier(private val g: Game) {
         return out.entries.map { it.key to it.value }
     }
     fun income(): List<Pair<Int, Int>> { val m = LinkedHashMap<Int, Int>(); for (p in posts) for ((i, n) in daily(p)) m.merge(i, n, Int::plus); return m.entries.sortedByDescending { it.value }.map { it.key to it.value } }
+    fun pass() { last = g.day; if (open || posts.isNotEmpty()) dawn() }
+    fun holdOff(n: Int) { strike = strike?.let { Strike(it.post, it.day + n, it.n) }; if (g.stat("fr_quiet") > 0) g.bump("fr_quiet", n) }
     private fun dawn() {
         for (p in posts) { for ((id, n) in daily(p)) { g.works.put(id, n); if (id == I.SILVER) p.total += n }; if (p.hurt in 0 until g.day) p.hurt = -1; if (p.stage < top(p) && p.hurt < 0) { p.work += pace(); if (p.work >= days[p.stage]) up(p) } }
-        if (posts.isNotEmpty()) { chart(); raids() }; deal()
+        if (posts.isNotEmpty()) { chart(); if (!g.meanwhile.on) raids() }; if (!g.meanwhile.on || offers.isEmpty()) deal()
     }
 
     // ------------------------------------------------------------------ word from the surveyors

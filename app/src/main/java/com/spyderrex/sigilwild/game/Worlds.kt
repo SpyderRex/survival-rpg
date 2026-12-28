@@ -80,7 +80,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        g.arcana.clear(); g.realms.quit(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
+        g.arcana.clear(); g.realms.quit(); g.envoys.leaving(); g.caves.clear(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); if (id == 0L && g.hasHome) g.colonies.leavingHome(); g.mobs.removeAll(pets.toSet())
@@ -107,13 +107,14 @@ class Worlds(private val g: Game) {
         g.seed = p?.seed ?: g.homeSeed
         if (p != null && p.soc != null || p?.goal != com.spyderrex.sigilwild.engine.Goal.STONES) p?.let { q -> notes[q.id]?.let { g.peoples.dress(q, it) } }
         g.world = World(g.seed, p).also { it.radius = old.radius }
-        g.roads.mind(g.world); old.shutdown()
+        g.roads.mind(g.world); g.caves.mind(g.world); old.shutdown()
         safe = null; breath = 1f; spawnT = 0f
     }
     /** A save that was made on another world: hand the edits read from it to the right land. */
     fun adopt(w: Long) { if (w == 0L) return; val p = Cosmos.planet(g.homeSeed, w) ?: return; val e = g.world.edits; val dry = g.world.gen.dryZones.toList(); become(p); g.world.edits.putAll(e); g.world.gen.dryZones.addAll(dry); g.peoples.arrive() }
 
     private fun clear() {
+        g.envoys.clear()
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
         g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear(); g.mapStamp++
         g.mobs.clear(); g.drops.clear(); g.projectiles.clear(); g.particles.clear(); g.glows.clear(); g.clearJobs(); g.mount = null; g.planMode = null; g.openChest = Long.MIN_VALUE; g.cancelAct()
@@ -174,6 +175,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
             if (ver >= 2) { g.towns.read(i); g.reworkAll() }
             if (ver >= 3) g.kin.read(i, false)
+            g.caves.settle()
             g.sky.load(); g.towns.tidy()
         }
     }
@@ -237,6 +239,7 @@ class Worlds(private val g: Game) {
     // ------------------------------------------------------------------ creatures and people
     private fun spawn(p: Planet) {
         if (p.kind == WorldKind.ORBIT || g.sea.layer > 0 || g.sea.diving) return
+        if (g.caves.here != null) return
         if (g.underground && p.kind != WorldKind.ISLES) { cave(); return }
         val pl = g.player
         val calm = g.mobs.count { it.type == MobType.GRAZER || it.type == MobType.GLIDER }; val foes = g.mobs.count { it.type.hostile }

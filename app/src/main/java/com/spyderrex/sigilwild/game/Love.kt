@@ -84,7 +84,7 @@ class Love(private val g: Game) {
     @Volatile var taste = 0
     private val bonds = java.util.concurrent.CopyOnWriteArrayList<Bond>()
     val kids = java.util.concurrent.CopyOnWriteArrayList<Kid>()
-    fun she(n: Npc) = if (n.race != null) n.look and 1 == 0 else n.name.substringBefore(' ').let { f -> f in women || kids.firstOrNull { it.npc === n }?.girl ?: (f in girls || f in Kin.girls) }
+    fun she(n: Npc) = if (n.race != null || n.cave > 0) n.look and 1 == 0 else n.name.substringBefore(' ').let { f -> f in women || kids.firstOrNull { it.npc === n }?.girl ?: (f in girls || f in Kin.girls) }
     fun heart(b: Bond) = hearts[Math.floorMod(b.look / 13, hearts.size)]
     fun bondUp(n: Npc, k: Int) { val b = bondFor(n); b.hearts = k; b.stage = 1 }
     fun bond(n: Npc): Bond? = bonds.firstOrNull { it.look == n.look && it.name == n.name }
@@ -107,7 +107,7 @@ class Love(private val g: Game) {
     fun close(n: Npc?) = n != null && closest.isNotEmpty() && id(n.name, n.look) in closest
     private fun gather() { closest = bonds.filter { it.hearts >= 4 || it.stage > 0 }.sortedByDescending { it.stage * 1000 + it.hearts }.take(5).map { id(it.name, it.look) }.toSet() }
     /** Might something come of it? Grown, not family, not of another people, and the sort of person you said you'd like to meet. */
-    fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.town == 0L && n.recruited && grown(n) && !n.small && !n.homegrown && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
+    fun may(n: Npc): Boolean = taste in 1..3 && n.race == null && n.cave == 0 && n.town == 0L && n.recruited && grown(n) && !n.small && !n.homegrown && !kin(n) && n.name != "Ixa" && (taste == 3 || (taste == 1) == she(n))
     /** Words with the right he and she in them. */
     fun many(n: Int, s: String) = if (n == 1) "1 $s" else "$n ${s}s"
     fun say(s: String, n: String, she: Boolean) = s.replace("{n}", n).replace("{he}", if (she) "she" else "he").replace("{He}", if (she) "She" else "He").replace("{him}", if (she) "her" else "him").replace("{his}", if (she) "her" else "his")

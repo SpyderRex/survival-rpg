@@ -43,7 +43,7 @@ class Kin(private val g: Game) {
             // somebody has noticed somebody
             val free = people.filter { single(it) }
             if (free.size >= 2 && r.nextFloat() < min(0.75f, 0.18f + free.size * 0.02f)) { val a = free.random(r); val she = g.love.she(a); val same = r.nextFloat() < 0.08f
-                val b = free.filter { it !== a && it.first != a.first && it.race == a.race && (g.love.she(it) == she) == same && !(it.homegrown && a.homegrown && last(it) == last(a)) }.randomOrNull(r)
+                val b = free.filter { it !== a && it.first != a.first && it.race == a.race && it.cave == a.cave && (g.love.she(it) == she) == same && !(it.homegrown && a.homegrown && last(it) == last(a)) }.randomOrNull(r)
                 if (b != null) { a.mate = b; b.mate = a; a.wed = day; b.wed = day; a.little = CopyOnWriteArrayList(); g.bump("weddings"); say(town, "${a.first} and ${b.first} were married" + (if (g.buildings.any { it.plan == Plan.SHRINE && it.done }) " at the Shrine" else "") + ".", quiet) } }
             // somebody new
             val all = children(people); if (all < 3 + min(24, people.size / 8)) for (a in people) { val l = a.little ?: continue; val b = a.mate ?: continue; if (day - a.wed < 2 || l.size >= 3 || l.any { day - it.born < 6 } || r.nextFloat() > 0.09f) continue

@@ -96,7 +96,7 @@ class Roads(private val g: Game) {
             for (k in 0 until 12) { val a = turn + k * 0.5236f; val x = g.homeX + (cos(a) * ring).roundToInt(); val z = g.homeZ + (sin(a) * ring).roundToInt()
                 if (have.any { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 46f * 46f }) continue
                 if (g.towns.others.any { g.dist2(it.cx, it.cz, x.toFloat(), z.toFloat()) < 90f * 90f } || g.towns.free.values.any { g.dist2(it.town.cx, it.town.cz, x.toFloat(), z.toFloat()) < 80f * 80f }) continue
-                if (Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) continue
+                if (gen.grottos.hill(x, z, 18f) || Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) continue
                 val h = gen.height(x, z); if (h < 30 || gen.waterLevel(x, z) > 0) continue; var s = 0f; var bad = 0; for (dz in -20..20 step 8) for (dx in -20..20 step 8) { val q = gen.height(x + dx, z + dz); s += min(8, abs(q - h)); if (abs(q - h) > 5 || gen.waterLevel(x + dx, z + dz) > 0) bad++ }
                 if (bad > 12) continue; if (s < bs) { bs = s; best = intArrayOf(x, z) } }
             if (best != null) return best }
@@ -169,7 +169,7 @@ class Roads(private val g: Game) {
         fun look(i: Int) { if (hh[i] != Short.MIN_VALUE) return; val x = ax + i % nx * s; val z = az + i / nx * s; val h = gen.height(x, z); val wl = gen.waterLevel(x, z); hh[i] = max(h, wl).toShort()
             var t = 0f; if (wl > 0) t += 5f; if (g.dist2(x.toFloat(), z.toFloat(), x0.toFloat(), z0.toFloat()) > 36f && g.dist2(x.toFloat(), z.toFloat(), x1.toFloat(), z1.toFloat()) > 36f) {
                 if (cells.contains(cell(x, z))) t -= 0.55f
-                if (Sanctum.near(w.seed, x, z) != null || Dungeon.at(w.seed, x, z, gen) != null) t = BLOCKED
+                if (gen.grottos.hill(x, z, 3f) || Sanctum.near(w.seed, x, z) != null || Dungeon.at(w.seed, x, z, gen) != null) t = BLOCKED
                 else if (Caches.near(gen, x.toFloat(), z.toFloat(), 1) { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 100f } != null) t += 40f
                 loop@ for (dz in -wide..wide) for (dx in -wide..wide) if (solid(w, x + dx, z + dz, walls)) { t = BLOCKED; break@loop } }
             toll[i] = t }
@@ -216,6 +216,8 @@ class Roads(private val g: Game) {
     }
     /** So many days of road-building at once. */
     fun dawn(days: Int = 1) { if (inline) overnight(days * 400) else owed = min(4000, owed + days * 400) }
+    /** The same, with nobody there to be in the way of. */
+    fun pass() { overnight(400) }
     /** Paces still to be laid of what was done while nobody was looking: a few at a time, so that morning doesn't arrive all at once. */
     private var owed = 0
     private fun overnight(n: Int) { var left = n; for (r in all) while (left > 0 && !r.done && g.dist2(r.x(r.laid).toFloat(), r.z(r.laid).toFloat(), g.player.x, g.player.z) > 70f * 70f) { pave(r, r.laid); r.laid++; left--; if (r.done) finished(r) } }

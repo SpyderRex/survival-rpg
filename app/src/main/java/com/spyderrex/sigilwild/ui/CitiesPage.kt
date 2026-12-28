@@ -64,6 +64,11 @@ internal fun CitiesTab(vm: GameVM, g: Game) {
 
     if (!g.worlds.away) { val r = g.roads.all.filter { !it.street }
         if (r.isNotEmpty()) { Head("ROADS"); for (e in r) Text((if (e.done) "✓ " else "○ ") + e.name.replaceFirstChar { it.uppercase() } + (if (e.done) ": ${e.n} paces" else ": ${e.laid * 100 / e.n}% laid"), color = if (e.done) Leaf else Bone, fontSize = 12.sp) } }
+    if (w.others.isNotEmpty()) { Head("ENVOYS"); val e = g.envoys.all
+        if (e.isEmpty()) Text("Nobody's on the road just now. A young town sends somebody to a bigger one, a Town or better, for whatever it's short of. It takes a road, a railway or a pair of Caravan Yards between them.", color = Dim, fontSize = 12.sp, lineHeight = 15.sp)
+        for (q in e) Text((if (q.state == 2) "⬅ " else "➜ ") + g.envoys.line(q) + ".", color = Leaf, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 1.dp))
+        val low = (listOf<Town?>(null) + w.others).filter { (it?.level ?: Settlement.level(g)) <= 4 && (it != null || g.hasHome) && e.none { q -> q.name == (it?.name ?: g.townName()) } }.sortedBy { it?.level ?: Settlement.level(g) }.take(3)
+        if (low.isNotEmpty()) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (q in low) CardButton("Send from ${q?.name ?: g.townName()}", Leaf) { vm.audio.click(); vm.post { it.envoys.ask(q) } } } }
     val news = g.kin.news.take(12)
     if (news.isNotEmpty()) { Head("NEWS FROM YOUR TOWNS"); for ((day, s) in news) Text("Day $day  ·  $s", color = Bone, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 1.dp)) }
 

@@ -122,6 +122,8 @@ class Wits(private val g: Game) {
     private val told = HashMap<Int, Int>()
     fun fromNeighbor(n: Npc): Pair<String, (Game) -> Unit>? { if (told[n.look] == g.day || n.small) return null; return "Go on, ask me something" to { q: Game -> told[n.look] = q.day; one(n.first, 0xFF7AD86A, if (g.rnd.nextFloat() < 0.5f) 6 else listOf(0, 1, 2, 3, 4, 5, 7).random(g.rnd), "I've been saving this one.") { q.give(I.SILVER, 8 + tier() * 2); if (g.rnd.nextFloat() < 0.3f) q.give(listOf(I.HONEYCAKE, I.BREAD, I.GLIMMER, I.STEW).random(g.rnd), 1); g.love.bond(n)?.let { it.hearts = min(100, it.hearts + 1) } } } }
     fun fromChild(name: String) = one(name, 0xFFFFC890, if (g.rnd.nextFloat() < 0.7f) 6 else 0, "This one's REALLY hard.", 1) { g.gainXp(3); g.give(I.DUSKBERRY, 2) }
+    /** Somebody with a question of their own, and something to give for the answer. */
+    fun put(name: String, color: Long, t: Int, lead: String, prize: () -> Unit) = one(name, color, t, lead, tier(), prize)
     private fun one(name: String, color: Long, t: Int, lead: String, lv: Int = tier(), prize: () -> Unit) {
         val q = make(t, lv)
         g.dialog = Dialog(name, "\"$lead\"\n\n${q.ask}", q.answers.mapIndexed { i, s -> s to { _: Game -> asked[t]++; val ok = i == q.right; if (ok) { right[t]++; earn(2); g.sound(Sfx.CHIME); prize() } else g.sound(Sfx.NO)

@@ -107,6 +107,8 @@ class Folk(private val g: Game) {
         if (n(Plan.PASTURE) < 1 && pop >= 3) want += Plan.PASTURE
         if (n(Plan.LAMP) < 2) want += Plan.LAMP
         if (n(Plan.CARAVAN) < 1 && pop >= 3 && g.towns.count >= 2 && !g.towns.stranger) want += Plan.CARAVAN
+        // what this world has that no other has
+        if (g.worlds.away && !g.towns.stranger && lvl >= 1 && n(Plan.GATHERWORKS) < 1 + lvl / 2) want += Plan.GATHERWORKS
         if (n(Plan.WORKSHOP) < 1) want += Plan.WORKSHOP; if (n(Plan.STOREHOUSE) < 1) want += Plan.STOREHOUSE
         if (n(Plan.WATCHTOWER) < (if (lvl >= 3) 3 else 1)) want += Plan.WATCHTOWER; if (n(Plan.TAVERN) < 1) want += Plan.TAVERN
         if (n(Plan.ARMORY) < 1 && pop >= 6) want += Plan.ARMORY
@@ -193,7 +195,7 @@ class Folk(private val g: Game) {
             val h0 = land(cx, cz, ox, oz); if (h0 < 0 || h0 + p.h > Chunk.H - 3) return null
             for (z in z0 - 1..z0 + fd) for (x in x0 - 1..x0 + fw) { val h = land(x, z, ox, oz); if (h < 0 || abs(h - h0) > slope) return null }
             if (marks.any { (mx, _, mz) -> mx in x0 - 2..x0 + fw + 1 && mz in z0 - 2..z0 + fd + 1 }) return null
-            if (Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) return null
+            if (gen.grottos.hill(cx, cz, max(fw, fd) * 0.5f + 2f) || Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) return null
             if (g.voyage.parkedHere && abs(g.voyage.x - cx) < 9 && abs(g.voyage.z - cz) < 9) return null
             if (g.worlds.planet?.sites?.any { val rr = min(it.r, if (it.type == com.spyderrex.sigilwild.engine.Planet.START) 9 else 99) + 8; (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < rr * rr } == true) return null
             return intArrayOf(x0, h0 + 1, z0, rot)
@@ -246,7 +248,8 @@ class Folk(private val g: Game) {
                 val free = g.housing() - g.pop(); val lvl = Settlement.level(g)
                 repeat(min(free, if (lvl >= 5) 2 else 1)) { if (due > 0 || g.rnd.nextFloat() < (if (lvl >= 1) 0.55f else 0.25f) * thin(g.pop()) && g.npcs.isNotEmpty()) { if (due > 0) due--; val n = newcomer(); g.npcs.add(n); came += n; g.bump("recruit") } }
             }
-            if (on && built.size < 14 && focus != STORES) { effort = min(store(), effort + workers() * PER_DAY * eager() * g.neighbors.help); var guard = 0
+            // a great city takes its time when nobody's there to see it: there has to be something left to do together
+            if (on && built.size < 14 && focus != STORES) { effort = min(store(), effort + workers() * PER_DAY * eager() * g.neighbors.help * (if (g.meanwhile.on && Settlement.level(g) >= 4) 0.4f else 1f)); var guard = 0
                 while (guard++ < 3) { val p = next() ?: break; if (effort < price(p)) break; val s = site(p); if (s == null) { skip[key(p)] = g.day; continue }; effort -= price(p); raise(p, s); built += p } }
             if (!asleep) g.roads.grow()
         }

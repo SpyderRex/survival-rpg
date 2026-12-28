@@ -80,7 +80,7 @@ class Camps(private val g: Game) {
             var lo = h; var hi = h; var bad = false
             for (dz in -5..5 step 5) for (dx in -5..5 step 5) { val k = gen.height(x + dx, z + dz); lo = min(lo, k); hi = max(hi, k); if (gen.waterLevel(x + dx, z + dz) >= 0) bad = true }
             if (bad || hi - lo > 2 || gen.biome(x, z) == Biome.PEAKS) continue
-            if (Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null || !clear(x, z)) continue
+            if (gen.grottos.hill(x, z, 8f) || Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null || !clear(x, z)) continue
             return intArrayOf(x, z)
         }
         return null

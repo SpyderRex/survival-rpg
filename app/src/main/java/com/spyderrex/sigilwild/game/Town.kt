@@ -144,10 +144,12 @@ enum class Plan(
     OUTPOST("Field Base", "A palisade, four bunks, a fire and a flag. It can be built anywhere, on any world, far from any Hearth. You'll wake there if you fall, wounds close by its fire, and its guards join any battle on that world.", 9, 9, 7,
         listOf(B.LOG to 24, B.PLANKS to 24, B.THATCH to 12, I.IRON to 3), 0, 0, false),
     EMBASSY("Embassy", "A room for every people you've met, and a lamp that reaches between the stars. Speak with any of them from its counter: gifts, trade, alliances and peace.", 11, 9, 9,
-        listOf(B.POLISHED_STONE to 40, B.PLANKS to 24, B.SKYGLASS to 6, I.CLOTH to 4, I.GLIMMER to 6), 3);
+        listOf(B.POLISHED_STONE to 40, B.PLANKS to 24, B.SKYGLASS to 6, I.CLOTH to 4, I.GLIMMER to 6), 3),
+    GATHERWORKS("Gathering Works", "A tall brass drill over a pit, for whatever this world has that no other has. It fills the stockpile here every morning, and sends the rest home. Only for towns on other worlds; your people build their own.", 9, 9, 11,
+        listOf(B.STONE_BRICK to 20, I.IRON to 12, B.PLANKS to 16, B.TORCH to 6), 1);
 
     /** Is this town far enough along? Railways need one great town, and then any village can be the other end. */
-    fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
+    fun open(g: Game, lvl: Int = Settlement.level(g)): Boolean = if (this == GATHERWORKS && !g.worlds.away) false else lvl >= minLevel || !needsHearth || lvl >= 2 && (this == MAGLEV || this == UNDERTRAIN) && g.towns.atLeast(minLevel) >= 1
     /** One of these is all a town will ever need. */
     val once get() = this in ONCE
 
@@ -322,6 +324,19 @@ enum class Plan(
                 box(0, W, -1, -1, 0, D, B.POLISHED_STONE); for (z in 0..D) for (x in 0..W) if ((x + z) % 2 == 0) put(x, -1, z, B.MARBLE); walls(0, 3, B.PLANKS, B.POLISHED_STONE, windows = B.SKYGLASS); box(0, W, 4, 4, 0, D, B.POLISHED_STONE); box(1, W - 1, 5, 5, 1, D - 1, B.ROOF_TILES); box(3, W - 3, 6, 6, 3, D - 3, B.SKYGLASS); put(5, 7, 4, B.AETHER_LAMP)
                 put(5, 0, 3, B.COUNTER); put(4, 0, 3, B.PLANKS); put(6, 0, 3, B.PLANKS); for (x in listOf(1, 3, 7, 9)) { put(x, 0, 1, B.BENCH); put(x, 3, 1, B.LANTERN) }; put(1, 0, 6, B.BOOKSHELF); put(9, 0, 6, B.BOOKSHELF); put(5, 3, 4, B.AETHER_LAMP)
                 for ((k, x) in listOf(0, 3, 7, W).withIndex()) { put(x, 5, D, B.FENCE); put(x, 6, D, B.FENCE); put(x, 7, D, listOf(B.BRICK, B.SKYGLASS, B.CAP_BLUE, B.THATCH)[k]) }
+            }
+            GATHERWORKS -> {
+                box(0, W, 0, 10, 0, D, B.AIR); for (z in 0..D) for (x in 0..W) put(x, -1, z, if (x in 2..6 && z in 1..5) B.STONE_BRICK else B.POLISHED_STONE)
+                // the pit, and what's in it: every world builds this out of whatever it has most of
+                for (z in 2..4) for (x in 3..5) { put(x, -1, z, B.AIR); put(x, -2, z, if (x == 4 && z == 3) B.STAR_ORE else B.THATCH); put(x, -3, z, B.THATCH) }
+                // four legs, leaning in, and the drill hung between them
+                for ((x, z) in listOf(2 to 1, 6 to 1, 2 to 5, 6 to 5)) for (y in 0..5) put(x, y, z, if (y % 3 == 2) B.GEAR else B.BRASS)
+                for (q in 2..6) { put(q, 5, 1, B.BRASS); put(q, 5, 5, B.BRASS) }; for (q in 1..5) { put(2, 5, q, B.BRASS); put(6, 5, q, B.BRASS) }
+                for ((x, z) in listOf(3 to 2, 5 to 2, 3 to 4, 5 to 4)) for (y in 6..7) put(x, y, z, B.BRASS); for (z in 2..4) for (x in 3..5) put(x, 8, z, if (x == 4 && z == 3) B.GEAR else B.BRASS); put(4, 9, 3, B.AETHER_LAMP)
+                for (y in 0..7) put(4, y, 3, if (y < 2) B.HULL else if (y % 2 == 0) B.GEAR else B.BRASS)
+                // a chute out to the bins, and the bins
+                for (z in 6..7) put(4, 1, z, B.PLANKS); for ((x, k) in listOf(1 to B.THATCH, 4 to B.STAR_ORE, 7 to B.THATCH)) { put(x, 0, D, k); put(x - 1, 0, D, B.PLANKS); put(x + 1, 0, D, B.PLANKS); put(x, 0, D - 1, B.PLANKS) }
+                put(0, 0, 0, B.CHEST); put(W, 0, 0, B.BENCH); for (z in listOf(3, 5)) for (x in listOf(0, W)) { put(x, 0, z, B.FENCE); put(x, 1, z, B.LANTERN) }
             }
             TURRET -> {
                 box(0, W, 0, 7, 0, D, B.AIR); box(0, W, -1, 4, 0, D, B.STONE_BRICK); put(1, 1, D, B.LANTERN); for ((x, z) in listOf(0 to 0, W to 0, 0 to D, W to D)) put(x, 5, z, B.BRASS); put(1, 5, 1, B.BASALT)

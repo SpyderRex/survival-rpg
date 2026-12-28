@@ -82,7 +82,7 @@ object Foley {
         fun put(k: Int, vararg ids: Int) { for (i in ids) a[i] = k }
         put(WOOD, B.LOG, B.PALE_LOG, B.PLANKS, B.PALE_PLANKS, B.TIMBER, B.BENCH, B.CHEST, B.DOOR, B.DOOR_OPEN, B.LADDER, B.BOOKSHELF, B.FENCE, B.GATE, B.GATE_OPEN, B.LOOM, B.TANNING_RACK, B.DRYING_RACK, B.STEM, B.FALLEN_BRANCH, B.COUNTER, B.SPIKES, B.ROOTS, B.TORCH)
         put(SOIL, B.DIRT, B.CLAY, B.MUD, B.FARMLAND, B.MYCEL, B.FLESH, B.GRAVEL)
-        put(LEAF, B.KELP, B.KELP_TOP, B.SEAGRASS, B.SEA_FAN, B.ANEMONE, B.GLOWWEED, B.TUBEWORM, B.SEA_LILY, B.SPONGE); put(SOIL, B.OOZE); put(GLASS, B.PGLASS, B.GLOW_CORAL); put(METAL, B.HATCH, B.TIDE_BELL)
+        put(LEAF, B.GLOWWORMS, B.WEB, B.KELP, B.KELP_TOP, B.SEAGRASS, B.SEA_FAN, B.ANEMONE, B.GLOWWEED, B.TUBEWORM, B.SEA_LILY, B.SPONGE); put(SOIL, B.OOZE); put(GLASS, B.GEM_V, B.GEM_V_TIP, B.GEM_C, B.GEM_C_TIP, B.PGLASS, B.GLOW_CORAL); put(METAL, B.TREASURE, B.HATCH, B.TIDE_BELL)
         put(GRASS, B.GRASS); put(SAND, B.SAND, B.ASH, B.DUST); put(SNOW, B.SNOW, B.SNOW_GRASS, B.CLOUD); put(CLOTH, B.BED)
         put(LEAF, B.LEAVES, B.VIOLET_LEAVES, B.BLOSSOM_LEAVES, B.TALL_GRASS, B.FLOWER_RED, B.MOONBLOOM, B.MUSHROOM, B.BERRY_BUSH, B.CROPS, B.SPROUT_WHEAT, B.SPROUT_ROOT, B.REED, B.CACTUS, B.FROND, B.BULB, B.PODS, B.CAP_RED, B.CAP_BLUE, B.THATCH, B.CORAL)
         put(GLASS, B.GLASS, B.SKYGLASS, B.CRYSTAL, B.ICE, B.LANTERN, B.AETHER_LAMP, B.TELESCOPE)
@@ -234,6 +234,7 @@ class Score(private val g: Game) {
         val px = floor(p.x).toInt(); val pz = floor(p.z).toInt()
         if (k == null && p.y < Sanctum.FY + 6 && Sanctum.near(g.seed, px, pz) != null) return Mood.SANCTUM
         val up = g.aloft || g.rail.riding && !g.rail.tunnel
+        g.caves.here?.let { return if (it.kind == com.spyderrex.sigilwild.engine.Grottos.CRYSTAL) Mood.CRYSTAL else Mood.CAVES }
         if (!up && p.y < g.world.surfaceY(px, pz) - 8) return Mood.CAVES
         if (k == WorldKind.ORBIT) return Mood.STATION
         if (!up && cityHere() != null) return if (dark) Mood.TOWNNIGHT else Mood.TOWN
@@ -369,7 +370,7 @@ class Score(private val g: Game) {
     private class Soon(var t: Float, val id: Int, val pitch: Float, val vol: Float)
     private val soon = ArrayList<Soon>()
     /** Something to be heard in a moment. */
-    fun later(t: Float, id: Int, pitch: Float = 1f, vol: Float = 0.8f) { if (soon.size < 24) soon += Soon(t, id, pitch, vol) }
+    fun later(t: Float, id: Int, pitch: Float = 1f, vol: Float = 0.8f) { if (soon.size < 24 && !g.meanwhile.on) soon += Soon(t, id, pitch, vol) }
 
     /** A town with a Shrine or a Town Hall rings its bell at dawn and at noon. */
     private fun bells(dt: Float) {

@@ -56,6 +56,7 @@ class Needs(private val g: Game) {
                 "fit" -> Fit.entries.getOrNull(a[1].toIntOrNull() ?: -1)?.let { f -> val l = v.fit[f.ordinal]; if (l < 3 && v.tier >= 2) out += Project(k, "Ship: ${f.title} ${Cosmos.roman(l + 1)}", "the ship's ${f.title.lowercase()}", "Go to your Star Harbor and have it fitted.", f.cost[l].map { Need(it.first, it.second) }, false, true) }
                 "berth", "fitting", "vessel", "hull" -> g.frontier.project(k.substring(PIN.length))?.let { (t, c) -> out += Project(k, t, "what you're building out there", "Do it from the Space page in your Journal, or at a station of yours.", c.map { Need(it.first, it.second) }, false, true) }
                 "up" -> { val sl = a[1].toIntOrNull() ?: -1; if (sl in 0 until Slot.COUNT && g.equip[sl] != 0 && Gear.upgrade(g.equipMeta[sl]) < Gear.MAX_UPGRADE) out += Project(k, "Reinforce: ${Gear.name(g.equip[sl], g.equipMeta[sl])}", "your ${I.name(g.equip[sl]).lowercase()}", "Open Hero near a ${Recipes.stationNames[g.forgeStation(g.equip[sl])]} and tap Reinforce.", Gear.upgradeCost(g.equip[sl], g.equipMeta[sl]).map { Need(it.first, it.second) }, false, true) }
+                "cave" -> if (a.size >= 7) { val at = a[6] == g.worlds.id.toString(); val id = a[3].toIntOrNull() ?: continue; out += Project(k, "${a[1]} asked for this", a[1].substringBefore(' '), "Take it to ${a[1]}, in ${a[2]}." + (if (at) "" else " (That's on another world.)"), listOf(Need(id, n)), true, true, if (at) a[4].toFloat() else Float.NaN, a[5].toFloat(), a[2]) }
                 "ask" -> if (a.size >= 9) { val here = a[7] == g.worlds.id.toString(); val id = a[2].toIntOrNull() ?: continue
                     out += Project(k, "${a[1]} asked for this", a[1].substringBefore(' '), "Take it to ${a[1].substringBefore(' ')}. They said they'd wait." + (if (here) "" else " (They're on another world.)"), listOf(Need(id, n)), true, true, if (here) a[5].toFloat() else Float.NaN, a[6].toFloat(), a[1]) }
             }
@@ -85,6 +86,9 @@ class Needs(private val g: Game) {
         g.stats[PIN + k] = n.wantN; show(PIN + k); stale(); g.say("${n.name.substringBefore(' ')}'s ${name(n.wantId).lowercase()}: it's on your list.")
         g.tip("needs", TIP)
     }
+    /** Somebody in a cave would like something. */
+    fun forCave(who: String, cave: String, id: Int, n: Int, x: Int, z: Int) { val k = "cave|$who|$cave|$id|$x.5|$z.5|${g.worlds.id}"; g.stats[PIN + k] = n; show(PIN + k); stale(); g.say("$who's ${name(id).lowercase()}: it's on your list."); g.tip("needs", TIP) }
+    fun caveDone(who: String, cave: String) { for (k in g.stats.keys.filter { it.startsWith("${PIN}cave|$who|$cave|") }) drop(k) }
     fun answered(name: String) { for (k in g.stats.keys.filter { it.startsWith("${PIN}ask|$name|") }) drop(k) }
     private fun keepWaiting() {
         for (k in g.stats.keys.filter { it.startsWith("${PIN}ask|") }) {

@@ -195,7 +195,8 @@ class GameVM(app: Application) : AndroidViewModel(app) {
             if (!Slots.file(dir, slot).exists()) (1..Slots.COUNT).firstOrNull { Slots.file(dir, it).exists() }?.let { choose(it) }
             writing?.join(); val from = Slots.file(dir, slot)
             val g = withContext(Dispatchers.IO) { try { Save.read(from) } catch (e: Exception) { CrashLog.nonFatal("load", e); null } }
-            loading = false
+            if (g != null) { val n = com.spyderrex.sigilwild.game.Meanwhile.days(g.meanwhile.hours, g.meanwhile.pace); if (n > 0) { catching = gone(n); withContext(Dispatchers.Default) { catchUp(g, g.meanwhile.hours) } } }
+            loading = false; catching = ""
             if (g == null) { toast = "That save could not be read."; return@launch }
             game?.world?.shutdown()
             applyTo(g)
@@ -203,6 +204,19 @@ class GameVM(app: Application) : AndroidViewModel(app) {
             if (g.needsHero) { pendingHero = com.spyderrex.sigilwild.game.Hero().also { it.copyFrom(g.hero) }; createForExisting = true; screen = Screen.CREATE; g.paused = true }
             else { screen = Screen.PLAY; g.paused = false }
         }
+    }
+
+    /** What's said over the dark while the days you missed go by. */
+    var catching by mutableStateOf("")
+    private fun gone(n: Int) = if (n == 1) "A day has gone by. Catching up with everybody..." else "$n days have gone by. Catching up with everybody..."
+    private fun catchUp(g: Game, h: Float) { try { g.meanwhile.returned(h); g.meanwhile.trouble?.let { CrashLog.nonFatal("meanwhile", it); g.meanwhile.trouble = null } } catch (e: Exception) { CrashLog.nonFatal("meanwhile", e) } }
+    private var leftAt = 0L
+    /** The phone's been put down with the game still open. */
+    fun putDown() { if (screen == Screen.PLAY) leftAt = System.currentTimeMillis() }
+    /** And picked up again. Hours may have passed, and life has gone on. */
+    fun pickedUp() {
+        val t = leftAt; leftAt = 0L; val g = game ?: return; if (t == 0L || screen != Screen.PLAY || loading) return; val h = (System.currentTimeMillis() - t) / 3_600_000f; val n = com.spyderrex.sigilwild.game.Meanwhile.days(h, g.meanwhile.pace); if (n < 1) return
+        loading = true; catching = gone(n); g.post { q -> try { catchUp(q, h) } finally { viewModelScope.launch { loading = false; catching = ""; save() } } }
     }
 
     fun nextIntro(pages: Int) {

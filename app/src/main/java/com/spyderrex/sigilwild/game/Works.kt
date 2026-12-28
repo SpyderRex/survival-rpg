@@ -106,7 +106,7 @@ class Works(private val g: Game) {
         if (n <= 0) return; for (i in 0 until yard.size) if (yard.ids[i] == id && yard.counts[i] > 0) { yard.counts[i] += n; return }
         for (i in 0 until yard.size) if (yard.counts[i] <= 0) { yard.ids[i] = id; yard.counts[i] = n; yard.meta[i] = 0; yard.wear[i] = 0; return }
     }
-    private fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
+    internal fun take(id: Int, n: Int): Int { val k = min(n, yard.count(id)); if (k > 0) yard.remove(id, k); return k }
     /** Can you get at it from where you are? */
     val open get() = (here && g.atCamp() || g.frontier.stores) && (0 until yard.size).any { yard.counts[it] > 0 }
     fun fetch(id: Int) {
@@ -147,7 +147,7 @@ class Works(private val g: Game) {
         // the quick questions first
         if (ore == Ore.RIVER) { if (gen.waterLevel(x, z) <= 0) return null } else { val h = gen.height(x, z); if (h < 34 || h > 74 || gen.waterLevel(x, z) > 0) return null }
         if (g.hasHome && d(g.homeX.toFloat(), g.homeZ.toFloat()) < 195f * 195f || g.towns.others.any { d(it.cx, it.cz) < 175f * 175f } || g.towns.free.values.any { d(it.town.cx, it.town.cz) < 110f * 110f } || g.realms.all.any { it.placed && d(it.x.toFloat(), it.z.toFloat()) < 125f * 125f } || g.realms.beasts.any { it.placed && d(it.x.toFloat(), it.z.toFloat()) < 75f * 75f } || digs.any { d(it.cx, it.cz) < 95f * 95f } || dams.any { d(it.cx, it.cz) < 80f * 80f }) return null
-        if (Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) return null
+        if (gen.grottos.hill(x, z, 24f) || Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) return null
         if (ore == Ore.RIVER) {
             val wl = gen.waterLevel(x, z); if (wl <= 0) return null; for (k in 0 until 12) if (gen.waterLevel((x + cos(k * 0.5236f) * 4).roundToInt(), (z + sin(k * 0.5236f) * 4).roundToInt()) != wl) return null
             var ba = 0f; var bl = 0; for (k in 0 until 12) { val a = k * 0.2618f; var l = 0; for (s in intArrayOf(-1, 1)) { var q = 4; while (q < 26 && (-3..3 step 3).all { o -> gen.waterLevel((x + cos(a) * q * s - sin(a) * o).roundToInt(), (z + sin(a) * q * s + cos(a) * o).roundToInt()) == wl }) { q += 2; l += 2 } }; if (l > bl) { bl = l; ba = a } }
@@ -263,6 +263,9 @@ class Works(private val g: Game) {
     fun clearOf(x: Int, z: Int): Boolean { for (d in digs) if (d.stage > 0 && d.ore != Ore.RIVER) { val q = d.ore.reach(d.stage); val dx = d.x - x; val dz = d.z - z; if (dx * dx + dz * dz < q * q) return true }; return flooded(x, z) }
 
     // ------------------------------------------------------------------ a morning's work
+    /** A day that went by while the game was shut: the digging and the building, and none of the quarrels. */
+    fun pass() { if (!g.hasHome && g.towns.others.isEmpty()) return; count(true); produce(); if (here) { prospect(); grow(1f) } }
+    fun holdOff(n: Int) { raid = raid?.let { Raid(it.dig, it.realm, it.n, it.day + n) }; quiet += n }
     fun dawn(days: Int = 1) {
         if (!g.hasHome && g.towns.others.isEmpty()) return
         val k = min(days, 40)
