@@ -35,6 +35,9 @@ open class Body(var x: Float, var y: Float, var z: Float, var halfW: Float, var 
 
     /** Animals can't get over a fence (it stands half a block higher for them); you and your cats and dogs can. */
     var penned = false
+    /** You walk round the furniture. (Jump, if you want to stand on the table.) */
+    var rounds = false
+    private fun clutter(w: World, px: Float, pz: Float): Boolean { val by = floor(y + 0.1f).toInt(); for (bz in floor(pz - halfW).toInt()..floor(pz + halfW - 0.001f).toInt()) for (bx in floor(px - halfW).toInt()..floor(px + halfW - 0.001f).toInt()) if (Indoors.furniture[w.get(bx, by, bz).coerceAtLeast(0) and 255]) return true; return false }
     /** People open doors. */
     var doors = false
 
@@ -67,11 +70,11 @@ open class Body(var x: Float, var y: Float, var z: Float, var halfW: Float, var 
         // horizontal, one axis at a time, with step-up
         val nx = x + vx * dt
         if (free(w, nx, y, z)) x = nx
-        else if (onGround && vy <= 0 && free(w, nx, y + stepUp, z) && free(w, x, y + stepUp, z)) { y += stepUp; x = nx }
+        else if (onGround && vy <= 0 && !(rounds && clutter(w, nx, z)) && free(w, nx, y + stepUp, z) && free(w, x, y + stepUp, z)) { y += stepUp; x = nx }
         else { vx = 0f; blocked = true }
         val nz = z + vz * dt
         if (free(w, x, y, nz)) z = nz
-        else if (onGround && vy <= 0 && free(w, x, y + stepUp, nz) && free(w, x, y + stepUp, z)) { y += stepUp; z = nz }
+        else if (onGround && vy <= 0 && !(rounds && clutter(w, x, nz)) && free(w, x, y + stepUp, nz) && free(w, x, y + stepUp, z)) { y += stepUp; z = nz }
         else { vz = 0f; blocked = true }
         return blocked
     }

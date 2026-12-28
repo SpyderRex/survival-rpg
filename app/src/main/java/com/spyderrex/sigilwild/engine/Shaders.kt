@@ -163,15 +163,26 @@ void main(){
     val CHUNK_FS = GROUND + """
 uniform vec3 uCam;
 uniform vec4 uSee;          // the player's chest, and how wide to clear the view around it
-uniform float uCutY;        // cutaway height (underground, zoomed out)
+uniform float uCutY;        // cutaway height (underground, or under somebody's roof)
+uniform highp vec4 uCutBox;       // and how much of the world it goes for
+uniform vec4 uCutWay;       // which way you're looking (x, z); how much lower the walls are on your side of the room; how wide to clear what's outside in front of it
+bool boxed(highp vec3 p){ return p.x > uCutBox.x && p.x < uCutBox.z && p.z > uCutBox.y && p.z < uCutBox.w; }
+// has it been lifted away with the roof? The walls between you and the camera go down to the waist, a block at a time
+bool lifted(highp vec3 p, highp vec3 cam){
+  if (p.y > uCutY) return true;
+  if (uCutWay.z <= 0.0 || p.y < uCutY - uCutWay.z) return false;
+  highp vec2 a = p.xz - cam.xz; highp vec2 q = floor(p.xz + a * (0.02 / max(length(a), 0.01))) + 0.5;
+  return p.y > uCutY - uCutWay.z * smoothstep(0.1, 1.3, dot(uSee.xz - q, uCutWay.xy));
+}
 void main(){
-  if (vWP.y > uCutY) discard;
+  bool inn = boxed(vWP);
+  if (inn && lifted(vWP, uCam)) discard;
   // trees, plants and roofs between the camera and you melt away, so you can always see yourself
   if (vK.x > 0.5 && uSee.w > 0.0 && vWP.y > uSee.y - 1.2) {
     vec3 a = uSee.xyz - uCam; float L = max(length(a), 0.01); vec3 dir = a / L;
     vec3 v = vWP - uCam; float along = dot(v, dir);
     float keep = 1.0;
-    if (along < L - 0.6) { float R = (vK.x > 1.5 ? 0.9 : uSee.w) * (0.6 + 0.4 * clamp(along / L, 0.0, 1.0)); keep = smoothstep(R * 0.75, R, length(v - dir * along)); }
+    if (along < L - 0.6) { float R = (uCutWay.w > 0.0 && !inn ? uCutWay.w : vK.x > 1.5 ? 0.9 : uSee.w) * (0.6 + 0.4 * clamp(along / L, 0.0, 1.0)); keep = smoothstep(R * 0.75, R, length(v - dir * along)); }
     keep = min(keep, smoothstep(1.3, 2.4, length(v)));
     if (keep < 0.999 && keep <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   }
@@ -189,9 +200,20 @@ uniform vec3 uSunAt;
 uniform vec3 uZen;
 uniform vec3 uHor;
 uniform vec3 uGlint;
-uniform float uCutY;
+uniform vec4 uSee;
+uniform float uCutY;        // cutaway height (underground, or under somebody's roof)
+uniform highp vec4 uCutBox;       // and how much of the world it goes for
+uniform vec4 uCutWay;       // which way you're looking (x, z); how much lower the walls are on your side of the room; how wide to clear what's outside in front of it
+bool boxed(highp vec3 p){ return p.x > uCutBox.x && p.x < uCutBox.z && p.z > uCutBox.y && p.z < uCutBox.w; }
+// has it been lifted away with the roof? The walls between you and the camera go down to the waist, a block at a time
+bool lifted(highp vec3 p, highp vec3 cam){
+  if (p.y > uCutY) return true;
+  if (uCutWay.z <= 0.0 || p.y < uCutY - uCutWay.z) return false;
+  highp vec2 a = p.xz - cam.xz; highp vec2 q = floor(p.xz + a * (0.02 / max(length(a), 0.01))) + 0.5;
+  return p.y > uCutY - uCutWay.z * smoothstep(0.1, 1.3, dot(uSee.xz - q, uCutWay.xy));
+}
 void main(){
-  if (vWP.y > uCutY) discard;
+  if (boxed(vWP) && lifted(vWP, uCam)) discard;
   mediump vec4 t = texture(uAtlas, vUV);
   mediump vec3 c = t.rgb * vA + vB; mediump float a = t.a;
   if (vK.z > 0.5) {
@@ -224,6 +246,7 @@ layout(location = 5) in vec4 iExt;    // emissive, roll, scale, unused
 uniform mat4 uViewProj;
 uniform vec3 uSunDir;
 uniform float uCutY;
+uniform vec4 uCutBox;
 out vec3 vC;
 out vec4 vFog;
 void main(){
@@ -248,7 +271,7 @@ void main(){
   vec3 k = iCol.rgb * L * side * uBright + (iCol.rgb * 0.5 + 0.12) * L * rim * 0.26;
   vC = mix(k, iCol.rgb * 1.4, iExt.x);
   vFog = fogAt(w);
-  gl_Position = iPos.y > uCutY + 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(w, 1.0);
+  gl_Position = iPos.y > uCutY + 0.5 && iPos.x > uCutBox.x && iPos.x < uCutBox.z && iPos.z > uCutBox.y && iPos.z < uCutBox.w ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(w, 1.0);
 }
 """
 

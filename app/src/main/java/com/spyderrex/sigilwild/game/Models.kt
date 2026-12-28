@@ -113,6 +113,12 @@ object Models {
             box(0f, 30f, 0f, w, 30f, w, 0f, col, 1f)
         }
         if (g.hasPin) beam(g.pinX, g.pinZ, 0x5AE0F0L, 0.12f)
+        // where the walls have been cut across, so you're looking at the tops of them and not down inside
+        g.indoors.let { r -> if (r.k > 0.8f) { val c = r.caps; val fl = r.floorY; var i = 0; while (i < min(c.size, 1500)) { val x = c[i] + 0.5f; val z = c[i + 1] + 0.5f; val y = r.cutAt(x, z); val lv = kotlin.math.floor(y - fl - 0.001f).toInt(); val id = if (lv in 0..2) c[i + 2 + lv] else if (lv > 2) c[i + 4] else 0; i += 5
+            if (id == 0 || !B.opaque[id and 255]) continue; val col = g.blockColors[id and 255]; val d = ((((col shr 16) and 255) * 0.42f).toInt() shl 16) or ((((col shr 8) and 255) * 0.40f).toInt() shl 8) or ((col and 255) * 0.42f).toInt()
+            // solid right down to where the lowest of them is, so the ends of the higher ones don't look hollow
+            var lo = lv.coerceAtMost(2); while (lo > 0 && c[i - 5 + 1 + lo] != 0 && B.opaque[c[i - 5 + 1 + lo] and 255]) lo--
+            val h = max(0.012f, (y - max(r.cut - r.drop, fl + lo.toFloat())) / 2f); begin(x, y + 0.004f - h, z, 0f, 0.95f, 0f, 0f, 1f); box(0f, 0f, 0f, 0.494f, h, 0.494f, 0f, d.toLong(), 0.35f) } } }
         // the thread of light: beads that run along the floor toward what comes next
         val d0 = g.delve
         if (d0.threadOn) {
@@ -129,6 +135,14 @@ object Models {
                     s += 1.5f
                 }
             }
+        }
+        // and above it, along the street to wherever you're being taken
+        if (d0.threadOn && !g.plain) { val path = g.way.path; val n = path.size / 3
+            if (n > 1) { var s = (System.nanoTime() / 1e9f * 2.4f) % 1.7f + 0.6f; val sky = if (g.isNight) 1f else 1.25f
+                while (s < min(n - 1f, 34f)) { val i = s.toInt(); val f = s - i; val k = (1f - s / 46f) * sky
+                    val x = path[i * 3] + (path[i * 3 + 3] - path[i * 3]) * f; val z = path[i * 3 + 2] + (path[i * 3 + 5] - path[i * 3 + 2]) * f; val y = path[i * 3 + 1] + (path[i * 3 + 4] - path[i * 3 + 1]) * f
+                    begin(x, y + 0.2f + sin(s * 1.3f) * 0.05f, z, 0f, 1f, 0f, 0f, 1f); box(0f, 0f, 0f, 0.07f * k, 0.07f * k, 0.07f * k, 0.785f, 0x7AE8FFL, 1f); s += 1.7f } } }
+        if (d0.threadOn) {
             d0.goal?.let { gl ->
                 val t = System.nanoTime() / 1e9f
                 begin(gl[0] + 0.5f, gl[1] + 1.55f + sin(t * 3f) * 0.12f, gl[2] + 0.5f, t * 1.5f, 1f, 0f, 0f, 1f)

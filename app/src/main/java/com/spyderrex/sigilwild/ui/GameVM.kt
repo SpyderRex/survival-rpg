@@ -137,7 +137,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTo(g: Game) {
-        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat; g.signs.on = signsOn
+        g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat; g.signs.on = signsOn; g.indoors.lifts = roofsOff
     }
 
     // ---------------------------------------------------------------- character
@@ -146,6 +146,13 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     var craftItemFocus by mutableIntStateOf(0)
     var craftSearch by mutableStateOf("")
     var buildSearch by mutableStateOf("")
+    /** How close in each map was when you last looked at it, and whether you'd turned to the plan of the town. */
+    var mapZoom by mutableFloatStateOf(prefs.getFloat("mapzoom", 2.5f)); var cityZoom by mutableFloatStateOf(prefs.getFloat("cityzoom", 4.5f)); var caveZoom by mutableFloatStateOf(prefs.getFloat("cavezoom", 1.6f))
+    fun keepZoom() { prefs.edit().putFloat("mapzoom", mapZoom).putFloat("cityzoom", cityZoom).putFloat("cavezoom", caveZoom).apply() }
+    var cityMap by mutableStateOf(prefs.getBoolean("citymap", false)); /** A town you aren't in, whose plan you've asked for. */ var cityOf by mutableStateOf<com.spyderrex.sigilwild.game.CityMap.Ref?>(null)
+    fun showCity(v: Boolean) { if (cityOf != null) { cityOf = null; if (v) { cityMap = true } } else cityMap = v; prefs.edit().putBoolean("citymap", cityMap).apply() }
+    var roofsOff by mutableStateOf(prefs.getBoolean("roofs", true))
+    fun changeRoofs(v: Boolean) { roofsOff = v; prefs.edit().putBoolean("roofs", v).apply(); game?.indoors?.lifts = v }
     var threadOn by mutableStateOf(prefs.getBoolean("thread", true))
     fun changeThread(v: Boolean) { threadOn = v; prefs.edit().putBoolean("thread", v).apply(); game?.delve?.threadOn = v }
     var autoEat by mutableStateOf(prefs.getBoolean("autoeat", true))
@@ -249,7 +256,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- menus
     // a search never outlives the menu it was typed in
-    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; menu = m; game?.paused = true
+    fun openMenu(m: Menu) { craftSearch = ""; buildSearch = ""; storeSearch = ""; packTab = 0; storeShelf = 0; cityOf = null; menu = m; game?.paused = true
         audio.ui(when (m) { Menu.MAP, Menu.STARS -> Sfx.MAP; Menu.JOURNAL, Menu.HELP -> Sfx.PAGE; Menu.SPELLS -> Sfx.BOOK; else -> Sfx.MENU_OPEN }) }
     /** Which page of the Journal is open. */
     var journalTab by mutableIntStateOf(0)
@@ -269,7 +276,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun closeDialog() { game?.let { it.dialog = null; it.paused = menu != Menu.NONE || chestOpen || reading != null }; dialog = null }
     /** Walks away from whatever is being asked: no answer given, nothing bought. A story with only one way on simply goes on. */
     fun leaveDialog() { val d = dialog ?: return; if (d.options.size == 1) chooseDialog(0) else if (!d.must) { audio.click(); post { g -> if (g.dialog === d) g.dialog = null; g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } } }
-    fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> opt.second(g); g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }
+    fun chooseDialog(i: Int) { val d = dialog ?: return; val opt = d.options.getOrNull(i) ?: return; audio.click(); post { g -> g.deals.run { opt.second(g) }; g.paused = g.dialog != null || menu != Menu.NONE || chestOpen || reading != null } }
     fun changeTips(v: Boolean) { tipsOn = v; prefs.edit().putBoolean("tips", v).apply(); game?.tipsOn = v; if (!v) game?.tipNow = null }
     fun changeMusic(v: Float) { musicVol = v; audio.musicVol = v; prefs.edit().putFloat("music", v).apply() }
     fun changeSfx(v: Float) { sfxVol = v; audio.sfxVol = v; prefs.edit().putFloat("sfx", v).apply() }

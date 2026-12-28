@@ -70,7 +70,7 @@ class Business(private val g: Game) {
     fun counter(b: Building) {
         val s = at(b) ?: run { open(); at(b) } ?: run { g.say("The shop's still empty. Somebody will take it on by morning."); return }
         val f = s.firm; val opts = ArrayList<Pair<String, (Game) -> Unit>>(); val cash = g.craftHave(I.SILVER)
-        for ((id, n, p) in f.goods) { val ok = cash >= p; opts += "${if (ok) "" else "✗ "}${if (n > 1) I.many(n, id) else I.name(id)}  ·  $p silver" to { q: Game -> if (q.craftHave(I.SILVER) >= p) { q.takeForCraft(I.SILVER, p); if (Gear.isGear(id)) q.give(id, 1, false, Gear.rollCrafted(q.rnd, id, 8)) else q.give(id, n); q.sound(Sfx.COINS); q.bump("shop_buy") } else q.say("You need $p silver."); counter(b) } }
+        for ((id, n, p) in f.goods) { val ok = cash >= p; opts += "${if (ok) "" else "✗ "}${if (n > 1) I.many(n, id) else I.name(id)}  ·  $p silver${if (g.craftHave(id) > 0 && !Gear.isGear(id)) "  ·  you have ${g.craftHave(id)}" else ""}" to { q: Game -> if (q.craftHave(I.SILVER) >= p) { q.takeForCraft(I.SILVER, p); if (Gear.isGear(id)) q.give(id, 1, false, Gear.rollCrafted(q.rnd, id, 8)) else q.give(id, n); q.sound(Sfx.COINS); q.bump("shop_buy") } else q.say("You need $p silver."); counter(b) } }
         if (f == Firm.SKIMWORKS && g.skim.built) opts += "Paint my skimmer" to { q: Game -> paint(b) }
         opts += "Put silver into the business" to { _: Game -> invest(s) { counter(b) } }
         opts += "Good day" to { q: Game -> q.dialog = null }

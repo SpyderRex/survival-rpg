@@ -160,7 +160,7 @@ class Game(val homeSeed: Int) {
     val delve = Delve(this); val burst = Burst(this); val events = Events(this)
 
     // ---- player
-    val player = Body(0.5f, 60f, 0.5f, 0.3f, 1.8f)
+    val player = Body(0.5f, 60f, 0.5f, 0.3f, 1.8f).also { it.rounds = true }
     var hp = 100f; var hunger = 100f; var thirst = 100f; var warmth = 100f; var mana = 40f; var air = 10f
     var level = 1; var xp = 0
     val maxHp get() = 100 + (level - 1) * 5 + gs.maxHp.toInt() + (if (perk(Skill.GUARD, 5)) 15 else 0)
@@ -323,8 +323,8 @@ class Game(val homeSeed: Int) {
         val dg = com.spyderrex.sigilwild.engine.Dungeon.at(seed, px, pz, world.gen)?.takeIf { it.inside(player.x, player.y, player.z) || (player.y < it.surface - 3 && abs(px - it.ex) <= 3 && abs(pz - it.ez) <= 3) }
         val sn = Sanctum.near(seed, px, pz)?.takeIf { player.y < Sanctum.FY + 6 }
         // passing under a hole in the roof doesn't make it the open air: it takes a moment, or daylight at the height of the grass
-        val under = player.y < world.surfaceY(px, pz) - 4 && buried(px, pz, 1f)
-        if (under) underT = 2f else underT -= 0.25f
+        val under = !indoors.on && player.y < world.surfaceY(px, pz) - 4 && buried(px, pz, 1f)
+        if (under) underT = 2f else if (indoors.on) underT = 0f else underT -= 0.25f
         underground = dg != null || sn != null || under || underT > 0f && (if (worlds.away) player.y < world.surfaceY(px, pz) - 1 else player.y < world.gen.height(px, pz) - 3)
         when {
             sea.layer > 0 -> { underground = true; exitName = null; return }
@@ -456,7 +456,7 @@ class Game(val homeSeed: Int) {
     @Volatile var camBack = 0f
     val fpView get() = firstPerson && camZoom < 0.02f
     /** Underground and pulled back, everything above your head is cut away so you can see the rooms around you. */
-    val cutY: Float get() = if (underground && camZoom > 0.1f && sea.layer == 0) player.y + 2.7f else 1e6f
+    val cutY: Float get() = if (indoors.k > 0.02f) indoors.cut else if (underground && camZoom > 0.1f && sea.layer == 0) player.y + 2.7f else 1e6f
     /** The view's been lifted over the roof of what you're diving in, so there's no need to leave her out of it. */
     @Volatile var overRoof = false
     val zoomDist get() = camDist + camZoom * camZoom * 42f + (if (sea.diving) Craft3.cam[sea.sub.k] else if (sea.sailing) Ship3.cam[sea.ship.mark] else if (aloft) craft.kind.cam else if (rail.riding) rail.cam else 0f)
@@ -525,6 +525,12 @@ class Game(val homeSeed: Int) {
      val signs = Signs(this)
     /** The far hills against the sky, and whether there's any sky to see. */
     val skyline = Skyline(this)
+    /** The plan of whichever town you're in, and the way through its streets. */
+    val city = CityMap(this); val way = Way(this)
+    /** What happens to the view, and to doors, when you go indoors. */
+    val indoors = Indoors(this)
+    /** Says what you've bought and sold. */
+    val deals = Deals(this)
     val voyage = Voyage(this); val worlds = Worlds(this); val space = Space(this); val folk = Folk(this); val wild = Wild(this); val picture = Picture(this); val rain = Rain(this); val needs = Needs(this); val making = Making(this)
     fun dayMul() = worlds.planet?.dayMul ?: 1f
     /** Blessings of the worlds whose Hearts you've woken. */
@@ -756,7 +762,9 @@ class Game(val homeSeed: Int) {
         }
         player.vy = player.vy.coerceAtLeast(-40f)
         val wasAir = !player.onGround
+        if (mag > 0.2f) indoors.push(wantX, wantZ)
         val blockedH = player.move(world, dt)
+        if (blockedH && mag > 0.3f && !onLadder) indoors.ease(dt, wantX, wantZ)
         // at the water's edge you pull yourself ashore
         if (blockedH && player.inWater && mag > 0.2f && !player.headInWater) player.vy = max(player.vy, 8.8f)
         // scramble up ledges: jump into a wall and you pull yourself up, if there's room above
@@ -786,6 +794,7 @@ class Game(val homeSeed: Int) {
         }
         if (player.y < -10) { player.y = world.surfaceY(floor(player.x).toInt(), floor(player.z).toInt()) + 2f; player.vy = 0f }
 
+        indoors.step(dt); city.sweep(dt)
         updateCamera()
         gatherLights(dt)
         // ---- survival
@@ -809,7 +818,7 @@ class Game(val homeSeed: Int) {
         voyage.step(dt); needs.step(dt)
         if (space.active) { publishHud(dt); return }
         folk.step(dt)
-        signs.step(dt)
+        signs.step(dt); way.step(dt)
         events.step(dt)
         if (markT > 0f) markT -= dt
         while (true) {
@@ -948,7 +957,10 @@ class Game(val homeSeed: Int) {
         // pulled back, the view tips down toward the land below
         val zk = camZoom.coerceIn(0f, 1f); val tilt = (zk * 1.6f).coerceAtMost(1f).let { it * it * (3 - 2 * it) }
         // far out you still tilt the view: drag up and down to lean between straight down and a low angle
-        val pitch = camPitch + ((-1.15f + camPitch * 0.5f).coerceIn(-1.5f, -0.35f) - camPitch) * tilt
+        val out = camPitch + ((-1.15f + camPitch * 0.5f).coerceIn(-1.5f, -0.35f) - camPitch) * tilt
+        // indoors you look down into the room, over the tops of the walls
+        val room = if (fpView) 0f else indoors.k.let { it * it * (3 - 2 * it) } * (1f - tilt)
+        val pitch = out + ((-0.9f + camPitch * 0.5f).coerceIn(-1.48f, -0.6f) - out) * room
         val cp = cos(pitch)
         camDir[0] = cos(camYaw) * cp; camDir[1] = sin(pitch); camDir[2] = sin(camYaw) * cp
         val ex = player.x; val ey = player.y + 1.62f + (if (mount != null) 0.8f else if (sea.diving) 0.3f else if (sea.sailing && !fpView) 1.6f else if (aloft && !fpView) craft.kind.eye else 0f); val ez = player.z
@@ -956,20 +968,20 @@ class Game(val homeSeed: Int) {
         if (rail.riding) { camPos[0] = ex - camDir[0] * 9f; camPos[1] = ey + 0.4f - camDir[1] * 9f; camPos[2] = ez - camDir[2] * 9f; camBack = 9f; return }
         if (fpView) { camPos[0] = ex; camPos[1] = ey; camPos[2] = ez; camBack = 0f; return }
         // over the right shoulder, pulled in by walls
-        val sh = if (sky.flying || sea.aboard) 0f else 0.55f * (1f - tilt)
+        val sh = if (sky.flying || sea.aboard) 0f else 0.55f * (1f - tilt) * (1f - room)
         val rx = -sin(camYaw) * sh; val rz = cos(camYaw) * sh
-        val tx = ex + rx; val ty = ey + 0.15f; val tz = ez + rz
+        val tx = ex + rx; val ty = ey + 0.15f - 0.55f * room; val tz = ez + rz
         var d = 0.3f
         // something very large is in front of you: stand back a little, so that there's room for all of it
         val huge = realms.field?.boss?.takeIf { !it.dead && it.type in Foes.big && it.distTo(player) < 30f }; bossPull += ((if (huge != null) (huge.height * 0.75f).coerceAtMost(5.5f) else 0f) - bossPull) * min(1f, frameDt * 1.2f)
-        val maxD = zoomDist + (if (zk < 0.4f) bossPull else 0f)
+        val maxD = (zoomDist + (if (zk < 0.4f) bossPull else 0f)).let { it + (max(it, (5.4f + indoors.room * 0.36f).coerceAtMost(11f)) - it) * room }
         // the roof is cut away and the camera sits above the cut: no wall down there is in its way, however close you stand to one
         val over = underground && zk > 0.1f && ty - camDir[1] * maxD > cutY + 0.4f
         if (over) d = maxD else while (d < maxD) {
             val px = tx - camDir[0] * d; val py = ty - camDir[1] * d; val pz = tz - camDir[2] * d
             val id = world.get(floor(px).toInt(), floor(py).toInt(), floor(pz).toInt())
             // far out, leaves and roofs don't pull the camera in (they'd hide everything)
-            if (id >= 0 && (zk < 0.3f || underground) && (B.opaque[id] || B.solid[id]) && !com.spyderrex.sigilwild.engine.Fade.passes[id] && py <= cutY) { d -= 0.25f; break }
+            if (id >= 0 && (zk < 0.3f || underground) && (B.opaque[id] || B.solid[id]) && !com.spyderrex.sigilwild.engine.Fade.passes[id] && !cutAway(px, py, pz) && !(room > 0.3f && com.spyderrex.sigilwild.engine.Fade.block[id])) { d -= 0.25f; break }
             d += if (d > 8f) 0.6f else 0.2f
         }
         d = d.coerceIn(0.3f, maxD)
@@ -985,13 +997,16 @@ class Game(val homeSeed: Int) {
         if (shake > 0f) camPos[1] += sin(shake * 70f) * shake * 0.22f
     }
 
+    /** Is this cut away: the roof over your head, or the rock above the level you're on? */
+    fun cutAway(x: Float, y: Float, z: Float) = if (indoors.k > 0.02f) indoors.gone(x, y, z) else y > cutY
+
     /** Trees and roofs between the camera and you fade away inside this radius (none underground). */
-    val seeRadius: Float get() = if (underground && sea.layer == 0 || fpView) 0f else (1.7f + camBack * 0.2f + (if (!exposed && camZoom > 0.05f) 1.5f else 0f)).coerceAtMost(9f)
+    val seeRadius: Float get() = if (underground && sea.layer == 0 || fpView) 0f else (1.7f + camBack * 0.2f + (if (!exposed && camZoom > 0.05f) 1.5f else 0f)).coerceAtMost(9f).let { it + (1.15f - it) * indoors.k }
     /** Is this block faded out of the view right now? Mirrors the shader, so taps go through what you can't see. */
     fun faded(x: Int, y: Int, z: Int, id: Int): Boolean {
         var rad = seeRadius
         if (rad <= 0f || !com.spyderrex.sigilwild.engine.Fade.block[id and 255] || y + 0.5f < player.y - 0.1f) return false
-        if (id == B.LOG || id == B.PALE_LOG || id == B.STEM) rad = 0.9f
+        if (indoors.k > 0.02f && !indoors.holds(x + 0.5f, z + 0.5f)) rad = indoors.clear else if (id == B.LOG || id == B.PALE_LOG || id == B.STEM) rad = 0.9f
         val ax = player.x - camPos[0]; val ay = player.y + 1.1f - camPos[1]; val az = player.z - camPos[2]
         val l = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(0.01f)
         val vx = x + 0.5f - camPos[0]; val vy = y + 0.5f - camPos[1]; val vz = z + 0.5f - camPos[2]
@@ -1187,8 +1202,10 @@ class Game(val homeSeed: Int) {
     // ================================================================= aiming, mining, combat
     private fun aim() {
         // nothing between the camera and you counts: you look past it
-        val near = if (fpView) 0f else camBack - 0.7f
-        Raycast.cast(world, camPos[0], camPos[1], camPos[2], camDir[0], camDir[1], camDir[2], (if (fpView) 0f else camBack) + 5.5f, ray) { x, y, z, id, t -> t < near && (faded(x, y, z, id) || com.spyderrex.sigilwild.engine.Fade.passes[id and 255]) }
+        val near = if (fpView) 0f else camBack - 0.7f; val c0 = cutY < 1000f
+        // looking down into a room, it's what you're facing that counts, not what's in the middle of the picture
+        if (indoors.k > 0.5f && !fpView) Raycast.cast(world, player.x, player.y + 1.45f, player.z, cos(player.yaw) * 0.8f, -0.6f, sin(player.yaw) * 0.8f, 3.4f, ray)
+        else Raycast.cast(world, camPos[0], camPos[1], camPos[2], camDir[0], camDir[1], camDir[2], (if (fpView) 0f else camBack) + 5.5f, ray) { x, y, z, id, t -> t < near && (faded(x, y, z, id) || com.spyderrex.sigilwild.engine.Fade.passes[id and 255]) || c0 && cutAway(x + 0.5f, y + 0.5f, z + 0.5f) }
         if (ray.hit) {
             val ex = player.x - (ray.x + 0.5f); val ey = player.y + 1.6f - (ray.y + 0.5f); val ez = player.z - (ray.z + 0.5f)
             if (ex * ex + ey * ey + ez * ez > 6.2f * 6.2f) ray.hit = false
@@ -2538,7 +2555,7 @@ class Game(val homeSeed: Int) {
         dx /= l; dy /= l; dz /= l
         val ox = camPos[0]; val oy = camPos[1]; val oz = camPos[2]
         val hit = RayHit()
-        Raycast.cast(world, ox, oy, oz, dx, dy, dz, camBack + 60f, hit) { x, y, z, id, _ -> faded(x, y, z, id) }
+        Raycast.cast(world, ox, oy, oz, dx, dy, dz, camBack + 60f, hit) { x, y, z, id, _ -> faded(x, y, z, id) || cutAway(x + 0.5f, y + 0.5f, z + 0.5f) }
         mineLatch = 0
         if (hit.hit) {
             // tapping near a stone or stick in the grass means the stone or stick

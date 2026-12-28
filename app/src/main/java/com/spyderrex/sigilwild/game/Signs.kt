@@ -33,7 +33,7 @@ class Signs(private val g: Game) {
     fun apart(x: Float, y: Float, z: Float): Boolean {
         if (g.sea.layer > 0 || g.deep.active) return false
         val k = g.worlds.planet?.kind; if (k == com.spyderrex.sigilwild.engine.WorldKind.ISLES || k == com.spyderrex.sigilwild.engine.WorldKind.ORBIT) return false
-        if (y > g.cutY + 0.5f) return true
+        if (g.cutAway(x, y - 0.5f, z)) return true
         val ix = floor(x).toInt(); val iz = floor(z).toInt(); val top = g.world.gen.height(ix, iz); val p = g.player
         return if (g.skyline.under()) y > p.y + 3f && y >= top - 1f else y < p.y - 1.5f && y < top - 2.5f && g.world.surfaceY(ix, iz) > y + 1f
     }
@@ -68,8 +68,9 @@ class Signs(private val g: Game) {
             if (!b.done || b.plan in quiet) continue
             val d = sqrt(g.dist2(b.cx, b.cz, p.x, p.z)); if (d > 34f) continue
             if (under && b.y > g.world.gen.height(floor(b.cx).toInt(), floor(b.cz).toInt()) - 5) continue      // up there, where there's daylight
+            if (g.indoors.k > 0.3f && g.indoors.holds(b.cx, b.cz)) continue      // you know where you are
             val k = -1000L - n
-            val nm = if (b.plan == Plan.SHOP) g.biz.at(b)?.title ?: "A shop, to let" else if (b.plan == Plan.HOMESTEAD) "Home" else b.plan.title
+            val nm = g.city.nameOf(b)
             val s = old[k]?.takeIf { it.text == nm && it.x == b.cx && it.z == b.cz } ?: Sign(k, nm, b.cx, b.y + b.plan.h + 0.6f, b.cz, 34f, 0xFFFFD9A0.toInt(), null)
             s.want = 0.75f * (1f - ((d - 20f) / 14f).coerceIn(0f, 1f)) * ((d - 2.5f) / 3f).coerceIn(0f, 1f); out.add(s)
         }
@@ -97,7 +98,7 @@ class Signs(private val g: Game) {
 
     /** Can the camera see it? A wall in the way hides its sign too. */
     private fun seen(b: IntArray): Boolean {
-        if (g.camZoom > 0.3f) return true
+        if (g.camZoom > 0.3f || g.indoors.k > 0.5f && g.indoors.holds(b[0] + 0.5f, b[2] + 0.5f)) return true
         val c = g.camPos; val dx = b[0] + 0.5f - c[0]; val dy = b[1] + 0.8f - c[1]; val dz = b[2] + 0.5f - c[2]
         val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.01f)
         Raycast.cast(g.world, c[0], c[1], c[2], dx / l, dy / l, dz / l, l, hit) { x, y, z, id, _ -> !B.opaque[id and 255] || g.faded(x, y, z, id) }
