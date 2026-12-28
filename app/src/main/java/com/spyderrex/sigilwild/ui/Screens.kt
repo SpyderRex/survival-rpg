@@ -1362,7 +1362,9 @@ private fun MapMenu(vm: GameVM) {
                     for (b in g.towns.buildings()) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     // everything you built or found, with its name when there's room
                     val nc = drawContext.canvas.nativeCanvas
-                    for (pl in places) {
+                    // no name on top of another: the ones you'd look for first get their say, and the rest wait till you come closer
+                    val taken = ArrayList<androidx.compose.ui.geometry.Rect>()
+                    for (pl in places.sortedByDescending { if (it === selected) 9 else if (it.kind == Game.PlaceKind.HOME) 8 else if (it.name == "Your ship") 7 else if (it.kind == Game.PlaceKind.MARK) 6 else 0 }) {
                         val o = scr(pl.x, pl.z)
                         if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue
                         val big = pl.kind == Game.PlaceKind.HOME || pl.kind == Game.PlaceKind.MARK || pl === selected || pl.name == "Your ship"
@@ -1372,6 +1374,7 @@ private fun MapMenu(vm: GameVM) {
                         nc.drawText(pl.icon, o.x, o.y + rr * 0.52f, paint)
                         if (big || zoom >= 1.4f) {
                             paint.textSize = 26f; paint.color = android.graphics.Color.BLACK
+                            val hw = paint.measureText(pl.name) / 2f; val box = androidx.compose.ui.geometry.Rect(o.x - hw, o.y + rr + 2f, o.x + hw, o.y + rr + 30f); if (pl !== selected && taken.any { it.overlaps(box) }) continue; taken += box
                             nc.drawText(pl.name, o.x + 1.5f, o.y + rr + 25.5f, paint)
                             paint.color = pl.color.toInt(); nc.drawText(pl.name, o.x, o.y + rr + 24f, paint)
                         }

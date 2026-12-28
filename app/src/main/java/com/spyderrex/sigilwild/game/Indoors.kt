@@ -44,7 +44,7 @@ class Indoors(private val g: Game) {
     @Volatile var uz = 0f; private set
     @Volatile var drop = 0f; private set
     /** How high things are left standing on one square of the floor (see the shader, which does the same). */
-    fun cutAt(x: Float, z: Float): Float { if (drop <= 0f) return cut; val s = (g.player.x - floor(x) - 0.5f) * ux + (g.player.z - floor(z) - 0.5f) * uz; val t = ((s - 0.1f) / 1.2f).coerceIn(0f, 1f); return cut - drop * t * t * (3 - 2 * t) }
+    fun cutAt(x: Float, z: Float): Float { if (drop <= 0f) return cut; val s = (g.player.x - floor(x) - 0.5f) * ux + (g.player.z - floor(z) - 0.5f) * uz; val t = ((s + 0.95f) / 1.2f).coerceIn(0f, 1f); return cut - drop * t * t * (3 - 2 * t) }
     /** Is this out of the picture just now, lifted away with the roof? */
     fun gone(x: Float, y: Float, z: Float) = k > 0.02f && holds(x, z) && y > cutAt(x, z)
 

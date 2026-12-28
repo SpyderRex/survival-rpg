@@ -46,7 +46,7 @@ class Deals(private val g: Game) {
         val k = (got.keys.firstOrNull() ?: gone.keys.firstOrNull()) ?: coin; val id = (k ushr 32).toInt(); val note = ArrayList<String>()
         if (coins != 0 && (got.isNotEmpty() || gone.isNotEmpty())) note += (if (coins < 0) "−" else "+") + "${abs(coins)} silver"
         if (got.size + gone.size == 1) { val h = if (Gear.isGear(id)) 0 else g.craftHave(id); if (h > 0) note += "you have $h now" else if (gone.isNotEmpty()) note += "none left" }
-        note += "%,d silver left".format(s1); if (full) note += "your pack's full, so it's at your feet"
+        note += "%,d silver left".format(if (over) g.inv.count(I.SILVER) else s1); if (full) note += "your pack's full, so it's at your feet"
         put(title, note.joinToString("  ·  "), id, k.toInt(), true)
     }
     fun put(title: String, note: String, id: Int, meta: Int, good: Boolean) { slip = Slip(title, note, id, meta, good, ++serial) }
