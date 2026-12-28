@@ -172,7 +172,7 @@ bool lifted(highp vec3 p, highp vec3 cam){
   if (p.y > uCutY) return true;
   if (uCutWay.z <= 0.0 || p.y < uCutY - uCutWay.z) return false;
   highp vec2 a = p.xz - cam.xz; highp vec2 q = floor(p.xz + a * (0.02 / max(length(a), 0.01))) + 0.5;
-  return p.y > uCutY - uCutWay.z * smoothstep(0.1, 1.3, dot(uSee.xz - q, uCutWay.xy));
+  return p.y > uCutY - uCutWay.z * smoothstep(-0.95, 0.25, dot(uSee.xz - q, uCutWay.xy));
 }
 void main(){
   bool inn = boxed(vWP);
@@ -210,7 +210,7 @@ bool lifted(highp vec3 p, highp vec3 cam){
   if (p.y > uCutY) return true;
   if (uCutWay.z <= 0.0 || p.y < uCutY - uCutWay.z) return false;
   highp vec2 a = p.xz - cam.xz; highp vec2 q = floor(p.xz + a * (0.02 / max(length(a), 0.01))) + 0.5;
-  return p.y > uCutY - uCutWay.z * smoothstep(0.1, 1.3, dot(uSee.xz - q, uCutWay.xy));
+  return p.y > uCutY - uCutWay.z * smoothstep(-0.95, 0.25, dot(uSee.xz - q, uCutWay.xy));
 }
 void main(){
   if (boxed(vWP) && lifted(vWP, uCam)) discard;

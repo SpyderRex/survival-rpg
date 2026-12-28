@@ -44,7 +44,7 @@ class Indoors(private val g: Game) {
     @Volatile var uz = 0f; private set
     @Volatile var drop = 0f; private set
     /** How high things are left standing on one square of the floor (see the shader, which does the same). */
-    fun cutAt(x: Float, z: Float): Float { if (drop <= 0f) return cut; val s = (g.player.x - floor(x) - 0.5f) * ux + (g.player.z - floor(z) - 0.5f) * uz; val t = ((s - 0.1f) / 1.2f).coerceIn(0f, 1f); return cut - drop * t * t * (3 - 2 * t) }
+    fun cutAt(x: Float, z: Float): Float { if (drop <= 0f) return cut; val s = (g.player.x - floor(x) - 0.5f) * ux + (g.player.z - floor(z) - 0.5f) * uz; val t = ((s + 0.95f) / 1.2f).coerceIn(0f, 1f); return cut - drop * t * t * (3 - 2 * t) }
     /** Is this out of the picture just now, lifted away with the roof? */
     fun gone(x: Float, y: Float, z: Float) = k > 0.02f && holds(x, z) && y > cutAt(x, z)
 
@@ -121,7 +121,9 @@ class Indoors(private val g: Game) {
     /** Walk at a door and it opens. [dx], [dz]: which way you're trying to go. */
     fun push(dx: Float, dz: Float) {
         val p = g.player; val w = g.world; val l = sqrt(dx * dx + dz * dz); if (l < 0.05f || g.dead) return; val y = floor(p.y + 0.1f).toInt()
-        for (r in floatArrayOf(0.55f, 0.95f)) { val x = floor(p.x + dx / l * r).toInt(); val z = floor(p.z + dz / l * r).toInt(); val id = w.get(x, y, z); if (id != B.DOOR && id != B.GATE) continue
+        val ux = dx / l; val uz = dz / l
+        // straight ahead first, and then a little to either side
+        for (o in floatArrayOf(0f, 0.35f, -0.35f, 0.66f, -0.66f)) for (r in floatArrayOf(0.55f, 0.95f)) { val x = floor(p.x + ux * r - uz * o).toInt(); val z = floor(p.z + uz * r + ux * o).toInt(); val id = w.get(x, y, z); if (id != B.DOOR && id != B.GATE) continue
             if (opened.any { it.x == x && it.y == y && it.z == z }) return
             var mx = 0; var mz = 0; for (d in 0 until 4) if (w.get(x + DX[d], y, z + DZ[d]) == id) { mx = DX[d]; mz = DZ[d] }
             swing(x, y, z, id == B.GATE, true); if (mx != 0 || mz != 0) swing(x + mx, y, z + mz, id == B.GATE, true, true); opened += Opened(x, y, z, id == B.GATE, mx, mz); return }
@@ -150,7 +152,7 @@ class Indoors(private val g: Game) {
         if (p.free(w, p.x + fx, p.y, p.z + fz)) return
         // the way you're leaning is tried first
         val lean = if (along) uz else ux; val s0 = if (lean >= 0f) 1f else -1f; var o = 0.08f
-        while (o <= 0.62f) { for (s in floatArrayOf(s0, -s0)) { val sx = if (along) 0f else o * s; val sz = if (along) o * s else 0f
+        while (o <= 0.74f) { for (s in floatArrayOf(s0, -s0)) { val sx = if (along) 0f else o * s; val sz = if (along) o * s else 0f
                 if (p.free(w, p.x + sx, p.y, p.z + sz) && p.free(w, p.x + sx + fx, p.y, p.z + sz + fz)) { val m = min(o, dt * 3.4f) * s; if (along) { if (p.free(w, p.x, p.y, p.z + m)) p.z += m } else if (p.free(w, p.x + m, p.y, p.z)) p.x += m; return } }
             o += 0.09f }
     }

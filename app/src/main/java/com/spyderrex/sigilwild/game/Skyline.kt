@@ -111,7 +111,7 @@ class Skyline(private val g: Game) {
     /** Is there still rock overhead, as there always was? (Not where somebody's cut the hill back to put a house there.) */
     fun rock(): Boolean {
         val p = g.player; val x = floor(p.x).toInt(); val z = floor(p.z).toInt(); if (g.worlds.planet?.kind == WorldKind.ISLES || g.worlds.planet?.kind == WorldKind.ORBIT) return false
-        val h = g.world.gen.height(x, z); if (p.y >= h - 2f) return false; val id = g.world.get(x, h - 1, z); return id < 0 || B.solid[id] && !com.spyderrex.sigilwild.engine.Fade.block[id]
+        val h = g.world.gen.height(x, z); if (p.y >= h - 2f) return false; return (0..2).any { val id = g.world.get(x, h - it, z); id < 0 || B.solid[id] && !com.spyderrex.sigilwild.engine.Fade.block[id] }
     }
     /** Below the land itself, and not only indoors? */
     fun under(): Boolean {
