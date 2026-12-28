@@ -11,10 +11,13 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
-sc ng_set 6; sc ng_bare_1 1; sc ng_look_62_60_-12 5; shot 01night; sc ng_look_44_190_4 4; shot 02evening; sc ng_haz 1.2; shot 03haz; sc ng_fight_82 5; shot 04gallow; sc ng_fight_83 5; shot 05winter; sc ng_fight_81 7; shot 06sandmaw; sc ng_fight_80_night 4; shot 07hunts; sc ng_fight_66_night 4; shot 08troll
-sc ng_deep_20 12; shot 09deep; sc ng_hall 5; shot 10hall; sc ng_deep_25 10; sc ng_hall 5; shot 11self; sc ng_deep_12 9; shot 12deep; sc ng_up 8; mem fight
-sc sea_set 14; sc sea_ship_2 8; shot 12ship; sc sea_sub_bell 9; sc sea_stop 2; shot 13sub; sc sea_sub_deep 9; sc sea_stop 2; shot 14subdeep
-sc sea_go_FUNGAL 18; shot 16fungal; sc sea_go_EMBER 18; shot 17ember; sc sh_set 16; sc sh_space 9; shot 18space; mem end
+sc cv_set 6; sc cv_away_9 9; shot 01away; sc cv_settings 3; tap 360 800 1; shot 02settings; sc cv_colonies_9 4; shot 03cities; sc cv_colonies_18 4; shot 04colonies; sc cv_cart 4; shot 05cart; sc cv_nocart 1; sc cv_map 5; shot 06map
+sc cv_go_2_out 14; shot 11hermit; sc cv_go_2_in 9; shot 12hermitin; sc cv_talk 3; shot 13talk
+sc cv_go_11_out 14; shot 14lantern; sc cv_go_11_in 9; shot 15lanternin; sc cv_talk 3; shot 16lanterntalk; sc cv_shut 1; mem folk
+sc cv_go_12_in 14; shot 17slow; sc cv_go_13_in 14; shot 18hark; sc cv_zoom_60 4; shot 19harkzoom; sc cv_zoom_0 1
+sc cv_go_1_in 14; shot 20glow; sc cv_go_7_out 12; shot 21crystalout; sc cv_go_7_in 9; shot 22crystal; sc cv_go_8_in 14; shot 23sleeper; sc cv_sleep 9; shot 24sleeper2
+sc cv_go_6_in 14; shot 25painted; sc cv_paint 3; shot 26paint; sc cv_go_4_in 14; shot 27hideout; sc cv_go_5_in 14; shot 28nest; sc cv_go_0_in 14; shot 29den; mem caves; sc cv_fps_a 1
+sc cv_world_EMBER 18; sc cv_shut 2; sc cv_go_3_out 12; shot 31ember; sc cv_go_3_in 9; shot 32emberin; sc cv_world_DUST 18; sc cv_shut 2; sc cv_go_9_out 12; shot 33dust; sc cv_go_9_in 9; shot 34wreck; sc cv_fps_b 1; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
