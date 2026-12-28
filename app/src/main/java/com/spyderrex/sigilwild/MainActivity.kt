@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
         val B = com.spyderrex.sigilwild.engine.B; val I = com.spyderrex.sigilwild.game.I
         if (n == "start") { vm.newGame(); return }
         if (n == "play") { vm.nextIntro(1); return }
+        if (n == "metro") { assets.open("metro.sav").use { i -> java.io.File(filesDir, "world3.sav").outputStream().use { i.copyTo(it) } }; vm.playSlot(3); return }
         if (com.spyderrex.sigilwild.ui.demo31t(vm, n)) return
         val g = vm.game ?: return
         if (com.spyderrex.sigilwild.ui.demo31(vm, g, n)) return
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
         if (com.spyderrex.sigilwild.ui.demo33(vm, g, n)) return
         if (com.spyderrex.sigilwild.ui.demo35(vm, g, n)) return
         if (com.spyderrex.sigilwild.ui.demo36(vm, g, n)) return
+        if (com.spyderrex.sigilwild.ui.demo37(vm, g, n)) return
         if (com.spyderrex.sigilwild.ui.demo34(vm, g, n)) return
         if (n == "warn") { android.util.Log.i("SigilTest", "spell ${g.spell} chosen ${g.burst.chosen} menu ${vm.menu}"); return }
         if (com.spyderrex.sigilwild.ui.demo29(vm, g, n)) return; if (com.spyderrex.sigilwild.ui.demo30(vm, g, n)) return
