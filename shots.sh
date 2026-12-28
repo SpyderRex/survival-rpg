@@ -11,13 +11,14 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc start 10; sc play 45; adb shell cmd statusbar collapse; sc tu_yes 4
-sc cv_set 6; sc cv_away_9 9; shot 01away; sc cv_settings 3; tap 360 800 1; shot 02settings; sc cv_colonies_9 4; shot 03cities; sc cv_colonies_18 4; shot 04colonies; sc cv_cart 4; shot 05cart; sc cv_nocart 1; sc cv_map 5; shot 06map
-sc cv_go_2_out 14; shot 11hermit; sc cv_go_2_in 9; shot 12hermitin; sc cv_talk 3; shot 13talk
-sc cv_go_11_out 14; shot 14lantern; sc cv_go_11_in 9; shot 15lanternin; sc cv_talk 3; shot 16lanterntalk; sc cv_shut 1; mem folk
-sc cv_go_12_in 14; shot 17slow; sc cv_go_13_in 14; shot 18hark; sc cv_zoom_60 4; shot 19harkzoom; sc cv_zoom_0 1
-sc cv_go_1_in 14; shot 20glow; sc cv_go_7_out 12; shot 21crystalout; sc cv_go_7_in 9; shot 22crystal; sc cv_go_8_in 14; shot 23sleeper; sc cv_sleep 9; shot 24sleeper2
-sc cv_go_6_in 14; shot 25painted; sc cv_paint 3; shot 26paint; sc cv_go_4_in 14; shot 27hideout; sc cv_go_5_in 14; shot 28nest; sc cv_go_0_in 14; shot 29den; mem caves; sc cv_fps_a 1
-sc cv_world_EMBER 18; sc cv_shut 2; sc cv_go_3_out 12; shot 31ember; sc cv_go_3_in 9; shot 32emberin; sc cv_world_DUST 18; sc cv_shut 2; sc cv_go_9_out 12; shot 33dust; sc cv_go_9_in 9; shot 34wreck; sc cv_fps_b 1; mem end
+sc cv_set 6
+sc cv_hill_35_10 5; shot 01sunrise; sleep 12; shot 02sunrise; sc cv_time_60 3; shot 03morning; sc cv_time_200 3; shot 04day; sc cv_time_535 3; shot 05moon; sc cv_time_700 3; shot 06night; sc cv_time_450 3; sc cv_look_314_10 3; shot 07evening
+sc cv_top_470_314 16; shot 08top; sc cv_look_157_0 3; shot 09top; sc cv_time_200 3; sc cv_look_0_0 3; shot 10top; sc cv_fps_top 1
+sc cv_town 14; sc cv_build 5; sc cv_shut 1; sc cv_look_140_-15 3; shot 11town; sc cv_tilt_60_90 4; shot 12townzoom; sc cv_cellar 6; shot 13cellarzoom; sc cv_tilt_100_70 4; shot 14cellarzoom; sc cv_tilt_0_10 4; shot 15cellar; sc cv_fps_cellar 1
+sc cv_mouth_2 14; shot 16mouth; sc cv_mouth_7 12; shot 17mouth; sc cv_tilt_60_80 4; shot 18mouthzoom; sc cv_tilt_0_0 1
+sc cv_go_5_in 14; shot 19nest; sc cv_tilt_50_80 4; shot 20nestzoom; sc cv_tilt_0_10 1; mem home
+sc cv_world_EMBER 20; sc cv_shut 2; shot 21ember; sc cv_time_40 3; sc cv_look_0_8 3; shot 22ember; sc cv_time_530 3; shot 23embernight; sc cv_go_3_out 12; shot 24ember
+sc cv_world_ISLES 20; sc cv_shut 2; sc cv_look_0_5 3; shot 25isles; sc cv_look_300_-10 3; shot 26isles; sc cv_world_DUST 20; sc cv_shut 2; sc cv_look_0_8 3; shot 27dust; sc cv_look_157_8 3; shot 28dust; sc cv_world_OCEAN 20; sc cv_shut 2; sc cv_look_0_5 3; shot 29ocean; sc cv_fps_b 1; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
