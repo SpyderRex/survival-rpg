@@ -85,6 +85,7 @@ private class GpuChunk(val key: Long) {
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
     private lateinit var solidP: Prog; private lateinit var waterP: Prog; private lateinit var brightP: Prog; private lateinit var blurP: Prog; private var markP: Prog? = null
+    private var ridgeTex = 0; private var ridgeStamp = -1; private val ridgeBuf: java.nio.FloatBuffer = ByteBuffer.allocateDirect(com.spyderrex.sigilwild.game.Skyline.N * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); private val ridgeMask = LongArray(64)
     private var noiseTex = 0; private val glowFbo = IntArray(2); private val glowTex = IntArray(2); private var glowW = 0; private var glowH = 0; private var markVbo = 0; private val marks = FloatList(512); private val soft = FloatList(); private var glowing = true
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog; private var shadeP: Prog? = null
     private lateinit var alienP: Prog; private lateinit var spaceP: Prog; private lateinit var worldP: Prog; private lateinit var ringP: Prog; private lateinit var sunP: Prog; private lateinit var holeP: Prog; private lateinit var rainP: Prog
@@ -113,7 +114,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
     companion object { const val MAXQ = 16384 }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null; glowW = 0; glowTex[0] = 0; noiseTex = 0
+        fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null; glowW = 0; glowTex[0] = 0; noiseTex = 0; ridgeTex = 0; ridgeStamp = -1
         try {
             chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); solidP = Prog(Shaders.CHUNK_VS, Shaders.SOLID_FS); waterP = Prog(Shaders.CHUNK_VS, Shaders.WATER_FS); brightP = Prog(Shaders.BLIT_VS, Shaders.BRIGHT_FS); blurP = Prog(Shaders.BLIT_VS, Shaders.BLUR_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
             shadeP = try { Prog(Shaders.SHADE_VS, Shaders.SHADE_FS) } catch (e: Exception) { Log.e("Sigilwild", "shade", e); null }
@@ -127,6 +128,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val ids = IntArray(1)
         glGenTextures(1, ids, 0); atlasTex = ids[0]
         uploadAtlas()
+        glGenTextures(1, ids, 0); ridgeTex = ids[0]; ridgeStamp = -1
+        glBindTexture(GL_TEXTURE_2D, ridgeTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, com.spyderrex.sigilwild.game.Skyline.N, 1, 0, GL_RED, GL_FLOAT, null)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         glGenTextures(1, ids, 0); noiseTex = ids[0]
         run { val n = 128; val bytes = Atlas.noise(n); val bb = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()); bb.put(bytes); bb.flip(); glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
             glBindTexture(GL_TEXTURE_2D, noiseTex); glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, n, n, 0, GL_RED, GL_UNSIGNED_BYTE, bb); glGenerateMipmap(GL_TEXTURE_2D)
@@ -307,9 +311,9 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             }
             for (s in g.signs.list) if (s.a > 0.03f) sign(s.x, s.y, s.z, s.text, s.color, s.a, true)
             for (m in g.signs.people()) if (g.townlife.speech.none { it.who === m }) sign(m.x, m.y + m.height + 0.3f, m.z, g.signs.personName(m), 0xFFB8E8B0.toInt(), 0.8f * (1f - ((m.distTo(g.player) - 6f) / 3f).coerceIn(0f, 1f)), false)
-            for (s in g.townlife.speech) if (s.who.perch != com.spyderrex.sigilwild.game.Riders.INSIDE) sign(s.who.x, s.who.y + (if (s.who.rest == 2) 1.75f else 2.25f), s.who.z, s.text, 0xFFFFF0D0.toInt(), s.a, false)
+            for (s in g.townlife.speech) if (s.who.perch != com.spyderrex.sigilwild.game.Riders.INSIDE && !g.signs.apart(s.who.x, s.who.y, s.who.z)) sign(s.who.x, s.who.y + (if (s.who.rest == 2) 1.75f else 2.25f), s.who.z, s.text, 0xFFFFF0D0.toInt(), s.a, false)
             g.tutor.card?.takeIf { g.tutor.on && it.praise == null }?.view?.let { v -> val at = v.at; if (at != null && v.label != null) sign(at[0], at[1] + 0.55f, at[2], "▼ ${v.label}", 0xFFFFD27A.toInt(), 1f, true) }
-            for (n in g.wild.notes()) sign(n.x, n.y, n.z, n.text, n.color, n.a, false)
+            for (n in g.wild.notes()) if (!g.signs.apart(n.x, n.y - 1f, n.z)) sign(n.x, n.y, n.z, n.text, n.color, n.a, false)
             g.signScreen = so
         }
         val dl = g.daylight
@@ -330,8 +334,13 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             zen = mix3(zen, gd, k); hor = mix3(hor, gd, k)
         }
         if (hv != null) { zen = hv.zen; hor = hv.hor }
-        val tun = g.rail.tunnel; val underground = tun || g.buried(g.player.x.toInt(), g.player.z.toInt(), 6f) && g.player.y < g.world.surfaceY(g.player.x.toInt(), g.player.z.toInt()) - (if (hv?.p?.kind == com.spyderrex.sigilwild.engine.WorldKind.ISLES && !g.deep.active) 60 else 8)
-        val eyeWet = g.sea.eyeWet; val murk = g.sea.murk(dl); val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (eyeWet) murk else if (underground) floatArrayOf(0.02f, 0.02f, 0.03f) else hor
+        // is there any sky to see from here, and what's the land doing in front of it?
+        val tun = g.rail.tunnel; val tanY = kotlin.math.tan(fovy.coerceIn(0.7f, 1.3f) / 2f); g.skyline.look(dt, cp, cd, tanY * aspect, tanY)
+        g.skyline.step(dt, cp) { ridgeMask.fill(0L); for (c in chunks.values) { val z = c.cz and 63; ridgeMask[z] = ridgeMask[z] or (1L shl (c.cx and 63)) }; ridgeMask.copyOf() }
+        val day = if (tun) 0f else g.skyline.light; val underground = tun || day < 0.5f
+        // land a long way off goes the blue of the air between, a shade darker than the sky behind it
+        val away = if (g.skyline.land) mix3(hor, zen, 0.26f).let { floatArrayOf(it[0] * 0.95f, it[1] * 0.96f, it[2] * 0.98f) } else hor
+        val eyeWet = g.sea.eyeWet; val murk = g.sea.murk(dl); val fogCol = if (tun) floatArrayOf(0.015f, 0.02f, 0.035f) else if (eyeWet) murk else if (day < 1f) mix3(floatArrayOf(0.02f, 0.02f, 0.03f), away, day) else away
         var sunLight = mix3(floatArrayOf(0.21f, 0.25f, 0.40f), floatArrayOf(1.0f, 0.98f, 0.92f), dl).let { mix3(it, floatArrayOf(1f, 0.7f, 0.5f), dusk * 0.35f) }
         if (hv != null) sunLight = hv.sunLight
         if (wa > 0f) { val k = 1f - wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 0.45f else 0.25f); sunLight = floatArrayOf(sunLight[0] * k, sunLight[1] * k, sunLight[2] * k * 1.03f) }
@@ -373,7 +382,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val gloom = if (wa > 0f && hv == null) wa * (if (g.weather == com.spyderrex.sigilwild.game.Weather.STORM) 1f else 0.75f) else 0f
         val cover = if (hv != null) 0f else 0.40f + 0.08f * sin(g.day * 2.3f + g.time * 5f) + gloom * 0.42f
         val sunny = (if (hv != null) 0.6f else 0.18f + 0.82f * dl) * (1f - gloom * 0.75f); val shadows = if (hv != null || underground || g.sea.layer > 0) 0f else 0.24f * dl * (1f - gloom)
-        val hz = if (hv != null || underground || eyeWet) 0f else (0.3f + dl) * (1f - gloom * 0.8f) * (if (sy > -0.25f) 1f else 0f)
+        val hz = if (hv != null || eyeWet) 0f else day * (0.3f + dl) * (1f - gloom * 0.8f) * (if (sy > -0.25f) 1f else 0f)
         val clock = now / 1e9f % 1000f
         fun lightUniforms(pr: Prog) {
             pr.v3("uKey", kx / kl, ky / kl, kz / kl); pr.v3("uSunAt", sx, sy, sz); pr.v3("uHaze", 1.0f * hz, 0.45f * hz, 0.25f * hz); pr.v3("uAir", sunny, shadows, clock)
@@ -416,15 +425,19 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
             off(6)
         }
         // the sky goes in behind it all: nothing's painted that you couldn't see
-        if (!underground && !eyeWet) {
+        if (!tun && day > 0.01f && !eyeWet) {
             glDepthMask(false)
+            // the far hills, as far as they're known: 0 up there means whatever's in the sky can be seen
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ridgeTex)
+            if (ridgeStamp != g.skyline.stamp) { ridgeStamp = g.skyline.stamp; ridgeBuf.clear(); ridgeBuf.put(g.skyline.ring); ridgeBuf.flip(); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, com.spyderrex.sigilwild.game.Skyline.N, 1, GL_RED, GL_FLOAT, ridgeBuf) }
+            fun rise(q: Prog) { q.i("uRidge", 1); q.v3("uRise", g.skyline.top, day, 0.004f); q.v3("uHaze", 1.0f * hz, 0.45f * hz, 0.25f * hz); q.v3("uLand", away[0], away[1], away[2]) }
             val bl = g.sea.below(dl); val blT = max(1f, cp[1] - g.sea.top) / fogEnd
-            if (hv != null) { alienP.use(); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienP.f("uBelowT", blT); alienSky(hv, zen, hor, now) } else {
-            skyP.use(); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
+            if (hv != null) { alienP.use(); rise(alienP); alienP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); alienP.f("uBelowT", blT); alienSky(hv, zen, hor, now) } else {
+            skyP.use(); rise(skyP); skyP.m4("uInvVP", dirInv); skyP.v3("uZenith", zen[0], zen[1], zen[2]); skyP.v3("uHorizon", hor[0], hor[1], hor[2])
             skyP.v3("uSunDir", sunX / sl, sunY / sl, sunZ / sl); skyP.f("uDaylight", dl); skyP.f("uTime", now / 1e9f % 1000f)
             skyP.v4("uBelow", bl[0], bl[1], bl[2], bl[3]); skyP.f("uBelowT", blT); val by = g.rain.bowYaw; skyP.v4("uBow", cos(by) * 0.989f, -0.148f, sin(by) * 0.989f, g.rain.bow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, noiseTex); skyP.i("uNoise", 0); val wind = (g.day + g.time) * 1.7f; skyP.v4("uCloud", cover, gloom, wind % 32f, wind * 0.37f % 32f) }
-            drawQuad(); glDepthMask(true)
+            drawQuad(); glDepthMask(true); glActiveTexture(GL_TEXTURE0)
         }
         // what they stand on is a little darker for it
         shadeP?.let { sp -> com.spyderrex.sigilwild.game.Shades.build(g, shades, cp[0], cp[2]); if (shades.n > 0 && !tun) {

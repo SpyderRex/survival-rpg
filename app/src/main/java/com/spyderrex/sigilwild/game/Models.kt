@@ -184,7 +184,7 @@ object Models {
             val col = if (g.actKind == Game.Act.STRIKE && am != null && am.type.hostile) 0xFF6A5AL else 0x5AE0F0L
             box(0f, 0f, 0f, 0.13f, 0.13f, 0.13f, 0.785f, col, 1f)
         }
-        g.towns.main()?.let { h -> if (g.dist2(h.cx, h.cz, g.player.x, g.player.z) > 13f * 13f && !(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
+        g.towns.main()?.takeIf { !g.skyline.under() }?.let { h -> if (g.dist2(h.cx, h.cz, g.player.x, g.player.z) > 13f * 13f && !(g.hasPin && kotlin.math.abs(g.pinX - h.cx) < 1f && kotlin.math.abs(g.pinZ - h.cz) < 1f)) beam(h.cx, h.cz, 0xFF9A40L, 0.07f) }
         for (b in g.boats) {
             val dx = b.x - camX; val dz = b.z - camZ
             if (dx * dx + dz * dz > maxDist * maxDist) continue

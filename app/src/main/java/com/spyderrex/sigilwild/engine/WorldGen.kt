@@ -24,6 +24,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
     /** The caves in the hills, and the crags they're under. */
     val grottos = Grottos(this)
     internal val alienSea get() = alien?.sea ?: Chunk.SEA
+    internal val away get() = alien != null
     internal fun tooHigh(x: Int, z: Int) = alien == null && peaks(x, z) > 0.32f
     /** How the land lies before any water comes into it. */
     internal fun lie(x: Int, z: Int): Int = if (alien != null) alien.height(x, z) else floor(baseShape(x, z, false)).toInt()
