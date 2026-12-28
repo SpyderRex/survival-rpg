@@ -165,8 +165,8 @@ class Grottos(private val gen: WorldGen) {
     private fun hang(c: Chunk, lx: Int, lz: Int, top: Int, open: BooleanArray, id: Int) { var y = min(Chunk.H - 3, top); while (y > 3 && open[y + 1]) y++; if (open[y] && !open[y + 1] && c.get(lx, y, lz) == B.AIR) c.setRaw(lx, y, lz, id) }
     private fun wall(g: Grotto, h: Float): Int = when (g.kind) {
         GLOW -> if (h < 0.2f) B.MOSS else -1; FOLK -> if (h < 0.1f) B.MOSS else if (h < 0.125f) B.GEM_ROCK else -1
-        CRYSTAL -> if (h < 0.07f) (if (gen.planet != null) B.STAR_ORE else B.AETHER_ORE) else if (h < 0.19f) B.GEM_ROCK else if (h < 0.25f) B.IRON_ORE else if (h < 0.3f) B.COAL_ORE else -1
-        PAINTED -> if (h < 0.12f) B.SANDSTONE else -1; NEST -> if (h < 0.1f) B.BASALT else -1; SLEEPER -> if (h < 0.05f) B.IRON_ORE else if (h < 0.08f) B.AETHER_ORE else -1; WRECK -> if (h < 0.05f) B.STAR_ORE else -1
+        CRYSTAL -> if (h < 0.012f) (if (gen.planet != null) B.STAR_ORE else B.AETHER_ORE) else if (h < 0.19f) B.GEM_ROCK else if (h < 0.25f) B.IRON_ORE else if (h < 0.3f) B.COAL_ORE else -1
+        PAINTED -> if (h < 0.12f) B.SANDSTONE else -1; NEST -> if (h < 0.1f) B.BASALT else -1; SLEEPER -> if (h < 0.05f) B.IRON_ORE else if (h < 0.058f) B.AETHER_ORE else -1; WRECK -> if (h < 0.015f) B.STAR_ORE else -1
         else -> if (h < 0.05f) B.COAL_ORE else if (h < 0.09f) B.IRON_ORE else if (h < 0.15f) B.MOSS else -1 }
     private fun ground(g: Grotto, x: Int, z: Int, i: Int): Int { val h = Noise.hash(x, 5, z, g.seed); val soft = Noise.perlin(x / 4.5f, z / 4.5f, g.seed + 8)
         return when (g.kind) { DEN -> if (soft > 0f) B.DIRT else B.GRAVEL; GLOW -> if (soft > -0.12f) B.MOSS else B.MUD; HERMIT -> if (soft > 0.05f) B.DIRT else rock; FOLK -> if (i < 0) B.GRAVEL else if (soft > 0.1f) B.MOSS else if (g.folk == 2) rock else B.POLISHED_STONE; HIDEOUT -> if (soft > 0f) B.GRAVEL else B.DIRT; NEST -> if (soft > 0.1f) B.BASALT else B.GRAVEL

@@ -28,7 +28,7 @@ class CaveNote { @Volatile var state = 0; /** Who has left it, and what's been k
 class Caves(private val g: Game) {
     companion object {
         const val TAG = -88002L; const val HEARD = 1; const val SEEN = 2; const val BEEN = 3; const val DONE = 4
-        const val AWAKE = 1; const val FREED = 2; const val TOLD = 4; const val MET = 8
+        const val AWAKE = 1; const val FREED = 2; const val TOLD = 4; const val MET = 8; const val OLD = 16
         const val LANTERN = 1; const val SLOW = 2; const val HARK = 3
         val peoples = listOf("", "the Lanternfolk", "the Slow", "the Harken"); val one = listOf("", "one of the Lanternfolk", "one of the Slow", "one of the Harken")
         val terms = listOf("Strangers" to 0, "Welcome" to 10, "Friends" to 30, "Family" to 60)
@@ -111,7 +111,7 @@ class Caves(private val g: Game) {
         Grottos.PAINTED -> "a cairn beside it, very old, and handprints on the rock."; Grottos.CRYSTAL -> "it's ringing, very quietly, like a glass."; Grottos.SLEEPER -> "warm air comes out of it. Then it goes back in."; else -> "there's a sheet of metal by the way in, and nobody's made metal like that around here." }
     private fun enter(q: Grotto) {
         val n = note(q); if (n.state >= BEEN) { if (n.state == BEEN || n.day != g.day) g.say(q.name + "."); n.day = if (q.kind == Grottos.SLEEPER) g.day else n.day; return }
-        n.state = BEEN; if (q.kind == Grottos.SLEEPER) n.day = g.day; g.bump("caves_found"); g.bump("cave_k${q.kind}"); g.gainXp(12 + q.tier * 4); g.sound(Sfx.QUEST, pitch = 0.8f); g.saveRequested = true; if (g.hasPin && g.dist2(g.pinX, g.pinZ, q.mx.toFloat(), q.mz.toFloat()) < 36f) g.hasPin = false
+        n.state = BEEN; if (q.kind == Grottos.SLEEPER) n.day = g.day; if (n.flags and OLD == 0) { n.flags = n.flags or OLD; g.bump("caves_found"); g.bump("cave_k${q.kind}"); g.gainXp(12 + q.tier * 4) }; g.sound(Sfx.QUEST, pitch = 0.8f); g.saveRequested = true; if (g.hasPin && g.dist2(g.pinX, g.pinZ, q.mx.toFloat(), q.mz.toFloat()) < 36f) g.hasPin = false
         g.say("${q.name}. " + when (q.kind) { Grottos.DEN -> "It smells of wet fur, and of whatever it had for dinner."; Grottos.GLOW -> "The roof is full of stars, and the stars are worms."; Grottos.HERMIT -> "\"Wipe your feet!\" somebody shouts, from a long way in."
             Grottos.FOLK -> "There are houses in here, small ones, and somebody has just stopped singing."; Grottos.HIDEOUT -> "Voices. Somebody's laughing, and it isn't a nice laugh."; Grottos.NEST -> "Something ran along the wall. Something else ran along it after that, and then a good many more."
             Grottos.PAINTED -> "Every wall is painted. Look closely at any of them: they're telling a story."; Grottos.CRYSTAL -> "Your footsteps come back as notes."; Grottos.SLEEPER -> "Somebody very large is asleep in here. There's gold. Go quietly, and don't be greedy."; else -> "This wasn't always a cave. Some of it was a ship." })
