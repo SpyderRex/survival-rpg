@@ -11,12 +11,12 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 sc metro 40; adb shell cmd statusbar collapse; sc ci_set 5; sc ci_home 12; shot 00start
-sc ci_world 5; shot 01world; sc ci_city_45 6; shot 02city; sc ci_city_24 5; shot 03cityfar; sc ci_city_110 5; shot 04citynear
-sc ci_city_45 5; tap 1262 214 2; shot 05tapchip; tap 500 330 2; shot 06taphere; tap 640 420 2; shot 07taphere
-sc ci_shut 1; sc ci_go_Teahouse 3; sc ci_face 3; shot 08way; sc ci_city_60 5; shot 09waymap; sc ci_shut 2
-sc ci_door_TAVERN 12; shot 11door; sc ci_walk_12 3; shot 12inside; sc ci_walk_6 2; shot 13inside; sc ci_fps_tavern 1
-sc ci_in_HOUSE_18 8; shot 14house; sc ci_in_TOWNHALL_30 8; shot 15hall; sc ci_in_ARCOLOGY_40 8; shot 16arcology; sc ci_in_SHOP_16 9; shot 17shop; sc ci_fps_shop 1; mem rooms
-sc ci_counter 4; shot 18counter; tap 1180 276 0; shot 19bought; tap 1180 276 1; tap 1180 276 0; shot 20bought3; sc ci_shut 1; sc ci_market 4; shot 21market; tap 1510 262 0; shot 22marketbuy; tap 130 118 2; shot 23sell; tap 1480 205 0; shot 24sold; sc ci_shut 1; mem end
+quick() { adb shell "input tap $1 $2; sleep $4; screencap -p /sdcard/q.png"; adb pull /sdcard/q.png shots/$3.png >/dev/null; }
+sc ci_world 5; shot 01world; sc ci_city_45 6; tap 614 346 2; shot 02pick; sc ci_city_24 5; shot 03cityfar
+sc ci_city_45 5; tap 1262 412 2; tap 1500 480 2; shot 04list; sc ci_shut 1
+sc ci_door_TAVERN 12; sc ci_walk_9 3; shot 05doorway; sc ci_walk_7 3; shot 06inside; sc ci_in_TOWNHALL_30 9; shot 07hall; sc ci_in_SCHOOL_30 9; shot 08school; sc ci_in_CABIN_16 9; shot 09cabin; sc ci_fps_cabin 1
+sc ci_counter 4; quick 1180 276 10lit 0.15; sleep 4; quick 1180 276 11lit 0.4; quick 1180 276 12bought 0.9; sc ci_shut 1; sc ci_market 4; quick 1510 262 13market 0.3; sleep 1; shot 14market; tap 130 142 2; quick 1400 262 15sold 0.9; sc ci_shut 1
+sc cv_go_2_in 14; shot 16hermit; sc cv_go_7_in 12; shot 17crystal; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
