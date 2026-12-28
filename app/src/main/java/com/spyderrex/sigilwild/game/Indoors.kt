@@ -57,11 +57,11 @@ class Indoors(private val g: Game) {
             else if (on && stood > 0.3f) { base = y; stood = 0f; edges() }
         }
         val want = if (on && lifts && !g.fpView) 1f else 0f
-        k = if (want > k) min(1f, k + dt * 2.6f) else max(0f, k - dt * 3.4f)
+        k = if (want > k) min(want, k + dt * 2.6f) else max(want, k - dt * 3.4f)
         val e = k * k * (3 - 2 * k)
         // up a ladder, the cut goes up with you
         val to = (if (p.y > base + 1.3f) p.y else base.toFloat()) + 2.3f; low = if (k <= 0.02f || abs(low - to) > 12f) to else low + (to - low) * min(1f, dt * 7f)
-        cut = if (k <= 0.001f) 1e6f else roof + (low - roof) * e; drop = max(0f, k - 0.75f) * 4f * 1.27f; val l = sqrt(g.camDir[0] * g.camDir[0] + g.camDir[2] * g.camDir[2]).coerceAtLeast(0.01f); ux = g.camDir[0] / l; uz = g.camDir[2] / l
+        cut = if (k <= 0.001f) 1e6f else roof + (low - roof) * e; drop = max(0f, k - 0.4f) / 0.6f * 1.27f; val l = sqrt(g.camDir[0] * g.camDir[0] + g.camDir[2] * g.camDir[2]).coerceAtLeast(0.01f); ux = g.camDir[0] / l; uz = g.camDir[2] / l
         shut(dt)
     }
     fun reset() { on = false; k = 0f; cut = 1e6f; caps = IntArray(0); opened.clear(); lx = Int.MIN_VALUE }
