@@ -1498,8 +1498,8 @@ private fun ShopMenu(vm: GameVM) {
     var tab by remember { mutableIntStateOf(0) }
     val lvl = g.shopLevel()
     // the row you've just dealt with lights up
-    var litId by remember { mutableIntStateOf(-1) }; val glow = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = rememberCoroutineScope()
-    fun light(id: Int) { litId = id; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(800, 250)) } }
+    var litId by remember { mutableIntStateOf(-1) }; var litT by remember { mutableStateOf(0L) }
+    fun light(id: Int) { litId = id; litT = System.currentTimeMillis() }
     FullPanel("Market shop  ·  ${g.inv.count(I.SILVER)} silver", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Buy", "Sell").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
@@ -1509,7 +1509,7 @@ private fun ShopMenu(vm: GameVM) {
                 items(com.spyderrex.sigilwild.game.Shop.wares) { w ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val open = w.minLevel <= lvl
-                    val ok = open && g.inv.count(I.SILVER) >= w.price; val lit = if (litId == w.id) glow.value else 0f; val have = if (com.spyderrex.sigilwild.game.Gear.isGear(w.id)) 0 else g.craftHave(w.id)
+                    val ok = open && g.inv.count(I.SILVER) >= w.price; val lit = if (litId == w.id) shine(litT, vm.tick) else 0f; val have = if (com.spyderrex.sigilwild.game.Gear.isGear(w.id)) 0 else g.craftHave(w.id)
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(androidx.compose.ui.graphics.lerp(if (ok) Color(0x332A4A2A) else Color(0x22000000), Color(0xCC4A9A4A), lit), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(vm.icon(w.id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
                         Spacer(Modifier.width(6.dp))
@@ -1528,7 +1528,7 @@ private fun ShopMenu(vm: GameVM) {
                 items(slots) { sl ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val id = g.inv.ids[sl]; val n = g.inv.counts[sl]; val p = com.spyderrex.sigilwild.game.Shop.sellPrice(id, g.inv.meta[sl])
-                    val lit = if (litId == id) glow.value else 0f
+                    val lit = if (litId == id) shine(litT, vm.tick) else 0f
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(androidx.compose.ui.graphics.lerp(Color(0x22000000), Color(0xCC4A9A4A), lit), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(vm.icon(id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
                         Spacer(Modifier.width(6.dp))
@@ -2176,6 +2176,9 @@ private fun ChestOverlay(vm: GameVM) {
 internal fun SmallButton(label: String, strong: Boolean, onClick: () -> Unit) =
     Text(label, color = if (strong) Color.Black else Bone, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (strong) Gold else Color(0x33FFFFFF), RoundedCornerShape(10.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 7.dp))
 
+/** How brightly something you tapped at [t] is still lit. Kept by the clock, and not as an animation, so it shows even on a phone that's been told not to have any. */
+private fun shine(t: Long, @Suppress("UNUSED_PARAMETER") beat: Int): Float { val a = System.currentTimeMillis() - t; return if (a < 450) 1f else (1f - (a - 450) / 650f).coerceIn(0f, 1f) }
+
 @Composable
 private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
     // some peoples' colors come without their own opacity, or too dark to read by
@@ -2195,11 +2198,11 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
             }
             Spacer(Modifier.width(12.dp))
             // whatever you tap lights up, so you know it heard you
-            var litAt by remember { mutableIntStateOf(-1) }; val glow = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = rememberCoroutineScope()
+            var litAt by remember { mutableIntStateOf(-1) }; var litT by remember { mutableStateOf(0L) }; val beat = vm.tick
             // the last choice is the way out, and it never leaves the screen, however long the list above it is
             @Composable fun choice(i: Int) {
-                val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("("); val lit = if (litAt == i) glow.value else 0f
-                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(androidx.compose.ui.graphics.lerp(if (dim) Color(0x22000000) else Color(0x33E8C46A), if (dim) Color(0xAAC06A4A) else Color(0xE0E8C46A), lit), RoundedCornerShape(8.dp)).border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color.White, lit), RoundedCornerShape(8.dp)).clickable { litAt = i; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(750, 250)) }; vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+                val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("("); val lit = if (litAt == i) shine(litT, beat) else 0f
+                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(androidx.compose.ui.graphics.lerp(if (dim) Color(0x22000000) else Color(0x33E8C46A), if (dim) Color(0xAAC06A4A) else Color(0xE0E8C46A), lit), RoundedCornerShape(8.dp)).border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color.White, lit), RoundedCornerShape(8.dp)).clickable { litAt = i; litT = System.currentTimeMillis(); vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!d.must) Text("✕", color = Bone, fontSize = 18.sp, modifier = Modifier.align(Alignment.End).background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.leaveDialog() }.padding(horizontal = 13.dp, vertical = 5.dp))
