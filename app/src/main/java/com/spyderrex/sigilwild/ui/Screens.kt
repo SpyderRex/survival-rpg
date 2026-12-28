@@ -1707,6 +1707,10 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· Every town and city has a map of its own. Open the map while you're in one and tap its name at the top. Every place is on it, with its name, and lights along the street will take you to the door. Read THE CITY MAP, below.
+· Go into a building and the roof lifts off, so you look down into the room. Doors open when you walk into them. Read INDOORS, below.
+· Whatever you tap in a shop lights up, and a slip at the top of the screen says what you bought or sold, what it came to, and how many you have.
+· Maps stay as close in, or as far out, as you left them.
 · There are caves in the hills, with a way in you can walk through, on your own world and on most others. No two are alike. Some have people in them. Read CAVES IN THE HILLS, below.
 · Life goes on while the game is closed. When you come back, you're told what's been built, who's arrived and what's come home, in every town you have, on every world. Settings has a switch for how quickly.
 · Colonies look after themselves. Shuttles bring more people out, a few at a time, with what they need from home; they build a Gathering Works, and bring in whatever their world has that yours hasn't.
@@ -1714,9 +1718,18 @@ const val HELP = """NEW IN THIS VERSION
 · Young towns send envoys to your big cities for what they're short of, once there's a road, a railway, wagon yards or a pair of Waygates between them. You can meet them on the way.
 · You can see the far hills before you reach them, as shapes in the haze, and the suns and moons go behind them like they should. Below ground there's no sky, and no names from the world above.
 · Four clear levels of difficulty, many new creatures, red nights, trials, and a say in what happens when you fall. Change the difficulty in Settings, whenever you like.
-· Seventy-two sigils, in eight schools, and three spell buttons with a wheel: press and hold the big one. Read MAGIC, below.
-· Your cities build ships of their own: haulers, pathfinders, arks, prospectors, builders and warships. The Ships page in the Journal shows all of them.
-· Your ship stays exactly where you leave it, and you can call it to any landing pad.
+
+THE CITY MAP
+Open the map in any town or city, yours or anybody else's, on any world. Two buttons at the top switch between The world and the town you're in, and it remembers which you chose.
+Tap a building to see what it is. The colored buttons on the right show one kind of place at a time: Shops, Services, Travel, Works, Homes, Gardens, Defenses, Yours and People. Pinch in and more names appear.
+Tap Go, or Take me there, and a trail of blue lights runs along the streets to the door. The way is drawn on the map and on the little map too. When you arrive, it says so, and stops.
+On the world map, tap one of your other towns and choose See its streets to look at its plan from wherever you are.
+
+INDOORS
+When you walk into a building, the roof and the floors above lift away, and the walls on your side drop to the waist. You can still turn and tilt the view, and pinch it in and out. Go up a ladder and the picture goes up with you. Step outside and it all goes back.
+Walk at a door and it opens, and closes behind you. If you're not quite lined up with a doorway, you're eased into it.
+You walk around furniture and not over it. Jump if you want to stand on it. Indoors, the buttons work on whatever you're facing.
+If you'd rather the roof stayed on, Settings has a switch.
 
 CAVES IN THE HILLS
 Look for a dark way in, at the foot of a crag, or tap a Hearth and choose Has anyone found a cave? It'll be marked on your map with ∩. Now and then somebody out for a walk finds one, and tells you.
@@ -2032,7 +2045,7 @@ CRAFTING STATIONS
 Tap a workbench, furnace, campfire or altar to craft there: its recipes come first. Each recipe has Craft and ×5 buttons.
 
 THE WORLD MAP AND FINDING YOUR WAY
-Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Your towns, your ships and boats, the places you mark, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
+Tap the minimap. The map keeps everything you have explored, and grows as you travel. Drag to pan, pinch to zoom. Your towns, your ships and boats, the places you mark, and the Sanctums, Catacombs and caches you find are marked with icons and names, and listed under Places, nearest first. Tap one and choose Guide me: a blue pillar of light rises over it, an arrow on the minimap points the way, and the distance shows under the minimap. In a town, a button at the top switches to the town's own map. "Mark this spot" saves where you stand. Press and hold on the map to be guided anywhere. Your Hearth always has a faint orange pillar. A gold arrow points to your current quest.
 
 THE CAMERA
 Pinch with two fingers on the open screen to pull the camera back, all the way up to a high view looking down on the land; pinch outward to come close again, or tap "Near view" under the minimap. Pulled back, you can still drag up and down to tilt between looking straight down and a low angle. Underground or in a Catacomb, pulling back cuts away the rock above your head so you can see the rooms and passages around you. Settings still chooses first or third person for the close view.
