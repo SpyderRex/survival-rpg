@@ -80,7 +80,7 @@ class Worlds(private val g: Game) {
     fun go(to: Long) { synchronized(g.saveLock) {
         if (to == id) return
         if (g.deep.active) g.deep.leave(true)
-        g.arcana.clear(); g.realms.quit(); g.envoys.leaving(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
+        g.arcana.clear(); g.realms.quit(); g.envoys.leaving(); g.caves.clear(); noteDown(); g.space.left()?.let { here.lastDay = it }; g.sea.drop()
         val crew = g.npcs.filter { it.following }
         val pets = g.mobs.filter { it.tame && !it.herd && !it.sitting && !it.dead }
         g.riders.leaving(crew); g.npcs.removeAll(crew.toSet()); if (id == 0L && g.hasHome) g.colonies.leavingHome(); g.mobs.removeAll(pets.toSet())
@@ -107,7 +107,7 @@ class Worlds(private val g: Game) {
         g.seed = p?.seed ?: g.homeSeed
         if (p != null && p.soc != null || p?.goal != com.spyderrex.sigilwild.engine.Goal.STONES) p?.let { q -> notes[q.id]?.let { g.peoples.dress(q, it) } }
         g.world = World(g.seed, p).also { it.radius = old.radius }
-        g.roads.mind(g.world); old.shutdown()
+        g.roads.mind(g.world); g.caves.mind(g.world); old.shutdown()
         safe = null; breath = 1f; spawnT = 0f
     }
     /** A save that was made on another world: hand the edits read from it to the right land. */
@@ -175,6 +175,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
             if (ver >= 2) { g.towns.read(i); g.reworkAll() }
             if (ver >= 3) g.kin.read(i, false)
+            g.caves.settle()
             g.sky.load(); g.towns.tidy()
         }
     }
@@ -238,6 +239,7 @@ class Worlds(private val g: Game) {
     // ------------------------------------------------------------------ creatures and people
     private fun spawn(p: Planet) {
         if (p.kind == WorldKind.ORBIT || g.sea.layer > 0 || g.sea.diving) return
+        if (g.caves.here != null) return
         if (g.underground && p.kind != WorldKind.ISLES) { cave(); return }
         val pl = g.player
         val calm = g.mobs.count { it.type == MobType.GRAZER || it.type == MobType.GLIDER }; val foes = g.mobs.count { it.type.hostile }

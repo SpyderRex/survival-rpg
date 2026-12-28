@@ -272,7 +272,7 @@ class Colonies(private val g: Game) {
         val gen = g.world.gen; val ox = floor(g.player.x).toInt(); val oz = floor(g.player.z).toInt(); var best: IntArray? = null; var bs = 1e9f; val foot = !g.voyage.landing && g.started; val far = if (foot) 0.34f else 0.12f; var d = if (foot) 14 else 22
         while (d < 260) { if (bs < d * far + 3f) break
             for (k in 0 until 18) { val a = k * 0.349f + d; val x = ox + (kotlin.math.cos(a) * d).toInt(); val z = oz + (kotlin.math.sin(a) * d).toInt(); val y = gen.height(x, z); if (y !in 6..76 || gen.waterLevel(x, z) > 0) continue
-                if (p.sites.any { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < (it.r + 44f) * (it.r + 44f) } || g.towns.tooNear(x, z) != null) continue
+                if (p.sites.any { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < (it.r + 44f) * (it.r + 44f) } || g.towns.tooNear(x, z) != null || gen.grottos.hill(x, z, 16f)) continue
                 var bad = 0f; for (dz in -16..16 step 4) for (dx in -16..16 step 4) { val h = gen.height(x + dx, z + dz); bad += min(5, abs(h - y)) * 0.16f; if (gen.waterLevel(x + dx, z + dz) > 0) bad += 0.5f }
                 val s = bad + d * far; if (s < bs) { bs = s; best = intArrayOf(x, y + 1, z) } }
             d += 8 }

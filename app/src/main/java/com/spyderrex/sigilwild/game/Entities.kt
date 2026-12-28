@@ -432,7 +432,9 @@ class Mob(val type: MobType, x: Float, y: Float, z: Float, val level: Int = 0, v
             if (type == MobType.LAMPLIGHTER && dist < 6f) { wantX = 0f; wanderYaw = atan2(dz, dx) }
             wantX = cos(wanderYaw) - dx / (dist + 0.01f) * away * 2f; wantZ = sin(wanderYaw) - dz / (dist + 0.01f) * away * 2f
             hoverPhase += dt
-            val ground = maxOf(w.surfaceY(floor(x).toInt(), floor(z).toInt()), w.waterY(floor(x).toInt(), floor(z).toInt()))
+            val fx = floor(x).toInt(); val fz = floor(z).toInt(); var ground = maxOf(w.surfaceY(fx, fz), w.waterY(fx, fz))
+            // under a roof, the ground's whatever is below it, not what's on top of the hill
+            if (y < ground - 1f) { var q = floor(y).toInt(); while (q > 1 && !B.solid[w.get(fx, q, fz).coerceAtLeast(0)]) q--; ground = q }
             vy = ((ground + 2.2f + sin(hoverPhase * 1.3f) * 0.6f) - y) * 2f
             vx = wantX * speed; vz = wantZ * speed
             // fly: no collision with plants, simple solid test

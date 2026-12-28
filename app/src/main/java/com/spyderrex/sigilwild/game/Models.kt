@@ -194,7 +194,7 @@ object Models {
         if (g.sky.built) { val k = g.sky; val dx = k.x - camX; val dz = k.z - camZ
             if (dx * dx + dz * dz < (maxDist + 12f) * (maxDist + 12f)) { begin(k.x, k.y + sin(k.bob * 0.9f) * 0.12f, k.z, k.yaw, max(0.35f, lightAt(g, k.x, min(94f, k.y + 1f), k.z)), 0f, k.bank, 1f); airship(k) } }
         Fleet.draw(g, camX, camZ, maxDist); trees(g, camX, camZ, maxDist)
-        Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); ArcanaModels.all(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist)
+        Strange.glim(g); Strange.ships(g, camX, camZ, maxDist); ArcanaModels.all(g, camX, camZ, maxDist); SeaModels.all(g, camX, camZ, maxDist); CaveModels.all(g, camX, camZ, maxDist)
         for (m in g.mobs) {
             val dx = m.x - camX; val dz = m.z - camZ
             if (m.hid && m.type != MobType.BRIARBACK) continue
@@ -203,7 +203,7 @@ object Models {
             sat = if (down) 2 else if (m.perch < Riders.BEHIND || m.hop > 0f) 0 else if (m.perch == Riders.BEHIND || m.perch == Riders.OWN) 1 else if (m.perch == Riders.BENCH) 2 else 0
             val dieRoll = if (m.dead) min(1.5f, m.deathT * 3f) else 0f
             val sc = (if (m.dead) max(0.05f, 1f - m.deathT * 0.9f) else 1f) * (if (m.young) 0.6f else 1f) * m.build * (if (m.champion) 1.25f else 1f) * when (m.type) { MobType.HOLLOW_KING -> 1.75f; MobType.BONE_MATRIARCH -> 1.6f; MobType.THORN_MOTHER -> 1.9f; else -> 1f }
-            begin(m.x, m.y - (if (down) (if (m.npc?.race == null) 0.56f else 0.3f) else 0f), m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.perch >= Riders.BEHIND) m.bank else dieRoll, sc)
+            begin(m.x, m.y - (if (down) (if (m.npc?.race == null && m.npc?.cave == 0) 0.56f else 0.3f) else 0f), m.z, m.yaw, lightAt(g, m.x, m.y + 1f, m.z), if (m.type in Foes.big) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.perch >= Riders.BEHIND) m.bank else dieRoll, sc)
             if (m.fin != null) { val fn = m.fin!!; begin(m.x, m.y, m.z, m.yaw, if (g.sea.layer > 0) 1f else lightAt(g, m.x, min(94f, m.y + 1f), m.z).coerceAtLeast(0.6f), if (fn.giant) (if (m.hurt > 0f) -9f else 0f) else max(0f, m.hurt), if (m.dead) min(1.6f, m.deathT * 2.4f) else m.bank, fn.len * (if (m.dead) max(0.2f, 1f - m.deathT * 0.5f) else 1f)); SeaModels.draw(m); continue }
             // head down to drink or graze; nose up a little when swimming
             if (m.dip > 0.02f) pit = -(if (m.type == MobType.HERON || m.type == MobType.STRIDER) 0.42f else 0.24f) * m.dip else if (m.inWater && !m.onGround && !m.type.person && !m.type.swimmer) pit = 0.14f
@@ -243,7 +243,7 @@ object Models {
                 MobType.RAVEN -> raven(m)
                 MobType.GRAZER, MobType.GLIDER, MobType.STALKER -> Strange.critter(m)
                 MobType.TITAN -> Strange.titan(m)
-                else -> { val rc = m.npc?.race; if (rc != null && m.type == MobType.SURVIVOR) Strange.people(m, rc) else person(m) }
+                else -> { val rc = m.npc?.race; val cv = m.npc?.cave ?: 0; if (cv > 0 && m.type == MobType.SURVIVOR) CaveModels.people(m, cv) else if (rc != null && m.type == MobType.SURVIVOR) Strange.people(m, rc) else person(m) }
             }
             if (m.type.hostile || m.stun > 0f) NightModels.over(m)
             if (m.champion && !m.dead) {
@@ -306,6 +306,7 @@ object Models {
                 if (g.world.surfaceY(qx, qz) <= by) { l = max(l, full * (1f - k * 0.1f)); break }
             }
         }
+        if (g.caves.here != null) l = max(l, g.caves.shine(x, y, z))
         if (g.wispT > 0f) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 10f) * 0.95f) }
         val held = g.hotbarItem()
         if (held == B.TORCH || held == B.LANTERN) { val d = sqrt((x - g.player.x) * (x - g.player.x) + (z - g.player.z) * (z - g.player.z)); l = max(l, (1f - d / 9f) * 0.9f) }

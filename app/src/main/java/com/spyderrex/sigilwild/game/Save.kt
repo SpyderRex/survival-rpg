@@ -267,7 +267,7 @@ object Save {
             g.refreshGear(); g.applyDifficulty()
             readMap(g, File(file.path + ".map"))
             // and the sea is told where not to go, before a stone of the land is laid
-            g.sea.wake()
+            g.sea.wake(); g.caves.opened()
             g.say("You remember where you were.")
             // life has gone on, everywhere, since this was put down: see Meanwhile
             g.meanwhile.hours = if (left > 0L) ((System.currentTimeMillis() - left) / 3_600_000f).coerceAtLeast(0f) else 0f

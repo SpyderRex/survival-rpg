@@ -57,7 +57,7 @@ class Voyage(private val g: Game) {
         for (k in 0 until 40) {
             val a = b0 + k * 0.7f; val d = 170f + (k % 8) * 26f; val x0 = (g.player.x + cos(a) * d).toInt(); val z0 = (g.player.z + sin(a) * d).toInt(); val gen = g.world.gen
             val h = gen.height(x0, z0); if (h <= 32 || gen.waterLevel(x0, z0) > 0 || abs(gen.height(x0 + 7, z0) - h) > 4 || abs(gen.height(x0, z0 + 7) - h) > 4 || abs(gen.height(x0 - 7, z0) - h) > 4) continue
-            if (Sanctum.near(g.seed, x0, z0) != null || g.hasHome && g.dist2(x0.toFloat(), z0.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < 90f * 90f) continue
+            if (gen.grottos.hill(x0, z0, 14f) || Sanctum.near(g.seed, x0, z0) != null || g.hasHome && g.dist2(x0.toFloat(), z0.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < 90f * 90f) continue
             if (g.marks.keys.any { val (mx, _, mz) = Game.unpack(it); abs(mx - x0) < 24 && abs(mz - z0) < 24 }) continue
             g.stats["star_x"] = x0; g.stats["star_z"] = z0; g.stats["star_stage"] = 1; g.flash = 1.2f; g.sound(Sfx.BOOM, pitch = 0.8f); g.sound(Sfx.THUNDER, pitch = 0.7f)
             g.reading = "A light goes over, low and fast, throwing your shadow the wrong way round. A long moment later the ground jumps.\n\nSomething has fallen out of the sky, ${d.toInt()} paces to the ${g.dirName(x0 - g.player.x, z0 - g.player.z)}.\n\nIt wasn't a star. Stars don't try to pull up."

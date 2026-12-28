@@ -24,6 +24,8 @@ class Npc(
 ) {
     /** Which people they belong to, if not yours. */
     val race: com.spyderrex.sigilwild.engine.Race? get() = com.spyderrex.sigilwild.engine.Race.entries.getOrNull((look ushr 24) - 1)
+    /** Or which of the peoples who live under the hills (see [Caves]). */
+    val cave: Int get() = Caves.kindOf(look)
     var hutBuilt = false
     var following = false
     var lastWorkDay = 0

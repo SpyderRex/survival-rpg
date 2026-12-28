@@ -73,7 +73,7 @@ class Realms(private val g: Game) {
     // ------------------------------------------------------------------ where they live
     private var tick = 5f; private var spot = 0
     private fun flat(x: Int, z: Int, wide: Int, most: Int): Boolean {
-        val gen = g.world.gen; val y = gen.height(x, z); if (y <= 33 || gen.waterLevel(x, z) > 0 || Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) return false
+        val gen = g.world.gen; val y = gen.height(x, z); if (y <= 33 || gen.waterLevel(x, z) > 0 || gen.grottos.hill(x, z, wide + 8f) || Sanctum.near(g.seed, x, z) != null || Dungeon.at(g.seed, x, z, gen) != null) return false
         var bad = 0; for (dz in -wide..wide step 8) for (dx in -wide..wide step 8) { val q = gen.height(x + dx, z + dz); if (abs(q - y) > 4 || gen.waterLevel(x + dx, z + dz) > 0) bad++ }; if (bad > most) return false
         fun d(a: Float, b: Float) = g.dist2(a, b, x.toFloat(), z.toFloat())
         return !(g.hasHome && d(g.homeX.toFloat(), g.homeZ.toFloat()) < 330f * 330f) && g.towns.others.none { d(it.cx, it.cz) < 300f * 300f } && g.towns.free.values.none { d(it.town.cx, it.town.cz) < 190f * 190f } && all.none { it.placed && d(it.x.toFloat(), it.z.toFloat()) < 300f * 300f }

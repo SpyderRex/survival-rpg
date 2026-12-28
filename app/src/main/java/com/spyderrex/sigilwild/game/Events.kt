@@ -107,7 +107,7 @@ class Events(private val g: Game) {
                 val h = g.world.gen.height(sx + dx, sz + dz); lo = minOf(lo, h); hi = max(hi, h)
                 if (Sanctum.near(g.seed, sx + dx, sz + dz) != null || Dungeon.at(g.seed, sx + dx, sz + dz, g.world.gen) != null || g.world.gen.waterLevel(sx + dx, sz + dz) >= 0) ok = false
             }
-            if (!ok || lo <= Chunk.SEA + 1 || hi - lo > 3 || g.world.gen.biome(sx, sz) == Biome.PEAKS) continue
+            if (!ok || g.world.gen.grottos.hill(sx, sz, 8f) || lo <= Chunk.SEA + 1 || hi - lo > 3 || g.world.gen.biome(sx, sz) == Biome.PEAKS) continue
             return sx to sz
         }
         return null

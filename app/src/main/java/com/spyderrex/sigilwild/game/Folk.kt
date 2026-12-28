@@ -195,7 +195,7 @@ class Folk(private val g: Game) {
             val h0 = land(cx, cz, ox, oz); if (h0 < 0 || h0 + p.h > Chunk.H - 3) return null
             for (z in z0 - 1..z0 + fd) for (x in x0 - 1..x0 + fw) { val h = land(x, z, ox, oz); if (h < 0 || abs(h - h0) > slope) return null }
             if (marks.any { (mx, _, mz) -> mx in x0 - 2..x0 + fw + 1 && mz in z0 - 2..z0 + fd + 1 }) return null
-            if (Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) return null
+            if (gen.grottos.hill(cx, cz, max(fw, fd) * 0.5f + 2f) || Sanctum.near(g.seed, cx, cz) != null || Sanctum.near(g.seed, x0, z0) != null || Dungeon.at(g.seed, cx, cz, gen) != null) return null
             if (g.voyage.parkedHere && abs(g.voyage.x - cx) < 9 && abs(g.voyage.z - cz) < 9) return null
             if (g.worlds.planet?.sites?.any { val rr = min(it.r, if (it.type == com.spyderrex.sigilwild.engine.Planet.START) 9 else 99) + 8; (it.x - cx) * (it.x - cx) + (it.z - cz) * (it.z - cz) < rr * rr } == true) return null
             return intArrayOf(x0, h0 + 1, z0, rot)

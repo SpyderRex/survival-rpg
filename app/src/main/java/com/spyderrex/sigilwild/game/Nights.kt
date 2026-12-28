@@ -106,7 +106,7 @@ class Trials(private val g: Game) {
         return false
     }
     private fun flat(sx: Int, sz: Int): Boolean {
-        if (g.hasHome && g.dist2(sx.toFloat(), sz.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < (g.townRadius() + 30f).let { it * it } || g.towns.safe(sx.toFloat(), sz.toFloat())) return false; var lo = 999; var hi = 0
+        if (g.hasHome && g.dist2(sx.toFloat(), sz.toFloat(), g.homeX.toFloat(), g.homeZ.toFloat()) < (g.townRadius() + 30f).let { it * it } || g.towns.safe(sx.toFloat(), sz.toFloat())) return false; if (g.world.gen.grottos.hill(sx, sz, 14f)) return false; var lo = 999; var hi = 0
         for (dz in -10..10 step 5) for (dx in -10..10 step 5) { val h = g.world.gen.height(sx + dx, sz + dz); lo = min(lo, h); hi = max(hi, h); if (Sanctum.near(g.seed, sx + dx, sz + dz) != null || Dungeon.at(g.seed, sx + dx, sz + dz, g.world.gen) != null || g.world.gen.waterLevel(sx + dx, sz + dz) >= 0) return false }
         return lo > Chunk.SEA + 1 && hi - lo <= 4 && g.world.gen.biome(sx, sz) != Biome.PEAKS }
     fun clear() { if (g.hasPin && g.pinName == names[kind]) g.hasPin = false; for (m in foes) if (!m.dead) g.mobs.remove(m); foes.clear(); kind = NONE; stage = 0; wave = 0 }

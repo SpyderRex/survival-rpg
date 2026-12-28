@@ -36,7 +36,9 @@ object T {
     const val KELP = 144; const val KELP_TOP = 145; const val SEAGRASS = 146; const val SEA_FAN = 147; const val ANEMONE = 148; const val GLOWWEED = 149; const val TUBEWORM = 150
     const val BRAIN_CORAL = 151; const val FIRE_CORAL = 152; const val BLUE_CORAL = 153; const val SPONGE = 154; const val SMOKER = 155; const val NODULES = 156; const val CLAM = 157; const val OOZE = 158
     const val PGLASS = 159; const val GLOW_CORAL = 160; const val SEA_LILY = 161; const val OLD_BONE = 162; const val HATCH = 163; const val SUNKEN = 164; const val SUNKEN_LIT = 165; const val TIDE_BELL = 166
-    const val COUNT = 167
+    // in the caves
+    const val MOSS = 167; const val GLOWWORMS = 168; const val DRIP = 169; const val WEB = 170; const val TREASURE = 171; const val PAINT_HUNT = 172; const val PAINT_HANDS = 173; const val PAINT_STARS = 174; const val GEM_V = 175; const val GEM_C = 176; const val GEM_ROCK = 177
+    const val COUNT = 178
 }
 
 object Shape { const val CUBE = 0; const val CROSS = 1; const val FLAT = 2; const val LIQUID = 3; const val TORCH = 4; const val PROP = 5 }
@@ -89,7 +91,10 @@ object B {
     const val KELP = 128; const val KELP_TOP = 129; const val SEAGRASS = 130; const val SEA_FAN = 131; const val ANEMONE = 132; const val GLOWWEED = 133; const val TUBEWORM = 134
     const val BRAIN_CORAL = 135; const val FIRE_CORAL = 136; const val BLUE_CORAL = 137; const val SPONGE = 138; const val SMOKER = 139; const val NODULES = 140; const val CLAM = 141; const val OOZE = 142
     const val PGLASS = 143; const val GLOW_CORAL = 144; const val SEA_LILY = 145; const val OLD_BONE = 146; const val HATCH = 147; const val SUNKEN = 148; const val SUNKEN_LIT = 149; const val TIDE_BELL = 150
-    const val COUNT = 151
+    // ---- in the caves; no items of the same number here either
+    const val MOSS = 151; const val GLOWWORMS = 152; const val STALAGMITE = 153; const val STALACTITE = 154; const val WEB = 155; const val TREASURE = 156; const val PAINT_HUNT = 157; const val PAINT_HANDS = 158; const val PAINT_STARS = 159
+    const val GEM_V = 160; const val GEM_V_TIP = 161; const val GEM_C = 162; const val GEM_C_TIP = 163; const val GEM_ROCK = 164
+    const val COUNT = 165
     /** Items for the sea's blocks (see I). */
     const val I_PEARL = 266; const val I_KELP = 267; const val I_SHELL = 269; const val I_GEL = 270; const val I_CORAL = 271; const val I_SPONGE = 272; const val I_PGLASS = 280; const val I_GLOWCORAL = 281; const val I_SUNKEN = 282
 
@@ -231,6 +236,17 @@ object B {
         d(BlockDef(HATCH, "Sea Hatch", shape = Shape.PROP, opaque = false, hardness = 3f, tool = Tool.PICK, light = 9, top = T.HATCH, interact = true, breakable = false))
         d(BlockDef(SUNKEN, "Drowned Stone", hardness = 2f, tool = Tool.PICK, top = T.SUNKEN, drop = I_SUNKEN)); d(BlockDef(SUNKEN_LIT, "Drowned Lamp", hardness = 2f, tool = Tool.PICK, light = 12, top = T.SUNKEN_LIT, drop = I_SUNKEN))
         d(BlockDef(TIDE_BELL, "Tide Bell", shape = Shape.PROP, opaque = false, hardness = 99f, light = 12, top = T.TIDE_BELL, breakable = false, interact = true))
+        d(BlockDef(MOSS, "Cave Moss", hardness = 1.2f, tool = Tool.PICK, top = T.MOSS, drop = COBBLE))
+        d(BlockDef(GLOWWORMS, "Glowworms", shape = Shape.CROSS, solid = false, opaque = false, light = 8, hardness = 0.1f, top = T.GLOWWORMS, drop = I_GEL, replaceable = true))
+        d(BlockDef(STALAGMITE, "Stalagmite", shape = Shape.PROP, opaque = false, hardness = 1.2f, tool = Tool.PICK, top = T.DRIP, drop = COBBLE))
+        d(BlockDef(STALACTITE, "Stalactite", shape = Shape.PROP, solid = false, opaque = false, hardness = 0.8f, tool = Tool.PICK, top = T.DRIP, drop = COBBLE))
+        d(BlockDef(WEB, "Thick Web", shape = Shape.CROSS, solid = false, opaque = false, hardness = 0.3f, top = T.WEB, drop = 133))
+        d(BlockDef(TREASURE, "Heap of Treasure", shape = Shape.PROP, solid = false, opaque = false, light = 4, hardness = 99f, top = T.TREASURE, breakable = false, interact = true))
+        for ((id, t) in listOf(GEM_V to T.GEM_V, GEM_V_TIP to T.GEM_V, GEM_C to T.GEM_C, GEM_C_TIP to T.GEM_C)) d(BlockDef(id, "Singing Crystal", shape = Shape.PROP, opaque = false, light = 10, hardness = 0.9f, tool = Tool.PICK, top = t, drop = 138))
+        d(BlockDef(GEM_ROCK, "Glimmering Rock", hardness = 1.8f, tool = Tool.PICK, tier = 1, light = 6, top = T.GEM_ROCK, drop = 138))
+        d(BlockDef(PAINT_HUNT, "Painted Rock", hardness = 1.6f, tool = Tool.PICK, tier = 1, light = 2, top = T.PAINT_HUNT, drop = COBBLE))
+        d(BlockDef(PAINT_HANDS, "Painted Rock", hardness = 1.6f, tool = Tool.PICK, tier = 1, light = 2, top = T.PAINT_HANDS, drop = COBBLE))
+        d(BlockDef(PAINT_STARS, "Painted Rock", hardness = 1.6f, tool = Tool.PICK, tier = 1, light = 2, top = T.PAINT_STARS, drop = COBBLE))
         d(BlockDef(SNOW_GRASS, "Snowy Grass", hardness = 0.6f, tool = Tool.SHOVEL, top = T.SNOW, side = T.SNOW_SIDE, bottom = T.DIRT, drop = DIRT))
     }
 

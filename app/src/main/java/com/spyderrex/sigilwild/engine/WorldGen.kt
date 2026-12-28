@@ -21,6 +21,8 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
 
     /** The seas, the great lakes, and everything under them. */
     val seas = Seas(this, planet)
+    /** The caves in the hills, and the crags they're under. */
+    val grottos = Grottos(this)
     internal val alienSea get() = alien?.sea ?: Chunk.SEA
     internal fun tooHigh(x: Int, z: Int) = alien == null && peaks(x, z) > 0.32f
     /** How the land lies before any water comes into it. */
@@ -51,7 +53,9 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
 
     fun height(x: Int, z: Int): Int { val k = Under.layer(x, z); return max(1, if (k > 0) min(bed(x - Under.ox(k), z - Under.oz(k)) + k * Under.STEP, Chunk.H - 2) else bed(x, z)) }
     /** The ground, however far down: out at sea it can be hundreds of blocks below where the land's own rock ends. */
-    fun bed(x: Int, z: Int): Int = alien?.bed(x, z) ?: ((water(x, z) and 0xFFFF).toInt() - 1000)
+    fun bed(x: Int, z: Int): Int = plain(x, z) + grottos.bump(x, z)
+    /** The same, before any crag stood on it. */
+    fun plain(x: Int, z: Int): Int = alien?.bed(x, z) ?: ((water(x, z) and 0xFFFF).toInt() - 1000)
 
     /** The surface of a river, creek or pond in this column, or -1 if there is none. */
     fun waterLevel(x: Int, z: Int): Int { val k = Under.layer(x, z); if (k > 0) return Chunk.H - 1; return alien?.waterLevel(x, z) ?: ((water(x, z) shr 16).toInt() - 1000).let { if (it < 0) -1 else it } }
@@ -161,7 +165,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
     fun generate(c: Chunk) {
         if (DeepFloor.isDeep(c.cx * 16, c.cz * 16)) { generateDeep(c); return }
         val under = Under.layer(c.cx * 16, c.cz * 16); if (under > 0) { deepSea.fill(c, under); c.recomputeHeights(); return }
-        alien?.let { it.generate(c); if (seas.any) deepSea.dress(c, 0); c.recomputeHeights(); return }
+        alien?.let { it.generate(c); grottos.build(c); if (seas.any) deepSea.dress(c, 0); c.recomputeHeights(); return }
         val x0 = c.cx * 16; val z0 = c.cz * 16
         val heights = IntArray(18 * 18)
         for (z in -1..16) for (x in -1..16) heights[(z + 1) * 18 + x + 1] = bed(x0 + x, z0 + z)
@@ -175,7 +179,8 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
             val bio = biome(wx, wz, h); biomes[z * 16 + x] = bio
             val wl = wls[(z + 1) * 18 + x + 1]
             // steepness exposes stone on cliffs
-            val steep = maxOf(abs(h - heights[(z + 1) * 18 + x]), abs(h - heights[(z + 1) * 18 + x + 2]), abs(h - heights[z * 18 + x + 1]), abs(h - heights[(z + 2) * 18 + x + 1]))
+            var steep = maxOf(abs(h - heights[(z + 1) * 18 + x]), abs(h - heights[(z + 1) * 18 + x + 2]), abs(h - heights[z * 18 + x + 1]), abs(h - heights[(z + 2) * 18 + x + 1]))
+            if (grottos.crag(wx, wz)) steep += 2
             for (y in 0 until Chunk.H) {
                 var id = B.AIR
                 if (y == 0 && h > 0) id = B.BEDROCK
@@ -200,6 +205,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         placeTrees(c)
         placeCaches(c)
         placeDungeons(c)
+        grottos.build(c)
         deepSea.dress(c, 0)
         c.recomputeHeights()
     }
@@ -371,12 +377,12 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         for (gz in cza..czb) for (gx in cxa..cxb) {
             val tx = gx * cell + Noise.hashInt(gx, gz, 1, seed + 91) % cell
             val tz = gz * cell + Noise.hashInt(gx, gz, 2, seed + 91) % cell
-            val wpk = water(tx, tz); val h = (wpk and 0xFFFF).toInt() - 1000
+            val wpk = water(tx, tz); val h = (wpk and 0xFFFF).toInt() - 1000 + grottos.bump(tx, tz)
             if (h <= Chunk.SEA || (wpk shr 16) >= 1000) continue
             val bio = biome(tx, tz, h)
             val density = when (bio) { Biome.FOREST -> 0.62f; Biome.WEIRDWOOD -> 0.5f; Biome.PLAINS -> 0.06f; Biome.TUNDRA -> 0.25f; Biome.MARSH -> 0.12f; Biome.FUNGAL -> 0.4f; Biome.BLOSSOM -> 0.3f; Biome.ASHLANDS -> 0.1f; else -> 0f }
             if (Noise.hash(gx, gz, 3, seed + 91) > density) continue
-            if (bare?.invoke(tx, tz) == true) continue
+            if (bare?.invoke(tx, tz) == true || grottos.door(tx, tz)) continue
             if (Sanctum.near(seed, tx, tz) != null) continue
             // the ground must be soil; steep columns get no tree
             if (abs(height(tx + 1, tz) - h) > 2 || abs(height(tx, tz + 1) - h) > 2) continue

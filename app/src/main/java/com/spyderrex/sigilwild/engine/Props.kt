@@ -20,6 +20,11 @@ object Props {
 
     val boxes = arrayOfNulls<Array<Box>>(256)
     init {
+        boxes[B.STALAGMITE] = arrayOf(b(3, 0, 3, 13, 4, 13, T.DRIP), b(4, 4, 4, 12, 8, 12, T.DRIP), b(5, 8, 5, 10, 13, 10, T.DRIP), b(6, 13, 6, 9, 18, 9, T.DRIP), b(12, 0, 9, 15, 6, 12, T.DRIP), b(1, 0, 2, 4, 3, 5, T.DRIP))
+        boxes[B.STALACTITE] = arrayOf(b(3, 12, 3, 13, 16, 13, T.DRIP), b(5, 7, 5, 11, 12, 11, T.DRIP), b(6, 1, 6, 9, 7, 9, T.DRIP), b(7, -5, 7, 8, 1, 8, T.DRIP), b(11, 8, 2, 14, 16, 5, T.DRIP), b(1, 10, 10, 4, 16, 13, T.DRIP))
+        for ((id, t) in listOf(B.GEM_V to T.GEM_V, B.GEM_C to T.GEM_C)) boxes[id] = arrayOf(b(3, 0, 3, 13, 16, 13, t), b(1, 0, 5, 15, 16, 11, t), b(5, 0, 1, 11, 16, 15, t))
+        for ((id, t) in listOf(B.GEM_V_TIP to T.GEM_V, B.GEM_C_TIP to T.GEM_C)) boxes[id] = arrayOf(b(3, 0, 3, 13, 4, 13, t), b(1, 0, 5, 15, 2, 11, t), b(5, 0, 1, 11, 2, 15, t), b(4, 4, 4, 12, 8, 12, t), b(5, 8, 5, 11, 12, 11, t), b(6, 12, 6, 9, 17, 9, t), b(12, 0, 2, 15, 7, 5, t), b(1, 0, 11, 4, 5, 14, t))
+        boxes[B.TREASURE] = arrayOf(b(0, 0, 1, 16, 3, 15, T.TREASURE), b(2, 3, 3, 14, 6, 13, T.TREASURE), b(5, 6, 5, 11, 9, 11, T.TREASURE), b(10, 5, 3, 12, 12, 5, T.BRASS), b(9, 11, 2, 13, 14, 6, T.BRASS), b(1, 3, 10, 3, 9, 12, T.STEEL), b(3, 6, 9, 5, 8, 11, T.CRYSTAL))
         boxes[B.CLAM] = arrayOf(b(0, 0, 1, 16, 5, 15, T.CLAM), b(1, 5, 2, 15, 7, 14, T.FLESH), b(6, 7, 7, 10, 11, 11, T.MARBLE), b(0, 8, 0, 16, 14, 4, T.CLAM), b(1, 12, 3, 15, 16, 7, T.CLAM))
         boxes[B.HATCH] = arrayOf(b(0, 0, 0, 16, 3, 16, T.STEEL), b(1, 3, 1, 15, 5, 15, T.HATCH), b(7, 5, 3, 9, 7, 13, T.BRASS), b(3, 5, 7, 13, 7, 9, T.BRASS), b(6, 5, 6, 10, 9, 10, T.BRASS, T.AETHER_LAMP))
         boxes[B.TIDE_BELL] = arrayOf(b(0, 0, 0, 16, 3, 16, T.SUNKEN), b(1, 3, 6, 3, 28, 10, T.SUNKEN), b(13, 3, 6, 15, 28, 10, T.SUNKEN), b(0, 27, 5, 16, 31, 11, T.SUNKEN_LIT), b(4, 10, 4, 12, 13, 12, T.TIDE_BELL), b(5, 13, 5, 11, 21, 11, T.TIDE_BELL), b(6, 21, 6, 10, 24, 10, T.BRASS), b(7, 7, 7, 9, 10, 9, T.STEEL))

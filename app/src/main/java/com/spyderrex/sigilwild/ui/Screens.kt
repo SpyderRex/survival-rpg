@@ -1690,24 +1690,33 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
-· Magic has grown. There are seventy-two sigils now, in eight schools, and they're all over: in Sanctums, Catacombs, the Deep, the sea, and on other worlds. Open Spells to see them, and read MAGIC, below. If you'd come a long way already, some of them are yours from the start.
-· Three spell buttons, and a wheel: press and hold the big one.
-· Your cities build three new kinds of ship: Prospectors, who dig; Builders, who put up mines and stations; and Warships, who hunt black ships and guard your worlds. They get on with it by themselves, or you can tell them what to do, on the Ships page of the Journal. The War table is where you send your warships against somebody.
-· Your ship stays exactly where you leave it. It used to be moved to a new town's landing pad without a word. Now you're told when a town has a landing pad, and asked if you'd like your ship brought to it.
-· You can call your ship to any landing pad: stand on the pad, and tap Call ship. Or send it to any pad on this world from the map, or from the Journal, under Ships. Both say where it is now. When you step through a gate to another world, it follows you.
-· People who come to live at a Hearth get straight to work. They put a roof up within the first minute, then a well, then something to eat, and they fell trees, dig stone and cut grass in between. You'll see them hammering, and carrying things home on their shoulders. The stockpile fills up with what they bring.
-· You can say what you'd like done first. Tap a Hearth, and choose What should everybody work on?
-· It should run more smoothly. The worst of the freezing came from saving, and from redrawing the land each time somebody laid a brick, and both are much lighter now.
-· New games can start with lessons. A small light called Glim goes with you and shows you how everything works, while you play. They're in Settings too, under Lessons.
-· There's room for four games. On the title page, tap Your games, and new ones. Each has its own world and its own towns, and nothing you do in one changes another. The game you had is in the first slot.
-· The title page has the whole story of the world in it, what sort of game this is, and a short guide to playing.
-· Your cities build ships of their own. A Town lays out a landing pad, a City raises a Star Harbor beside it, and before long there's a ship. The Ships page in the Journal shows all of them. You can see them come down, unload and lift off again, and meet them out in space.
-· Haulers make supply runs, round and round between your worlds, with whatever's short.
-· Send for supplies from any town of yours on another world: tap its Hearth, and choose Ask home for supplies. They come on a ship, and go into the stockpile there.
-· Pathfinders go and look at stars nobody's been to, and send word of what they find. Sometimes they'd like to know what you think.
-· Arks take people to live on new worlds. They'll come and ask you first, unless you tell them they needn't.
-· You can ride along with any ship that's going somewhere. Walk up to it on its landing pad, and tap Hail ship.
-· Where somebody lives already, and doesn't mind you, they come over to see what you're building. They visit, help with the work, bring things to market, and move in.
+· There are caves in the hills, with a way in you can walk through, on your own world and on most others. No two are alike. Some have people in them. Read CAVES IN THE HILLS, below.
+· Life goes on while the game is closed. When you come back, you're told what's been built, who's arrived and what's come home, in every town you have, on every world. Settings has a switch for how quickly.
+· Colonies look after themselves. Shuttles bring more people out, a few at a time, with what they need from home; they build a Gathering Works, and bring in whatever their world has that yours hasn't.
+· The goal about living on another world counts what you've really done, and says exactly what's still missing.
+· Young towns send envoys to your big cities for what they're short of, once there's a road, a railway, wagon yards or a pair of Waygates between them. You can meet them on the way.
+· Four clear levels of difficulty, many new creatures, red nights, trials, and a say in what happens when you fall. Change the difficulty in Settings, whenever you like.
+· Seventy-two sigils, in eight schools, and three spell buttons with a wheel: press and hold the big one. Read MAGIC, below.
+· Your cities build ships of their own: haulers, pathfinders, arks, prospectors, builders and warships. The Ships page in the Journal shows all of them.
+· Your ship stays exactly where you leave it, and you can call it to any landing pad.
+
+CAVES IN THE HILLS
+Look for a dark way in, at the foot of a crag, or tap a Hearth and choose Has anyone found a cave? It'll be marked on your map with ∩. Now and then somebody out for a walk finds one, and tells you.
+Walk in. Most caves have some light of their own. While you're inside, the way out is shown at the top left.
+What's in there depends on the cave: bears; warm water that heals you, under a roof of glowworms; a hermit with opinions; robbers with somebody in a cage; a nest you'd rather not have found; rooms of singing crystal; the wreck of something that fell out of the sky; and something very large, asleep on a great deal of gold.
+Painted caves tell a story. Tap the painted rock to look at each picture. When you've seen all four, the stone in the last room asks you to tell it, from the beginning.
+If something's asleep, go gently. Push the stick only partway. Each heap of gold you take makes it stir, and so does running, or standing too close. Keep still and it settles.
+Three peoples live down there. The Lanternfolk are small, and carry their own light. The Slow are made of rock, and take their time. The Harken are mostly ears. Bring them what they ask for and they'll call you welcome, then a friend, then family. They'll trade, teach you things, and come and live in your towns.
+Other worlds have caves of their own, in their own rock, with their own animals in them.
+
+WHILE THE GAME IS CLOSED
+The game doesn't run when it's shut, so it costs no battery. When you open it again it looks at how long you've been gone, and works out what everybody has been doing. A few hours is a few days in your towns. Longer than a day, and it slows down, so you never miss years.
+Nothing bad happens while you're away. Nobody raids you, nobody goes hungry, and anything that needs a decision waits for you.
+Turn it off, or make it slower or faster, in Settings.
+
+ENVOYS
+A town that's just been founded needs more than it can find. Once there's a way for a cart to get there, two people set out for the biggest town that can spare it, and come home with a full load, which goes straight into the next building. They're on your map as ➜. Give them a hand, and you'll have made two friends.
+The Cities page in the Journal shows who's on the road, and lets you send somebody yourself.
 
 A TOWN AT WORK
 Every town of yours starts working as soon as there's somebody in it. A new one goes up quickly: the first roof as soon as people come, then a well, a farm and enough beds. It slows down as it fills in. Bigger towns build bigger things.
@@ -1742,6 +1751,8 @@ Out in space, tap With you to talk to whoever's aboard. If you've asked somebody
 
 COLONIES AND TRADING POSTS
 Open the Journal and choose Colonies.
+Once a colony has a roof up, more people follow by themselves, and crates of what they're short of go out from your Yard every few days. If you'd rather decide each time, choose Only when I ask on the Colonies page.
+They build a Gathering Works, which brings in what's native to that world: star metal, starglass, basalt, coral, whatever there is. You can put up more of them from the Build menu.
 To take people yourself: board your ship at one of your towns, choose Take settlers aboard, and lift off. Fly up to a world and tap Send settlers down. Or land first, find a place you like, and choose Found a settlement here from the ship's menu.
 To send a ship from home: pick a world on the Colonies page, or on the star map, and tap Send people. They need planks, bread and star fuel, and it takes them a day or more to get there.
 Somebody speaks for each one. A forager brings more people, a cook keeps spirits up, a mason builds faster, a guard keeps them safe, a smith or a hunter brings in more, and a mystic gets on with the neighbors. One of the friends who's with you can take the job.
