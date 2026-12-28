@@ -1472,6 +1472,8 @@ class Game(val homeSeed: Int) {
             B.SPROUT_WHEAT -> give(I.SEEDS, 1)
             B.SPROUT_ROOT -> give(I.EMBERROOT, 1)
             B.MOONBLOOM -> { give(B.MOONBLOOM, 1, true); if (rnd.nextFloat() < 0.3f) give(I.GLIMMER, 1) }
+            B.GEM_ROCK -> { give(B.COBBLE, 1, true); if (rnd.nextFloat() < 0.14f) { give(I.GLIMMER, 1, true); sound(Sfx.CHIME, pitch = 1.3f) } }
+            B.GEM_V, B.GEM_C -> if (rnd.nextFloat() < 0.35f) give(I.GLIMMER, 1, true)
             B.AETHER_ORE -> give(I.AETHER, 1 + if (rnd.nextFloat() < 0.3f) 1 else 0, true)
             B.CLAM -> { give(I.SHELL, 2, true); if (rnd.nextFloat() < 0.5f) { give(I.PEARL, 1, true); sound(Sfx.CHIME); if (stat("gather_${I.PEARL}") <= 1) tip("pearl", "A pearl! The harbor wants them for building things that go deep, traders pay well for them, and there are people down there who like them too.") } else say("Nobody's home, and nobody's left a pearl.") }
             B.NODULES -> { give(I.IRON, 2 + rnd.nextInt(3), true); val q = rnd.nextFloat(); if (q < 0.25f) give(I.GOLD, 1) else if (q < 0.55f) give(I.BRASS_INGOT, 1) else if (q < 0.65f) give(I.STAR_METAL, 1) }

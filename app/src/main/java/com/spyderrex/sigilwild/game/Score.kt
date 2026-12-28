@@ -283,6 +283,8 @@ class Score(private val g: Game) {
         if (g.deep.active || DeepFloor.isDeep(px, pz)) { want[Bed.CAVE] = 0.55f; want[Bed.EERIE] = 0.4f; return }
         if (g.dungeon != null) { want[Bed.CAVE] = 0.6f; want[Bed.DRIPS] = 0.35f; return }
         if (k == null && below && Sanctum.near(g.seed, px, pz) != null) { want[Bed.TEMPLE] = 0.6f; want[Bed.DRIPS] = 0.25f; return }
+        // a cave with people in it has a sort of hum to it, and one with water in it sounds of water
+        g.caves.here?.let { q -> want[Bed.CAVE] = 0.35f; if (q.kind == com.spyderrex.sigilwild.engine.Grottos.FOLK) { want[Bed.CROWD] = 0.22f; want[Bed.DRIPS] = 0.2f } else if (q.kind == com.spyderrex.sigilwild.engine.Grottos.GLOW) { want[Bed.STREAM] = 0.3f; want[Bed.DRIPS] = 0.6f } else if (q.kind == com.spyderrex.sigilwild.engine.Grottos.NEST || q.kind == com.spyderrex.sigilwild.engine.Grottos.SLEEPER) want[Bed.EERIE] = 0.4f else want[Bed.DRIPS] = 0.5f; return }
         if (below) { want[Bed.CAVE] = 0.4f; want[Bed.DRIPS] = 0.55f; waters(px, pz, 0.8f); return }
         if (k != null) { when (k) {
             WorldKind.ORBIT -> { want[Bed.STATION] = 0.7f; if (crowd() > 3) want[Bed.CROWD] = 0.25f }
