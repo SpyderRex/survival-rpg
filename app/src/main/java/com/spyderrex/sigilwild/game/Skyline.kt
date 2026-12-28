@@ -88,7 +88,7 @@ class Skyline(private val g: Game) {
     /** Round the whole horizon, from here to as far as anyone can see. */
     fun trace(gen: WorldGen, cx: Float, cy: Float, cz: Float, drawn: LongArray): FloatArray {
         if (netFor !== gen) { near = Net(8); far = Net(24); netFor = gen }
-        val out = FloatArray(N); val flat = -max(0f, cy - 31f) / FAR
+        val out = FloatArray(N); val flat = -max(0f, cy - 31f) / 4000f      // the horizon itself
         for (i in 0 until N) {
             val a = (i + 0.5f) / N * 2f * PI.toFloat(); val c = cos(a); val s = sin(a); var best = flat; var r = 28f
             while (r < FAR) {
