@@ -1703,7 +1703,7 @@ const val HELP = """NEW IN THIS VERSION
 
 CAVES IN THE HILLS
 Look for a dark way in, at the foot of a crag, or tap a Hearth and choose Has anyone found a cave? It'll be marked on your map with ∩. Now and then somebody out for a walk finds one, and tells you.
-Walk in. Most caves have some light of their own. While you're inside, the way out is shown at the top left.
+Walk in. Most caves have some light of their own. While you're inside, the way out is shown beside the little map.
 What's in there depends on the cave: bears; warm water that heals you, under a roof of glowworms; a hermit with opinions; robbers with somebody in a cage; a nest you'd rather not have found; rooms of singing crystal; the wreck of something that fell out of the sky; and something very large, asleep on a great deal of gold.
 Painted caves tell a story. Tap the painted rock to look at each picture. When you've seen all four, the stone in the last room asks you to tell it, from the beginning.
 If something's asleep, go gently. Push the stick only partway. Each heap of gold you take makes it stir, and so does running, or standing too close. Keep still and it settles.

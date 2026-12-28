@@ -103,7 +103,7 @@ class Caves(private val g: Game) {
     private fun seen(q: Grotto) {
         val n = note(q); val told = n.state == HEARD; n.state = SEEN; g.bump("caves_seen"); g.gainXp(4); g.sound(Sfx.CHIME, pitch = 0.7f); g.saveRequested = true
         g.say("${if (told) "There it is" else "There's a cave in the hillside"}: ${outside(q)}")
-        g.tip("cave", "A cave! You can walk straight in. Every one is different: there may be somebody living in it, or something, or a thing worth having. Take a torch if you like, though most have light of their own. While you're inside, the way out is always shown at the top left.")
+        g.tip("cave", "A cave! You can walk straight in. Every one is different: there may be somebody living in it, or something, or a thing worth having. Take a torch if you like, though most have light of their own. While you're inside, the way out is always shown beside the little map.")
     }
     private fun outside(q: Grotto) = when (q.kind) {
         Grottos.DEN -> "there are claw marks on both sides of the way in."; Grottos.GLOW -> "blue light, a long way back, and the sound of water."; Grottos.HERMIT -> "somebody's hung a lantern by the door. It hasn't got a door, but it's that kind of lantern."
