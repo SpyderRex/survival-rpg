@@ -29,6 +29,8 @@ class Skyline(private val g: Game) {
         const val NONE = -9f              // nothing in the way at all: a world with no ground to it
         private const val NEAR = 190f; private const val FAR = 640f
         private val pool = ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, "skyline").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }.also { it.allowCoreThreadTimeOut(true) }
+        /** Something else that can be thought about quietly, in its own time. */
+        fun later(f: () -> Unit): Boolean = try { pool.execute { f() }; true } catch (_: Throwable) { false }
     }
     /** How steeply you'd have to look up, in each direction, to see over the land. */
     val ring = FloatArray(N) { NONE }
@@ -106,6 +108,11 @@ class Skyline(private val g: Game) {
 
     // ---- under a roof
     private val hit = RayHit(); private var n = 0; private var openT = 0f; private var first = true
+    /** Is there still rock overhead, as there always was? (Not where somebody's cut the hill back to put a house there.) */
+    fun rock(): Boolean {
+        val p = g.player; val x = floor(p.x).toInt(); val z = floor(p.z).toInt(); if (g.worlds.planet?.kind == WorldKind.ISLES || g.worlds.planet?.kind == WorldKind.ORBIT) return false
+        val h = g.world.gen.height(x, z); if (p.y >= h - 2f) return false; val id = g.world.get(x, h - 1, z); return id < 0 || B.solid[id] && !com.spyderrex.sigilwild.engine.Fade.block[id]
+    }
     /** Below the land itself, and not only indoors? */
     fun under(): Boolean {
         if (g.rail.tunnel || g.deep.active) return true

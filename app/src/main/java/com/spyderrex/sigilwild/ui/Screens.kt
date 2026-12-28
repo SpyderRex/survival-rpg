@@ -176,6 +176,7 @@ fun App(vm: GameVM) {
         vm.board?.let { PuzzleOverlay(vm, it) }
         vm.dialog?.let { DialogOverlay(vm, it) }
         vm.reading?.let { ReadingOverlay(vm, it) }
+        SlipLayer(vm)
         TutorLayer(vm)
         vm.crashReport?.let { CrashCard(vm, it) }
         vm.toast?.let { msg ->
@@ -273,7 +274,7 @@ private fun PlayLayer(vm: GameVM) {
         }
         if (vm.bare && !hud.dead) { BareHint(); return@Box }
         Pops(g)
-        if (vm.showCross) Crosshair(hud)
+        if (vm.showCross) Crosshair(hud, g.indoors.k > 0.5f)
         hud.act?.let { Text("➜ $it  ·  move to stop", color = Color(0xFF5AE0F0), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center).offset(y = 78.dp).background(Glass, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) }
         hud.talk?.takeIf { !vm.signsOn }?.let { Text(it, color = Color(0xFF9AE08A), fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).offset(y = 52.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) }
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) {
@@ -360,14 +361,14 @@ internal fun BoxScope.BareHint() {
 }
 
 @Composable
-private fun BoxScope.Crosshair(h: Hud) {
+private fun BoxScope.Crosshair(h: Hud, room: Boolean) {      // looking down into a room, the middle of the picture is you
     Canvas(Modifier.align(Alignment.Center).size(36.dp)) {
         val c = Offset(size.width / 2, size.height / 2)
         val col = Color(0xCCFFFFFF)
-        drawLine(col, c - Offset(7f, 0f), c + Offset(7f, 0f), 2.5f); drawLine(col, c - Offset(0f, 7f), c + Offset(0f, 7f), 2.5f)
+        if (!room) { drawLine(col, c - Offset(7f, 0f), c + Offset(7f, 0f), 2.5f); drawLine(col, c - Offset(0f, 7f), c + Offset(0f, 7f), 2.5f) }
         if (h.mining > 0f) drawArc(Gold, -90f, 360f * h.mining, false, topLeft = Offset(4f, 4f), size = Size(size.width - 8f, size.height - 8f), style = Stroke(4f))
     }
-    if (h.target.isNotEmpty()) Column(Modifier.align(Alignment.Center).offset(y = 34.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    if (h.target.isNotEmpty() && (!room || h.targetFrac >= 0f || h.mining > 0f)) Column(Modifier.align(Alignment.Center).offset(y = 34.dp).background(Glass, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(h.target, color = if (h.targetChampion) Color(0xFFE05AFF) else Bone, fontSize = 12.sp)
         if (h.targetFrac >= 0f) Box(Modifier.width(90.dp).height(4.dp).background(Color(0x66000000), RoundedCornerShape(2.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(h.targetFrac).background(Color(0xFFD9473F), RoundedCornerShape(2.dp))) }
     }
@@ -603,6 +604,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                 for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
                 g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.mapX, h.cz - g.mapZ, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.mapX, qt[1] - g.mapZ, Gold) }
+                run { val wy = g.way.path; if (g.hasPin && wy.size >= 6) { var a = Offset(size.width / 2, size.height / 2); var i = 0; while (i < wy.size) { val e = Offset((wy[i] - ox) * s + shift.x, (wy[i + 2] - oz) * s + shift.y); drawLine(Color(0xFF5AE0F0), a, e, 3f); a = e; i += 6 } } }
                 if (g.hasPin) { val po = Offset((g.pinX - ox) * s + shift.x, (g.pinZ - oz) * s + shift.y); if (po.x in 0f..size.width && po.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, po); drawCircle(Color(0xFF5AE0F0), 4.5f, po) } else edgeArrow(g.pinX - g.mapX, g.pinZ - g.mapZ, Color(0xFF5AE0F0)) }
                 for (m in g.mobs) if (!m.dead && m.type.person) { val dear = g.love.close(m.npc); mark(m.x + mdx, m.z + mdz, if (dear) Color(0xFFFF7A9A) else if (m.type == com.spyderrex.sigilwild.game.MobType.SURVIVOR && m.npc?.recruited == false && m.npc?.town == 0L && m.side == 0) Color(0xFFFFC850) else Color(0xFF9AE08A), if (dear) 4f else 3f) }
                 for (m in g.mobs) if (!m.dead && m.type.hostile) mark(m.x + mdx, m.z + mdz, if (m.champion) Color(0xFFE05AFF) else Color(0xFFD9473F), if (m.champion) 3.5f else 2f)
@@ -1314,13 +1316,17 @@ private fun MapMenu(vm: GameVM) {
             MapImg(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(), x0 * 16, z0 * 16, step, keys.size)
         }
     }
-    var zoom by remember { mutableStateOf(2.5f) }          // screen pixels per block
+    var zoom by vm::mapZoom          // screen pixels per block, as you left it
+    DisposableEffect(Unit) { onDispose { vm.keepZoom() } }
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
     if (g.underground && g.sea.layer == 0) { UndergroundMapMenu(vm, g); return }
+    // in a town there's a plan of the town as well
+    val town = remember(vm.tick / 10) { runCatching { g.city.here() }.getOrNull() }
+    (vm.cityOf ?: town?.takeIf { vm.cityMap })?.let { CityMenu(vm, g, it, town); return }
     val places = remember(vm.tick / 20) { val px = g.mapX; val pz = g.mapZ; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
-    FullPanel(g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }) {
+    FullPanel(if (town != null) "Map" else g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }, head = if (town == null) null else ({ MapTabs(vm, town, false); Spacer(Modifier.weight(1f)) })) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black, RoundedCornerShape(6.dp)).clipToBounds()
@@ -1377,6 +1383,7 @@ private fun MapMenu(vm: GameVM) {
                     drawLine(Color.White, p, p + Offset(cos(a) * 20f, sin(a) * 20f), 3f)
                 }
                 Text("N ↑", color = Bone, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopCenter).padding(4.dp))
+                MapButtons("+" to { zoom = (zoom * 1.5f).coerceIn(0.15f, 8f) }, "−" to { zoom = (zoom / 1.5f).coerceIn(0.15f, 8f) }, "◎" to { pan = Offset.Zero })
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
@@ -1390,6 +1397,8 @@ private fun MapMenu(vm: GameVM) {
                     Column(Modifier.fillMaxWidth().background(Color(0x33FFFFFF), RoundedCornerShape(6.dp)).padding(6.dp)) {
                         Text("${pl.icon} ${pl.name}", color = Color(pl.color), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text("${kotlin.math.sqrt((pl.x - g.mapX) * (pl.x - g.mapX) + (pl.z - g.mapZ) * (pl.z - g.mapZ)).toInt()}m ${g.dirName(pl.x - g.mapX, pl.z - g.mapZ)} of you", color = Bone, fontSize = 12.sp)
+                        val plan = remember(pl) { runCatching { g.city.at(pl.x, pl.z, -8f)?.takeIf { c -> g.dist2(c.cx, c.cz, pl.x, pl.z) < 9f } }.getOrNull() }
+                        if (plan != null) OutlinedButton(onClick = { vm.audio.click(); vm.cityOf = plan }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("See its streets", color = Gold, fontSize = 12.sp) }
                         Row {
                             Button(onClick = { vm.post { it.guideTo(pl.name, pl.x, pl.z) }; vm.closeMenu() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Guide me", fontSize = 12.sp) }
                             if (pl.kind == Game.PlaceKind.MARK) { Spacer(Modifier.width(4.dp)); OutlinedButton(onClick = { val i = pl.ref.toInt(); vm.post { it.waypoints.getOrNull(i)?.let { w -> it.waypoints.remove(w) } }; selected = null }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("Remove", color = Bone, fontSize = 12.sp) } }
@@ -1415,8 +1424,7 @@ private fun MapMenu(vm: GameVM) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(4.dp))
-                Row { OutlinedButton(onClick = { pan = Offset.Zero }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Center on me", color = Bone, fontSize = 11.sp) }; Spacer(Modifier.width(4.dp)); if (g.towns.main() != null) OutlinedButton(onClick = { g.towns.main()?.let { h -> pan = Offset(h.cx - g.player.x, h.cz - g.player.z) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Home", color = Bone, fontSize = 11.sp) } }
-                Row { for ((n, zv) in listOf("−" to 0.6f, "+" to 1.6f)) { OutlinedButton(onClick = { zoom = (zoom * zv).coerceIn(0.15f, 8f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text(n, color = Bone) }; Spacer(Modifier.width(4.dp)) } }
+                if (g.towns.main() != null) OutlinedButton(onClick = { g.towns.main()?.let { h -> pan = Offset(h.cx - g.mapX, h.cz - g.mapZ) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("Show my home", color = Bone, fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
                 Text((if (g.towns.others.isEmpty()) "⌂ Orange: your Hearth" else "★ Orange: your main town") + (g.towns.main()?.let { " (${it.name})" } ?: ""), color = Color(0xFFFF9A40), fontSize = 12.sp)
                 Text("● Violet: a sealed Sanctum", color = Violet, fontSize = 12.sp)
@@ -1434,7 +1442,8 @@ private fun MapMenu(vm: GameVM) {
 private fun UndergroundMapMenu(vm: GameVM, g: Game) {
     val r = 56
     val bmp = remember(vm.tick / 10) { undergroundBitmap(g, r) }
-    var zoom by remember { mutableStateOf(1.6f) }
+    var zoom by vm::caveZoom
+    DisposableEffect(Unit) { onDispose { vm.keepZoom() } }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val title = g.dungeon?.let { "Catacomb map" } ?: if (g.exitName != null) "Sanctum map" else "Cave map"
     FullPanel(title, onClose = { vm.closeMenu() }) {
@@ -1485,6 +1494,9 @@ private fun ShopMenu(vm: GameVM) {
     @Suppress("UNUSED_VARIABLE") val t = vm.tick
     var tab by remember { mutableIntStateOf(0) }
     val lvl = g.shopLevel()
+    // the row you've just dealt with lights up
+    var litId by remember { mutableIntStateOf(-1) }; val glow = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = rememberCoroutineScope()
+    fun light(id: Int) { litId = id; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(800)) } }
     FullPanel("Market shop  ·  ${g.inv.count(I.SILVER)} silver", onClose = { vm.closeMenu() }) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row { for ((i, n) in listOf("Buy", "Sell").withIndex()) Text(n, color = if (tab == i) Gold else Dim, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.clickable { tab = i }.padding(horizontal = 10.dp, vertical = 6.dp)) }
@@ -1494,15 +1506,15 @@ private fun ShopMenu(vm: GameVM) {
                 items(com.spyderrex.sigilwild.game.Shop.wares) { w ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val open = w.minLevel <= lvl
-                    val ok = open && g.inv.count(I.SILVER) >= w.price
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(if (ok) Color(0x332A4A2A) else Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ok = open && g.inv.count(I.SILVER) >= w.price; val lit = if (litId == w.id) glow.value else 0f; val have = if (com.spyderrex.sigilwild.game.Gear.isGear(w.id)) 0 else g.craftHave(w.id)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(androidx.compose.ui.graphics.lerp(if (ok) Color(0x332A4A2A) else Color(0x22000000), Color(0xCC4A9A4A), lit), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(vm.icon(w.id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
                         Spacer(Modifier.width(6.dp))
                         Column(Modifier.weight(1f)) {
                             Text("${I.name(w.id)}" + (if (w.count > 1) " x${w.count}" else ""), color = if (open) Bone else Dim, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(if (open) "${w.price} silver" else "Sold once your home is a ${com.spyderrex.sigilwild.game.Settlement.levels[w.minLevel]}", color = if (open) Color(0xFFD8DCE4) else Gold, fontSize = 11.sp)
+                            Text(if (open) "${w.price} silver" + (if (have > 0) "  ·  you have $have" else "") else "Sold once your home is a ${com.spyderrex.sigilwild.game.Settlement.levels[w.minLevel]}", color = if (open) Color(0xFFD8DCE4) else Gold, fontSize = 11.sp)
                         }
-                        Button(onClick = { vm.audio.click(); vm.post { it.buy(w) } }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Buy", fontSize = 12.sp) }
+                        Button(onClick = { vm.audio.click(); light(w.id); vm.post { it.deals.run(over = true) { it.buy(w) } } }, enabled = ok, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Buy", fontSize = 12.sp) }
                     }
                 }
             }
@@ -1513,16 +1525,17 @@ private fun ShopMenu(vm: GameVM) {
                 items(slots) { sl ->
                     @Suppress("UNUSED_VARIABLE") val fresh = vm.tick
                     val id = g.inv.ids[sl]; val n = g.inv.counts[sl]; val p = com.spyderrex.sigilwild.game.Shop.sellPrice(id, g.inv.meta[sl])
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0x22000000), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val lit = if (litId == id) glow.value else 0f
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(androidx.compose.ui.graphics.lerp(Color(0x22000000), Color(0xCC4A9A4A), lit), RoundedCornerShape(6.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(vm.icon(id), null, Modifier.size(28.dp), filterQuality = FilterQuality.None)
                         Spacer(Modifier.width(6.dp))
                         Column(Modifier.weight(1f)) {
                             Text("${I.name(id)} x$n", color = Bone, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text("$p silver each", color = Color(0xFFD8DCE4), fontSize = 11.sp)
                         }
-                        OutlinedButton(onClick = { vm.audio.click(); vm.post { it.sell(sl, false) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Sell 1", color = Bone, fontSize = 12.sp) }
+                        OutlinedButton(onClick = { vm.audio.click(); light(id); vm.post { it.deals.run(over = true) { it.sell(sl, false) } } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("Sell 1", color = Bone, fontSize = 12.sp) }
                         Spacer(Modifier.width(4.dp))
-                        if (n > 1) Button(onClick = { vm.audio.click(); vm.post { it.sell(sl, true) } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("All (${p * n})", fontSize = 12.sp) }
+                        if (n > 1) Button(onClick = { vm.audio.click(); light(id); vm.post { it.deals.run(over = true) { it.sell(sl, true) } } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) { Text("All (${p * n})", fontSize = 12.sp) }
                     }
                 }
             }
@@ -1659,7 +1672,11 @@ private fun SettingsMenu(vm: GameVM) {
                     Switch(checked = vm.tapToAct, onCheckedChange = { vm.changeTapToAct(it) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Thread of light", color = Bone); Text("Underground, beads of light run along the floor toward what comes next.", color = Dim, fontSize = 11.sp) }
+                    Column(Modifier.weight(1f)) { Text("Lift the roof off indoors", color = Bone); Text("Go into a building and you look down into the room from above. Off: the view stays behind you.", color = Dim, fontSize = 11.sp) }
+                    Switch(checked = vm.roofsOff, onCheckedChange = { vm.changeRoofs(it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Thread of light", color = Bone); Text("Beads of light run along the ground to wherever you're going: what comes next, underground, and the way through the streets in town.", color = Dim, fontSize = 11.sp) }
                     Switch(checked = vm.threadOn, onCheckedChange = { vm.changeThread(it) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2161,10 +2178,12 @@ private fun DialogOverlay(vm: GameVM, d: com.spyderrex.sigilwild.game.Dialog) {
                 if (words.canScrollForward) Text("▾  there's more: swipe up", color = Gold, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.width(12.dp))
+            // whatever you tap lights up, so you know it heard you
+            var litAt by remember { mutableIntStateOf(-1) }; val glow = remember { androidx.compose.animation.core.Animatable(0f) }; val scope = rememberCoroutineScope()
             // the last choice is the way out, and it never leaves the screen, however long the list above it is
             @Composable fun choice(i: Int) {
-                val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("(")
-                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(if (dim) Color(0x22000000) else Color(0x33E8C46A), RoundedCornerShape(8.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
+                val o = d.options[i]; val dim = o.first.startsWith("✗") || o.first.startsWith("("); val lit = if (litAt == i) glow.value else 0f
+                Text(o.first, color = if (dim) Dim else Bone, fontSize = 14.sp, modifier = Modifier.mark(if (vm.game?.tutor?.card?.view?.opt?.let { o.first.startsWith(it) } == true) "opt" else "").fillMaxWidth().background(androidx.compose.ui.graphics.lerp(if (dim) Color(0x22000000) else Color(0x33E8C46A), if (dim) Color(0xAAC06A4A) else Color(0xE0E8C46A), lit), RoundedCornerShape(8.dp)).border((1f + lit).dp, androidx.compose.ui.graphics.lerp(Color(0x33FFFFFF), Color.White, lit), RoundedCornerShape(8.dp)).clickable { litAt = i; scope.launch { glow.snapTo(1f); glow.animateTo(0f, androidx.compose.animation.core.tween(650)) }; vm.chooseDialog(i) }.padding(horizontal = 10.dp, vertical = 9.dp))
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (!d.must) Text("✕", color = Bone, fontSize = 18.sp, modifier = Modifier.align(Alignment.End).background(Color(0x33FFFFFF), RoundedCornerShape(8.dp)).clickable { vm.leaveDialog() }.padding(horizontal = 13.dp, vertical = 5.dp))

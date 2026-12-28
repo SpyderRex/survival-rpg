@@ -362,6 +362,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val held = g.hotbarItem()
         if (held == B.TORCH || held == B.LANTERN) light(p.x, p.y + 1.3f, p.z, 9f, 1.0f, 0.72f, 0.4f)
         // the thread in your chest: a soft glow of your own, so no maze is ever pitch black
+        else if (g.indoors.k > 0.3f) light(p.x, p.y + 2f, p.z, 10f, 0.5f * g.indoors.k, 0.45f * g.indoors.k, 0.37f * g.indoors.k)
         else if (g.underground && g.wispT <= 0f) light(p.x, p.y + 1.4f, p.z, 9f, 0.62f, 0.55f, 0.46f)
         for (pr in g.projectiles) if (!pr.arrow) { if (pr.src == com.spyderrex.sigilwild.game.WClass.WAND) light(pr.x, pr.y, pr.z, 5f, 0.75f, 0.55f, 1f) else if (pr.flight != null) { val c = pr.color; light(pr.x, pr.y, pr.z, 6f, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f) } else light(pr.x, pr.y, pr.z, 6f, 1f, 0.55f, 0.2f) }
         for (d in g.drops) if (com.spyderrex.sigilwild.game.Gear.isGear(d.id) && com.spyderrex.sigilwild.game.Gear.rarity(d.meta) >= 3) { val c = com.spyderrex.sigilwild.game.Rarity.colors[com.spyderrex.sigilwild.game.Gear.rarity(d.meta)]; light(d.x, d.y + 0.6f, d.z, 4f, ((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f) }
@@ -384,11 +385,12 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val sunny = (if (hv != null) 0.6f else 0.18f + 0.82f * dl) * (1f - gloom * 0.75f); val shadows = if (hv != null || underground || g.sea.layer > 0) 0f else 0.24f * dl * (1f - gloom)
         val hz = if (hv != null || eyeWet) 0f else day * (0.3f + dl) * (1f - gloom * 0.8f) * (if (sy > -0.25f) 1f else 0f)
         val clock = now / 1e9f % 1000f
+        val lifted = g.indoors.k > 0.02f      // somebody's roof is off
         fun lightUniforms(pr: Prog) {
             pr.v3("uKey", kx / kl, ky / kl, kz / kl); pr.v3("uSunAt", sx, sy, sz); pr.v3("uHaze", 1.0f * hz, 0.45f * hz, 0.25f * hz); pr.v3("uAir", sunny, shadows, clock)
             pr.f("uDaylight", dl); pr.v3("uSunLight", sunLight[0], sunLight[1], sunLight[2]); pr.v3("uFogCol", fogCol[0], fogCol[1], fogCol[2])
             pr.v2("uFog", fogStart, fogEnd); pr.v3("uCam", cp[0], cp[1], cp[2]); pr.i("uDynCount", dn); pr.v4a("uDyn", dyn, 4); pr.v4a("uDynCol", dynCol, 4)
-            pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY); val sq = g.sea.water; pr.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]); pr.v3("uSeaK", sq[4], sq[5], sq[6])
+            pr.f("uBright", settings.brightness); pr.f("uCutY", g.cutY); if (lifted) { val r = g.indoors; val e = com.spyderrex.sigilwild.game.Indoors.EAVE; pr.v4("uCutBox", r.x0 - e, r.z0 - e, r.x1 + e, r.z1 + e); pr.v4("uCutWay", r.ux, r.uz, r.drop, r.clear) } else { pr.v4("uCutBox", -1e9f, -1e9f, 1e9f, 1e9f); pr.v4("uCutWay", 0f, 0f, 0f, 0f) }; val sq = g.sea.water; pr.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]); pr.v3("uSeaK", sq[4], sq[5], sq[6])
         }
         // chunks: plain ground first, then everything with holes in it
         val st = g.seasonTints; val pw = hv?.p
@@ -405,9 +407,10 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         val visible = ArrayList<GpuChunk>()
         if (!tun) for (c in chunks.values) if (inFrustum(c) && (!eyeWet || abs(c.cx * 16 + 8 - cp[0]) < fogEnd + 12f && abs(c.cz * 16 + 8 - cp[2]) < fogEnd + 12f)) visible.add(c)
         visible.sortBy { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
-        val whole = g.cutY < 1000f      // with the roof off, everything has to be asked whether it's there
-        if (!whole) { ground(solidP); for (c in visible) if (c.solid > 0) drawChunk(solidP, c, c.vbo, 0, c.solid) }
-        ground(chunkP); for (c in visible) { val from = if (whole) 0 else c.solid; if (c.quads > from) drawChunk(chunkP, c, c.vbo, from, c.quads) }
+        val whole = g.cutY < 1000f && !lifted      // with the top off the world, everything has to be asked whether it's there; with the roof off one house, only what's round it
+        fun opened(c: GpuChunk) = lifted && c.cx * 16 <= g.indoors.x1 + 1 && c.cx * 16 + 16 >= g.indoors.x0 - 1 && c.cz * 16 <= g.indoors.z1 + 1 && c.cz * 16 + 16 >= g.indoors.z0 - 1
+        if (!whole) { ground(solidP); for (c in visible) if (c.solid > 0 && !opened(c)) drawChunk(solidP, c, c.vbo, 0, c.solid) }
+        ground(chunkP); for (c in visible) { val from = if (whole || opened(c)) 0 else c.solid; if (c.quads > from) drawChunk(chunkP, c, c.vbo, from, c.quads) }
         // near the join between one stretch of the deep and the next, the other one is drawn where it belongs, so the walls never stop
         beside.clear(); g.sea.beside?.let { b -> if (eyeWet && (if (b[2] > 0) cp[1] < fogEnd + 3f else cp[1] + fogEnd > Under.STEP - 1f)) { val ax = b[0] * 16f; val az = b[1] * 16f
             for (c in chunks.values) if (c.quads > 0 && abs(c.cx * 16 + 8 - ax - cp[0]) < fogEnd + 10f && abs(c.cz * 16 + 8 - az - cp[2]) < fogEnd + 10f) beside.add(c)
@@ -601,7 +604,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         com.spyderrex.sigilwild.game.Strange.space(s, inst, cp) { a, b, c -> s.hidden(a, b, c) }
         if (inst.n > 0) {
             val sx = -s.x; val sy = -s.y + 300f; val sz = -s.z; val l = sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1f)
-            boxP.use(); boxP.m4("uViewProj", vp); boxP.f("uDaylight", 1f); boxP.v3("uSunLight", 1f, 0.98f, 0.94f); boxP.v3("uFogCol", 0f, 0f, 0f); boxP.v2("uFog", 5000f, 6000f); boxP.v3("uCam", cp[0], cp[1], cp[2]); boxP.i("uDynCount", 0); boxP.v4a("uDyn", dyn, 4); boxP.v4a("uDynCol", dynCol, 4); boxP.f("uBright", settings.brightness); boxP.f("uCutY", 1e6f); boxP.v3("uHaze", 0f, 0f, 0f); boxP.v3("uSunAt", 0f, 1f, 0f); boxP.v3("uAir", 1f, 0f, 0f)
+            boxP.use(); boxP.m4("uViewProj", vp); boxP.f("uDaylight", 1f); boxP.v3("uSunLight", 1f, 0.98f, 0.94f); boxP.v3("uFogCol", 0f, 0f, 0f); boxP.v2("uFog", 5000f, 6000f); boxP.v4("uCutBox", -1e9f, -1e9f, 1e9f, 1e9f); boxP.v3("uCam", cp[0], cp[1], cp[2]); boxP.i("uDynCount", 0); boxP.v4a("uDyn", dyn, 4); boxP.v4a("uDynCol", dynCol, 4); boxP.f("uBright", settings.brightness); boxP.f("uCutY", 1e6f); boxP.v3("uHaze", 0f, 0f, 0f); boxP.v3("uSunAt", 0f, 1f, 0f); boxP.v3("uAir", 1f, 0f, 0f)
             boxP.v3("uSunDir", sx / l, sy / l, sz / l)
             upload(instVbo, inst.a, inst.n, GL_STREAM_DRAW)
             glBindBuffer(GL_ARRAY_BUFFER, cubeVbo); fa(0, 3, 6, 0, 0); fa(1, 3, 6, 3, 0)
