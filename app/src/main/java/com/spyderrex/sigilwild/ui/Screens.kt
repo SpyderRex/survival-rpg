@@ -1326,33 +1326,32 @@ private fun MapMenu(vm: GameVM) {
                         while (i < n) { val a = scr(r.x(i - st) + 0.5f, r.z(i - st) + 0.5f); val e = scr(r.x(i) + 0.5f, r.z(i) + 0.5f); if (a.x > -200f && a.x < size.width + 200f && a.y > -200f && a.y < size.height + 200f) drawLine(col, a, e, wd); i += st } }
                     // sanctums seen
                     val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
-                    for (dz in -8..8) for (dx in -8..8) {
+                    if (zoom >= 0.7f) for (dz in -8..8) for (dx in -8..8) {
                         val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
                         if (!g.chart.knowsAt(sn.shaftX0, sn.shaftZ0)) continue
                         mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 7f)
                     }
                     val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
-                    for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
+                    if (zoom >= 0.7f) for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
                     for (b in g.towns.buildings()) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     // everything you built or found, with its name when there's room
                     val nc = drawContext.canvas.nativeCanvas
                     // no name on top of another: the ones you'd look for first get their say, and the rest wait till you come closer
                     val taken = ArrayList<androidx.compose.ui.geometry.Rect>()
-                    for (pl in places.sortedByDescending { if (it === selected) 9 else if (it.kind == Game.PlaceKind.HOME) 8 else if (it.name == "Your ship") 7 else if (it.kind == Game.PlaceKind.MARK) 6 else 0 }) {
-                        val o = scr(pl.x, pl.z)
-                        if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue
-                        val big = pl.kind == Game.PlaceKind.HOME || pl.kind == Game.PlaceKind.MARK || pl === selected || pl.name == "Your ship"
-                        val rr = if (big) 11f else 8.5f
+                    fun rank(p: Game.Place) = if (p === selected) 9 else if (p.kind == Game.PlaceKind.HOME) 8 else if (p.name == "Your ship") 7 else if (p.kind == Game.PlaceKind.MARK) 6 else 0
+                    // from far off there isn't room for everything, either: whatever would sit on top of something else waits till you come closer
+                    val shown = ArrayList<Pair<Game.Place, Offset>>(); val gap = if (zoom >= 1f) 0f else if (zoom >= 0.5f) 16f else 26f
+                    for (pl in places.sortedByDescending { rank(it) }) { val o = scr(pl.x, pl.z); if (o.x !in -30f..size.width + 30f || o.y !in -30f..size.height + 30f) continue
+                        if (rank(pl) == 0 && gap > 0f && shown.any { (q, u) -> val need = if (rank(q) > 0) gap * 1.5f else gap; val dx = u.x - o.x; val dy = u.y - o.y; dx * dx + dy * dy < need * need }) continue; shown += pl to o }
+                    for ((pl, o) in shown.asReversed()) { val rr = if (rank(pl) > 0) 11f else 8.5f
                         drawCircle(Color.Black, rr + 2.5f, o); drawCircle(Color(pl.color), rr, o)
                         paint.color = android.graphics.Color.BLACK; paint.textSize = rr * 1.5f
-                        nc.drawText(pl.icon, o.x, o.y + rr * 0.52f, paint)
-                        if (big || zoom >= 1.4f) {
-                            paint.textSize = 26f; paint.color = android.graphics.Color.BLACK
-                            val hw = paint.measureText(pl.name) / 2f; val box = androidx.compose.ui.geometry.Rect(o.x - hw, o.y + rr + 2f, o.x + hw, o.y + rr + 30f); if (pl !== selected && taken.any { it.overlaps(box) }) continue; taken += box
-                            nc.drawText(pl.name, o.x + 1.5f, o.y + rr + 25.5f, paint)
-                            paint.color = pl.color.toInt(); nc.drawText(pl.name, o.x, o.y + rr + 24f, paint)
-                        }
-                    }
+                        nc.drawText(pl.icon, o.x, o.y + rr * 0.52f, paint) }
+                    for ((pl, o) in shown) { val big = rank(pl) > 0; if (!big && zoom < 1.4f) continue; val rr = if (big) 11f else 8.5f
+                        paint.textSize = 26f; paint.color = android.graphics.Color.BLACK
+                        val hw = paint.measureText(pl.name) / 2f; val box = androidx.compose.ui.geometry.Rect(o.x - hw, o.y + rr + 2f, o.x + hw, o.y + rr + 30f); if (pl !== selected && taken.any { it.overlaps(box) }) continue; taken += box
+                        nc.drawText(pl.name, o.x + 1.5f, o.y + rr + 25.5f, paint); nc.drawText(pl.name, o.x - 1.5f, o.y + rr + 22.5f, paint)
+                        paint.color = pl.color.toInt(); nc.drawText(pl.name, o.x, o.y + rr + 24f, paint) }
                     selected?.let { val o = scr(it.x, it.z); drawCircle(Color.White, 17f, o, style = Stroke(3f)) }
                     if (g.hasPin) { val o = scr(g.pinX, g.pinZ); drawCircle(Color.Black, 9f, o); drawCircle(Color(0xFF5AE0F0), 6.5f, o); drawLine(Color(0x885AE0F0), scr(g.mapX, g.mapZ), o, 3f) }
                     val p = scr(g.mapX, g.mapZ); val a = g.camYaw

@@ -61,6 +61,8 @@ class Grottos(private val gen: WorldGen) {
     @Volatile var on = gen.planet?.kind.let { it != WorldKind.ORBIT && it != WorldKind.ISLES && it != WorldKind.AXIOM }
     fun keep(c: Collection<Long>) { calm = HashSet(c); cache.clear(); fast.fill(null) }
 
+    /** Has it been worked out yet what's about here? (If it hasn't, asking takes a while.) */
+    fun known(x: Int, z: Int): Boolean { if (!on) return true; val gx = Math.floorDiv(x, CELL); val gz = Math.floorDiv(z, CELL); for (dz in -1..1) for (dx in -1..1) if (!cache.containsKey(Chunk.key(gx + dx, gz + dz))) return false; return true }
     /** Forgets what can be worked out again. */
     fun lighten() { cache.clear(); fast.fill(null) }
     fun of(cx: Int, cz: Int): Grotto? {

@@ -107,9 +107,12 @@ class Chart {
         val heaps = HashMap<Long, Array<ShortArray?>>(); val b = ByteArray(512)
         try { repeat(n) { val k = i.readLong(); i.readFully(b); val cx = Chunk.keyX(k); val cz = Chunk.keyZ(k)
             if (parts == 1 || Math.floorMod((cx shr 4) * 31 + (cz shr 4), parts) == part) { val c = ShortArray(256) { q -> val v = ((b[q * 2].toInt() and 255) shl 8) or (b[q * 2 + 1].toInt() and 255); (if (v == 0) 0x0841 else v).toShort() }; heaps.getOrPut(Chunk.key(cx shr 4, cz shr 4)) { arrayOfNulls(256) }[spot(cx, cz)] = c } } } catch (_: java.io.EOFException) {}
-        val it = heaps.entries.iterator(); while (it.hasNext()) { val (k, a) = it.next(); it.remove(); val s = Sheet(Chunk.keyX(k), Chunk.keyZ(k)); val o = ShortArray(SIDE * SIDE); var c = 0
+        val l = java.util.concurrent.ConcurrentLinkedQueue(heaps.entries.map { it.key to it.value }); heaps.clear(); var gone: Throwable? = null
+        val job = { try { while (true) { val (k, a) = l.poll() ?: break; val s = Sheet(Chunk.keyX(k), Chunk.keyZ(k)); val o = ShortArray(SIDE * SIDE); var c = 0
             for (q in 0 until 256) { val p = a[q] ?: continue; a[q] = null; c++; s.has[q shr 6] = s.has[q shr 6] or (1L shl q); val x0 = (q and 15) * 16; val z0 = (q shr 4) * 16; for (z in 0 until 16) System.arraycopy(p, z * 16, o, (z0 + z) * SIDE + x0, 16) }
-            s.folded = squeeze(o); s.small = squeeze(lessen(o)); sheets[k] = s; synchronized(this) { size += c } }
+            s.folded = squeeze(o); s.small = squeeze(lessen(o)); sheets[k] = s; synchronized(this) { size += c } } } catch (t: Throwable) { gone = t } }
+        // several hands: there can be hundreds of sheets
+        val hands = List(if (l.size < 8) 0 else (Runtime.getRuntime().availableProcessors() - 1).coerceIn(0, 3)) { Thread { job() }.also { it.start() } }; job(); for (h in hands) h.join(); gone?.let { throw it }
         stamp++
     }
 }

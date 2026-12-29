@@ -2,6 +2,7 @@ package com.spyderrex.sigilwild.game
 
 import com.spyderrex.sigilwild.engine.B
 import com.spyderrex.sigilwild.engine.World
+import com.spyderrex.sigilwild.engine.Chunk
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -36,27 +37,28 @@ object Sense {
 
     /** Stairwells and shafts down into old places: x0, z0, x1, z1. Nothing wanders into these on its own. The game keeps the list. */
     @Volatile var holes: List<IntArray> = emptyList()
-    fun hole(x: Int, z: Int): Boolean { for (h in holes) if (x >= h[0] && x <= h[2] && z >= h[1] && z <= h[3]) return true; return false }
+    fun hole(x: Int, z: Int): Boolean { val l = holes; for (i in l.indices) { val h = l[i]; if (x >= h[0] && x <= h[2] && z >= h[1] && z <= h[3]) return true }; return false }
 
     private fun fence(id: Int) = id == B.FENCE || id == B.GATE
 
     /** What's in the next column for something whose feet are at height [fy]. */
     fun probe(w: World, bx: Int, bz: Int, fy: Int, m: Body): Int {
         val tall = m.height > 1f; val penned = m.penned; val doors = m.doors
-        val up = w.get(bx, fy + 1, bz)
-        if (up < 0) return WALL
+        // one column, all the way down: found once, and then it's only a matter of reading it
+        val c = w.chunkAt(bx, bz) ?: return WALL; if (!c.generated) return WALL; val l = c.blocks; val o = Chunk.idx(bx and 15, 0, bz and 15)
+        fun at(y: Int) = if (y < 0) B.BEDROCK else if (y >= Chunk.H) B.AIR else l[o + y * 256].toInt() and 255
+        val up = at(fy + 1)
         if (B.solid[up] && !(doors && up == B.DOOR)) return WALL
         if (fy > 20 && hole(bx, bz)) { gy = fy; return DROP }
         var y = fy + 1
         while (y >= fy - 6 && y > 0) {
-            val id = if (y == fy + 1) up else w.get(bx, y, bz)
-            if (id < 0) return WALL
+            val id = if (y == fy + 1) up else at(y)
             if (id == B.LAVA || id == B.CAMPFIRE) { gy = y; return BURN }
-            if (id > 0 && B.wet[id]) { gy = y; val b = w.get(bx, y - 1, bz); return if (b > 0 && B.solid[b]) SHALLOW else WET }
+            if (id > 0 && B.wet[id]) { gy = y; val b = at(y - 1); return if (b > 0 && B.solid[b]) SHALLOW else WET }
             if (B.solid[id] && !(doors && id == B.DOOR)) {
                 gy = y + 1
                 if (penned && y >= fy && fence(id)) return WALL
-                if (tall) { val h = w.get(bx, y + 2, bz); if (h < 0 || B.solid[h] && !(doors && h == B.DOOR)) return WALL }
+                if (tall) { val h = at(y + 2); if (B.solid[h] && !(doors && h == B.DOOR)) return WALL }
                 return if (fy - gy >= 4) DROP else OK
             }
             y--

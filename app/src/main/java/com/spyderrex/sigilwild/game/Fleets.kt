@@ -38,7 +38,7 @@ class Fleets(private val g: Game, private val s: Skyships) {
     /** Every star you know of within reach of a world of yours, nearest first. */
     private fun known(w: Long, reach: Float): List<StarSystem> {
         // everybody aboard every ship wants to know this, several times a day, and it's the same for all of them till something changes
-        val n = ((g.day * 8L + (g.time * 8f).toLong()) * 31 + g.stats.size) * 31 + g.colonies.list.size * 7 + g.frontier.posts.size; if (n != knownAt) { knownAt = n; knew.clear() }
+        val n = (g.day * 31L + g.stats.size) * 31 + g.colonies.list.size * 7 + g.frontier.posts.size; if (n != knownAt) { knownAt = n; knew.clear() }
         return knew.getOrPut(w to reach) { ask(w, reach) }
     }
     private var knownAt = -1L; private val knew = HashMap<Pair<Long, Float>, List<StarSystem>>()

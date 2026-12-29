@@ -3150,12 +3150,12 @@ class Game(val homeSeed: Int) {
             val k = Chunk.key(c.cx, c.cz)
             // only what's changed since it was last drawn
             val v = c.version; if ((c.mapped == v || v == 0) && chart.knows(c.cx, c.cz)) continue
-            if (map++ >= 6) break
+            if (map++ >= 3) break
             c.mapped = v
             val cols = ShortArray(256)
             for (z in 0 until 16) for (x in 0 until 16) {
-                var y = Chunk.H - 1
-                while (y > 0 && c.get(x, y, z).let { it == B.AIR || B.def(it).shape == com.spyderrex.sigilwild.engine.Shape.CROSS }) y--
+                var y = Chunk.H - 1; var i = Chunk.idx(x, y, z); val l = c.blocks
+                while (y > 0) { val b = l[i].toInt() and 255; if (b != B.AIR && B.shape[b] != com.spyderrex.sigilwild.engine.Shape.CROSS) break; y--; i -= 256 }
                 val id = c.get(x, y, z)
                 val base = blockColors[if (B.wet[id]) B.WATER else id]
                 if (B.wet[id]) { cols[z * 16 + x] = com.spyderrex.sigilwild.engine.Chart.pack(sea.tint(base, (y - c.height[z * 16 + x]).let { d -> if (d > 24) 60 else d })); continue }

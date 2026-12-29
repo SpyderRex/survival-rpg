@@ -144,7 +144,7 @@ object Save {
             if (now) { g.mapWritten = g.chart.stamp; g.mapFile = f.path; return }
             // from before 0.36, when it was all one long list: gone through in turns, so that it's never all in memory at once
             tell("Folding up your map, so it takes less room.\n\nThis is only done once."); var part = 0; var parts = 1
-            while (part < parts) { DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f), 1 shl 16))).use { i -> val n = i.readInt(); if (part == 0) parts = (n / 26000 + 1).coerceIn(1, 12); g.chart.takeIn(i, n, part, parts) }; part++ }
+            while (part < parts) { DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f), 1 shl 16))).use { i -> val n = i.readInt(); if (part == 0) parts = (n / (Runtime.getRuntime().maxMemory() / 12 / 560).toInt().coerceAtLeast(8000) + 1).coerceIn(1, 12); g.chart.takeIn(i, n, part, parts) }; part++ }
         } catch (_: Exception) {}
     }
 

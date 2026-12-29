@@ -20,11 +20,14 @@ class Patch(expect: Int = 0) {
     fun isNotEmpty() = n != 0
     @Synchronized operator fun get(i: Int): Byte? { if (i !in 0 until ALL) return null; mark?.let { return if (it[i shr 6] ushr i and 1L != 0L) id[i] else null }; val p = find(i); return if (p >= 0) id[p] else null }
     @Synchronized fun containsKey(i: Int): Boolean { if (i !in 0 until ALL) return false; mark?.let { return it[i shr 6] ushr i and 1L != 0L }; return find(i) >= 0 }
-    @Synchronized operator fun set(i: Int, b: Byte) {
+    @Synchronized operator fun set(i: Int, b: Byte) = put(i, b)
+    /** [k] of them at once, as they're written down. */
+    @Synchronized private fun fill(b: ByteArray, k: Int) { for (q in 0 until k) { val p = q * 5; put(((b[p].toInt() and 255) shl 24) or ((b[p + 1].toInt() and 255) shl 16) or ((b[p + 2].toInt() and 255) shl 8) or (b[p + 3].toInt() and 255), b[p + 4]) } }
+    private fun put(i: Int, b: Byte) {
         if (i !in 0 until ALL) return
         mark?.let { if (it[i shr 6] ushr i and 1L == 0L) { it[i shr 6] = it[i shr 6] or (1L shl i); n++ }; id[i] = b; return }
         var p = find(i); if (p >= 0) { id[p] = b; return }
-        if ((n + 1) * 4 > at.size * 3) { grow(); if (mark != null) { set(i, b); return }; p = find(i) }
+        if ((n + 1) * 4 > at.size * 3) { grow(); if (mark != null) { put(i, b); return }; p = find(i) }
         p = -1 - p; at[p] = (i + 1).toShort(); id[p] = b; n++
     }
     @Synchronized fun remove(i: Int) {
@@ -54,5 +57,5 @@ class Patch(expect: Int = 0) {
 
     /** The way it's always been written down: how many, and then a place (four bytes) and a block for each. */
     fun write(o: java.io.DataOutputStream) { val l = all(); o.writeInt(l.size); val b = ByteArray(l.size * 5); var p = 0; for (v in l) { val i = v ushr 8; b[p] = (i ushr 24).toByte(); b[p + 1] = (i ushr 16).toByte(); b[p + 2] = (i ushr 8).toByte(); b[p + 3] = i.toByte(); b[p + 4] = v.toByte(); p += 5 }; o.write(b) }
-    object Read { fun from(i: java.io.DataInputStream): Patch { val n = i.readInt(); val m = Patch(n); val b = ByteArray(5 * 2048); var left = n; while (left > 0) { val k = kotlin.math.min(left, 2048); i.readFully(b, 0, k * 5); for (q in 0 until k) { val p = q * 5; m[((b[p].toInt() and 255) shl 24) or ((b[p + 1].toInt() and 255) shl 16) or ((b[p + 2].toInt() and 255) shl 8) or (b[p + 3].toInt() and 255)] = b[p + 4] }; left -= k }; return m } }
+    object Read { fun from(i: java.io.DataInputStream): Patch { val n = i.readInt(); val m = Patch(n); val b = ByteArray(5 * 2048); var left = n; while (left > 0) { val k = kotlin.math.min(left, 2048); i.readFully(b, 0, k * 5); m.fill(b, k); left -= k }; return m } }
 }
