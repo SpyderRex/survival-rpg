@@ -190,10 +190,7 @@ internal fun CityMenu(vm: GameVM, g: Game, ref: CityMap.Ref, here: CityMap.Ref?)
 
 /** The ground and the rooftops, as they'd look from a kite. */
 private fun picture(g: Game, x0: Int, z0: Int, w: Int): ImageBitmap {
-    val px = IntArray(w * w) { 0xFF12151B.toInt() }
-    for (cz in Math.floorDiv(z0, 16)..Math.floorDiv(z0 + w - 1, 16)) for (cx in Math.floorDiv(x0, 16)..Math.floorDiv(x0 + w - 1, 16)) { val c = g.mapColors[Chunk.key(cx, cz)] ?: continue
-        for (z in max(z0, cz * 16) until min(z0 + w, cz * 16 + 16)) for (x in max(x0, cx * 16) until min(x0 + w, cx * 16 + 16)) px[(z - z0) * w + x - x0] = c[(z and 15) * 16 + (x and 15)] }
-    return Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
+    return chartImage(g.chart.picture(x0, z0, w, w, 1), w, w)
 }
 
 /** Bought it, sold it, or couldn't: a slip of paper over whatever else is on the screen. */

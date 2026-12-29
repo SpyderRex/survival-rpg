@@ -183,7 +183,7 @@ class Timber(private val g: Game) {
         val px = floor(g.player.x / 16f).toInt(); val pz = floor(g.player.z / 16f).toInt()
         for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(px + dx, pz + dz); if (k in done || g.world.chunk(px + dx, pz + dz)?.generated != true) continue; done += k
             val e = g.world.edits[k] ?: continue
-            for ((i, b) in e) { if (b.toInt() != B.AIR) continue; val x = (px + dx) * 16 + (i and 15); val z = (pz + dz) * 16 + ((i shr 4) and 15); val y = i shr 8; if (Chunk.idx(x and 15, y, z and 15) != i) continue
+            for (v in e.all()) { val i = v ushr 8; if (v and 255 != B.AIR) continue; val x = (px + dx) * 16 + (i and 15); val z = (pz + dz) * 16 + ((i shr 4) and 15); val y = i shr 8; if (Chunk.idx(x and 15, y, z and 15) != i) continue
                 val u = g.world.get(x, y + 1, z); if (u > 0 && (trunk[u] || crown[u]) && wild(x, y + 1, z) && (crown[u] || !rooted(x, y + 1, z)) && todo.size < 40 && todo.none { abs(it[0] - x) < 3 && abs(it[2] - z) < 3 }) todo += intArrayOf(x, y, z) }
             return }
     }

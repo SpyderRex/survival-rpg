@@ -245,7 +245,7 @@ class AlienGen(val p: Planet, private val gen: WorldGen) {
         if (p.kind == WorldKind.ORBIT) return null
         if (Noise.hash(gx, gz, 41, s) > 0.62f) return null
         val x = gx * RC + 16 + Noise.hashInt(gx, gz, 42, s) % (RC - 32); val z = gz * RC + 16 + Noise.hashInt(gx, gz, 43, s) % (RC - 32)
-        if (x * x + z * z < 40 * 40 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 12) * (it.r + 12) }) return null
+        if (x.toLong() * x + z.toLong() * z < 40 * 40 || p.sites.any { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 12) * (it.r + 12) }) return null
         if (gen.grottos.hill(x, z, 7f)) return null; if (gen.seas.any && gen.seas.drowns(x, z, 14f)) return null; if (p.kind != WorldKind.ISLES && height(x, z) <= sea + 1) return null; if (p.kind == WorldKind.ISLES && height(x, z) < 20) return null
         return Ruin(x, z, Noise.hashInt(gx, gz, 44, s) % 3)
     }

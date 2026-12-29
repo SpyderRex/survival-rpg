@@ -40,13 +40,13 @@ object Caches {
         if (Noise.hash(cx, cz, 1, s) > 0.42f) return null
         val x = cx * CELL + 8 + Noise.hashInt(cx, cz, 2, s) % (CELL - 16)
         val z = cz * CELL + 8 + Noise.hashInt(cx, cz, 3, s) % (CELL - 16)
-        if (x * x + z * z < 40 * 40 || gen.seas.drowns(x, z, 14f)) return null
+        if (x.toLong() * x + z.toLong() * z < 40 * 40 || gen.seas.drowns(x, z, 14f)) return null
         // stay clear of the labyrinths
         for ((dx, dz) in listOf(0 to 0, 8 to 0, -8 to 0, 0 to 8, 0 to -8)) if (Sanctum.near(gen.seed, x + dx, z + dz) != null) return null
         val h = gen.plain(x, z)
         val r = Noise.hash(cx, cz, 4, s)
         var kind = when { r < 0.34f -> CAMP; r < 0.62f -> BURIED; r < 0.82f -> VAULT; else -> RUIN }
-        val dist = sqrt((x * x + z * z).toFloat())
+        val dist = sqrt(x.toFloat() * x + z.toFloat() * z)
         val tier = (dist / 420f).toInt().coerceAtMost(3)
         if (h <= Chunk.SEA + 1) { if (kind != VAULT) return null }
         // a flat-enough site for anything built on the surface

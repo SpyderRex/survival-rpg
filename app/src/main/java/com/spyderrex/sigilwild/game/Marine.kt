@@ -434,13 +434,13 @@ class Marine(private val g: Game) {
     }
     /** A scrape somebody left in the wild, where there's sea now, has the sea in it: no pockets of air under the water. */
     private fun fillIn() { for ((k, m) in g.world.edits) { val x0 = Chunk.keyX(k) * 16; val z0 = Chunk.keyZ(k) * 16; if (abs(x0) > 29000 || abs(z0) > 29000 || (gen.seas.at(x0 + 8, z0 + 8)?.inside(x0 + 8, z0 + 8) ?: -99f) < -Basin.BANK - 12f) continue
-        for ((i, b) in m) { val y = i / 256; val x = x0 + (i and 15); val z = z0 + ((i shr 4) and 15); if ((b.toInt() == B.AIR || b.toInt() and 255 == B.WATER) && y <= gen.waterLevel(x, z) && y > gen.bed(x, z)) m.remove(i) }; if (m.isEmpty()) g.world.edits.remove(k) } }
+        m.each { i, b -> val y = i / 256; val x = x0 + (i and 15); val z = z0 + ((i shr 4) and 15); if ((b.toInt() == B.AIR || b.toInt() and 255 == B.WATER) && y <= gen.waterLevel(x, z) && y > gen.bed(x, z)) m.remove(i) }; if (m.isEmpty()) g.world.edits.remove(k) } }
     fun forget(id: Long) { kept.remove(id) }
     /** Everything anyone has built, dug, planted, marked, laid, found or parked. */
     fun dry(): Set<Long> {
         val s = HashSet<Long>(); val C = Seas.CELL; fun add(x: Float, z: Float, rr: Float) { if (abs(x) > 29000f || abs(z) > 29000f || x.isNaN() || z.isNaN()) return; for (gz in Math.floorDiv(floor(z - rr).toInt(), C)..Math.floorDiv(floor(z + rr).toInt(), C)) for (gx in Math.floorDiv(floor(x - rr).toInt(), C)..Math.floorDiv(floor(x + rr).toInt(), C)) s.add(Seas.cellKey(gx, gz)) }
         fun at(k: Long, rr: Float) = add(Game.upX(k) + 0.5f, Game.upZ(k) + 0.5f, rr)
-        for ((k, m) in g.world.edits) { var put = 0; var cut = 0; for (b in m.values) { val id = b.toInt() and 255; if (id == B.AIR) cut++ else if (id != B.ICE && id != B.WATER) put++ }; if (put > 0 || cut > 24) add(Chunk.keyX(k) * 16 + 8f, Chunk.keyZ(k) * 16 + 8f, 8f) }
+        for ((k, m) in g.world.edits) { var put = 0; var cut = 0; m.each { _, b -> val id = b.toInt() and 255; if (id == B.AIR) cut++ else if (id != B.ICE && id != B.WATER) put++ }; if (put > 0 || cut > 24) add(Chunk.keyX(k) * 16 + 8f, Chunk.keyZ(k) * 16 + 8f, 8f) }
         if (g.hasHome) add(g.homeX.toFloat(), g.homeZ.toFloat(), max(60f, g.townRadius() + 24f)); for (t in g.towns.others) add(t.cx, t.cz, max(60f, t.radius + 24f)); for (q in g.towns.free.values) add(q.town.cx, q.town.cz, max(50f, q.town.radius + 10f)); for (b in g.towns.buildings()) add(b.cx, b.cz, 20f)
         if (!g.worlds.away) { for (q in g.realms.all) if (q.placed) add(q.x.toFloat(), q.z.toFloat(), 72f); for (b in g.realms.beasts) if (b.placed) add(b.x.toFloat(), b.z.toFloat(), 30f); for (d in g.works.digs) add(d.cx, d.cz, 26f); for (d in g.works.dams) { add(d.cx, d.cz, 34f); for (c in d.cells) add((c shr 32).toInt().toFloat(), c.toInt().toFloat(), 4f) }; for (c in g.camps.all) if (c.state < 3) add(c.cx, c.cz, 14f); for (rd in g.roads.all) for (i in 0 until rd.n step 4) add(rd.x(i).toFloat(), rd.z(i).toFloat(), 5f); for (l in g.roads.cities.values) for (q in l) add(q.x.toFloat(), q.z.toFloat(), 34f); if (g.voyage.stage > 0) add(g.voyage.wx.toFloat(), g.voyage.wz.toFloat(), 24f); for (k in g.wits.knownStones()) at(k, 10f) }
         // a line of rail runs straight from one town to the next
@@ -451,8 +451,8 @@ class Marine(private val g: Game) {
     }
     /** Where there's sea now, the map you'd already drawn says so. */
     private fun recolor(w: com.spyderrex.sigilwild.engine.World) {
-        val go = { try { val seas = w.gen.seas; val col = g.blockColors[B.WATER]; for ((k, c) in g.mapColors) { val x0 = Chunk.keyX(k) * 16; val z0 = Chunk.keyZ(k) * 16; if (abs(x0) > 29000 || abs(z0) > 29000) continue; val b = seas.at(x0 + 8, z0 + 8) ?: continue; if (b.inside(x0 + 8, z0 + 8) < -Basin.BANK) continue; val n = c.copyOf(); var any = false
-            for (z in 0 until 16) for (x in 0 until 16) { val wl = w.gen.waterLevel(x0 + x, z0 + z); if (wl > 0) { n[z * 16 + x] = tint(col, wl - w.gen.bed(x0 + x, z0 + z)); any = true } }; if (any) { g.mapColors[k] = n; g.mapStamp++ } } } catch (_: Exception) {} }
+        val go = { try { val seas = w.gen.seas; val col = g.blockColors[B.WATER]; val c = g.chart; c.each { cx, cz -> val x0 = cx * 16; val z0 = cz * 16; if (abs(x0) > 29000 || abs(z0) > 29000) return@each; val b = seas.at(x0 + 8, z0 + 8) ?: return@each; if (b.inside(x0 + 8, z0 + 8) < -Basin.BANK) return@each; val n = c.take(cx, cz) ?: return@each; var any = false
+            for (z in 0 until 16) for (x in 0 until 16) { val wl = w.gen.waterLevel(x0 + x, z0 + z); if (wl > 0) { n[z * 16 + x] = com.spyderrex.sigilwild.engine.Chart.pack(tint(col, wl - w.gen.bed(x0 + x, z0 + z))); any = true } }; if (any && g.world === w) c.put(cx, cz, n) }; c.tidy() } catch (_: Exception) {} }
         if (g.roads.inline) go() else Thread({ go() }, "charts").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
     /** The deeper, the darker, on a map. */
@@ -467,7 +467,7 @@ class Marine(private val g: Game) {
     }
     fun places(o: MutableList<Game.Place>) {
         if (here && !diving) o.add(Game.Place(if (sub.skin == 1) "The Hearthback" else "${sub.name.removePrefix("the ").let { "The $it" }}, your submersible", "◉", sub.x - Under.ox(Under.layer(sub.x, sub.z)), sub.z - Under.oz(Under.layer(sub.x, sub.z)), 0xFF9AF0FF, Game.PlaceKind.BOAT)); port.places(o)
-        if (!gen.seas.any) return; for (b in gen.seas.around(mx, mz, 3000f)) { if (b.kind == Basin.WIDE) { spec(b, o); continue }; if (b.kind == Basin.LAKE && g.stat("lake_${b.x}_${b.z}") == 0 && !g.mapColors.containsKey(Chunk.key(Math.floorDiv(b.x, 16), Math.floorDiv(b.z, 16)))) continue; val first = b === gen.seas.near; if (!first && !g.mapColors.containsKey(Chunk.key(Math.floorDiv(b.x, 16), Math.floorDiv(b.z, 16))) && gen.seas.specials(b).none { it.key in known }) continue; o.add(Game.Place(b.name.replaceFirstChar { it.uppercase() }, "≈", b.x.toFloat(), b.z.toFloat(), 0xFF7AC8F0, Game.PlaceKind.CACHE)); spec(b, o) }
+        if (!gen.seas.any) return; for (b in gen.seas.around(mx, mz, 3000f)) { if (b.kind == Basin.WIDE) { spec(b, o); continue }; if (b.kind == Basin.LAKE && g.stat("lake_${b.x}_${b.z}") == 0 && !g.chart.knowsAt(b.x, b.z)) continue; val first = b === gen.seas.near; if (!first && !g.chart.knowsAt(b.x, b.z) && gen.seas.specials(b).none { it.key in known }) continue; o.add(Game.Place(b.name.replaceFirstChar { it.uppercase() }, "≈", b.x.toFloat(), b.z.toFloat(), 0xFF7AC8F0, Game.PlaceKind.CACHE)); spec(b, o) }
     }
     private fun spec(b: Basin, o: MutableList<Game.Place>) { for (s in gen.seas.specials(b)) if (s.key in known) o.add(Game.Place(if (s.type == SeaSpot.CITY) "The drowned city" else "The ${listOf("Shallow", "Twilight", "Midnight")[s.k.coerceIn(0, 2)]} Bell" + (if (rung(s)) " (rung)" else ""), if (s.type == SeaSpot.CITY) "♆" else "♪", s.x + 0.5f, s.z + 0.5f, 0xFF9AF0E0, Game.PlaceKind.CACHE)) }
 

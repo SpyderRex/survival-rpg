@@ -203,6 +203,8 @@ class Camps(private val g: Game) {
     private fun tip() = g.tip("camps", "Other people are out there, camped in twos and threes and fives. Their fires are marked with a tent on your map. Go and talk to any of them: most will come and live in your town if you ask. In the Journal, under Cities, you can always ask where people have been seen.")
 
     // ------------------------------------------------------------------ out there
+    /** The stretch of country somebody's looking over just now, and the roll of the dice for it. */
+    private var looking: Triple<Int, Int, Int>? = null
     private var tick = 2f; private var today = -1; private val leaving = HashMap<Mob, Float>(); private var smokeT = 0f
     fun step(dt: Float) {
         if (leaving.isNotEmpty()) for ((m, t) in leaving.toList()) { val k = t - dt; if (k <= 0f || m.dead || !g.mobs.contains(m)) { leaving.remove(m); if (!m.dead) { m.dead = true; m.deathT = 0.79f } } else leaving[m] = k }
@@ -213,9 +215,10 @@ class Camps(private val g: Game) {
         val p = g.player
         // one stretch of country at a time
         val ax = cell(p.x); val az = cell(p.z); val era = g.day / 9
-        look@ for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(ax + dx, az + dz); val was = rolled[k]; if (was != null && was >= era) continue; rolled[k] = era
+        val was0 = looking; if (was0 != null) { val (a, b, s) = was0; g.ahead.ask("camp $a $b $s") { site(a, b, Random(s)) }?.let { looking = null; (it.v as IntArray?)?.let { q -> pitch(q[0], q[1], -1) } } }
+        else look@ for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(ax + dx, az + dz); val was = rolled[k]; if (was != null && was >= era) continue; rolled[k] = era
             if (was != null && all.any { it.state < 3 && cell(it.cx) == ax + dx && cell(it.cz) == az + dz }) continue
-            if (r.nextFloat() < (if (was == null) 0.66f else 0.5f)) roll(ax + dx, az + dz, false); break@look }
+            if (r.nextFloat() < (if (was == null) 0.66f else 0.5f)) looking = Triple(ax + dx, az + dz, r.nextInt()); break@look }
         for (c in all) if (c.to != 0L && c.state < 3) road(c, 0.7f)
         if (g.underground) return
         for (c in all) { val d = g.dist2(c.cx, c.cz, p.x, p.z)

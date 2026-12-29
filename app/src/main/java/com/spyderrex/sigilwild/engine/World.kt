@@ -18,7 +18,7 @@ class World(val seed: Int, val planet: Planet? = null) {
     private val near = java.util.concurrent.atomic.AtomicReferenceArray<Chunk?>(64 * 64)
     private fun slot(cx: Int, cz: Int) = (cz and 63) * 64 + (cx and 63)
     /** chunk key -> (local index -> block id) of every change ever made */
-    val edits = ConcurrentHashMap<Long, ConcurrentHashMap<Int, Byte>>()
+    val edits = ConcurrentHashMap<Long, Patch>()
     /** Finished meshes for the renderer to upload. */
     val meshOut = ConcurrentLinkedQueue<MeshData>()
     /** Chunk keys the renderer should drop. */
@@ -94,7 +94,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         if (old == id) return false
         c.setRaw(lx, y, lz, id)
         c.recomputeHeight(lx, lz)
-        edits.getOrPut(c.cx.toLong() shl 32 or (c.cz.toLong() and 0xffffffffL)) { ConcurrentHashMap() }[Chunk.idx(lx, y, lz)] = id.toByte()
+        edits.getOrPut(c.cx.toLong() shl 32 or (c.cz.toLong() and 0xffffffffL)) { Patch() }[Chunk.idx(lx, y, lz)] = id.toByte()
         c.version++
         val quiet = calm; if (quiet) hold(c, 450L) else requestMesh(c, true)
         // neighbors: faces on the border, and light reaching across
@@ -127,7 +127,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         chunks[key]?.let { if (it.generated) { near.set(slot(it.cx, it.cz), it); return } }
         val c = Chunk(Chunk.keyX(key), Chunk.keyZ(key))
         gen.generate(c)
-        edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
+        edits[key]?.let { m -> if (m.lay(c.blocks)) c.recomputeHeights() }
         c.generated = true
         chunks[key] = c; near.set(slot(c.cx, c.cz), c)
         // neighbors that were waiting on this one can now mesh
@@ -144,12 +144,12 @@ class World(val seed: Int, val planet: Planet? = null) {
     private fun doAgain(key: Long) {
         val old = chunks[key] ?: return; if (!old.generated) return
         val c = Chunk(old.cx, old.cz); gen.generate(c)
-        edits[key]?.let { m -> for ((i, b) in m) c.blocks[i] = b; c.recomputeHeights() }
+        edits[key]?.let { m -> if (m.lay(c.blocks)) c.recomputeHeights() }
         c.version = old.version + 1; c.lightDirty = old.lightDirty; c.generated = true
         if (chunks[key] !== old) return
         chunks[key] = c; near.compareAndSet(slot(c.cx, c.cz), old, c)
         // anything done to the old one in the meantime
-        edits[key]?.let { m -> var any = false; for ((i, b) in m) if (c.blocks[i] != b) { c.blocks[i] = b; any = true }; if (any) { c.recomputeHeights(); c.version++ } }
+        edits[key]?.let { m -> if (m.lay(c.blocks)) { c.recomputeHeights(); c.version++ } }
         for (dz in -1..1) for (dx in -1..1) chunk(c.cx + dx, c.cz + dz)?.let { if (it.generated) it.lightDirty++ }
         requestMesh(c, false)
     }
@@ -184,6 +184,7 @@ class World(val seed: Int, val planet: Planet? = null) {
     }
     private val looking = java.util.concurrent.atomic.AtomicBoolean(false)
     private fun lookAround(pcx: Int, pcz: Int, r: Int) {
+        val full = meshOut.size > 36      // there's no sense in drawing up more than anybody has time to hang
         for (dz in -(r + 1)..(r + 1)) for (dx in -(r + 1)..(r + 1)) {
             if (dx * dx + dz * dz > (r + 1) * (r + 1) + 1) continue
             val cx = pcx + dx; val cz = pcz + dz
@@ -193,7 +194,7 @@ class World(val seed: Int, val planet: Planet? = null) {
                 if (pending.add(jobId(key, false))) pool.execute(Job(key, false, false))
                 continue
             }
-            if (dx * dx + dz * dz > r * r + 1) continue
+            if (dx * dx + dz * dz > r * r + 1 || full) continue
             val stamp = c.version * 1000 + (c.lightDirty and 0xff)
             if (c.meshedVersion != stamp && (c.due == Long.MAX_VALUE || c.meshedVersion < 0 || System.nanoTime() >= c.due) && surrounded(cx, cz)) {
                 val id = jobId(key, true)

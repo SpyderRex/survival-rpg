@@ -186,7 +186,7 @@ fun App(vm: GameVM) {
             }
         }
         if (vm.loading) Box(Modifier.fillMaxSize().background(Color(0xDD000000)).blockTouches(), contentAlignment = Alignment.Center) {
-            Text(vm.catching.ifEmpty { "The Loom weaves a world..." }, color = Dim, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp)
+            Text(vm.catching.ifEmpty { "The Loom weaves a world..." }, color = Dim, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -571,13 +571,7 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
     val bmp = remember(vm.tick / 5) {
         val w = (2 * r + 1) * 16
         val pcx = floor(g.mapX / 16f).toInt(); val pcz = floor(g.mapZ / 16f).toInt()
-        val px = IntArray(w * w) { 0xFF0A0C10.toInt() }
-        for (dz in -r..r) for (dx in -r..r) {
-            val cols = g.mapColors[Chunk.key(pcx + dx, pcz + dz)] ?: continue
-            val ox = (dx + r) * 16; val oz = (dz + r) * 16
-            for (z in 0 until 16) for (x in 0 until 16) px[(oz + z) * w + ox + x] = cols[z * 16 + x]
-        }
-        Bitmap.createBitmap(px, w, w, Bitmap.Config.ARGB_8888).asImageBitmap()
+        chartImage(g.chart.picture((pcx - r) * 16, (pcz - r) * 16, w, w, 1), w, w)
     }
     val under = g.underground && g.sea.layer == 0; val mdx = g.mapX - g.player.x; val mdz = g.mapZ - g.player.z
     val near = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).filter { it.kind == Game.PlaceKind.STATION || it.kind == Game.PlaceKind.BUILDING || it.kind == Game.PlaceKind.BOAT || it.kind == Game.PlaceKind.MARK || it.kind == Game.PlaceKind.CATACOMB } }
@@ -1296,26 +1290,8 @@ private fun JournalMenu(vm: GameVM) {
 @Composable
 private fun MapMenu(vm: GameVM) {
     val g = vm.game ?: return
-    // the explored region, drawn once when the map opens (and refreshed every few seconds)
-    class MapImg(val bmp: androidx.compose.ui.graphics.ImageBitmap, val minX: Int, val minZ: Int, val step: Int, val chunks: Int)
-    val img = remember(vm.tick / 40) {
-        val keys = g.mapColors.keys.toList()
-        if (keys.isEmpty()) null else {
-            var x0 = Int.MAX_VALUE; var x1 = Int.MIN_VALUE; var z0 = Int.MAX_VALUE; var z1 = Int.MIN_VALUE
-            for (k in keys) { val cx = Chunk.keyX(k); val cz = Chunk.keyZ(k); x0 = minOf(x0, cx); x1 = maxOf(x1, cx); z0 = minOf(z0, cz); z1 = maxOf(z1, cz) }
-            val spanC = maxOf(x1 - x0 + 1, z1 - z0 + 1)
-            val step = maxOf(1, (spanC * 16 + 2047) / 2048)          // keep the picture under 2048 pixels
-            val w = (x1 - x0 + 1) * 16 / step; val h = (z1 - z0 + 1) * 16 / step
-            val px = IntArray(w * h) { 0xFF0A0C10.toInt() }
-            for (k in keys) {
-                val cols = g.mapColors[k] ?: continue
-                val ox = (Chunk.keyX(k) - x0) * 16; val oz = (Chunk.keyZ(k) - z0) * 16
-                var z = 0
-                while (z < 16) { var x = 0; while (x < 16) { val tx = (ox + x) / step; val tz = (oz + z) / step; if (tx < w && tz < h) px[tz * w + tx] = cols[z * 16 + x]; x += step }; z += step }
-            }
-            MapImg(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap(), x0 * 16, z0 * 16, step, keys.size)
-        }
-    }
+    val pic = remember(g.chart) { MapPicture(g.chart) }
+    LaunchedEffect(pic) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { while (true) { try { pic.look() } catch (_: Exception) {} catch (_: OutOfMemoryError) { delay(4000) }; delay(120) } } }
     var zoom by vm::mapZoom          // screen pixels per block, as you left it
     DisposableEffect(Unit) { onDispose { vm.keepZoom() } }
     var pan by remember { mutableStateOf(Offset.Zero) }    // world offset of the view center from the player, in blocks
@@ -1342,10 +1318,8 @@ private fun MapMenu(vm: GameVM) {
                 Canvas(Modifier.fillMaxSize()) {
                     val cxw = g.mapX + pan.x; val czw = g.mapZ + pan.y
                     fun scr(wx: Float, wz: Float) = Offset((wx - cxw) * zoom + size.width / 2, (wz - czw) * zoom + size.height / 2)
-                    if (img != null) {
-                        val o = scr(img.minX.toFloat(), img.minZ.toFloat())
-                        drawImage(img.bmp, dstOffset = IntOffset(o.x.toInt(), o.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize((img.bmp.width * img.step * zoom).toInt(), (img.bmp.height * img.step * zoom).toInt()), filterQuality = FilterQuality.None)
-                    }
+                    pic.cx = cxw; pic.cz = czw; pic.zoom = zoom; pic.vw = size.width; pic.vh = size.height
+                    with(pic) { draw(::scr) }
                     fun mark(wx: Float, wz: Float, col: Color, r: Float) { val o = scr(wx, wz); if (o.x in -20f..size.width + 20f && o.y in -20f..size.height + 20f) { drawCircle(Color.Black, r + 2.5f, o); drawCircle(col, r, o) } }
                     // roads and streets, as far as they've been laid
                     if (!g.worlds.away) for (r in g.roads.all) { val st = if (r.street) 5 else 7; var i = st; val n = r.laid; val col = if (r.street) Color(0xFFB8AC94) else Color(0xFFE8D8B0); val wd = maxOf(if (r.street) 1.5f else 3f, (r.wide * 2 + 1) * zoom * 0.8f)
@@ -1354,7 +1328,7 @@ private fun MapMenu(vm: GameVM) {
                     val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
                     for (dz in -8..8) for (dx in -8..8) {
                         val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
-                        if (!g.mapColors.containsKey(Chunk.key(Math.floorDiv(sn.shaftX0, 16), Math.floorDiv(sn.shaftZ0, 16)))) continue
+                        if (!g.chart.knowsAt(sn.shaftX0, sn.shaftZ0)) continue
                         mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 7f)
                     }
                     val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
@@ -1391,7 +1365,7 @@ private fun MapMenu(vm: GameVM) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
                 Text("You: ${vm.hud?.coords ?: ""}", color = Bone, fontSize = 13.sp)
-                val explored = img?.chunks ?: 0
+                val explored = g.chart.size
                 Text("Explored: ${explored * 256 / 1000}k square paces (${explored} chunks)", color = Dim, fontSize = 11.sp)
                 Text("The map grows as you explore. Drag to look around, pinch to zoom. Tap an icon to pick a place; press and hold anywhere to be guided there.", color = Dim, fontSize = 11.sp)
                 if (g.voyage.tier > 0 || g.worlds.away || g.buildings.any { it.plan == com.spyderrex.sigilwild.game.Plan.OBSERVATORY && it.done }) OutlinedButton(onClick = { vm.openMenu(Menu.STARS) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) { Text("✺ The star map", color = Color(0xFF9EC8E8), fontSize = 12.sp) }
@@ -1710,6 +1684,8 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· Big worlds take far less of your phone's memory: about a sixth of what they did. Loading, saving and catching up on the days you missed are quicker, and you can see which day they've got to.
+· The big map opens at once, however far you've been, and it's sharp close up.
 · Every town and city has a map of its own. Open the map while you're in one and tap its name at the top. Every place is on it, with its name, and lights along the street will take you to the door. Read THE CITY MAP, below.
 · Go into a building and the roof lifts off, so you look down into the room. Doors open when you walk into them. Read INDOORS, below.
 · Whatever you tap in a shop lights up, and a slip at the top of the screen says what you bought or sold, what it came to, and how many you have.

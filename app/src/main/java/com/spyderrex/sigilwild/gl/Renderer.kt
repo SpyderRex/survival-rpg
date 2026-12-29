@@ -260,6 +260,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         if (g == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         g.world.radius = settings.radius
         g.update(dt)
+        if (g.held) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         // stepping onto another world: the old one's land goes, all at once
         val w0 = g.world; if (w0 !== lastWorld) { for (c in chunks.values) free(c); chunks.clear(); lastWorld = w0; firstLoad = 0; w0.radius = settings.radius }
         adapt(dt)

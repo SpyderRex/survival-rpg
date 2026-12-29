@@ -116,7 +116,7 @@ class Worlds(private val g: Game) {
     private fun clear() {
         g.envoys.clear()
         g.solved.clear(); g.tabletBySanctum.clear(); g.riddlesRead.clear(); g.chests.clear(); g.lights.clear(); g.opened.clear(); g.cachesKnown.clear(); g.bossesDown.clear(); g.explored.clear()
-        g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.mapColors.clear(); g.mapStamp++
+        g.hasHome = false; g.homeX = 0; g.homeY = 0; g.homeZ = 0; g.towns.clear(); g.lampNight = -1; g.npcs.clear(); g.buildings.clear(); g.boats.clear(); g.riding = null; g.marks.clear(); g.waypoints.clear(); g.hasPin = false; g.planted.clear(); g.campLevel = 0; g.chart.clear()
         g.mobs.clear(); g.drops.clear(); g.projectiles.clear(); g.particles.clear(); g.glows.clear(); g.clearJobs(); g.mount = null; g.planMode = null; g.openChest = Long.MIN_VALUE; g.cancelAct()
         g.sky.built = false; g.sky.flying = false; g.skim.drop(); g.rail.stop(); for (k in g.stats.keys) if (k.startsWith("ship") || k.startsWith("ev_")) g.stats.remove(k)
         g.dungeon = null; g.weather = Weather.CLEAR; g.weatherAmt = 0f; g.blessT = 0f; g.wardT = 0f
@@ -129,13 +129,13 @@ class Worlds(private val g: Game) {
         g.sky.store()
         val tmp = File(f.path + ".tmp")
         DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp)), 1 shl 16)).use { o ->
-            o.writeInt(3); val p = g.player
+            o.writeInt(4); val p = g.player
             for (v in floatArrayOf(p.x, p.y, p.z, g.spawnX, g.spawnY, g.spawnZ)) o.writeFloat(v)
             for (s in listOf(g.solved, g.opened, g.cachesKnown, g.bossesDown, g.lights)) { val l = s.toList(); o.writeInt(l.size); for (k in l) o.writeLong(k) }
             val tb = g.tabletBySanctum.toMap(); o.writeInt(tb.size); for ((k, v) in tb) { o.writeLong(k); o.writeInt(v) }
             val rr = g.riddlesRead.toMap(); o.writeInt(rr.size); for ((k, v) in rr) { o.writeLong(k); o.writeUTF(v) }
             val ch = g.chests.toMap(); o.writeInt(ch.size); for ((k, v) in ch) { o.writeLong(k); inv(o, v) }
-            val ed = g.world.edits.toMap(); o.writeInt(ed.size); for ((k, m) in ed) { val l = m.toMap(); o.writeLong(k); o.writeInt(l.size); for ((i, b) in l) { o.writeInt(i); o.writeByte(b.toInt()) } }
+            val ed = g.world.edits.toMap(); o.writeInt(ed.size); for ((k, m) in ed) { o.writeLong(k); m.write(o) }
             o.writeBoolean(g.hasHome); o.writeInt(g.homeX); o.writeInt(g.homeY); o.writeInt(g.homeZ); o.writeInt(g.campLevel)
             val np = g.npcs.toList(); o.writeInt(np.size); for (n in np) { o.writeUTF(n.name); o.writeInt(n.trade.ordinal); o.writeInt(n.look); o.writeBoolean(n.hutBuilt); o.writeInt(n.lastWorkDay); o.writeInt(n.lastServiceDay); o.writeInt(n.talks) }
             val bs = g.buildings.toList(); o.writeInt(bs.size); for (b in bs) { o.writeUTF(b.plan.name); o.writeInt(b.x); o.writeInt(b.y); o.writeInt(b.z); o.writeInt(b.rot); o.writeInt(b.remaining) }
@@ -147,7 +147,7 @@ class Worlds(private val g: Game) {
             val pt = g.pets.toList(); o.writeInt(pt.size); for (m in pt) { o.writeUTF(m.type.name); o.writeFloat(m.x); o.writeFloat(m.y); o.writeFloat(m.z); o.writeInt(m.hp); o.writeUTF(m.petName) }
             val dz = g.world.gen.dryZones.toList(); o.writeInt(dz.size); for (z in dz) for (v in z) o.writeFloat(v)
             val st = g.stats.filterKeys { it.startsWith("ship") || it.startsWith("ev_") }; o.writeInt(st.size); for ((k, v) in st) { o.writeUTF(k); o.writeInt(v) }
-            val mc = g.mapColors.toMap(); o.writeInt(mc.size); for ((k, c) in mc) { o.writeLong(k); for (v in c) { o.writeShort(((v shr 8) and 0xF800) or ((v shr 5) and 0x7E0) or ((v shr 3) and 0x1F)) } }
+            g.chart.write(o)
             g.towns.write(o); g.kin.write(o)
         }
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
@@ -160,7 +160,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val k = i.readLong(); g.tabletBySanctum[k] = i.readInt() }
             repeat(i.readInt()) { val k = i.readLong(); g.riddlesRead[k] = i.readUTF() }
             repeat(i.readInt()) { val k = i.readLong(); g.chests[k] = inv(i) }
-            repeat(i.readInt()) { val k = i.readLong(); val n = i.readInt(); val m = ConcurrentHashMap<Int, Byte>(n * 2 + 1); repeat(n) { val q = i.readInt(); m[q] = i.readByte() }; g.world.edits[k] = m }
+            repeat(i.readInt()) { val k = i.readLong(); g.world.edits[k] = com.spyderrex.sigilwild.engine.Patch.Read.from(i) }
             g.hasHome = i.readBoolean(); g.homeX = i.readInt(); g.homeY = i.readInt(); g.homeZ = i.readInt(); g.campLevel = i.readInt()
             repeat(i.readInt()) { val n = Npc(i.readUTF(), Trade.entries[i.readInt().coerceIn(0, Trade.entries.size - 1)], i.readInt(), 0, 0, true); n.hutBuilt = i.readBoolean(); n.lastWorkDay = i.readInt(); n.lastServiceDay = i.readInt(); n.talks = i.readInt(); g.npcs.add(n) }
             repeat(i.readInt()) { val b = Building(Plan.valueOf(i.readUTF()), i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.remaining = i.readInt(); g.buildings.add(b); if (b.remaining > 0) g.resumeBuilding(g.buildings.size - 1) }
@@ -172,7 +172,7 @@ class Worlds(private val g: Game) {
             repeat(i.readInt()) { val m = Mob(MobType.valueOf(i.readUTF()), i.readFloat(), i.readFloat(), i.readFloat()); m.hp = i.readInt().coerceAtLeast(1); m.petName = i.readUTF(); m.sitting = true; m.tame = true; m.homeX = m.x; m.homeZ = m.z; g.mobs.add(m) }
             repeat(i.readInt()) { g.world.gen.dryZones.add(floatArrayOf(i.readFloat(), i.readFloat(), i.readFloat())) }
             repeat(i.readInt()) { val k = i.readUTF(); g.stats[k] = i.readInt() }
-            repeat(i.readInt()) { val k = i.readLong(); val c = IntArray(256); for (q in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; c[q] = (0xFF shl 24) or (((v shr 11) and 31) * 255 / 31 shl 16) or (((v shr 5) and 63) * 255 / 63 shl 8) or ((v and 31) * 255 / 31) }; g.mapColors[k] = c }
+            if (ver >= 4) { if (i.readInt() == com.spyderrex.sigilwild.engine.Chart.MAGIC) g.chart.read(i) else throw java.io.IOException("map") } else g.chart.takeIn(i, i.readInt())
             if (ver >= 2) { g.towns.read(i); g.reworkAll() }
             if (ver >= 3) g.kin.read(i, false)
             g.caves.settle()

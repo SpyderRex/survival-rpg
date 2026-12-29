@@ -121,7 +121,7 @@ class Game(val homeSeed: Int) {
     @Volatile var saveBase: java.io.File? = null
     val saveLock = Any(); /** One writer at a time. */ val fileLock = Any()
     /** Counts what's been added to the map, so that it's only written out when there's something new on it. */
-    @Volatile var mapStamp = 0; var mapWritten = -1; var mapFile = ""
+    var mapWritten = -1; var mapFile = ""
     /** Every town of yours on this world but the one you're in, and the towns that were here before you. */
     val towns = Towns(this)
     val climb = Climb(this)
@@ -496,7 +496,8 @@ class Game(val homeSeed: Int) {
     }
     val biomesSeen = ConcurrentHashMap.newKeySet<Int>()
     val messages = CopyOnWriteArrayList<Message>()
-    val mapColors = ConcurrentHashMap<Long, IntArray>()
+    /** The map of everywhere you've been on this world. */
+    val chart = com.spyderrex.sigilwild.engine.Chart()
     @Volatile var openChest: Long = Long.MIN_VALUE
     /** What's inside whatever is open: a chest, the stockpile, or your ship's hold. */
     fun openBox(): Inventory? = if (openChest == HOLD_KEY) voyage.hold else chests[openChest]
@@ -510,6 +511,9 @@ class Game(val homeSeed: Int) {
     val stats = ConcurrentHashMap<String, Int>()
     /** What goes on while the game is shut. */
     val meanwhile = Meanwhile(this)
+    val ahead = Ahead(this)
+    /** Everything stops, and nothing's drawn, while the days you missed go by. */
+    @Volatile var held = false
     /** Carts on the road between your towns. */
     val envoys = Envoys(this)
     val caves = Caves(this)
@@ -673,8 +677,9 @@ class Game(val homeSeed: Int) {
         var dt = dtIn.coerceAtMost(0.05f)
         // a breath of slow motion when a Threadburst goes off
         if (burst.cinema > 0f && !paused) { burst.cinema -= dt; dt *= 0.35f }
-        while (true) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
-        world.update(player.x, player.z)
+        while (!held) { val a = actions.poll() ?: break; try { a(this) } catch (e: Exception) { say("(${e.javaClass.simpleName})") } }
+        if (held) return
+        world.update(player.x, player.z); ahead.step(dt)
         frameDt = dt; frameNo++
         refreshGear()
         applyDifficulty()
@@ -2246,14 +2251,14 @@ class Game(val homeSeed: Int) {
         val rx = Sanctum.regionOf(player.x.toInt()); val rz = Sanctum.regionOf(player.z.toInt())
         for (dz in -8..8) for (dx in -8..8) {
             val s = Sanctum.of(seed, rx + dx, rz + dz) ?: continue
-            if (!mapColors.containsKey(Chunk.key(Math.floorDiv(s.shaftX0, 16), Math.floorDiv(s.shaftZ0, 16)))) continue
+            if (!chart.knowsAt(s.shaftX0, s.shaftZ0)) continue
             val done = solved.contains(Chunk.key(s.rx, s.rz))
             out.add(Place("Sanctum" + (if (done) " (solved)" else ": " + Sanctum.puzzleNames[s.puzzle]), "✦", s.shaftX0 + 2.5f, s.shaftZ0 + 2.5f, if (done) 0xFFE8C46A else 0xFFB07AE0, PlaceKind.SANCTUM))
         }
         val drx = com.spyderrex.sigilwild.engine.Dungeon.regionOf(player.x.toInt()); val drz = com.spyderrex.sigilwild.engine.Dungeon.regionOf(player.z.toInt())
         for (dz in -6..6) for (dx in -6..6) {
             val d = com.spyderrex.sigilwild.engine.Dungeon.of(seed, drx + dx, drz + dz, world.gen) ?: continue
-            if (!mapColors.containsKey(Chunk.key(Math.floorDiv(d.ex, 16), Math.floorDiv(d.ez, 16)))) continue
+            if (!chart.knowsAt(d.ex.toInt(), d.ez.toInt())) continue
             val down = d.key in bossesDown
             out.add(Place("Catacomb" + (if (down) " (cleared)" else " of ${d.bossName}"), "☗", d.ex + 0.5f, d.ez + 0.5f, if (down) 0xFF9A9AA0 else 0xFFE05A5A, PlaceKind.CATACOMB))
         }
@@ -3144,21 +3149,21 @@ class Game(val homeSeed: Int) {
             if (!c.generated || com.spyderrex.sigilwild.engine.Under.layer(c.cx * 16 + 8, c.cz * 16 + 8) > 0) continue
             val k = Chunk.key(c.cx, c.cz)
             // only what's changed since it was last drawn
-            val v = c.version; if (c.mapped == v && mapColors.containsKey(k) || v == 0 && mapColors.containsKey(k)) continue
+            val v = c.version; if ((c.mapped == v || v == 0) && chart.knows(c.cx, c.cz)) continue
             if (map++ >= 6) break
-            c.mapped = v; mapStamp++
-            val cols = IntArray(256)
+            c.mapped = v
+            val cols = ShortArray(256)
             for (z in 0 until 16) for (x in 0 until 16) {
                 var y = Chunk.H - 1
                 while (y > 0 && c.get(x, y, z).let { it == B.AIR || B.def(it).shape == com.spyderrex.sigilwild.engine.Shape.CROSS }) y--
                 val id = c.get(x, y, z)
                 val base = blockColors[if (B.wet[id]) B.WATER else id]
-                if (B.wet[id]) { cols[z * 16 + x] = sea.tint(base, (y - c.height[z * 16 + x]).let { d -> if (d > 24) 60 else d }); continue }
+                if (B.wet[id]) { cols[z * 16 + x] = com.spyderrex.sigilwild.engine.Chart.pack(sea.tint(base, (y - c.height[z * 16 + x]).let { d -> if (d > 24) 60 else d })); continue }
                 val shade = (0.75f + (y - Chunk.SEA) * 0.012f).coerceIn(0.55f, 1.25f)
                 val r = (((base shr 16) and 255) * shade).toInt().coerceIn(0, 255); val gg = (((base shr 8) and 255) * shade).toInt().coerceIn(0, 255); val b = ((base and 255) * shade).toInt().coerceIn(0, 255)
-                cols[z * 16 + x] = (0xFF shl 24) or (r shl 16) or (gg shl 8) or b
+                cols[z * 16 + x] = com.spyderrex.sigilwild.engine.Chart.pack((r shl 16) or (gg shl 8) or b)
             }
-            mapColors[k] = cols
+            chart.put(c.cx, c.cz, cols)
         }
     }
 
@@ -3937,8 +3942,10 @@ class Game(val homeSeed: Int) {
     /** Something carried in, if there's room for it. */
     fun stock(id: Int, n: Int) { val room = I.def(id).stack * (if (folk.focus == Folk.STORES) 5 else 2) - stockpile.count(id); if (room > 0) stockpile.add(id, min(room, n)) }
     /** One person's day of work, left in the stockpile. */
-    fun workOnce(n: Npc) {
-            val st = Shelf(stockpile)
+    fun workOnce(n: Npc) = work(n, Shelf(stockpile))
+    /** Everybody's. */
+    fun workAll() { val st = Shelf(stockpile); for (n in npcs) if (!n.following) work(n, st) }
+    private fun work(n: Npc, st: Shelf) {
             when (n.trade) {
                 Trade.FORAGER -> { st.add(I.FIBER, 6); st.add(I.DUSKBERRY, 5); st.add(B.LOG, 6); if (rnd.nextBoolean()) st.add(B.MUSHROOM, 3) }
                 Trade.HUNTER -> { st.add(I.RAW_MEAT, 3); st.add(I.HIDE, 2); st.add(I.FEATHER, 3); if (rnd.nextFloat() < 0.4f) st.add(I.FUR, 2) }

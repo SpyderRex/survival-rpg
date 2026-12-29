@@ -163,6 +163,7 @@ class Works(private val g: Game) {
         fun look(key: Long, hx: Float, hz: Float, ore: Ore, from: Int, claim: (Dig) -> Unit = {}): Boolean {
             val k = tries++; val a = (g.homeSeed % 628) / 100f + (key % 97) * 0.37f + (placed[key] ?: 0) * 2.4f + k * 0.7f; val d = from + k * 2.2f; val x = (hx + cos(a) * d).roundToInt(); val z = (hz + sin(a) * d).roundToInt()
             if (ore == Ore.TIMBER && k < 60 && g.world.gen.biome(x, z) != Biome.FOREST) return true
+            if (g.ahead.ask("dig $x $z") { g.world.gen.grottos.hill(x, z, 24f) } == null) { tries--; return true }
             val s = flat(ore, x, z); if (s != null) { claim(lay(ore, x, z, s)); placed.merge(key, 1, Int::plus); tries = 0 } else if (k > 260) { placed.merge(key, 1, Int::plus); tries = 0 }; return true }
         val got = placed[0L] ?: 0; if (got < near.size) return look(0L, m.cx, m.cz, near[got].first, near[got].second)
         for (q in g.realms.all) if (q.placed) { val c = placed[q.key] ?: 0; if (c < 2) return look(q.key, q.x + 0.5f, q.z + 0.5f, listOf(Ore.IRON, Ore.COAL, Ore.AETHER, Ore.OIL, Ore.STONE, Ore.COPPER)[(q.id * 2 + c * 3) % 6], 130) { if (!q.joined) { it.owner = q.id + 2; it.stage = 1 + c % 2 } else it.known = true } }

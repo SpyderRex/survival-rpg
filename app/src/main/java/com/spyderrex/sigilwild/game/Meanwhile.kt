@@ -30,6 +30,8 @@ class Meanwhile(private val g: Game) {
     /** Good news of all kinds, kept back a little so that it doesn't all come at once. */
     @Volatile var hold = 0f
     @Volatile var trouble: Exception? = null
+    /** Told how it's getting on: which day, and out of how many. */
+    @Volatile var going: ((Int, Int) -> Unit)? = null
     private val heard = ArrayList<String>(); private var xp = 0
     fun hear(s: String) { if (heard.size < 90 && !s.startsWith("+") && !s.startsWith("Day ") && s !in heard) heard += s }
     fun learn(n: Int) { xp += n }
@@ -56,9 +58,9 @@ class Meanwhile(private val g: Game) {
     fun pass(n: Int, h: Float) {
         val was = Then(g); val t0 = g.time; val d0 = g.day; val xp0 = g.dialog; val ground = !g.space.active && !g.deep.active && !g.voyage.lifting && !g.voyage.landing; heard.clear(); xp = 0; on = true
         try {
-            holdOff(n); var since = 0
+            holdOff(n); if (ground) survey(); var since = 0
             for (k in 1..n) {
-                g.day++; since++
+                g.day++; since++; try { going?.invoke(k, n) } catch (_: Exception) {}
                 // ships and the people aboard them keep hours; everything else is done by nightfall
                 for (q in 0 until 4) { g.time = 0.02f + q * 0.25f; g.ships.pass(q == 0); g.colonies.pass(q == 0); if (ground) g.envoys.pass(q == 0) }
                 g.time = t0; g.frontier.pass(); g.peoples.pass(); g.stars.pass(); if (ground) { g.neighbors.pass(); g.overnight() }
@@ -72,6 +74,12 @@ class Meanwhile(private val g: Game) {
         g.mobs.removeAll { m -> m.type.hostile && !m.type.boss && !m.dead && m.npc == null }; g.graceT = max(g.graceT, 8f)
         for (q in g.npcs) q.lastWorkDay = g.day; g.needs.stale(); hold = 25f; g.saveRequested = true
         report(was, n, h, d0)
+    }
+    /** What the country's like around every town, found out by several people at once, so that nobody building there has to stop and look. */
+    private fun survey() {
+        val w = g.world; val c = com.spyderrex.sigilwild.engine.Grottos.CELL; val s = LinkedHashSet<Long>(); fun round(x: Float, z: Float) { val cx = Math.floorDiv(x.toInt(), c); val cz = Math.floorDiv(z.toInt(), c); for (dz in -2..2) for (dx in -2..2) s += com.spyderrex.sigilwild.engine.Chunk.key(cx + dx, cz + dz) }
+        if (g.hasHome) round(g.homeX.toFloat(), g.homeZ.toFloat()); for (t in g.towns.others) round(t.cx, t.cz); val l = s.toList(); val at = java.util.concurrent.atomic.AtomicInteger()
+        val hands = List(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) { Thread { try { while (true) { val k = l.getOrNull(at.getAndIncrement()) ?: break; w.gen.grottos.of((k shr 32).toInt(), k.toInt()) } } catch (_: Throwable) {} }.also { it.start() } }; for (h in hands) h.join()
     }
     /** So many days in the life of every town on this world. */
     private fun live(days: Int) {

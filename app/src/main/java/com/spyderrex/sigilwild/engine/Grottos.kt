@@ -61,6 +61,8 @@ class Grottos(private val gen: WorldGen) {
     @Volatile var on = gen.planet?.kind.let { it != WorldKind.ORBIT && it != WorldKind.ISLES && it != WorldKind.AXIOM }
     fun keep(c: Collection<Long>) { calm = HashSet(c); cache.clear(); fast.fill(null) }
 
+    /** Forgets what can be worked out again. */
+    fun lighten() { cache.clear(); fast.fill(null) }
     fun of(cx: Int, cz: Int): Grotto? {
         if (!on) return null; val k = Chunk.key(cx, cz); val i = ((cx * 31 + cz) and 255); fast[i]?.let { if (it.k == k) return it.g }
         val hit = cache[k]; if (hit != null) { val g = hit as? Grotto; fast[i] = Slot(k, g); return g }
