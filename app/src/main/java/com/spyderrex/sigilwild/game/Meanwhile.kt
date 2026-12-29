@@ -77,7 +77,7 @@ class Meanwhile(private val g: Game) {
     }
     /** What the country's like around every town, found out by several people at once, so that nobody building there has to stop and look. */
     private fun survey() {
-        val w = g.world; val c = com.spyderrex.sigilwild.engine.Grottos.CELL; val s = LinkedHashSet<Long>(); fun round(x: Float, z: Float) { val cx = Math.floorDiv(x.toInt(), c); val cz = Math.floorDiv(z.toInt(), c); for (dz in -2..2) for (dx in -2..2) s += com.spyderrex.sigilwild.engine.Chunk.key(cx + dx, cz + dz) }
+        val w = g.world; val c = com.spyderrex.sigilwild.engine.Grottos.CELL; val s = LinkedHashSet<Long>(); fun round(x: Float, z: Float) { val cx = Math.floorDiv(x.toInt(), c); val cz = Math.floorDiv(z.toInt(), c); for (dz in -1..1) for (dx in -1..1) s += com.spyderrex.sigilwild.engine.Chunk.key(cx + dx, cz + dz) }
         if (g.hasHome) round(g.homeX.toFloat(), g.homeZ.toFloat()); for (t in g.towns.others) round(t.cx, t.cz); val l = s.toList(); val at = java.util.concurrent.atomic.AtomicInteger()
         val hands = List(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) { Thread { try { while (true) { val k = l.getOrNull(at.getAndIncrement()) ?: break; w.gen.grottos.of((k shr 32).toInt(), k.toInt()) } } catch (_: Throwable) {} }.also { it.start() } }; for (h in hands) h.join()
     }
