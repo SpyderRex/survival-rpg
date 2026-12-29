@@ -14,6 +14,9 @@ object CrashLog {
     private var file: File? = null
     private var version = "?"
     @Volatile private var recordedNonFatal = false
+    /** How big the world was, for the report. */
+    @Volatile var about: (() -> String)? = null
+    private fun memory(): String = try { val r = Runtime.getRuntime(); "memory ${(r.totalMemory() - r.freeMemory()) shr 20} of ${r.maxMemory() shr 20} MB" + (about?.invoke()?.let { ", $it" } ?: "") } catch (_: Throwable) { "" }
 
     fun install(ctx: Context) {
         file = File(ctx.filesDir, "crash.txt")
@@ -38,7 +41,7 @@ object CrashLog {
             e.printStackTrace(PrintWriter(sw))
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             val text = "Sigilwild $version · $kind · thread $thread · $stamp\n" +
-                "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n" + sw.toString().take(6000)
+                "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${memory()}\n\n" + sw.toString().take(6000)
             file?.writeText(text)
         } catch (_: Throwable) {}
     }

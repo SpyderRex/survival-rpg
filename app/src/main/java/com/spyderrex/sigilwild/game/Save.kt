@@ -24,12 +24,8 @@ object Save {
         val tmp = File(file.path + ".tmp")
         DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o ->
             first.writeTo(o)
-            val all = land.entries.toList(); o.writeInt(all.size); var at = IntArray(512); var id = ByteArray(512)
-            for ((key, m) in all) {
-                // counted as they're copied: somebody may be building here this very moment
-                var n = 0; for ((i, b) in m) { if (n == at.size) { at = at.copyOf(n * 2); id = id.copyOf(n * 2) }; at[n] = i; id[n] = b; n++ }
-                o.writeLong(key); o.writeInt(n); for (k in 0 until n) { o.writeInt(at[k]); o.writeByte(id[k].toInt()) }
-            }
+            val all = land.entries.toList(); o.writeInt(all.size)
+            for ((key, m) in all) { o.writeLong(key); m.write(o) }     // counted as they're copied: somebody may be building here this very moment
             last.writeTo(o)
         }
         writeMap(g, File(file.path + ".map"))
@@ -130,39 +126,29 @@ object Save {
         return inv
     }
 
-    /** The explored map, kept beside the save: 16-bit color per column, gzipped. */
+    /** The map of everywhere you've been, kept beside the save. */
     private fun writeMap(g: Game, f: File) {
         // nothing new seen since last time: it's as it was
-        val stamp = g.mapStamp; if (g.mapWritten == stamp && f.exists() && g.mapFile == f.path) return
+        val stamp = g.chart.stamp; if (g.mapWritten == stamp && f.exists() && g.mapFile == f.path) return
         try {
-            val tmp = File(f.path + ".tmp")
-            DataOutputStream(BufferedOutputStream(java.util.zip.GZIPOutputStream(FileOutputStream(tmp), 1 shl 16))).use { o ->
-                val entries = g.mapColors.entries.toList()
-                o.writeInt(entries.size)
-                for ((k, cols) in entries) {
-                    o.writeLong(k)
-                    for (c in cols) { val r = (c shr 19) and 31; val gg = (c shr 10) and 63; val b = (c shr 3) and 31; o.writeShort((r shl 11) or (gg shl 5) or b) }
-                }
-            }
+            val tmp = File(f.path + ".tmp"); DataOutputStream(BufferedOutputStream(FileOutputStream(tmp), 1 shl 16)).use { o -> g.chart.write(o) }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
             g.mapWritten = stamp; g.mapFile = f.path
         } catch (_: Exception) {}
     }
 
-    private fun readMap(g: Game, f: File) {
+    private fun readMap(g: Game, f: File, tell: (String) -> Unit) {
         if (!f.exists()) return
         try {
-            DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f), 1 shl 16))).use { i ->
-                repeat(i.readInt()) {
-                    val k = i.readLong(); val cols = IntArray(256)
-                    for (j in 0 until 256) { val v = i.readShort().toInt() and 0xFFFF; val r = (v shr 11) and 31; val gg = (v shr 5) and 63; val b = v and 31; cols[j] = (0xFF shl 24) or ((r * 255 / 31) shl 16) or ((gg * 255 / 63) shl 8) or (b * 255 / 31) }
-                    g.mapColors[k] = cols
-                }
-            }
+            val now = DataInputStream(BufferedInputStream(FileInputStream(f), 1 shl 16)).use { i -> if (i.readInt() == com.spyderrex.sigilwild.engine.Chart.MAGIC) { g.chart.read(i); true } else false }
+            if (now) { g.mapWritten = g.chart.stamp; g.mapFile = f.path; return }
+            // from before 0.36, when it was all one long list: gone through in turns, so that it's never all in memory at once
+            tell("Folding up your map, so it takes less room.\n\nThis is only done once."); var part = 0; var parts = 1
+            while (part < parts) { DataInputStream(BufferedInputStream(java.util.zip.GZIPInputStream(FileInputStream(f), 1 shl 16))).use { i -> val n = i.readInt(); if (part == 0) parts = (n / 26000 + 1).coerceIn(1, 12); g.chart.takeIn(i, n, part, parts) }; part++ }
         } catch (_: Exception) {}
     }
 
-    fun read(file: File): Game? {
+    fun read(file: File, tell: (String) -> Unit = {}): Game? {
         if (!file.exists()) return null
         return DataInputStream(BufferedInputStream(FileInputStream(file), 1 shl 16)).use { i ->
             if (i.readInt() != MAGIC) return null
@@ -186,10 +172,7 @@ object Save {
             repeat(i.readInt()) { g.lights.add(i.readLong()) }
             repeat(i.readInt()) { g.biomesSeen.add(i.readInt()) }
             repeat(i.readInt()) {
-                val key = i.readLong(); val n = i.readInt()
-                val m = ConcurrentHashMap<Int, Byte>(n * 2)
-                repeat(n) { val idx = i.readInt(); m[idx] = i.readByte() }
-                g.world.edits[key] = m
+                val key = i.readLong(); g.world.edits[key] = com.spyderrex.sigilwild.engine.Patch.Read.from(i)
             }
             if (version >= 2) {
                 g.questIndex = i.readInt(); g.taskDay = i.readInt(); g.tasksDone = i.readInt()
@@ -265,7 +248,7 @@ object Save {
             if (g.equip[Slot.WEAPON] == 0 && hadInHand in 0 until g.inv.size && I.def(g.inv.ids[hadInHand]).slot == Slot.WEAPON && g.inv.counts[hadInHand] > 0) g.equipFrom(hadInHand)
             g.deep.load(); g.sky.load(); g.skim.load(); g.saveBase = file; g.towns.tidy()
             g.refreshGear(); g.applyDifficulty()
-            readMap(g, File(file.path + ".map"))
+            readMap(g, File(file.path + ".map"), tell)
             // and the sea is told where not to go, before a stone of the land is laid
             g.sea.wake(); g.caves.opened()
             g.say("You remember where you were.")

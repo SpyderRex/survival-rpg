@@ -109,6 +109,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     init {
         settings.radius = radius; settings.quality = quality; settings.brightness = brightness; settings.soft = softStyle; com.spyderrex.sigilwild.engine.Mesher.smooth = softStyle
         audio.musicVol = musicVol; audio.sfxVol = sfxVol; audio.bedVol = bedVol; audio.skipped = skipTunes
+        CrashLog.about = { game?.let { "map ${it.chart.size}, ${it.buildings.size} buildings and ${it.towns.others.size} more towns, day ${it.day}" } ?: "at the title" }
         viewModelScope.launch {
             while (true) {
                 delay(100)
@@ -131,10 +132,16 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val bd = g.wits.board; if (bd !== board) { board = bd; g.paused = bd != null || g.dialog != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (d !== dialog) { dialog = d; g.paused = d != null || bd != null || menu != Menu.NONE || chestOpen || reading != null }
                 // one thing after another worth remembering: they can share a page
-                if (g.saveRequested && System.currentTimeMillis() - savedAt > 12_000L) { g.saveRequested = false; save() }
+                if (g.saveRequested && System.currentTimeMillis() - savedAt > 25_000L) { g.saveRequested = false; save() }
+                if (tick % 20 == 0) mind(g)
             }
         }
     }
+
+    /** Keeps an eye on how much of the phone's memory is spoken for, and lets go of whatever can be worked out again before there's any trouble. */
+    private fun mind(g: Game) { val rt = Runtime.getRuntime(); val used = rt.totalMemory() - rt.freeMemory(); if (used < rt.maxMemory() * 8 / 10) return; val now = System.currentTimeMillis(); if (now - minded < 20_000L) return; minded = now
+        viewModelScope.launch(Dispatchers.Default) { try { g.chart.tidy(5); g.world.gen.grottos.lighten(); com.spyderrex.sigilwild.engine.Sanctum.forget() } catch (_: Exception) {} } }
+    private var minded = 0L
 
     private fun applyTo(g: Game) {
         g.lookSpeed = lookSpeed; g.firstPerson = firstPerson; g.camDist = camDist; g.camZoom = camZoom; g.delve.threadOn = threadOn; g.autoEat = autoEat; g.signs.on = signsOn; g.indoors.lifts = roofsOff
@@ -197,11 +204,11 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     fun continueGame() {
         if (loading) return
-        loading = true
+        loading = true; catching = "Finding your place..."
         viewModelScope.launch {
             if (!Slots.file(dir, slot).exists()) (1..Slots.COUNT).firstOrNull { Slots.file(dir, it).exists() }?.let { choose(it) }
             writing?.join(); val from = Slots.file(dir, slot)
-            val g = withContext(Dispatchers.IO) { try { Save.read(from) } catch (e: Exception) { CrashLog.nonFatal("load", e); null } }
+            val g = withContext(Dispatchers.IO) { try { Save.read(from) { catching = it } } catch (e: Exception) { CrashLog.nonFatal("load", e); null } }
             if (g != null) { val n = com.spyderrex.sigilwild.game.Meanwhile.days(g.meanwhile.hours, g.meanwhile.pace); if (n > 0) { catching = gone(n); withContext(Dispatchers.Default) { catchUp(g, g.meanwhile.hours) } } }
             loading = false; catching = ""
             if (g == null) { toast = "That save could not be read."; return@launch }
@@ -216,14 +223,16 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     /** What's said over the dark while the days you missed go by. */
     var catching by mutableStateOf("")
     private fun gone(n: Int) = if (n == 1) "A day has gone by. Catching up with everybody..." else "$n days have gone by. Catching up with everybody..."
-    private fun catchUp(g: Game, h: Float) { try { g.meanwhile.returned(h); g.meanwhile.trouble?.let { CrashLog.nonFatal("meanwhile", it); g.meanwhile.trouble = null } } catch (e: Exception) { CrashLog.nonFatal("meanwhile", e) } }
+    private fun catchUp(g: Game, h: Float) { try { g.meanwhile.going = { k, n -> catching = if (n == 1) gone(1) else "$n days have gone by. Catching up with everybody...\n\nDay $k of $n" }; g.meanwhile.returned(h); g.meanwhile.trouble?.let { CrashLog.nonFatal("meanwhile", it); g.meanwhile.trouble = null } } catch (e: Exception) { CrashLog.nonFatal("meanwhile", e) } }
     private var leftAt = 0L
     /** The phone's been put down with the game still open. */
     fun putDown() { if (screen == Screen.PLAY) leftAt = System.currentTimeMillis() }
     /** And picked up again. Hours may have passed, and life has gone on. */
     fun pickedUp() {
         val t = leftAt; leftAt = 0L; val g = game ?: return; if (t == 0L || screen != Screen.PLAY || loading) return; val h = (System.currentTimeMillis() - t) / 3_600_000f; val n = com.spyderrex.sigilwild.game.Meanwhile.days(h, g.meanwhile.pace); if (n < 1) return
-        loading = true; catching = gone(n); g.post { q -> try { catchUp(q, h) } finally { viewModelScope.launch { loading = false; catching = ""; save() } } }
+        loading = true; catching = gone(n)
+        // the world stands still, and nobody draws it, while somebody else goes through the days
+        g.post { q -> q.held = true; viewModelScope.launch { try { withContext(Dispatchers.Default) { catchUp(q, h) } } finally { q.held = false; loading = false; catching = ""; save() } } }
     }
 
     fun nextIntro(pages: Int) {
@@ -241,7 +250,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     private var savedAt = 0L
     fun save() {
-        val g = game ?: return; savedAt = System.currentTimeMillis()
+        val g = game ?: return; if (g.held) return; savedAt = System.currentTimeMillis()
         val to = g.saveBase ?: Slots.file(dir, slot); val before = writing
         writing = viewModelScope.launch(Dispatchers.IO) {
             before?.join()
@@ -250,7 +259,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveNow() {
-        val g = game ?: return
+        val g = game ?: return; if (g.held) return
         try { val to = g.saveBase ?: Slots.file(dir, slot); Save.write(g, to); Slots.note(g, to); hasSave = true } catch (e: Exception) { CrashLog.nonFatal("save", e) }
     }
 

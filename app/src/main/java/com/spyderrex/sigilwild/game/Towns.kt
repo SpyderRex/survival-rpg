@@ -159,7 +159,7 @@ class Towns(private val g: Game) {
             if (d < max(140f, n.radius + 20f) && d + 24f < h && !g.raiding) enter(n)
         }
         tidy()
-        others.firstOrNull { it.owed > 0 }?.let { val d = min(it.owed, 4); it.owed -= d; live(it, d) }
+        others.firstOrNull { it.owed > 0 }?.let { if (g.ahead.walked("live ${it.key}", it.x, it.z, it.radius.toInt() + 24)) { val d = min(it.owed, 4); it.owed -= d; live(it, d) } }
         checkRealm()
         news?.let { if (g.dialog == null && g.reading == null && !g.aloft && !g.rail.riding && g.atCamp() && g.player.onGround && g.mobs.none { m -> m.type.hostile && m.aggro && !m.dead && m.distTo(p) < 20f }) { g.dialog = it; news = null } } ?: calm { g.love.news() ?: g.travel.news() ?: g.rail.news() ?: g.realms.news() ?: g.works.news() ?: g.stars.news() ?: g.frontier.news() ?: g.peoples.news() ?: g.colonies.news() ?: g.ships.news() ?: g.neighbors.news() }
         if (!g.worlds.away) freeStep()
@@ -261,13 +261,19 @@ class Towns(private val g: Game) {
         none[key] = true; return null
     }
     /** One place in a stretch of country where a town might have stood. */
-    private fun tryAt(cx: Int, cz: Int, k: Int): FreeTown? {
-        val key = Chunk.key(cx, cz); val gen = g.world.gen
+    private fun tryAt(cx: Int, cz: Int, k: Int): FreeTown? = foundAt(cx, cz, k, spotAt(cx, cz, k))
+    /** The lie of the land there: x, ground, z, if it would do. */
+    private fun spotAt(cx: Int, cz: Int, k: Int): IntArray? {
+        val gen = g.world.gen
             val x = cx * CELL + 90 + (h(cx, cz, 10 + k) ushr 4) % (CELL - 180); val z = cz * CELL + 90 + (h(cx, cz, 40 + k) ushr 4) % (CELL - 180)
             val y = gen.height(x, z); if (y <= 33 || gen.waterLevel(x, z) > 0) return null
             var bad = 0; for (dz in -24..24 step 8) for (dx in -24..24 step 8) { val q = gen.height(x + dx, z + dz); if (abs(q - y) > 4 || gen.waterLevel(x + dx, z + dz) > 0) bad++; if (bad > 7) return null }
             if (gen.grottos.hill(x, z, 34f) || Sanctum.near(g.seed, x, z) != null || Dungeon.nearest(g.seed, x.toFloat(), z.toFloat(), gen, 1)?.let { g.dist2(it.ex.toFloat(), it.ez.toFloat(), x.toFloat(), z.toFloat()) < 60f * 60f } == true) return null
             if (com.spyderrex.sigilwild.engine.Caches.near(gen, x.toFloat(), z.toFloat(), 1) { g.dist2(it.x.toFloat(), it.z.toFloat(), x.toFloat(), z.toFloat()) < 34f * 34f } != null) return null
+            return intArrayOf(x, y, z)
+    }
+    private fun foundAt(cx: Int, cz: Int, k: Int, s: IntArray?): FreeTown? {
+            val (x, y, z) = s ?: return null; val key = Chunk.key(cx, cz)
             if (tooNear(x, z) != null || g.dist2(x.toFloat(), z.toFloat(), 0f, 0f) < 240f * 240f || g.voyage.stage in 1..2 && g.dist2(x.toFloat(), z.toFloat(), g.voyage.wx.toFloat(), g.voyage.wz.toFloat()) < 90f * 90f) return null
             // nothing of yours stands here already
             var mine = false; for (dz in -2..2) for (dx in -2..2) if (g.world.edits[Chunk.key((x shr 4) + dx, (z shr 4) + dz)]?.size ?: 0 > 6) mine = true
@@ -280,7 +286,8 @@ class Towns(private val g: Game) {
     private fun glance(cx: Int, cz: Int): Boolean {
         val key = Chunk.key(cx, cz); if (free.containsKey(key) || none.containsKey(key)) return false; val k = tried[key] ?: 0
         if (k == 0 && (g.stat("freed_$cx,$cz") > 0 || (h(cx, cz, 1) and 0xFF) > 185 || abs(cx) + abs(cz) == 0)) { none[key] = true; return false }
-        if (tryAt(cx, cz, k) != null) { tried.remove(key); return false }; if (k + 1 >= TRIES) { none[key] = true; tried.remove(key); return false }; tried[key] = k + 1; return true
+        val s = g.ahead.ask("town $key $k") { spotAt(cx, cz, k) } ?: return true
+        if (foundAt(cx, cz, k, s.v as IntArray?) != null) { tried.remove(key); return false }; if (k + 1 >= TRIES) { none[key] = true; tried.remove(key); return false }; tried[key] = k + 1; return true
     }
     fun cellOf(v: Float) = Math.floorDiv(floor(v).toInt(), CELL)
     /** The nearest free towns you've heard of. */
@@ -321,7 +328,7 @@ class Towns(private val g: Game) {
     private fun freeStep() {
         val p = g.player; val cx = cellOf(p.x); val cz = cellOf(p.z)
         for (dz in -1..1) for (dx in -1..1) { val k = Chunk.key(cx + dx, cz + dz); val fresh = !free.containsKey(k) && !none.containsKey(k); if (fresh && glance(cx + dx, cz + dz)) { tick = 0.15f; return }
-            val f = freeAt(cx + dx, cz + dz); if (f != null && f.state == 1) { raiseMore(f); if (f.state == 1) tick = 0.12f; return }; if (f != null && f.state < 1 && g.dist2(f.town.cx, f.town.cz, p.x, p.z) < 190f * 190f) { raiseFree(f); tick = 0.12f; return }; if (fresh) return }      // one stretch of country at a time
+            val f = freeAt(cx + dx, cz + dz); if (f != null && f.state == 1) { raiseMore(f); if (f.state == 1) tick = 0.12f; return }; if (f != null && f.state < 1 && g.dist2(f.town.cx, f.town.cz, p.x, p.z) < 190f * 190f) { if (g.ahead.walked("free ${f.key}", f.town.x, f.town.z, 60)) raiseFree(f); tick = 0.12f; return }; if (fresh) return }      // one stretch of country at a time
         if (first > 0) { first--; if (first == 0 && heard().isEmpty()) rumor() }
         val f = hereFree() ?: return
         if (g.underground) return

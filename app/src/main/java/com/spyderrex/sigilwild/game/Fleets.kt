@@ -37,9 +37,15 @@ class Fleets(private val g: Game, private val s: Skyships) {
     private fun held(id: Long) = g.stars.frontAt(id)?.let { g.stars.state(it) in 1..2 } == true
     /** Every star you know of within reach of a world of yours, nearest first. */
     private fun known(w: Long, reach: Float): List<StarSystem> {
+        // everybody aboard every ship wants to know this, several times a day, and it's the same for all of them till something changes
+        val n = ((g.day * 8L + (g.time * 8f).toLong()) * 31 + g.stats.size) * 31 + g.colonies.list.size * 7 + g.frontier.posts.size; if (n != knownAt) { knownAt = n; knew.clear() }
+        return knew.getOrPut(w to reach) { ask(w, reach) }
+    }
+    private var knownAt = -1L; private val knew = HashMap<Pair<Long, Float>, List<StarSystem>>()
+    private fun ask(w: Long, reach: Float): List<StarSystem> {
         val l = LinkedHashSet<Long>(); l += 0L; l += starOf(w); for (x in s.worlds()) l += starOf(x); for (p in g.frontier.posts) l += p.key
         for (k in g.stats.keys) if (k.startsWith("sys_") && g.stat(k) > 0) k.substring(4).toLongOrNull()?.let { l += it }
-        return l.mapNotNull { star(it) }.filter { s.leg(w, it.key) <= reach }.sortedBy { s.leg(w, it.key) }.take(40)
+        return l.mapNotNull { star(it) }.map { it to s.leg(w, it.key) }.filter { it.second <= reach }.sortedBy { it.second }.take(40).map { it.first }
     }
     private fun ask(q: Skyship, title: String, text: String, o: List<Pair<String, (Game) -> Unit>>) { g.dialog = Dialog(title, text, o, q.kind.color) }
     private val close = { z: Game -> z.dialog = null }

@@ -213,7 +213,7 @@ class Folk(private val g: Game) {
     /** One block, whether or not that stretch of land is awake. */
     fun lay(x: Int, y: Int, z: Int, id: Int) {
         if (y !in 1 until Chunk.H) return
-        if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.quietly { g.world.set(x, y, z, id) } } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { ConcurrentHashMap() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
+        if (g.world.ready(x, z)) { if (g.world.get(x, y, z) != id) g.world.quietly { g.world.set(x, y, z, id) } } else g.world.edits.getOrPut(Chunk.key(x shr 4, z shr 4)) { com.spyderrex.sigilwild.engine.Patch() }[Chunk.idx(x and 15, y, z and 15)] = id.toByte()
         val k = Game.pack(x, y, z); if (B.light[id] > 0) g.lights.add(k) else g.lights.remove(k)
         val p = g.player; if (B.solid[id] && y < p.y + 1.9f && y + 1f > p.y && kotlin.math.abs(x + 0.5f - p.x) < 1f && kotlin.math.abs(z + 0.5f - p.z) < 1f) g.inWay = true
     }
@@ -243,7 +243,7 @@ class Folk(private val g: Game) {
         val built = ArrayList<Plan>(); val came = ArrayList<Npc>(); val lvl0 = Settlement.level(g); var due = guests
         for (b in g.buildings.toList()) if (!b.done) { g.buildings.remove(b); raise(b.plan, intArrayOf(b.x, b.y, b.z, b.rot)); built += b.plan }
         for (k in 0 until days) {
-            if (k < 12 || k % 3 == 0) { for (n in g.npcs) if (!n.following) g.workOnce(n); g.townYield() }
+            if (k < 12 || k % 3 == 0) { g.workAll(); g.townYield() }
             if (!asleep) {
                 val free = g.housing() - g.pop(); val lvl = Settlement.level(g)
                 repeat(min(free, if (lvl >= 5) 2 else 1)) { if (due > 0 || g.rnd.nextFloat() < (if (lvl >= 1) 0.55f else 0.25f) * thin(g.pop()) && g.npcs.isNotEmpty()) { if (due > 0) due--; val n = newcomer(); g.npcs.add(n); came += n; g.bump("recruit") } }

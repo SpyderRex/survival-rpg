@@ -73,6 +73,7 @@ class Travel(private val g: Game) {
     private fun give(t: Town?): Boolean {
         val lvl = t?.level ?: Settlement.level(g); val b = t?.buildings ?: g.buildings; if (lvl < 2 || (t?.off ?: g.stat("folk_off")) != 0) return false
         for ((p, at) in gifts) { if (lvl < at || b.any { it.plan == p } || tried[key(t, p)] == g.day) continue
+            if (!g.ahead.walked("give ${t?.key ?: 0L}", t?.x ?: g.homeX, t?.z ?: g.homeZ, (t?.radius ?: g.townRadius()).toInt() + 24)) return true
             tried[key(t, p)] = g.day
             if (t == null) { val s = g.folk.site(p) ?: return true
                 if (g.dist2(s[0].toFloat(), s[2].toFloat(), g.player.x, g.player.z) < 70f * 70f && g.world.ready(s[0], s[2]) && g.world.ready(s[0] + p.w, s[2] + p.d)) { g.startBuilding(p, s[0], s[1], s[2], s[3]); g.say("The people of ${g.townName()} start on ${g.towns.article(p.title)}. Nobody asked them to.") } else g.folk.raise(p, s) }
@@ -148,11 +149,12 @@ class Rail(private val g: Game) {
 
     fun step(dt: Float) {
         tick -= dt; if (tick > 0f || riding) return; tick = 2.5f
-        val s = stops(Plan.MAGLEV); var k = 7L; for (q in s.sortedBy { it.key }) k = k * 31 + q.key + q.name.hashCode() + (if (q.town == null) 1 else 0); if (k == sig) return; sig = k
+        val s = stops(Plan.MAGLEV); var k = 7L; for (q in s.sortedBy { it.key }) k = k * 31 + q.key + q.name.hashCode() + (if (q.town == null) 1 else 0); if (k == sig) return
         // each new station joins the nearest that's already on the line
-        val out = ArrayList<Guideway>(); val left = s.sortedBy { it.key }.toMutableList(); val on = ArrayList<Stop>(); if (left.isNotEmpty()) on += left.removeAt(0)
-        while (left.isNotEmpty()) { var bd = 1e18f; var ba = on[0]; var bb = left[0]; for (a in on) for (b in left) { val d = g.dist2(a.x, a.z, b.x, b.z); if (d < bd) { bd = d; ba = a; bb = b } }; out += lines.firstOrNull { it.a.key == ba.key && it.b.key == bb.key }?.takeIf { it.a.town === ba.town && it.b.town === bb.town } ?: Guideway(ba, bb, g.world.gen); on += bb; left -= bb }
-        lines = out
+        val had = lines; val gen = g.world.gen
+        val told = g.ahead.ask("rail $k") { val out = ArrayList<Guideway>(); val left = s.sortedBy { it.key }.toMutableList(); val on = ArrayList<Stop>(); if (left.isNotEmpty()) on += left.removeAt(0)
+        while (left.isNotEmpty()) { var bd = 1e18f; var ba = on[0]; var bb = left[0]; for (a in on) for (b in left) { val d = g.dist2(a.x, a.z, b.x, b.z); if (d < bd) { bd = d; ba = a; bb = b } }; out += had.firstOrNull { it.a.key == ba.key && it.b.key == bb.key }?.takeIf { it.a.town === ba.town && it.b.town === bb.town } ?: Guideway(ba, bb, gen); on += bb; left -= bb }; out } ?: return
+        @Suppress("UNCHECKED_CAST") val out = told.v as? List<Guideway> ?: return; sig = k; lines = out
         for (t in out) { val id = "rail_${abs((t.a.key * 31 + t.b.key).hashCode())}"; if (g.stat(id) == 0) { g.stats[id] = 1; g.bump("rail"); opened = Dialog("The line opens", "They cut the ribbon three times, because the first two times somebody was looking the wrong way.\n\nThe first train lifts off its cradle without a sound and leans into the hills toward ${if (t.a.town == null) t.b.name else t.a.name}. There's nothing under it but light.\n\n(${t.a.name} and ${t.b.name} are joined by maglev. They share their stockpiles, trade brings silver every dawn, and you can ride: go to the station, or tap Train in the Journal, under Cities.)", listOf("All aboard" to { q: Game -> q.dialog = null }), 0xFF7AE8FF) } }
     }
     private var opened: Dialog? = null

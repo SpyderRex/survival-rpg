@@ -146,8 +146,9 @@ class Roads(private val g: Game) {
     private fun plan(a: Long, b: Long, x0: Int, z0: Int, x1: Int, z1: Int, wide: Int, name: String, then: (Boolean) -> Unit = {}) {
         if (all.any { it.a == a && it.b == b }) return
         busy = true; val world = g.world
-        val walls = HashSet<Long>(); for (q in g.towns.buildings()) { if (g.dist2(q.cx, q.cz, (x0 + x1) / 2f, (z0 + z1) / 2f) > (hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()) + 220f).let { it * it }) continue; for (z in q.z - 2..q.z + q.plan.footD(q.rot) + 1) for (x in q.x - 2..q.x + q.plan.footW(q.rot) + 1) walls += cell(x, z) }
-        val go = { val r = runCatching { find(world, x0, z0, x1, z1, wide, walls) }.onFailure { trouble = it }.getOrNull()?.let { Road(a, b, wide, it, name) }; if (r != null && g.world === world) claim(r)
+        val there = g.towns.buildings().toList()
+        val go = { val walls = Cells(); for (q in there) { if (g.dist2(q.cx, q.cz, (x0 + x1) / 2f, (z0 + z1) / 2f) > (hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()) + 220f).let { it * it }) continue; for (z in q.z - 2..q.z + q.plan.footD(q.rot) + 1) for (x in q.x - 2..q.x + q.plan.footW(q.rot) + 1) walls.add(cell(x, z)) }
+            val r = runCatching { find(world, x0, z0, x1, z1, wide, walls) }.onFailure { trouble = it }.getOrNull()?.let { Road(a, b, wide, it, name) }; if (r != null && g.world === world) claim(r)
             g.post { q -> busy = false; if (r != null && q.world === world) { all.add(r); then(true) } else then(false) } }
         if (inline) go() else Thread({ go() }, "roads").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
@@ -157,13 +158,13 @@ class Roads(private val g: Game) {
     private inline fun around(r: Road, i: Int, f: (Int, Int, Boolean) -> Unit) { val w = r.wide; val lim = (w + 0.45f) * (w + 0.45f); val cx = r.x(i); val cz = r.z(i); for (dz in -w..w) for (dx in -w..w) { val d = dx * dx + dz * dz; if (d <= lim) f(cx + dx, cz + dz, d > (w - 0.6f) * (w - 0.6f)) } }
 
     /** Something here that a road has to go round. */
-    private fun solid(w: World, x: Int, z: Int, walls: Set<Long>): Boolean {
+    private fun solid(w: World, x: Int, z: Int, walls: Cells): Boolean {
         if (walls.contains(cell(x, z))) return true; if (cells.contains(cell(x, z))) return false
         val m = w.edits[Chunk.key(x shr 4, z shr 4)] ?: return false; if (m.isEmpty()) return false; val h = w.gen.height(x, z)
         for (y in h - 1..min(Chunk.H - 1, h + 8)) { val b = m[Chunk.idx(x and 15, y, z and 15)] ?: continue; if (b.toInt() != B.AIR) return true }
         return false
     }
-    private fun find(w: World, x0: Int, z0: Int, x1: Int, z1: Int, wide: Int, walls: Set<Long>): IntArray? {
+    private fun find(w: World, x0: Int, z0: Int, x1: Int, z1: Int, wide: Int, walls: Cells): IntArray? {
         val long = hypot((x1 - x0).toFloat(), (z1 - z0).toFloat()) > 150f; val s = if (wide >= 2 || long) 6 else 3; val pad = if (wide >= 2) 90 else if (long) 70 else 36; val ax = min(x0, x1) - pad; val az = min(z0, z1) - pad; val nx = (abs(x1 - x0) + pad * 2) / s + 1; val nz = (abs(z1 - z0) + pad * 2) / s + 1
         val gen = w.gen; val hh = ShortArray(nx * nz) { Short.MIN_VALUE }; val toll = FloatArray(nx * nz); val cost = FloatArray(nx * nz) { 1e9f }; val from = IntArray(nx * nz) { -1 }; val shut = BooleanArray(nx * nz)
         fun look(i: Int) { if (hh[i] != Short.MIN_VALUE) return; val x = ax + i % nx * s; val z = az + i / nx * s; val h = gen.height(x, z); val wl = gen.waterLevel(x, z); hh[i] = max(h, wl).toShort()
@@ -174,7 +175,7 @@ class Roads(private val g: Game) {
                 loop@ for (dz in -wide..wide) for (dx in -wide..wide) if (solid(w, x + dx, z + dz, walls)) { t = BLOCKED; break@loop } }
             toll[i] = t }
         // nor between two of the places it looks at, through the corner of somebody's house
-        val built = HashSet<Long>(); for (c in walls) built += cell((c shr 32).toInt() shr 4, c.toInt() shr 4)
+        val built = Cells(); walls.each { c -> built.add(cell((c shr 32).toInt() shr 4, c.toInt() shr 4)) }
         fun cuts(i: Int, j: Int): Boolean { val x = ax + i % nx * s; val z = az + i / nx * s; val dx = ax + j % nx * s - x; val dz = az + j / nx * s - z; if (!built.contains(cell(x shr 4, z shr 4)) && !built.contains(cell((x + dx) shr 4, (z + dz) shr 4))) return false
             for (t in 1 until s) { val px = x + (dx * t / s.toFloat()).roundToInt(); val pz = z + (dz * t / s.toFloat()).roundToInt(); for (oz in -wide..wide) for (ox in -wide..wide) if (walls.contains(cell(px + ox, pz + oz))) return true }; return false }
         // it can set out from anywhere near the one place, and arrive anywhere near the other: the middle of an old town is full of houses

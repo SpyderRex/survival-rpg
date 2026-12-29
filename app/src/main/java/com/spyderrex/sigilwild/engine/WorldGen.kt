@@ -40,14 +40,16 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
     val dryZones = java.util.concurrent.CopyOnWriteArrayList<FloatArray>()
 
     /** The broad shape of the land, without the small bumps. */
-    private fun baseShape(x: Int, z: Int, withDetail: Boolean): Float {
+    private fun baseShape(x: Int, z: Int, withDetail: Boolean): Float { val h = rawShape(x, z, peaks(x, z)); return gentle(x, z, if (withDetail) h + bumps(x, z) else h) }
+    private fun bumps(x: Int, z: Int) = Noise.fbm(x / 70f, z / 70f, 3, seed + 2) * 5f
+    private fun rawShape(x: Int, z: Int, p: Float): Float {
         val cont = Noise.fbm(x / 380f, z / 380f, 4, seed + 1)
-        val p = peaks(x, z)
         val ridge = 1f - abs(Noise.fbm(x / 150f, z / 150f, 3, seed + 3))
-        var h = 34f + cont * 16f + p * (18f + ridge * 22f)
-        if (withDetail) h += Noise.fbm(x / 70f, z / 70f, 3, seed + 2) * 5f
-        // keep the spawn area gentle and above water
-        val d2 = (x * x + z * z).toFloat()
+        return 34f + cont * 16f + p * (18f + ridge * 22f)
+    }
+    /** Keeps the place where you first wake gentle, and above water. */
+    private fun gentle(x: Int, z: Int, h0: Float): Float { var h = h0
+        val d2 = x.toFloat() * x + z.toFloat() * z
         if (d2 < 90f * 90f) { val t = 1f - d2 / (90f * 90f); h = h * (1 - t) + max(h, 36f).coerceAtMost(44f) * t }
         return h
     }
@@ -71,19 +73,28 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         val nl = max(b.level, (b.level + (wl - b.level) * k + 0.3f).toInt()); return out(nl, min(nl - 1, nl - (wl - h0)))
     }
 
-    /** Rivers, creeks and ponds shape the land. Packs (water level + 1000) shl 16 or (ground + 1000). */
+    // The lie of the land gets asked after over and over for the same few places, and it takes some working out, so what was said last is
+    // written down: 256 columns a side, each with the place it was for (the high part) and the answer (the low twenty-two bits).
+    private class Memo(val zones: Int) { val at = java.util.concurrent.atomic.AtomicLongArray(1 shl 16) }
+    @Volatile private var memo = Memo(0)
     private fun dryWater(x: Int, z: Int): Long {
-        val full = baseShape(x, z, true)
+        val n = dryZones.size; var m = memo; if (m.zones != n) { m = Memo(n); memo = m }
+        val i = ((z and 255) shl 8) or (x and 255); val tag = (((x shr 7).toLong() and 0x1FFFFF) shl 43) or (((z shr 7).toLong() and 0x1FFFFF) shl 22); val was = m.at.get(i)
+        if (was != 0L && (was and 0x3FFFFF.inv().toLong()) == tag) return (((was ushr 11) and 0x7FF) shl 16) or (was and 0x7FF)
+        val v = workOut(x, z); m.at.lazySet(i, tag or (((v shr 16) and 0x7FF) shl 11) or (v and 0x7FF)); return v
+    }
+    /** Rivers, creeks and ponds shape the land. Packs (water level + 1000) shl 16 or (ground + 1000). */
+    private fun workOut(x: Int, z: Int): Long {
+        val p = peaks(x, z); val raw = rawShape(x, z, p); val full = gentle(x, z, raw + bumps(x, z))
         val h0 = floor(full).toInt().coerceIn(6, Chunk.H - 8)
         fun out(wl: Int, h: Int) = ((wl + 1000).toLong() shl 16) or (h.coerceIn(6, Chunk.H - 8) + 1000).toLong()
         // land near where you first wake, and around older homes, keeps its old shape
         var allow = 1f
-        val od = kotlin.math.sqrt((x * x + z * z).toFloat())
+        val od = kotlin.math.sqrt(x.toFloat() * x + z.toFloat() * z)
         if (od < 60f) allow = ((od - 40f) / 20f).coerceIn(0f, 1f)
         for (dz in dryZones) { val d = kotlin.math.sqrt((x - dz[0]) * (x - dz[0]) + (z - dz[1]) * (z - dz[1])); if (d < dz[2] + 16f) allow = min(allow, ((d - dz[2]) / 16f).coerceIn(0f, 1f)) }
-        val p = peaks(x, z)
         if (p > 0.45f) return out(-1, h0)
-        val base = baseShape(x, z, false)
+        val base = gentle(x, z, raw)
         val L = max(floor(base).toInt() - 1, Chunk.SEA)
         val mtn = (1f - p / 0.45f).coerceIn(0f, 1f)
         // a river, then a creek, then a pond: whichever this column falls in
@@ -110,7 +121,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
             val d = kotlin.math.sqrt(((x - px) * (x - px) + (z - pz) * (z - pz)).toFloat())
             if (d > pr + 5f) continue
             var pa = 1f
-            val pod = kotlin.math.sqrt((px * px + pz * pz).toFloat()); if (pod < 60f) continue
+            val pod = kotlin.math.sqrt(px.toFloat() * px + pz.toFloat() * pz); if (pod < 60f) continue
             for (dz in dryZones) { val dd = kotlin.math.sqrt((px - dz[0]) * (px - dz[0]) + (pz - dz[1]) * (pz - dz[1])); if (dd < dz[2] + pr + 6f) pa = 0f }
             if (pa == 0f || peaks(px, pz) > 0.3f) continue
             val pl = max(floor(baseShape(px, pz, false)).toInt() - 1, Chunk.SEA)
@@ -135,7 +146,7 @@ class WorldGen(val seed: Int, val planet: Planet? = null) {
         val t = temperature(x, z); val m = moisture(x, z)
         if (weird(x, z) > 0.33f) return Biome.WEIRDWOOD
         // the newer lands lie well away from where you first woke
-        val far = x * x + z * z > 300 * 300
+        val far = x.toLong() * x + z.toLong() * z > 300 * 300
         val special = if (far) Noise.fbm(x / 300f, z / 300f, 2, seed + 61) else -1f
         if (far && special > 0.2f) {
             if (t > 0.18f && m < 0.05f) return Biome.ASHLANDS
