@@ -10,9 +10,11 @@ adb shell am start -n $A; sleep 12
 adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
-sc metro 40; adb shell cmd statusbar collapse; sc ci_set 5; sc ci_home 12; shot 00start
-quick() { adb shell "input tap $1 $2; sleep $4; screencap -p /sdcard/q.png"; adb pull /sdcard/q.png shots/$3.png >/dev/null; }
-sc ci_counter 4; for q in 1 2 3 4; do quick 1180 276 lit$q 0.$q; done; sleep 4; quick 1180 350 lit5 0.3; sc ci_shut 1; sc ci_market 4; for q in 2 4; do quick 1510 262 mk$q 0.$q; done; sleep 4; tap 130 142 2; for q in 2 4; do quick 1400 382 sell$q 0.$q; done; sc ci_shut 1; mem end
+adb shell getprop | grep "dalvik.vm.heap" > shots/mem.txt
+sc metro 1; for q in 1 2 3 4 5 6; do shot load$q; sleep 1; done; sleep 60; adb shell cmd statusbar collapse; shot back; sc ci_heap_loaded 1; sc ci_shut 2; sc ci_set 4; shot play1
+sc ci_zoom_250 1; sc ci_world 1; shot map1; sleep 2; shot map2; sc ci_heap_map 1; sc ci_zoom_60 2; shot map3; sc ci_zoom_25 2; shot map4; sc ci_zoom_15 2; shot map5; sw 900 300 500 300 300 1; shot map6; sc ci_zoom_800 2; shot map7; sc ci_zoom_250 4; sc ci_heap_mapped 1; mem map
+sc ci_shut 2; sc ci_city_45 4; shot city; sc ci_shut 1; sc ci_home 6; shot play2; sc ci_heap_before 1
+sc ci_away 1; for q in 1 2 3 4; do shot away$q; sleep 1; done; sleep 30; shot back2; sc ci_shut 5; shot play3; sc ci_heap_after 1; adb shell input keyevent HOME; sleep 6; adb shell am start -n $A --activity-single-top; sleep 10; shot play4; sc ci_heap_end 1; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt

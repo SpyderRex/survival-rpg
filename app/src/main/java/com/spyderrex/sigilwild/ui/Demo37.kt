@@ -15,6 +15,9 @@ fun demo37(vm: GameVM, g0: Game, n: String): Boolean {
     when (q[0]) {
         "set" -> { shut(); g0.post { g -> clean(g); g.tutor.stop(); g.difficulty = 0; g.applyDifficulty(); g.time = 0.2f; g.inv.add(I.SILVER, 900) } }
         "shut" -> { shut(); g0.post { clean(it) } }
+        "heap" -> heap38(q.getOrNull(1) ?: "")
+        "zoom" -> { vm.mapZoom = q[1].toInt() / 100f }
+        "away" -> { shut(); val f = GameVM::class.java.getDeclaredField("leftAt"); f.isAccessible = true; vm.putDown(); f.setLong(vm, System.currentTimeMillis() - 9 * 3_600_000L); watch38(vm); vm.pickedUp() }
         "world" -> { shut(); vm.showCity(false); vm.openMenu(Menu.MAP) }
         "city" -> { shut(); vm.cityZoom = q[1].toInt() / 10f; vm.showCity(true); vm.openMenu(Menu.MAP) }
         "home" -> g0.post { g -> g.player.x = g.homeX + 3.5f; g.player.z = g.homeZ + 3.5f; g.player.y = g.homeY + 0.2f; g.camYaw = 0.6f; g.camPitch = -0.2f; g.time = 0.2f }
@@ -30,3 +33,11 @@ fun demo37(vm: GameVM, g0: Game, n: String): Boolean {
     }
     return true
 }
+
+fun heap38(tag: String) { val r = Runtime.getRuntime(); Log.i("SigilTest", "heap $tag ${(r.totalMemory() - r.freeMemory()) shr 20} of ${r.maxMemory() shr 20} MB") }
+/** Writes down what's on the loading screen, how long it's been, and how much memory's in use. */
+fun watch38(vm: GameVM) { val t0 = System.currentTimeMillis(); Thread { var last = "?"; var peak = 0L; var done = false; var after = 0
+    while (System.currentTimeMillis() - t0 < 150_000L) { val s = if (vm.loading) vm.catching.replace("\n", " ") else "(playing)"; val r = Runtime.getRuntime(); peak = maxOf(peak, r.totalMemory() - r.freeMemory())
+        if (s != last) { last = s; Log.i("SigilTest", "at ${System.currentTimeMillis() - t0} ms: $s, heap ${(r.totalMemory() - r.freeMemory()) shr 20} peak ${peak shr 20} of ${r.maxMemory() shr 20}"); if (!vm.loading && t0 > 0 && System.currentTimeMillis() - t0 > 1500) done = true }
+        if (done && after++ % 50 == 0 && after < 1000) Log.i("SigilTest", "  +${after / 10}s fps ${vm.settings.fps} heap ${(r.totalMemory() - r.freeMemory()) shr 20}")
+        if (after >= 1000) break; Thread.sleep(40) } }.start() }
