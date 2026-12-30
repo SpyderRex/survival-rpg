@@ -11,9 +11,7 @@ adb shell cmd statusbar collapse
 tap() { adb shell input tap $1 $2; sleep ${3:-2}; }
 sw() { adb shell input swipe $1 $2 $3 $4 $5; sleep ${6:-1}; }
 adb shell getprop | grep "dalvik.vm.heap" > shots/mem.txt
-sc metro 60; adb shell cmd statusbar collapse; sc ci_shut 4; sc ci_set 2; for p in 0 1 2 4; do sc ci_perf_$p 14; shot open$p; done
-sc ci_perf_-1 40; shot auto; sc ci_page 2; shot page; sc ci_shut 1; sc ci_home 14; for p in 1 2; do sc ci_perf_$p 12; shot town$p; done
-sc ci_walk_80 10; shot walk; sc ci_report 2; mem end
+sc metro 60; adb shell cmd statusbar collapse; sc ci_shut 4; sc ci_set 2; sc ci_perf_-1 1; sc ci_page 3; shot page; sc ci_shut 1; sc ci_zoom_100 1; sc ci_world 5; shot map; sc ci_shut 1; sc ci_home 3; sc ci_walk_400 45; shot walk; sc ci_report 2; sc ci_heap_end 1; mem end
 adb logcat -d | grep "SigilTest\|SigilAudio" > shots/test.txt
 adb logcat -d | grep -i "sigilwild\|AndroidRuntime\|SoundPool\|MediaPlayer" | tail -120 > shots/log.txt
 cat shots/mem.txt >> shots/test.txt
