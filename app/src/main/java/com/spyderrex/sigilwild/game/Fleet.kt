@@ -118,6 +118,7 @@ object Fleet {
     }
 
     // ------------------------------------------------------------------ gates
+    private var gatesAt = 0L; private var gatesOf: Game? = null; private val gateHere = ArrayList<Building>(); private val gateThere = ArrayList<Building>(); private var openHere = false; private var openThere = false
     private fun gates(g: Game, camX: Float, camZ: Float, far: Float) {
         fun one(b: Building, open: Boolean) {
             val great = b.plan == Plan.STARGATE; if (b.plan != Plan.WAYGATE && !great || !b.done || g.dist2(b.cx, b.cz, camX, camZ) > far * far) return
@@ -130,9 +131,13 @@ object Fleet {
             for (k in 0 until 14) { val a = k * 0.4488f + t * 0.5f; box(cos(a) * 1.42f, sin(a) * 1.95f, 0f, 0.1f, 0.1f, 0.07f, a, if (k % 2 == 0) c else v, 1f) }
             for (k in 0 until 15) { val u = ((t * 0.22f + k / 15f) % 1f); val r = 1f - u; val a = k * 2.4f + u * 5f; box(cos(a) * 1.3f * r, sin(a) * 1.8f * r, 0f, 0.05f + 0.13f * r, 0.03f + 0.05f * r, 0.05f, a + 1.57f, if (k % 3 == 0) v else 0xE8FCFFL, 1f) }
         }
-        val any = g.towns.others.any { g.travel.gateOf(it) != null } || g.stars.gated
+        // which buildings have a gate in them is looked up now and then, and never for every picture: there can be thousands to look through
+        val ms = System.currentTimeMillis(); if (ms - gatesAt > 1000L || ms < gatesAt || gatesOf !== g) { gatesAt = ms; gatesOf = g; gateHere.clear(); gateThere.clear(); var towns = 0; var home = false
+            for (b in g.buildings) if (b.plan == Plan.WAYGATE || b.plan == Plan.STARGATE) { gateHere += b; if (b.done && b.plan == Plan.WAYGATE) home = true }
+            for (t in g.towns.others) { var has = false; for (b in t.buildings) if (b.plan == Plan.WAYGATE || b.plan == Plan.STARGATE) { gateThere += b; if (b.done && b.plan == Plan.WAYGATE) has = true }; if (has) towns++ }
+            openHere = towns > 0 || g.stars.gated; openThere = home || towns > 1 }
         if (g.stars.ringHere) { val r = g.stars.ring(); one(Building(Plan.WAYGATE, r[0], r[1], r[2], 0), true) }
-        for (b in g.buildings) one(b, any); for (t in g.towns.others) for (b in t.buildings) one(b, g.travel.gateOf(null) != null || g.towns.others.count { g.travel.gateOf(it) != null } > 1)
+        for (b in gateHere) one(b, openHere); for (b in gateThere) one(b, openThere)
     }
 
     // ------------------------------------------------------------------ the high line

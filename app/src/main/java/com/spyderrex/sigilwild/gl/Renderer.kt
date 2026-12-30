@@ -20,6 +20,7 @@ import com.spyderrex.sigilwild.engine.Under
 import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -37,6 +38,10 @@ class RenderSettings {
     /** Soft style: rounded land, painted textures, gentler colors. Classic: crisp blocks and pixels. */
     @Volatile var soft = true
     @Volatile var atlasDirty = false
+    /** Which of the levels it's at, whether it finds its own, and whether you've set things by hand. */
+    @Volatile var perf = Level.AUTO
+    @Volatile var at = 1
+    val level: Level get() = Level.ALL[(if (perf in Level.ALL.indices) perf else at).coerceIn(0, Level.ALL.size - 1)]
 }
 
 class GameView(ctx: Context, holder: () -> Game?, settings: RenderSettings) : GLSurfaceView(ctx) {
@@ -49,11 +54,11 @@ class GameView(ctx: Context, holder: () -> Game?, settings: RenderSettings) : GL
     }
 }
 
-private class Prog(vs: String, fs: String) {
+private class Prog(vs: String, fs: String, extra: String = "") {
     val id: Int
     private val locs = HashMap<String, Int>()
     init {
-        val v = sh(GL_VERTEX_SHADER, Shaders.ES_HEADER + vs); val f = sh(GL_FRAGMENT_SHADER, Shaders.ES_HEADER + fs)
+        val v = sh(GL_VERTEX_SHADER, Shaders.ES_HEADER + extra + vs); val f = sh(GL_FRAGMENT_SHADER, Shaders.ES_HEADER + extra + fs)
         id = glCreateProgram(); glAttachShader(id, v); glAttachShader(id, f); glLinkProgram(id)
         val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
         if (ok[0] == 0) throw RuntimeException("link: " + glGetProgramInfoLog(id))
@@ -78,13 +83,14 @@ private class Prog(vs: String, fs: String) {
 
 private class GpuChunk(val key: Long) {
     var vbo = 0; var quads = 0; var solid = 0
-    var tvbo = 0; var tquads = 0
+    var tvbo = 0; var tquads = 0; var lit = 0; var darkFrom = 0
     var version = -1
     val cx = Chunk.keyX(key); val cz = Chunk.keyZ(key)
 }
 
 class WorldRenderer(private val holder: () -> Game?, private val settings: RenderSettings) : GLSurfaceView.Renderer {
     private lateinit var solidP: Prog; private lateinit var waterP: Prog; private lateinit var brightP: Prog; private lateinit var blurP: Prog; private var markP: Prog? = null
+    private var full: Array<Prog>? = null; private var plainer: Array<Prog>? = null; private var plainBad = false; private var litely = false
     private var ridgeTex = 0; private var ridgeStamp = -1; private val ridgeBuf: java.nio.FloatBuffer = ByteBuffer.allocateDirect(com.spyderrex.sigilwild.game.Skyline.N * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); private val ridgeMask = LongArray(64)
     private var noiseTex = 0; private val glowFbo = IntArray(2); private val glowTex = IntArray(2); private var glowW = 0; private var glowH = 0; private var markVbo = 0; private val marks = FloatList(512); private val soft = FloatList(); private var glowing = true
     private lateinit var chunkP: Prog; private lateinit var boxP: Prog; private lateinit var partP: Prog; private var shadeP: Prog? = null
@@ -117,6 +123,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fbo = 0; fboTex = 0; fboDepth = 0; fbW = 0; chunks.clear(); lastGame = null; nebTex = 0; lastWorld = null; glowW = 0; glowTex[0] = 0; noiseTex = 0; ridgeTex = 0; ridgeStamp = -1
         try {
             chunkP = Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS); solidP = Prog(Shaders.CHUNK_VS, Shaders.SOLID_FS); waterP = Prog(Shaders.CHUNK_VS, Shaders.WATER_FS); brightP = Prog(Shaders.BLIT_VS, Shaders.BRIGHT_FS); blurP = Prog(Shaders.BLIT_VS, Shaders.BLUR_FS); boxP = Prog(Shaders.BOX_VS, Shaders.BOX_FS)
+            full = arrayOf(chunkP, solidP, waterP); plainer = null; plainBad = false
             shadeP = try { Prog(Shaders.SHADE_VS, Shaders.SHADE_FS) } catch (e: Exception) { Log.e("Sigilwild", "shade", e); null }
             markP = try { Prog(Shaders.MARK_VS, Shaders.MARK_FS) } catch (e: Exception) { Log.e("Sigilwild", "mark", e); null }
             partP = Prog(Shaders.PART_VS, Shaders.PART_FS); skyP = Prog(Shaders.SKY_VS, Shaders.SKY_FS)
@@ -228,52 +235,68 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
 
     override fun onDrawFrame(gl: GL10?) {
         if (settings.atlasDirty && atlasTex != 0) uploadAtlas()
+<<<<<<< HEAD
         try { frame() } catch (e: Throwable) {
             if (settings.errors < 4 || settings.errors % 20 == 0) android.util.Log.e("SigilTest", "ERR " + android.util.Log.getStackTraceString(e)); com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
+=======
+        try { frame(); Pace.whole = Pace.whole * 0.95f + (System.nanoTime() - last) / 1e6f * 0.05f; Pace.frameAt = 0L } catch (e: Throwable) {
+            Pace.frameAt = 0L
+            com.spyderrex.sigilwild.ui.CrashLog.nonFatal("render", e); settings.errors++
+>>>>>>> v30
             try { glBindFramebuffer(GL_FRAMEBUFFER, 0); glDepthMask(true); glDisable(GL_BLEND) } catch (_: Throwable) {}
         }
     }
 
-    private fun adapt(dt: Float) {
-        when (settings.quality) {
-            1 -> scale = 0.55f
-            2 -> scale = 0.9f
-            else -> {
-                perfT += dt; perfN++
-                if (perfT > 2f) {
-                    val fps = perfN / perfT; perfT = 0f; perfN = 0
-                    if (fps < 26f && scale > 0.45f) { if (glowing && locked) glowing = false; scale = max(0.45f, scale - 0.1f); locked = true }
-                    else if (fps < 24f) glowing = false
-                    else if (fps > 55f && scale < 0.9f && !locked) scale = min(0.9f, scale + 0.1f)
-                }
-            }
-        }
+    private var bad = 0; private var fine = 0f; private var patience = 60f; private var settle = 6f
+    /** Watches how it's going, and asks more or less of the phone. A level that turned out to be too much isn't tried again for a good while. */
+    private fun adapt(dt: Float, g: Game, busy: Float) {
+        val l = settings.level
+        if (settings.perf == Level.OWN && settings.quality != 0) { scale = if (settings.quality == 1) 0.5f else 0.9f; settings.scaleNow = scale; glowing = settings.quality == 2; return }
+        glowing = l.glow; if (settings.perf != Level.OWN) scale = scale.coerceIn(l.lo, l.hi) else scale = scale.coerceIn(0.4f, 0.9f)
+        settings.scaleNow = scale
+        if (g.paused || !g.started || firstLoad < 40) { perfT = 0f; perfN = 0; settle = 5f; return }
+        if (settle > 0f) { settle -= dt; perfT = 0f; perfN = 0; return }
+        perfT += dt; perfN++; work += busy; if (perfT < 3f) return
+        val fps = perfN / perfT; val spent = work / perfN; perfT = 0f; perfN = 0; work = 0f
+        val lo = if (settings.perf == Level.OWN) 0.4f else l.lo; val hi = if (settings.perf == Level.OWN) 0.9f else l.hi
+        if (fps < min(l.cap * 0.75f, 28f)) { fine = 0f; if (++bad < 2) return; bad = 0
+            if (scale > lo + 0.02f) scale = max(lo, scale - 0.08f) else if (settings.perf == Level.AUTO && settings.at > 0) { settings.at--; patience = min(1200f, patience * 2.5f); settle = 6f; scale = settings.level.hi } }
+        else { bad = 0; if (fps > l.cap * 0.93f || fps > 56f) fine += 3f else fine = max(0f, fine - 1f)
+            if (fine >= 15f && scale < hi - 0.02f && spent < 0.5f / l.cap) { scale = min(hi, scale + 0.05f); fine = 0f }
+            else if (fine >= patience && settings.perf == Level.AUTO && settings.at < Level.ALL.size - 2 && spent < 0.3f / l.cap) { settings.at++; fine = 0f; settle = 6f; scale = settings.level.lo } }
         settings.scaleNow = scale
     }
+    private var work = 0f
 
     private fun frame() {
-        val now = System.nanoTime(); val dt = min(0.1f, (now - last) / 1e9f); last = now
+        // no more pictures than are wanted: the rest of the time the phone can cool down
+        run { val g0 = holder(); val cap = if (g0 == null || g0.paused || g0.held) 20 else if (settings.perf == Level.OWN) 60 else settings.level.cap; val left = 1_000_000_000L / cap - 1_500_000L - (System.nanoTime() - last); if (left in 1_000_000L..60_000_000L) try { Thread.sleep(left / 1_000_000L, (left % 1_000_000L).toInt()) } catch (_: InterruptedException) {} }
+        val now = System.nanoTime(); val dt = min(0.1f, (now - last) / 1e9f); Pace.gap = Pace.gap * 0.95f + (now - last) / 1e6f * 0.05f; Pace.frame(now - last, settings) { holder()?.let { g -> "land ${chunks.size}, ${g.mobs.size} about" + (if (g.paused) ", menu open" else "") + (if (g.underground) ", underground" else "") } ?: "title" }; Pace.frameAt = now; last = now
         fpsT += dt; fpsN++; if (fpsT > 1f) { settings.fps = fpsN / fpsT; fpsT = 0f; fpsN = 0 }
         if (failed) { glClearColor(0.3f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         val g = holder()
         if (g !== lastGame) { for (c in chunks.values) free(c); chunks.clear(); lastGame = g; firstLoad = 0 }
         if (g == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
-        g.world.radius = settings.radius
-        g.update(dt)
+        if (settings.perf != Level.OWN) settings.radius = settings.level.radius
+        g.world.radius = settings.radius; g.world.hands = if (settings.perf == Level.OWN) 3 else settings.level.hands
+        g.update(dt); Pace.update = Pace.update * 0.95f + (System.nanoTime() - now) / 1e6f * 0.05f
+        litely = settings.perf != Level.OWN && settings.level.lite
+        if (litely && plainer == null && !plainBad) try { val x = "#define LITE\n"; plainer = arrayOf(Prog(Shaders.CHUNK_VS, Shaders.CHUNK_FS, x), Prog(Shaders.CHUNK_VS, Shaders.SOLID_FS, x), Prog(Shaders.CHUNK_VS, Shaders.WATER_FS, x)) } catch (e: Exception) { plainBad = true; com.spyderrex.sigilwild.ui.CrashLog.nonFatal("plain", e) }
+        (if (litely) plainer ?: full else full)?.let { chunkP = it[0]; solidP = it[1]; waterP = it[2] }
         if (g.held) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(0.03f, 0.035f, 0.05f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         // stepping onto another world: the old one's land goes, all at once
         val w0 = g.world; if (w0 !== lastWorld) { for (c in chunks.values) free(c); chunks.clear(); lastWorld = w0; firstLoad = 0; w0.radius = settings.radius }
-        adapt(dt)
+        adapt(dt, g, Pace.whole / 1000f)
         ensureFbo()
         if (g.space.active) { spaceFrame(g, now, dt); return }
         // ---- upload finished meshes (a few per frame to avoid hitches)
         // (once you're up and about, only a little is handed over each frame, so new land never costs you a step)
         var uploads = 0; var bytes = 0
         while (uploads < 6 && (firstLoad < 60 || bytes < 180_000)) {
-            val m = g.world.meshOut.poll() ?: break
+            val m = g.world.meshOut.poll() ?: break; if (!g.world.loaded(m.key)) continue
             val gc = chunks.getOrPut(m.key) { GpuChunk(m.key) }
             if (gc.vbo == 0) { gc.vbo = buf(); gc.tvbo = buf() }
-            uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads; gc.solid = m.solidQuads
+            uploadBytes(gc.vbo, m.opaque); gc.quads = m.opaqueQuads; gc.solid = m.solidQuads; gc.lit = m.litQuads; gc.darkFrom = m.darkFrom
             uploadBytes(gc.tvbo, m.trans); gc.tquads = m.transQuads
             uploads++; bytes += m.opaque.size + m.trans.size; firstLoad++
         }
@@ -353,7 +376,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         // ---- dynamic lights (nearest four)
         var dn = 0
         fun light(x: Float, y: Float, z: Float, r: Float, cr: Float, cg: Float, cb: Float) {
-            if (dn >= 4) return
+            if (dn >= (if (litely) settings.level.lights else 4)) return
             dyn[dn * 4] = x; dyn[dn * 4 + 1] = y; dyn[dn * 4 + 2] = z; dyn[dn * 4 + 3] = r
             dynCol[dn * 4] = cr; dynCol[dn * 4 + 1] = cg; dynCol[dn * 4 + 2] = cb; dynCol[dn * 4 + 3] = 1f
             dn++
@@ -398,7 +421,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         fun ground(pr: Prog) {
             pr.use(); pr.m4("uViewProj", vp); lightUniforms(pr); pr.f("uTime", clock)
             pr.f("uWet", if (hv != null) 0f else g.rain.wet); pr.v3("uEye", cp[0], cp[1], cp[2]); pr.v4("uSee", p.x, p.y + 1.1f, p.z, g.seeRadius)
-            pr.v3("uLeafTint", st[0], st[1], st[2]); pr.v3("uGrassTint", st[3], st[4], st[5]); pr.f("uSnow", st[6]); pr.f("uWarp", if (settings.soft) 1f else 0f)
+            pr.v3("uLeafTint", st[0], st[1], st[2]); pr.v3("uGrassTint", st[3], st[4], st[5]); pr.f("uSnow", st[6]); pr.f("uWarp", if (settings.soft && !litely) 1f else 0f)
             fun tint(n: String, c: FloatArray?) { if (c == null) pr.v3(n, 1f, 1f, 1f) else pr.v3(n, c[0], c[1], c[2]) }
             tint("uRockTint", pw?.rock); tint("uSoilTint", pw?.soil); tint("uWaterTint", pw?.water); tint("uLeafTint2", pw?.leaf); tint("uSeaTint", g.sea.flora); pr.i("uAtlas", 0)
         }
@@ -410,14 +433,16 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         visible.sortBy { val dx = it.cx * 16 + 8 - cp[0]; val dz = it.cz * 16 + 8 - cp[2]; dx * dx + dz * dz }
         val whole = g.cutY < 1000f && !lifted      // with the top off the world, everything has to be asked whether it's there; with the roof off one house, only what's round it
         fun opened(c: GpuChunk) = lifted && c.cx * 16 <= g.indoors.x1 + 1 && c.cx * 16 + 16 >= g.indoors.x0 - 1 && c.cz * 16 <= g.indoors.z1 + 1 && c.cz * 16 + 16 >= g.indoors.z0 - 1
-        if (!whole) { ground(solidP); for (c in visible) if (c.solid > 0 && !opened(c)) drawChunk(solidP, c, c.vbo, 0, c.solid) }
-        ground(chunkP); for (c in visible) { val from = if (whole || opened(c)) 0 else c.solid; if (c.quads > from) drawChunk(chunkP, c, c.vbo, from, c.quads) }
+        // caves shut away under the ground are only drawn once you're down among them
+        val below = underground || day < 0.99f || g.underground || whole || g.sea.layer > 0 || g.deep.active || cp[1] < g.world.surfaceY(floor(cp[0]).toInt(), floor(cp[2]).toInt()) - 0.5f
+        if (!whole) { ground(solidP); for (c in visible) if (!opened(c)) { if (c.solid > 0) drawChunk(solidP, c, c.vbo, 0, c.solid); if (below && c.quads > c.darkFrom) drawChunk(solidP, c, c.vbo, c.darkFrom, c.quads) } }
+        ground(chunkP); for (c in visible) { val all = whole || opened(c); val from = if (all) 0 else c.solid; val to = if (all) c.quads else if (below) c.darkFrom else c.lit; if (to > from) drawChunk(chunkP, c, c.vbo, from, to) }
         // near the join between one stretch of the deep and the next, the other one is drawn where it belongs, so the walls never stop
         beside.clear(); g.sea.beside?.let { b -> if (eyeWet && (if (b[2] > 0) cp[1] < fogEnd + 3f else cp[1] + fogEnd > Under.STEP - 1f)) { val ax = b[0] * 16f; val az = b[1] * 16f
             for (c in chunks.values) if (c.quads > 0 && abs(c.cx * 16 + 8 - ax - cp[0]) < fogEnd + 10f && abs(c.cz * 16 + 8 - az - cp[2]) < fogEnd + 10f) beside.add(c)
             if (beside.isNotEmpty()) { val sq = g.sea.water; chunkP.v4("uSea", sq[0], 1f, sq[2] * (0.3f + dl), sq[3]); for (c in beside) drawChunk(chunkP, c, c.vbo, 0, c.quads, -ax, -b[2].toFloat(), -az); chunkP.v4("uSea", sq[0], sq[1], sq[2] * (0.3f + dl), sq[3]) } } }
         // creatures and player
-        Models.build(g, inst, cp[0], cp[2], settings.radius * 16f)
+        run { val t = System.nanoTime(); Models.build(g, inst, cp[0], cp[2], if (settings.perf == Level.OWN) settings.radius * 16f else min(settings.level.far + g.camBack, settings.radius * 16f)); Pace.models = Pace.models * 0.95f + (System.nanoTime() - t) / 1e6f * 0.05f }
         if (inst.n > 0) {
             boxP.use(); boxP.m4("uViewProj", vp); lightUniforms(boxP); boxP.v3("uSunDir", sunX / sl, max(0.2f, sunY / sl), sunZ / sl)
             upload(instVbo, inst.a, inst.n, GL_STREAM_DRAW)
@@ -445,7 +470,7 @@ class WorldRenderer(private val holder: () -> Game?, private val settings: Rende
         }
         // what they stand on is a little darker for it
         shadeP?.let { sp -> com.spyderrex.sigilwild.game.Shades.build(g, shades, cp[0], cp[2]); if (shades.n > 0 && !tun) {
-            sp.use(); sp.m4("uViewProj", vp); sp.f("uWarp", if (settings.soft) 1f else 0f)
+            sp.use(); sp.m4("uViewProj", vp); sp.f("uWarp", if (settings.soft && !litely) 1f else 0f)
             glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-3f, -3f)
             upload(shadeVbo, shades.a, shades.n, GL_STREAM_DRAW)
             glBindBuffer(GL_ARRAY_BUFFER, quadVbo); fa(0, 2, 2, 0, 0)

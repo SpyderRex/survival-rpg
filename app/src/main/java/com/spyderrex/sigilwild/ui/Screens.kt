@@ -1605,13 +1605,19 @@ private fun SettingsMenu(vm: GameVM) {
                 NowPlaying(vm)
                 OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
                 Spacer(Modifier.height(10.dp))
-                Text("View distance: ${vm.radius} chunks", color = Bone)
-                Text("Lower is faster on older phones.", color = Dim, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 3..7) OutlinedButton(onClick = { vm.changeRadius(r) }, modifier = Modifier.weight(1f)) { Text("$r", color = if (vm.radius == r) Gold else Bone) } }
-                Spacer(Modifier.height(8.dp))
-                Text("Speed", color = Bone)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for ((q, n) in listOf(0 to "Automatic", 1 to "Fast", 2 to "Sharp")) OutlinedButton(onClick = { vm.changeQuality(q) }, modifier = Modifier.weight(1f)) { Text(n, color = if (vm.quality == q) Gold else Bone, fontSize = 12.sp) } }
+                val lv = com.spyderrex.sigilwild.gl.Level.ALL
+                Text("Performance", color = Gold, fontWeight = FontWeight.Bold)
+                val now = lv[vm.perfAt.coerceIn(0, lv.size - 1)]
+                Text(if (vm.perf == -1) "Automatic: it finds what suits your phone, and changes as you play. Just now: ${now.name}." else if (vm.perf == 5) "Set by hand, below." else lv[vm.perf].says, color = Dim, fontSize = 11.sp, lineHeight = 14.sp)
+                for (row in listOf(listOf(-1, 0, 1), listOf(2, 3, 4))) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (p in row) OutlinedButton(onClick = { vm.audio.click(); vm.changePerf(p) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)) { Text(if (p < 0) "Automatic" else lv[p].name, color = if (vm.perf == p) Gold else Bone, fontSize = 12.sp, maxLines = 1) } }
+                val seeing = if (vm.perf == 5) vm.radius else vm.settings.radius
+                Text("How far you can see: $seeing (set it yourself)", color = Bone, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (r in 3..7) OutlinedButton(onClick = { vm.changeRadius(r) }, modifier = Modifier.weight(1f)) { Text("$r", color = if (vm.perf == 5 && vm.radius == r) Gold else Bone) } }
+                Text("Picture (set it yourself)", color = Bone, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for ((q, n) in listOf(0 to "Adjusts", 1 to "Fast", 2 to "Sharp")) OutlinedButton(onClick = { vm.changeQuality(q) }, modifier = Modifier.weight(1f)) { Text(n, color = if (vm.perf == 5 && vm.quality == q) Gold else Bone, fontSize = 12.sp) } }
                 Text(fps, color = Dim, fontSize = 11.sp)
+                val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                OutlinedButton(onClick = { vm.audio.click(); clip.setText(androidx.compose.ui.text.AnnotatedString(vm.paceReport())); vm.toast = "Copied. Paste it wherever you're asking for help." }, modifier = Modifier.fillMaxWidth()) { Text("Running badly? Copy a speed report", color = Bone, fontSize = 12.sp) }
                 Spacer(Modifier.height(8.dp))
                 Text("Brightness", color = Bone); Slider(value = vm.brightness, onValueChange = { vm.changeBrightness(it) }, valueRange = 0.7f..1.8f)
                 Text("Look speed", color = Bone); Slider(value = vm.lookSpeed, onValueChange = { vm.changeLook(it) }, valueRange = 0.4f..2.2f)
@@ -1683,6 +1689,9 @@ private fun SettingsMenu(vm: GameVM) {
 }
 
 const val HELP = """NEW IN THIS VERSION
+· Fixed: after you founded a new city, the whole game slowed down, wherever you went.
+· Performance (☰, at the top): Automatic finds what suits your phone and changes as you play, or choose from Lightest to Best.
+· If it ever runs badly, "Copy a speed report" says why. It stays on your phone unless you paste it somewhere.
 · Big worlds take far less of your phone's memory: about a sixth of what they did. Loading, saving and catching up on the days you missed are quicker, and you can see which day they've got to.
 · The big map opens at once, however far you've been, and it's sharp close up.
 · Every town and city has a map of its own. Open the map while you're in one and tap its name at the top. Every place is on it, with its name, and lights along the street will take you to the door. Read THE CITY MAP, below.

@@ -15,6 +15,9 @@ fun demo37(vm: GameVM, g0: Game, n: String): Boolean {
     when (q[0]) {
         "set" -> { shut(); g0.post { g -> clean(g); g.tutor.stop(); g.difficulty = 0; g.applyDifficulty(); g.time = 0.2f; g.inv.add(I.SILVER, 900) } }
         "shut" -> { shut(); g0.post { clean(it) } }
+        "perf" -> vm.changePerf(q[1].toInt())
+        "page" -> { vm.openMenu(Menu.SETTINGS) }
+        "report" -> { for (l in vm.paceReport().lines()) Log.i("SigilTest", "R " + l) }
         "heap" -> heap38(q.getOrNull(1) ?: "")
         "zoom" -> { vm.mapZoom = q[1].toInt() / 100f }
         "away" -> { shut(); val f = GameVM::class.java.getDeclaredField("leftAt"); f.isAccessible = true; vm.putDown(); f.setLong(vm, System.currentTimeMillis() - 9 * 3_600_000L); watch38(vm); vm.pickedUp() }

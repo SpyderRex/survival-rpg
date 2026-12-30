@@ -90,6 +90,12 @@ class GameVM(app: Application) : AndroidViewModel(app) {
 
     var radius by mutableIntStateOf(prefs.getInt("radius", 4))
     var quality by mutableIntStateOf(prefs.getInt("quality", 0))
+    /** How much to ask of the phone: -1 it finds out for itself, 0 to 4 the levels, 5 set by hand. */
+    var perf by mutableIntStateOf(prefs.getInt("perf", com.spyderrex.sigilwild.gl.Level.AUTO))
+    var perfAt by mutableIntStateOf(1)
+    fun changePerf(p: Int) { perf = p; settings.perf = p; if (p == com.spyderrex.sigilwild.gl.Level.OWN) settings.radius = radius; prefs.edit().putInt("perf", p).apply() }
+    private fun byHand() { if (perf != com.spyderrex.sigilwild.gl.Level.OWN) { radius = settings.level.radius; changePerf(com.spyderrex.sigilwild.gl.Level.OWN) } }
+    fun paceReport(): String = com.spyderrex.sigilwild.gl.Pace.report(try { getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }, (if (perf == -1) "automatic" else if (perf == 5) "set by hand" else "chosen") + ", " + (CrashLog.about?.let { try { it() } catch (_: Exception) { "" } } ?: ""))
     var softStyle by mutableStateOf(prefs.getBoolean("soft", true))
     var brightness by mutableFloatStateOf(prefs.getFloat("bright", 1f))
     var lookSpeed by mutableFloatStateOf(prefs.getFloat("look", 1f))
@@ -107,12 +113,14 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        settings.perf = perf; settings.at = prefs.getInt("perfat", -1).let { if (it < 0) com.spyderrex.sigilwild.gl.Level.guess(app) else it }; perfAt = settings.at
         settings.radius = radius; settings.quality = quality; settings.brightness = brightness; settings.soft = softStyle; com.spyderrex.sigilwild.engine.Mesher.smooth = softStyle
         audio.musicVol = musicVol; audio.sfxVol = sfxVol; audio.bedVol = bedVol; audio.skipped = skipTunes
         CrashLog.about = { game?.let { "map ${it.chart.size}, ${it.buildings.size} buildings and ${it.towns.others.size} more towns, day ${it.day}" } ?: "at the title" }
         viewModelScope.launch {
             while (true) {
-                delay(100)
+                delay(if (perf == com.spyderrex.sigilwild.gl.Level.OWN) 100L else settings.level.hud)
+                if (settings.at != perfAt) { perfAt = settings.at; prefs.edit().putInt("perfat", perfAt).apply() }
                 audio.game = if (screen == Screen.PLAY) game else null; game?.score?.left = skipTunes
                 val g = game ?: continue
                 hud = g.hud
@@ -132,7 +140,7 @@ class GameVM(app: Application) : AndroidViewModel(app) {
                 val bd = g.wits.board; if (bd !== board) { board = bd; g.paused = bd != null || g.dialog != null || menu != Menu.NONE || chestOpen || reading != null }
                 if (d !== dialog) { dialog = d; g.paused = d != null || bd != null || menu != Menu.NONE || chestOpen || reading != null }
                 // one thing after another worth remembering: they can share a page
-                if (g.saveRequested && System.currentTimeMillis() - savedAt > 25_000L) { g.saveRequested = false; save() }
+                if (g.saveRequested && System.currentTimeMillis() - savedAt > (if (settings.level.lite) 60_000L else 25_000L)) { g.saveRequested = false; save() }
                 if (tick % 20 == 0) mind(g)
             }
         }
@@ -302,9 +310,9 @@ class GameVM(app: Application) : AndroidViewModel(app) {
     fun post(a: (Game) -> Unit) { game?.post(a) }
 
     // ---------------------------------------------------------------- settings
-    fun changeRadius(r: Int) { radius = r; settings.radius = r; prefs.edit().putInt("radius", r).apply() }
+    fun changeRadius(r: Int) { byHand(); radius = r; settings.radius = r; prefs.edit().putInt("radius", r).apply() }
     fun changeSoft(v: Boolean) { softStyle = v; settings.soft = v; settings.atlasDirty = true; com.spyderrex.sigilwild.engine.Mesher.smooth = v; prefs.edit().putBoolean("soft", v).apply(); game?.world?.remeshAll() }
-    fun changeQuality(q: Int) { quality = q; settings.quality = q; prefs.edit().putInt("quality", q).apply() }
+    fun changeQuality(q: Int) { byHand(); quality = q; settings.quality = q; prefs.edit().putInt("quality", q).apply() }
     fun changeBrightness(b: Float) { brightness = b; settings.brightness = b; prefs.edit().putFloat("bright", b).apply() }
     fun changeLook(v: Float) { lookSpeed = v; game?.lookSpeed = v; prefs.edit().putFloat("look", v).apply() }
     fun changeFirstPerson(v: Boolean) { firstPerson = v; game?.firstPerson = v; prefs.edit().putBoolean("fp", v).apply() }

@@ -36,12 +36,18 @@ vec3 dynLight(vec3 wp){
 vec3 knee(vec3 L){ float m = max(L.r, max(L.g, L.b)) - 1.2; return m > 0.0 ? L * ((1.2 + m / (1.0 + 2.5 * m)) / (m + 1.2)) : L; }
 vec4 fogAt(vec3 wp){
   vec3 v = wp - uCam; float d = max(length(v), 0.001);
+#ifdef LITE
+  return vec4(uFogCol, smoothstep(uFog.x, uFog.y, d));
+#endif
   float s = max(dot(v / d, uSunAt), 0.0); s *= s; s *= s;       // to the fourth
   float s2 = s * s; float s4 = s2 * s2;
   return vec4(uFogCol + uHaze * (s * 0.16 + s4 * s4 * 0.30), smoothstep(uFog.x, uFog.y, d));
 }
 // the shadows of clouds, going over the land
 float clouded(vec3 p){
+#ifdef LITE
+  return 1.0;
+#endif
   if (uAir.y <= 0.0) return 1.0;
   vec2 q = p.xz * 0.023 + vec2(uAir.z * 0.036, uAir.z * 0.013);
   float n = sin(q.x + 1.7 * sin(q.y * 0.8 + 1.3)) * sin(q.y * 1.3 + 1.4 * sin(q.x * 0.7));
@@ -75,10 +81,12 @@ out vec3 vK;                // how it fades when it's in the way, how much the w
 void main(){
   vec3 p = (vec3(aPos.xyz) - 64.0) / 16.0 + uChunk;
   // soft style: a slow, gentle warp of space so no line in the world is perfectly straight
+#ifndef LITE
   if (uWarp > 0.0) {
     vec3 q = p * 0.37;
     p += vec3(sin(q.z * 1.7 + q.y * 0.9) + 0.5 * sin(q.x * 2.3 + q.z * 0.7), 0.6 * sin(q.x * 1.3 + q.z * 1.9), sin(q.x * 1.9 + q.y * 1.1) + 0.5 * sin(q.z * 2.1 + q.x * 0.8)) * vec3(0.09, 0.05, 0.09) * uWarp;
   }
+#endif
   uint tile = aPos.w & 255u;
   uint du = (aPos.w >> 8u) & 15u; uint dv = aPos.w >> 12u;     // how much of the tile this face shows, in sixteenths (0: all of it)
   uint corner = aInfo.x & 3u;
@@ -90,7 +98,9 @@ void main(){
   bool leafy = tile == 8u || tile == 128u || tile == 56u || tile == 95u || tile == 125u || tile == 127u || tile == 90u;
   // plants sway at the top, and leaves stir
   if (nrm == 6u && corner >= 2u) { p.x += sin(uTime * 1.7 + p.x * 0.9 + p.z * 0.7) * 0.06; p.z += cos(uTime * 1.3 + p.x * 0.6) * 0.05; }
+#ifndef LITE
   else if (leafy) { p.x += sin(uTime * 1.1 + p.x * 0.7 + p.z * 0.9 + p.y * 0.5) * 0.035; p.z += cos(uTime * 0.9 + p.x * 0.8 + p.y * 0.6) * 0.03; }
+#endif
   // water surface breathes
   bool water = tile == 5u;
   if (water && nrm == 2u) p.y += sin(uTime * 1.2 + p.x * 0.8 + p.z * 0.6) * 0.04 - 0.04;
@@ -128,10 +138,14 @@ void main(){
   else if (leafy) tint = uLeafTint2;
   if (tile >= 144u && tile <= 161u && tile != 155u && tile != 157u && tile != 159u) tint = uSeaTint;
   // no two stretches of ground are quite the same shade
+#ifndef LITE
   if (nrm == 2u && fade < 0.5 && !water) tint *= 1.0 + 0.05 * sin(p.x * 0.31 + 1.7 * sin(p.z * 0.19)) * sin(p.z * 0.27 + sin(p.x * 0.13));
+#endif
   vA = tint * (1.0 - snow) * L; vB = vec3(0.92, 0.94, 0.98) * snow * L + uFogCol * shine;
   // sun coming through the leaves
+#ifndef LITE
   if (leafy || nrm == 6u) vA *= 1.0 + 0.22 * open * pow(max(dot(normalize(p - uCam), uSunAt), 0.0), 3.0);
+#endif
   vFog = fogAt(p);
   vK = vec3(fade, ripple, water && nrm == 2u ? 1.0 : 0.0);
   gl_Position = uViewProj * vec4(p, 1.0);
