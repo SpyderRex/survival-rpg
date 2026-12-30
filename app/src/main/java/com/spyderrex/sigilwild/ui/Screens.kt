@@ -564,6 +564,14 @@ private fun UndergroundMapCanvas(g: Game, bmp: androidx.compose.ui.graphics.Imag
     }
 }
 
+/** Something that takes working out: it's done elsewhere, and shown once it's ready, so that no button ever has to wait for it. */
+@Composable
+private fun <T : Any> aside(key: Any?, first: T, f: () -> T): T {
+    val s = remember { mutableStateOf(first) }
+    LaunchedEffect(key) { val v = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching(f).getOrNull() }; if (v != null) s.value = v }
+    return s.value
+}
+
 /** A small map of the land around you; tap it for the big one. */
 @Composable
 private fun Minimap(vm: GameVM, g: Game, h: Hud) {
@@ -574,7 +582,10 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
         chartImage(g.chart.picture((pcx - r) * 16, (pcz - r) * 16, w, w, 1), w, w)
     }
     val under = g.underground && g.sea.layer == 0; val mdx = g.mapX - g.player.x; val mdz = g.mapZ - g.player.z
-    val near = remember(vm.tick / 20) { runCatching { g.places() }.getOrDefault(emptyList()).filter { it.kind == Game.PlaceKind.STATION || it.kind == Game.PlaceKind.BUILDING || it.kind == Game.PlaceKind.BOAT || it.kind == Game.PlaceKind.MARK || it.kind == Game.PlaceKind.CATACOMB } }
+    val near = aside(g to vm.tick / 20, emptyList<Game.Place>()) { g.places().filter { it.kind == Game.PlaceKind.STATION || it.kind == Game.PlaceKind.BUILDING || it.kind == Game.PlaceKind.BOAT || it.kind == Game.PlaceKind.MARK || it.kind == Game.PlaceKind.CATACOMB } }
+    val srx = Sanctum.regionOf(g.mapX.toInt()); val srz = Sanctum.regionOf(g.mapZ.toInt())
+    val sanctums = aside(Triple(g.world, srx, srz), emptyList<Sanctum>()) { (-1..1).flatMap { b -> (-1..1).mapNotNull { a -> Sanctum.of(g.seed, srx + a, srz + b) } } }
+    val stashes = aside(g.world to vm.tick / 20, emptyList<com.spyderrex.sigilwild.engine.Cache>()) { val a0 = Math.floorDiv(floor(g.mapX).toInt(), Caches.CELL); val b0 = Math.floorDiv(floor(g.mapZ).toInt(), Caches.CELL); (-1..1).flatMap { b -> (-1..1).mapNotNull { a -> Caches.of(g.world.gen, a0 + a, b0 + b) } } }
     val ubmp = if (under) remember(vm.tick / 3) { undergroundBitmap(g, 20) } else null
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(108.dp).background(Color.Black, RoundedCornerShape(8.dp)).border(1.dp, if (under) Color(0xAA7AE07A) else Color(0x88E8C46A), RoundedCornerShape(8.dp)).clickable { vm.openMenu(Menu.MAP) }.padding(2.dp)) {
@@ -592,9 +603,9 @@ private fun Minimap(vm: GameVM, g: Game, h: Hud) {
                     if (o.x in 0f..size.width && o.y in 0f..size.height) { drawCircle(Color.Black, rad + 2f, o); drawCircle(col, rad, o) }
                 }
                 val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
-                for (dz in -1..1) for (dx in -1..1) { val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue; mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
+                for (sn in sanctums) { mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 5f) }
                 val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
-                for (dz in -1..1) for (dx in -1..1) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
+                for (c in stashes) { if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 3.5f) }
                 for (pl in near) { val o = Offset((pl.x - ox) * s + shift.x, (pl.z - oz) * s + shift.y); if (o.x in 0f..size.width && o.y in 0f..size.height) { drawRect(Color.Black, o - Offset(4f, 4f), Size(8f, 8f)); drawRect(Color(pl.color), o - Offset(2.5f, 2.5f), Size(5f, 5f)) } }
                 g.towns.main()?.let { h -> val ho = Offset((h.cx - ox) * s + shift.x, (h.cz - oz) * s + shift.y); if (ho.x in 0f..size.width && ho.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, ho); drawCircle(Color(0xFFFF9A40), 4.5f, ho) } else edgeArrow(h.cx - g.mapX, h.cz - g.mapZ, Color(0xFFFF9A40)) }
                 g.questTarget?.let { qt -> val qo = Offset((qt[0] - ox) * s + shift.x, (qt[1] - oz) * s + shift.y); if (qo.x in 0f..size.width && qo.y in 0f..size.height) { drawCircle(Color.Black, 6.5f, qo); drawCircle(Gold, 4.5f, qo) } else edgeArrow(qt[0] - g.mapX, qt[1] - g.mapZ, Gold) }
@@ -1299,7 +1310,10 @@ private fun MapMenu(vm: GameVM) {
     // in a town there's a plan of the town as well
     val town = remember(vm.tick / 10) { runCatching { g.city.here() }.getOrNull() }
     (vm.cityOf ?: town?.takeIf { vm.cityMap })?.let { CityMenu(vm, g, it, town); return }
-    val places = remember(vm.tick / 20) { val px = g.mapX; val pz = g.mapZ; runCatching { g.places() }.getOrDefault(emptyList()).sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
+    val places = aside(g to vm.tick / 20, emptyList<Game.Place>()) { val px = g.mapX; val pz = g.mapZ; g.places().sortedBy { (it.x - px) * (it.x - px) + (it.z - pz) * (it.z - pz) } }
+    val msx = Sanctum.regionOf(g.mapX.toInt()); val msz = Sanctum.regionOf(g.mapZ.toInt())
+    val mapSanctums = aside(Triple(g.world, msx, msz), emptyMap<Long, Sanctum>()) { val m = HashMap<Long, Sanctum>(); for (b in -8..8) for (a in -8..8) Sanctum.of(g.seed, msx + a, msz + b)?.let { m[Chunk.key(msx + a, msz + b)] = it }; m }
+    val mapStashes = aside(g.world to vm.tick / 40, emptyList<com.spyderrex.sigilwild.engine.Cache>()) { val a0 = Math.floorDiv(floor(g.mapX).toInt(), Caches.CELL); val b0 = Math.floorDiv(floor(g.mapZ).toInt(), Caches.CELL); (-20..20).flatMap { b -> (-20..20).mapNotNull { a -> Caches.of(g.world.gen, a0 + a, b0 + b) } }.filter { it.key in g.cachesKnown } }
     var selected by remember { mutableStateOf<Game.Place?>(null) }
     val paint = remember { android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD } }
     FullPanel(if (town != null) "Map" else g.worlds.planet?.let { "Map of ${it.name}" } ?: "World Map", onClose = { vm.closeMenu() }, head = if (town == null) null else ({ MapTabs(vm, town, false); Spacer(Modifier.weight(1f)) })) {
@@ -1327,12 +1341,12 @@ private fun MapMenu(vm: GameVM) {
                     // sanctums seen
                     val rx = Sanctum.regionOf(g.mapX.toInt()); val rz = Sanctum.regionOf(g.mapZ.toInt())
                     if (zoom >= 0.7f) for (dz in -8..8) for (dx in -8..8) {
-                        val sn = Sanctum.of(g.seed, rx + dx, rz + dz) ?: continue
+                        val sn = mapSanctums[Chunk.key(rx + dx, rz + dz)] ?: continue
                         if (!g.chart.knowsAt(sn.shaftX0, sn.shaftZ0)) continue
                         mark(sn.shaftX0 + 2.5f, sn.shaftZ0 + 2.5f, if (g.solved.contains(Chunk.key(sn.rx, sn.rz))) Gold else Violet, 7f)
                     }
                     val ccx = Math.floorDiv(g.mapX.toInt(), Caches.CELL); val ccz = Math.floorDiv(g.mapZ.toInt(), Caches.CELL)
-                    if (zoom >= 0.7f) for (dz in -20..20) for (dx in -20..20) { val c = Caches.of(g.world.gen, ccx + dx, ccz + dz) ?: continue; if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
+                    if (zoom >= 0.7f) for (c in mapStashes) { if (c.key in g.cachesKnown) mark(c.x + 0.5f, c.z + 0.5f, if (g.opened.contains(Game.pack(c.x, c.y, c.z))) Dim else Color(0xFFE08A3A), 5f) }
                     for (b in g.towns.buildings()) { val o = scr(b.x.toFloat(), b.z.toFloat()); drawRect(Color(0xFFD8B080), o, Size(maxOf(3f, b.plan.footW(b.rot) * zoom), maxOf(3f, b.plan.footD(b.rot) * zoom))) }
                     // everything you built or found, with its name when there's room
                     val nc = drawContext.canvas.nativeCanvas
@@ -1599,12 +1613,6 @@ private fun SettingsMenu(vm: GameVM) {
         @Suppress("UNUSED_VARIABLE") val liveTick = vm.tick
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
-                Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
-                Text("Surroundings", color = Bone); Text("Birds, wind, rain, water, crowds and engines.", color = Dim, fontSize = 11.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
-                NowPlaying(vm)
-                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
-                Spacer(Modifier.height(10.dp))
                 val lv = com.spyderrex.sigilwild.gl.Level.ALL
                 Text("Performance", color = Gold, fontWeight = FontWeight.Bold)
                 val now = lv[vm.perfAt.coerceIn(0, lv.size - 1)]
@@ -1619,6 +1627,12 @@ private fun SettingsMenu(vm: GameVM) {
                 val clip = androidx.compose.ui.platform.LocalClipboardManager.current
                 OutlinedButton(onClick = { vm.audio.click(); clip.setText(androidx.compose.ui.text.AnnotatedString(vm.paceReport())); vm.toast = "Copied. Paste it wherever you're asking for help." }, modifier = Modifier.fillMaxWidth()) { Text("Running badly? Copy a speed report", color = Bone, fontSize = 12.sp) }
                 Spacer(Modifier.height(8.dp))
+                Text("Music", color = Bone); Slider(value = vm.musicVol, onValueChange = { vm.changeMusic(it) }, valueRange = 0f..1f)
+                Text("Sound effects", color = Bone); Slider(value = vm.sfxVol, onValueChange = { vm.changeSfx(it) }, valueRange = 0f..1f)
+                Text("Surroundings", color = Bone); Text("Birds, wind, rain, water, crowds and engines.", color = Dim, fontSize = 11.sp); Slider(value = vm.bedVol, onValueChange = { vm.changeBeds(it) }, valueRange = 0f..1f)
+                NowPlaying(vm)
+                OutlinedButton(onClick = { vm.openMenu(Menu.MUSIC) }, modifier = Modifier.fillMaxWidth()) { Text("Music and sounds: every tune, and who made it", color = Bone) }
+                Spacer(Modifier.height(10.dp))
                 Text("Brightness", color = Bone); Slider(value = vm.brightness, onValueChange = { vm.changeBrightness(it) }, valueRange = 0.7f..1.8f)
                 Text("Look speed", color = Bone); Slider(value = vm.lookSpeed, onValueChange = { vm.changeLook(it) }, valueRange = 0.4f..2.2f)
             }
