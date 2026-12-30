@@ -1,0 +1,23 @@
+[dalvik.vm.heapgrowthlimit]: [192m]
+[dalvik.vm.heapmaxfree]: [8m]
+[dalvik.vm.heapminfree]: [512k]
+[dalvik.vm.heapsize]: [576m]
+[dalvik.vm.heapstartsize]: [8m]
+[dalvik.vm.heaptargetutilization]: [0.75]
+[ro.boot.dalvik.vm.heapsize]: [576m]
+end   Native Heap    30104    30076        0        0    33260    45952    30820     3877
+end        Ashmem     4394     3128        0        0     6252                           
+end          Native Heap:    30076                          33260
+end            TOTAL PSS:   106896            TOTAL RSS:   233436      TOTAL SWAP (KB):       56
+end  4012 u0_a174      10 -10  14G 220M 116M R 48.1   5.6   0:42.29 RenderThread    com.spyderrex.sigilwild
+end  4050 u0_a174      20   0  14G 220M 116M R 44.4   5.6   0:37.63 GLThread 50     com.spyderrex.sigilwild
+end  3984 u0_a174      29   9  14G 220M 116M S  3.7   5.6   0:04.07 Jit thread pool com.spyderrex.sigilwild
+end  3974 u0_a174      10 -10  14G 220M 116M S  3.7   5.6   0:08.94 errex.sigilwild com.spyderrex.sigilwild
+end  7350 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.03 SoundDecoder_12 com.spyderrex.sigilwild
+end  7288 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  7260 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  7233 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  6719 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.01 binder:3974_8   com.spyderrex.sigilwild
+end  6669 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  6555 u0_a174      39  19  14G 220M 116M S  0.0   5.6   0:00.06 ahead           com.spyderrex.sigilwild
+end  6523 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.12 DefaultDispatch com.spyderrex.sigilwild

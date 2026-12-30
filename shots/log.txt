@@ -1,0 +1,120 @@
+12-30 01:09:44.780  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:44.780  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.calendar
+12-30 01:09:44.780  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:44.780  1032  1032 D MediaPlayerList: Name of package changed: com.android.remoteprovisioner
+12-30 01:09:45.044  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 472996(9107KB) AllocSpace objects, 2(124KB) LOS objects, 35% free, 43MB/67MB, paused 66us,63us total 420.759ms
+12-30 01:09:45.241  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:45.241  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.settings.intelligence
+12-30 01:09:45.310  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:45.310  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.settings.intelligence
+12-30 01:09:46.048  3974  3985 I errex.sigilwild: Background young concurrent copying GC freed 144582(6334KB) AllocSpace objects, 129(12MB) LOS objects, 0% free, 121MB/121MB, paused 190us,16us total 765.666ms
+12-30 01:09:46.757  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 112434(36MB) AllocSpace objects, 1083(101MB) LOS objects, 42% free, 31MB/55MB, paused 419us,658us total 644.007ms
+12-30 01:09:47.632  3974  3985 I errex.sigilwild: Background young concurrent copying GC freed 960825(29MB) AllocSpace objects, 4(84KB) LOS objects, 45% free, 28MB/52MB, paused 86us,78us total 126.371ms
+12-30 01:09:49.817   451  3797 D MediaPlayerService: OMX service is not available
+12-30 01:09:49.985  3974  3984 I errex.sigilwild: JIT allocated 68KB for compiled code of void com.spyderrex.sigilwild.gl.WorldRenderer.frame()
+12-30 01:09:50.062  3974  3984 I errex.sigilwild: Compiler allocated 10MB to compile void com.spyderrex.sigilwild.gl.WorldRenderer.frame()
+12-30 01:09:51.039  3974  4033 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-30 01:09:51.039  3974  4033 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-30 01:09:51.558  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 3356637(111MB) AllocSpace objects, 149(5396KB) LOS objects, 21% free, 85MB/109MB, paused 960us,53us total 2.685s
+12-30 01:09:52.079  3974  3984 I errex.sigilwild: Compiler allocated 6066KB to compile void com.spyderrex.sigilwild.game.Game.publishHud(float)
+12-30 01:09:52.922  3974  3984 I errex.sigilwild: JIT allocated 71KB for compiled code of void com.spyderrex.sigilwild.ui.ScreensKt.PlayLayer(com.spyderrex.sigilwild.ui.GameVM, androidx.compose.runtime.Composer, int)
+12-30 01:09:52.935  3974  3984 I errex.sigilwild: Compiler allocated 6736KB to compile void com.spyderrex.sigilwild.ui.ScreensKt.PlayLayer(com.spyderrex.sigilwild.ui.GameVM, androidx.compose.runtime.Composer, int)
+12-30 01:09:53.373  3974  3984 I errex.sigilwild: Compiler allocated 4908KB to compile void com.spyderrex.sigilwild.game.Models.build(com.spyderrex.sigilwild.game.Game, com.spyderrex.sigilwild.game.FloatList, float, float, float)
+12-30 01:09:54.953  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:54.953  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.setupwizard
+12-30 01:09:55.048  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:55.048  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:09:55.187  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:09:55.187  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.projection.gearhead
+12-30 01:09:57.074  3974  3984 I errex.sigilwild: JIT allocated 55KB for compiled code of void com.spyderrex.sigilwild.game.Game.update(float)
+12-30 01:09:57.079  3974  3984 I errex.sigilwild: Compiler allocated 5933KB to compile void com.spyderrex.sigilwild.game.Game.update(float)
+12-30 01:10:02.129   451  3391 D MediaPlayerService: OMX service is not available
+12-30 01:10:04.874   821  5627 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-30 01:10:04.875   821  5627 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-30 01:10:05.217  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:05.217  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.googlequicksearchbox
+12-30 01:10:05.243  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:05.243  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.as
+12-30 01:10:05.244  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:05.244  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:07.137   451  3797 D MediaPlayerService: OMX service is not available
+12-30 01:10:08.294  3974  4033 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-30 01:10:08.294  3974  4033 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-30 01:10:12.192  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:12.197  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gm
+12-30 01:10:25.500  4727  4727 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:26.278  5755  5755 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:29.485  5831  5831 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:30.038  5859  5859 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:30.346  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:30.347  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:32.130  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:32.130  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:32.230  5902  5902 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:33.431  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:33.432  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:34.878  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:34.878  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:36.905  5985  5985 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:37.813  6004  6004 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:38.088  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:38.088  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:10:39.627  6052  6052 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:40.329  6074  6074 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:40.760  6093  6093 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:41.202  6112  6112 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:41.466  6131  6131 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:41.833  6149  6149 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:42.302  6168  6168 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:43.272  6188  6188 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:43.690  6219  6219 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:43.942   512  2910 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:43.996  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:43.996  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.googlequicksearchbox
+12-30 01:10:44.023  6241  6241 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:44.416  6300  6300 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:10:46.978  3974  3984 I errex.sigilwild: Compiler allocated 4887KB to compile void com.spyderrex.sigilwild.game.Game.people(float)
+12-30 01:10:48.058   512   874 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:50.157  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:50.157  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.as
+12-30 01:10:50.200   512  2413 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:51.325   512   992 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:52.023  3974  3985 I errex.sigilwild: Background young concurrent copying GC freed 79315(14MB) AllocSpace objects, 277(9044KB) LOS objects, 38% free, 37MB/61MB, paused 9.047ms,311us total 201.637ms
+12-30 01:10:54.686  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:10:54.686  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.settings.intelligence
+12-30 01:10:57.095   512   993 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:58.242   512  2871 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:10:58.955  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 144289(15MB) AllocSpace objects, 273(10012KB) LOS objects, 40% free, 35MB/59MB, paused 144us,13us total 428.674ms
+12-30 01:10:59.341   512  2412 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:00.105  3974  3985 I errex.sigilwild: Background young concurrent copying GC freed 202782(18MB) AllocSpace objects, 132(4296KB) LOS objects, 34% free, 38MB/59MB, paused 291us,1.092ms total 208.053ms
+12-30 01:11:00.440  3974  3984 I errex.sigilwild: Compiler allocated 4521KB to compile void com.spyderrex.sigilwild.ui.ScreensKt$MapMenu$9.invoke(androidx.compose.foundation.layout.ColumnScope, androidx.compose.runtime.Composer, int)
+12-30 01:11:05.129   512  2411 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:06.274   512  2411 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:06.563  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 215272(18MB) AllocSpace objects, 260(7684KB) LOS objects, 38% free, 38MB/62MB, paused 40us,36us total 155.919ms
+12-30 01:11:07.640  6567  6567 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:11:07.887  6587  6587 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:11:08.060  6606  6606 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:11:08.296  6628  6628 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:11:09.344   512  2418 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:13.026  3974  3985 I errex.sigilwild: Background young concurrent copying GC freed 452139(20MB) AllocSpace objects, 144(4708KB) LOS objects, 36% free, 39MB/62MB, paused 425us,14us total 140.650ms
+12-30 01:11:18.730  6701  6701 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-30 01:11:21.179  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:21.179  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:11:23.124  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:23.124  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.apps.messaging
+12-30 01:11:27.954  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:27.954  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:11:29.459  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:29.459  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:11:31.454  3974  3985 I errex.sigilwild: Background concurrent copying GC freed 759262(25MB) AllocSpace objects, 36(2604KB) LOS objects, 34% free, 46MB/70MB, paused 45us,16us total 1.196s
+12-30 01:11:32.167  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:32.168  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:11:42.413  1032  1032 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-30 01:11:42.413  1032  1032 D MediaPlayerList: Name of package changed: com.google.android.gms
+12-30 01:11:48.832   451  3742 D MediaPlayerService: OMX service is not available
+12-30 01:11:51.475  3974  4033 V MediaPlayer: resetDrmState:  mDrmInfo=null mDrmProvisioningThread=null mPrepareDrmInProgress=false mActiveDrmScheme=false
+12-30 01:11:51.475  3974  4033 V MediaPlayer: cleanDrmObj: mDrmObj=null mDrmSessionId=null
+12-30 01:11:55.915   512  1155 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:56.074  3974  3974 I SigilTest: R Sigilwild 0.37.0, how it's running
+12-30 01:11:58.011   512   530 I ActivityTaskManager: START u0 {flg=0x30000000 cmp=com.spyderrex.sigilwild/.MainActivity (has extras)} from uid 2000
+12-30 01:11:59.616  3974  4008 I errex.sigilwild: Explicit concurrent copying GC freed 45720(2753KB) AllocSpace objects, 60(4368KB) LOS objects, 40% free, 35MB/59MB, paused 1.007ms,14us total 352.870ms

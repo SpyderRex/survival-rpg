@@ -1,0 +1,76 @@
+12-30 01:09:43.912  3974  5091 I SigilTest: at 0 ms: (playing), heap 5 peak 5 of 576
+12-30 01:09:43.954  3974  5091 I SigilTest: at 42 ms: Finding your place..., heap 6 peak 6 of 576
+12-30 01:09:44.712  3974  5091 I SigilTest: at 800 ms: Folding up your map, so it takes less room.  This is only done once., heap 28 peak 28 of 576
+12-30 01:09:46.416  3974  5091 I SigilTest: at 2504 ms: (playing), heap 163 peak 163 of 576
+12-30 01:09:46.417  3974  5091 I SigilTest:   +0s fps 20.234583 heap 163
+12-30 01:09:48.470  3974  5091 I SigilTest:   +5s fps 20.234583 heap 35
+12-30 01:09:50.841  3974  5091 I SigilTest:   +10s fps 20.234583 heap 162
+12-30 01:09:53.013  3974  5091 I SigilTest:   +15s fps 9.999999 heap 86
+12-30 01:09:55.201  3974  5091 I SigilTest:   +20s fps 10.148718 heap 89
+12-30 01:09:57.410  3974  5091 I SigilTest:   +25s fps 10.0148945 heap 89
+12-30 01:09:59.637  3974  5091 I SigilTest:   +30s fps 10.042773 heap 90
+12-30 01:10:01.985  3974  5091 I SigilTest:   +35s fps 10.166356 heap 91
+12-30 01:10:04.202  3974  5091 I SigilTest:   +40s fps 9.999999 heap 92
+12-30 01:10:06.404  3974  5091 I SigilTest:   +45s fps 10.012977 heap 93
+12-30 01:10:08.550  3974  5091 I SigilTest:   +50s fps 10.097378 heap 93
+12-30 01:10:10.686  3974  5091 I SigilTest:   +55s fps 9.999999 heap 94
+12-30 01:10:12.858  3974  5091 I SigilTest:   +60s fps 10.191874 heap 95
+12-30 01:10:15.024  3974  5091 I SigilTest:   +65s fps 10.340853 heap 96
+12-30 01:10:17.169  3974  5091 I SigilTest:   +70s fps 10.001464 heap 97
+12-30 01:10:19.504  3974  5091 I SigilTest:   +75s fps 10.460329 heap 98
+12-30 01:10:21.670  3974  5091 I SigilTest:   +80s fps 10.295575 heap 99
+12-30 01:10:23.850  3974  5091 I SigilTest:   +85s fps 10.077418 heap 100
+12-30 01:10:26.129  3974  5091 I SigilTest:   +90s fps 10.126372 heap 100
+12-30 01:10:28.512  3974  5091 I SigilTest:   +95s fps 10.083524 heap 101
+12-30 01:11:56.074  3974  3974 I SigilTest: R Sigilwild 0.37.0, how it's running
+12-30 01:11:56.074  3974  3974 I SigilTest: R Google sdk_gphone64_x86_64, Android 13, 4 cores
+12-30 01:11:56.074  3974  3974 I SigilTest: R automatic, map 62087, 1 buildings and 6 more towns, day 253
+12-30 01:11:56.074  3974  3974 I SigilTest: R now, ms a picture: 108 in all; world 12.1, people and things 1.0, everything here 75.0
+12-30 01:11:56.074  3974  3974 I SigilTest: R 01:10:03  12 fps, longest 1904 ms, Light 60%, 92 MB, tidying 4788 ms, land 25, 28 about, menu open
+12-30 01:11:56.074  3974  3974 I SigilTest: R 01:10:34  8 fps, longest 316 ms, Light 60%, 103 MB, tidying 0 ms, land 25, 28 about, menu open
+12-30 01:11:56.074  3974  3974 I SigilTest: R 01:11:04  8 fps, longest 291 ms, Light 60%, 42 MB, tidying 903 ms, land 25, 33 about, menu open
+12-30 01:11:56.074  3974  3974 I SigilTest: R 01:11:34  7 fps, longest 359 ms, Light 52%, 52 MB, tidying 1467 ms, land 40, 44 about
+12-30 01:11:56.074  3974  3974 I SigilTest: R held up by:
+12-30 01:11:56.074  3974  3974 I SigilTest: R 19x, up to 926 ms, buttons: HardwareRenderer.nSyncAndDrawFrame < HardwareRenderer.syncAndDrawFrame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 18x, up to 1596 ms, drawing: Prog.loc < Prog.m4 < WorldRenderer.frame$ground < WorldRenderer.frame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 8x, up to 762 ms, drawing: WorldRenderer.upload < WorldRenderer.frame < WorldRenderer.onDrawFrame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 4x, up to 616 ms, drawing: Prog.loc < Prog.v3 < WorldRenderer.drawChunk < WorldRenderer.drawChunk$default
+12-30 01:11:56.074  3974  3974 I SigilTest: R 3x, up to 476 ms, drawing: Prog.loc < Prog.i < WorldRenderer.frame$rise < WorldRenderer.frame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 2x, up to 1660 ms, drawing: Prog.loc < Prog.v3 < WorldRenderer.frame$lightUniforms < WorldRenderer.frame$ground
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 292 ms, drawing: Sanctum.carveMaze < Sanctum.<init> < Sanctum$Companion.of < Sanctum$Companion.near
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 1721 ms, drawing: Prog.loc < Prog.v3 < WorldRenderer.frame$ground < WorldRenderer.frame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 723 ms, buttons: Enum.compareTo < Recomposer.recordComposerModifications
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 1185 ms, buttons: ScreensKt.PlayLayer < ScreensKt.PlayLayer$lambda$106 < ScreensKt.$r8$lambda$jP-afCXS4aHs08LoBqThCtg7L8s < ScreensKt$$ExternalSyntheticLambda160.invoke
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 190 ms, drawing: Riders.getWay < Shades.build < WorldRenderer.frame < WorldRenderer.onDrawFrame
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 266 ms, buttons: ScreensKt$SettingsMenu$3.invoke < ScreensKt$SettingsMenu$3.invoke < ScreensKt.FullPanel < ScreensKt.SettingsMenu
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 347 ms, buttons: NodeKindKt.calculateNodeKindSetFromIncludingDelegates < NodeChain.createAndInsertNodeAsChild
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 410 ms, buttons: MutableSnapshot.getReadObserver < SnapshotKt.readable
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 476 ms, buttons: EmojiCompat.isConfigured < AndroidParagraphHelper_androidKt.createCharSequence
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 560 ms, buttons: TextLayout_androidKt.getTextDirectionHeuristic < TextLayout.<init>
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 692 ms, buttons: MutableVector$MutableVectorList.get < RowColumnMeasurePolicyKt.measure
+12-30 01:11:56.074  3974  3974 I SigilTest: R 1x, up to 800 ms, buttons: LayoutNodeLayoutDelegate.getLayoutState$ui_release < LayoutNode.getLayoutState$ui_release
+12-30 01:11:56.074  3974  3974 I SigilTest: R 
+12-30 01:11:58.198  3974  3974 I SigilTest: heap end 41 of 576 MB
+[dalvik.vm.heapgrowthlimit]: [192m]
+[dalvik.vm.heapmaxfree]: [8m]
+[dalvik.vm.heapminfree]: [512k]
+[dalvik.vm.heapsize]: [576m]
+[dalvik.vm.heapstartsize]: [8m]
+[dalvik.vm.heaptargetutilization]: [0.75]
+[ro.boot.dalvik.vm.heapsize]: [576m]
+end   Native Heap    30104    30076        0        0    33260    45952    30820     3877
+end        Ashmem     4394     3128        0        0     6252                           
+end          Native Heap:    30076                          33260
+end            TOTAL PSS:   106896            TOTAL RSS:   233436      TOTAL SWAP (KB):       56
+end  4012 u0_a174      10 -10  14G 220M 116M R 48.1   5.6   0:42.29 RenderThread    com.spyderrex.sigilwild
+end  4050 u0_a174      20   0  14G 220M 116M R 44.4   5.6   0:37.63 GLThread 50     com.spyderrex.sigilwild
+end  3984 u0_a174      29   9  14G 220M 116M S  3.7   5.6   0:04.07 Jit thread pool com.spyderrex.sigilwild
+end  3974 u0_a174      10 -10  14G 220M 116M S  3.7   5.6   0:08.94 errex.sigilwild com.spyderrex.sigilwild
+end  7350 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.03 SoundDecoder_12 com.spyderrex.sigilwild
+end  7288 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  7260 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  7233 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  6719 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.01 binder:3974_8   com.spyderrex.sigilwild
+end  6669 u0_a174       4 -16  14G 220M 116M S  0.0   5.6   0:00.00 AudioTrack      com.spyderrex.sigilwild
+end  6555 u0_a174      39  19  14G 220M 116M S  0.0   5.6   0:00.06 ahead           com.spyderrex.sigilwild
+end  6523 u0_a174      20   0  14G 220M 116M S  0.0   5.6   0:00.12 DefaultDispatch com.spyderrex.sigilwild
