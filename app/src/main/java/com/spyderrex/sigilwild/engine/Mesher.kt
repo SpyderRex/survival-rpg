@@ -6,8 +6,9 @@ package com.spyderrex.sigilwild.engine
  *
  * Vertex = 12 bytes: ushort x16, y16, z16, tile | ubyte fade*32+normal*4+corner, ao(0..3), sky(0..15), block(0..15)
  */
-/** [solidQuads]: how many of the opaque faces, from the start, have no holes in them and never fade. */
-class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int, val solidQuads: Int = 0)
+/** The faces go: plain ground, things with holes in them, then the same two the other way about for caves nobody can see into from outside ([litQuads] on; plain again from [darkFrom]).
+ * [solidQuads]: how many of the opaque faces, from the start, have no holes in them and never fade. */
+class MeshData(val key: Long, val version: Int, val opaque: ByteArray, val opaqueQuads: Int, val trans: ByteArray, val transQuads: Int, val solidQuads: Int = 0, val litQuads: Int = opaqueQuads, val darkFrom: Int = opaqueQuads)
 
 class Mesher(private val world: World) {
     companion object {
@@ -42,8 +43,13 @@ class Mesher(private val world: World) {
     private val queue = IntArray(RW * Chunk.H * RW)
     private var out = ByteArray(1 shl 18); private var outN = 0; private var outQuads = 0
     private var sout = ByteArray(1 shl 18); private var soutN = 0
+    private var dout = ByteArray(1 shl 15); private var doutN = 0; private var dsout = ByteArray(1 shl 15); private var dsoutN = 0; private var dark = false; private val seen = BooleanArray(RW * Chunk.H * RW)
     private var tout = ByteArray(1 shl 15); private var toutN = 0; private var toutQuads = 0
 
+    private var top = 0; private var lim = Chunk.H; private val high = IntArray(RW * RW)
+    private val aos = IntArray(4); private val sks = IntArray(4); private val bls = IntArray(4)
+    /** The highest layer with anything in it, or [least] if that's as high. */
+    private fun tallest(b: ByteArray, least: Int): Int { var i = b.size - 1; val end = (least + 1) * 256; while (i >= end) { if (b[i].toInt() != 0) return i / 256; i-- }; return least }
     private fun ri(x: Int, y: Int, z: Int) = (y * RW + z) * RW + x
 
     /** Returns null if the neighbors are not all generated yet. */
@@ -56,25 +62,22 @@ class Mesher(private val world: World) {
             if (!n.generated) return null
             neigh[(dz + 1) * 3 + dx + 1] = n
         }
-        for (z in 0 until RW) for (x in 0 until RW) {
-            val wx = x - M; val wz = z - M
-            val ncx = if (wx < 0) 0 else if (wx >= 16) 2 else 1
-            val ncz = if (wz < 0) 0 else if (wz >= 16) 2 else 1
-            val n = neigh[ncz * 3 + ncx]!!
-            val lx = wx - (ncx - 1) * 16; val lz = wz - (ncz - 1) * 16
-            val col = (lz * 16 + lx)
-            for (y in 0 until Chunk.H) rb[ri(x, y, z)] = n.blocks[(y * 16 + lz) * 16 + lx]
-            // sky: full above the column's top opaque block
-            val h = n.height[col]
-            for (y in 0 until Chunk.H) sky[ri(x, y, z)] = if (y > h) 15 else 0
-        }
-        computeLight()
+        // nothing above the highest thing standing anywhere round here needs looking at: it's sky
+        top = 1; for (n in neigh) top = maxOf(top, tallest(n!!.blocks, top)); val fill = minOf(Chunk.H, top + 4)
+        for (y in 0 until fill) for (ncz in 0..2) { val z0 = if (ncz == 0) 0 else if (ncz == 1) M else M + 16; val z1 = if (ncz == 0) M else if (ncz == 1) M + 16 else RW
+            for (z in z0 until z1) { val lz = z - M - (ncz - 1) * 16; val src = (y * 16 + lz) * 16; val dst = ri(0, y, z)
+                System.arraycopy(neigh[ncz * 3]!!.blocks, src + 16 - M, rb, dst, M); System.arraycopy(neigh[ncz * 3 + 1]!!.blocks, src, rb, dst + M, 16); System.arraycopy(neigh[ncz * 3 + 2]!!.blocks, src, rb, dst + M + 16, M) } }
+        // sky: full above the column's top opaque block
+        for (z in 0 until RW) for (x in 0 until RW) { val wx = x - M; val wz = z - M; val n = neigh[(if (wz < 0) 0 else if (wz >= 16) 2 else 1) * 3 + (if (wx < 0) 0 else if (wx >= 16) 2 else 1)]!!; high[z * RW + x] = n.height[(wz and 15) * 16 + (wx and 15)] }
+        for (y in 0 until fill) { val o = y * RW * RW; for (k in 0 until RW * RW) sky[o + k] = if (y > high[k]) 15 else 0 }
+        lim = fill
+        computeLight(); reach(); doutN = 0; dsoutN = 0
         // ---- faces
         outN = 0; outQuads = 0; toutN = 0; toutQuads = 0; soutN = 0
-        for (y in 0 until Chunk.H) for (z in 0 until 16) for (x in 0 until 16) {
+        for (y in 0..minOf(top, Chunk.H - 1)) for (z in 0 until 16) for (x in 0 until 16) {
             val id = rb[ri(x + M, y, z + M)].toInt() and 255
             if (id == B.AIR) continue
-            val d = B.def(id)
+            val d = B.def(id); dark = shut(x, y, z)
             when (d.shape) {
                 Shape.CROSS, Shape.TORCH -> cross(x, y, z, d)
                 Shape.FLAT -> flat(x, y, z, d)
@@ -83,23 +86,22 @@ class Mesher(private val world: World) {
             }
         }
         // solid ground first, then everything with holes in it
-        val all = ByteArray(soutN + outN); System.arraycopy(sout, 0, all, 0, soutN); System.arraycopy(out, 0, all, soutN, outN)
-        return MeshData(Chunk.key(c.cx, c.cz), version, all, outQuads, tout.copyOf(toutN), toutQuads, soutN / (VB * 4))
+        val all = ByteArray(soutN + outN + doutN + dsoutN); System.arraycopy(sout, 0, all, 0, soutN); System.arraycopy(out, 0, all, soutN, outN); System.arraycopy(dout, 0, all, soutN + outN, doutN); System.arraycopy(dsout, 0, all, soutN + outN + doutN, dsoutN)
+        return MeshData(Chunk.key(c.cx, c.cz), version, all, outQuads, tout.copyOf(toutN), toutQuads, soutN / (VB * 4), (soutN + outN) / (VB * 4), (soutN + outN + doutN) / (VB * 4))
     }
 
     private fun computeLight() {
-        java.util.Arrays.fill(blk, 0)
+        java.util.Arrays.fill(blk, 0, lim * RW * RW, 0)
         var qh = 0; var qt = 0
         // block light sources
-        for (y in 0 until Chunk.H) for (z in 0 until RW) for (x in 0 until RW) {
-            val i = ri(x, y, z)
+        for (i in 0 until minOf(top + 1, Chunk.H) * RW * RW) {
             val l = B.light[rb[i].toInt() and 255]
             if (l > 0) { blk[i] = l.toByte(); queue[qt++] = i }
         }
         qt = flood(blk, 0, qt)
         // sky light: spread sideways and down from lit cells into shaded open cells
         qh = 0; qt = 0
-        for (y in 1 until Chunk.H - 1) for (z in 1 until RW - 1) for (x in 1 until RW - 1) {
+        for (y in 1 until minOf(top + 2, Chunk.H - 1)) for (z in 1 until RW - 1) for (x in 1 until RW - 1) {
             val i = ri(x, y, z)
             if (sky[i].toInt() != 15) continue
             // only frontier cells next to a shaded open cell need to spread
@@ -108,6 +110,15 @@ class Mesher(private val world: World) {
         flood(sky, qh, qt)
     }
 
+    /** Follows every opening in from the daylight, as far as it goes. Any hollow it never gets to is shut away underground. */
+    private fun reach() {
+        val n = lim * RW * RW; var qt = 0; val up = RW * RW
+        for (i in 0 until n) { val l = sky[i] > 0; seen[i] = l; if (l) queue[qt++] = i }
+        var qh = 0; fun go(j: Int) { if (!seen[j] && !B.opaque[rb[j].toInt() and 255]) { seen[j] = true; queue[qt++] = j } }
+        while (qh < qt) { val i = queue[qh++]; val r = i % up; val x = r % RW; val z = r / RW
+            if (x > 0) go(i - 1); if (x < RW - 1) go(i + 1); if (z > 0) go(i - RW); if (z < RW - 1) go(i + RW); if (i >= up) go(i - up); if (i + up < n) go(i + up) }
+    }
+    private fun shut(x: Int, y: Int, z: Int) = y in 0 until lim && !seen[ri(x + M, y, z + M)]
     private fun shadedOpen(i: Int) = sky[i].toInt() < 14 && !B.opaque[rb[i].toInt() and 255]
 
     private fun flood(arr: ByteArray, h0: Int, t0: Int): Int {
@@ -127,15 +138,15 @@ class Mesher(private val world: World) {
             }
             if (x > 0) go(i - 1); if (x < RW - 1) go(i + 1)
             if (z > 0) go(i - RW); if (z < RW - 1) go(i + RW)
-            if (y > 0) go(i - RW * RW); if (y < Chunk.H - 1) go(i + RW * RW)
+            if (y > 0) go(i - RW * RW); if (y < lim - 1) go(i + RW * RW)
         }
         return qt
     }
 
-    private fun idAt(x: Int, y: Int, z: Int): Int = if (y < 0) B.BEDROCK else if (y >= Chunk.H) B.AIR else rb[ri(x + M, y, z + M)].toInt() and 255
-    private fun opq(x: Int, y: Int, z: Int) = if (y < 0) true else if (y >= Chunk.H) false else B.opaque[rb[ri(x + M, y, z + M)].toInt() and 255]
-    private fun skyAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H) 15 else if (y < 0) 0 else sky[ri(x + M, y, z + M)].toInt()
-    private fun blkAt(x: Int, y: Int, z: Int) = if (y >= Chunk.H || y < 0) 0 else blk[ri(x + M, y, z + M)].toInt()
+    private fun idAt(x: Int, y: Int, z: Int): Int = if (y < 0) B.BEDROCK else if (y >= lim) B.AIR else rb[ri(x + M, y, z + M)].toInt() and 255
+    private fun opq(x: Int, y: Int, z: Int) = if (y < 0) true else if (y >= lim) false else B.opaque[rb[ri(x + M, y, z + M)].toInt() and 255]
+    private fun skyAt(x: Int, y: Int, z: Int) = if (y >= lim) 15 else if (y < 0) 0 else sky[ri(x + M, y, z + M)].toInt()
+    private fun blkAt(x: Int, y: Int, z: Int) = if (y >= lim || y < 0) 0 else blk[ri(x + M, y, z + M)].toInt()
 
     private fun visible(id: Int, n: Int, d: BlockDef): Boolean {
         if (n == B.AIR) return true
@@ -153,7 +164,7 @@ class Mesher(private val world: World) {
             if (!visible(id, nid, d)) continue
             if (liquid && (f == 3 && nid != B.AIR || B.wet[nid] || ny >= Chunk.H)) continue
             val tile = when (f) { 2 -> d.top; 3 -> d.bottom; else -> d.side }
-            val topDrop = liquid && !B.wet[idAt(x, y + 1, z)]
+            dark = shut(nx, ny, nz); val topDrop = liquid && !B.wet[idAt(x, y + 1, z)]
             emitFace(x, y, z, f, tile, d.translucent, if (topDrop) 14 else 16)
         }
     }
@@ -164,7 +175,6 @@ class Mesher(private val world: World) {
         val c = CORN[f]
         val nx = x + DX[f]; val ny = y + DY[f]; val nz = z + DZ[f]; val dp = if (trans) 0 else sunk(nx, ny, nz)
         // tangent axes for AO
-        val aos = IntArray(4); val sks = IntArray(4); val bls = IntArray(4)
         for (k in 0 until 4) {
             val cx = c[k * 3]; val cy = c[k * 3 + 1]; val cz = c[k * 3 + 2]
             val ux: Int; val uy: Int; val uz: Int; val vx: Int; val vy: Int; val vz: Int
@@ -282,6 +292,7 @@ class Mesher(private val world: World) {
     }
 
     private fun raw(px: Int, py: Int, pz: Int, tile: Int, info: Int, ao: Int, s: Int, b: Int, fade: Int) {
+        if (dark) { if (doutN + VB > dout.size) dout = dout.copyOf(dout.size * 2); write(dout, doutN, px + BIAS, py + BIAS, pz + BIAS, tile, info, ao, s, b); dout[doutN + 8] = (info or (fade shl 5)).toByte(); doutN += VB; return }
         if (outN + VB > out.size) out = out.copyOf(out.size * 2)
         write(out, outN, px + BIAS, py + BIAS, pz + BIAS, tile, info, ao, s, b)
         out[outN + 8] = (info or (fade shl 5)).toByte(); outN += VB
@@ -319,9 +330,11 @@ class Mesher(private val world: World) {
             if (toutN + VB > tout.size) tout = tout.copyOf(tout.size * 2)
             write(tout, toutN, px, py, pz, tile, info, ao, s, b); toutN += VB
         } else if (Fade.whole[tile and 255] && (info shr 2) != 6) {
+            if (dark) { if (dsoutN + VB > dsout.size) dsout = dsout.copyOf(dsout.size * 2); write(dsout, dsoutN, px, py, pz, tile, info, ao, s, b); dsoutN += VB; return }
             if (soutN + VB > sout.size) sout = sout.copyOf(sout.size * 2)
             write(sout, soutN, px, py, pz, tile, info, ao, s, b); soutN += VB
         } else {
+            if (dark) { if (doutN + VB > dout.size) dout = dout.copyOf(dout.size * 2); write(dout, doutN, px, py, pz, tile, info, ao, s, b); doutN += VB; return }
             if (outN + VB > out.size) out = out.copyOf(out.size * 2)
             write(out, outN, px, py, pz, tile, info, ao, s, b); outN += VB
         }

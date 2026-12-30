@@ -122,9 +122,14 @@ class World(val seed: Int, val planet: Planet? = null) {
         if (pending.add(id)) pool.execute(Job(Chunk.key(c.cx, c.cz), true, urgent))
     }
 
+    private fun left(key: Long): Boolean { val r = (radius + 3).toLong(); fun off(x: Int, z: Int, q: Long): Boolean { val dx = (Chunk.keyX(key) - x).toLong(); val dz = (Chunk.keyZ(key) - z).toLong(); return dx * dx + dz * dz > q * q }; val a = also; return off(focusCx, focusCz, r) && (a == null || off(a[0], a[1], a[2] + 3L)) }
+    /** How many work on the land at once. */
+    var hands = threads; set(v) { val k = v.coerceIn(1, threads); if (k == field) return; field = k; try { if (k < pool.corePoolSize) { pool.corePoolSize = k; pool.maximumPoolSize = k } else { pool.maximumPoolSize = k; pool.corePoolSize = k } } catch (_: Exception) {} }
+    fun loaded(key: Long) = chunks.containsKey(key)
     private fun doGenerate(key: Long) {
         // made already, but something from far away took its place in the list for a moment: put it back
         chunks[key]?.let { if (it.generated) { near.set(slot(it.cx, it.cz), it); return } }
+        if (left(key)) return      // you were on your way somewhere else before anybody got round to it
         val c = Chunk(Chunk.keyX(key), Chunk.keyZ(key))
         gen.generate(c)
         edits[key]?.let { m -> if (m.lay(c.blocks)) c.recomputeHeights() }
@@ -160,7 +165,7 @@ class World(val seed: Int, val planet: Planet? = null) {
         c.due = Long.MAX_VALUE
         val v = c.version
         val stamp = v * 1000 + (c.lightDirty and 0xff)
-        if (c.meshedVersion == stamp) return
+        if (c.meshedVersion == stamp || left(key)) return
         val m = meshers.get().build(c) ?: return
         c.meshedVersion = stamp
         meshOut.add(m)
